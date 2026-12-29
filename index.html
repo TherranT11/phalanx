@@ -116,8 +116,138 @@
 <body>
   <canvas id="gameCanvas"></canvas>
 
+  <!-- Home / Quick Battle / Settings Overlay -->
+  <div id="menuOverlay" class="fixed inset-0 z-30 flex items-center justify-center bg-[#1e160d]/55 backdrop-blur-[2px] p-4">
+    <!-- Home Screen -->
+    <div id="homeScreen" class="hud-parchment rounded-2xl p-6 sm:p-8 w-full max-w-[400px] text-center">
+      <div class="border-b border-[#7a5a35]/40 pb-4 mb-5">
+        <h1 class="hud-title text-3xl sm:text-4xl font-extrabold text-[#2e1e10] tracking-widest">PHALANX</h1>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6b4b29] mt-1">Late Antiquity Tactical RTS</p>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btnMenuQuickBattle" class="hud-btn active hud-title text-sm font-bold py-3 px-4 rounded-xl">
+          Quick Battle
+        </button>
+        <button id="btnMenuCampaign" class="hud-btn hud-title text-sm font-bold py-3 px-4 rounded-xl">
+          Campaign
+        </button>
+        <button id="btnMenuOnline" class="hud-btn hud-title text-sm font-bold py-3 px-4 rounded-xl">
+          Online World
+        </button>
+        <button id="btnMenuSettings" class="hud-btn hud-title text-sm font-bold py-3 px-4 rounded-xl">
+          Settings
+        </button>
+      </div>
+
+      <p id="homeNotice" class="hidden mt-4 text-xs font-semibold text-[#6e241c] bg-[#6e241c]/10 border border-[#6e241c]/25 rounded-lg px-3 py-2"></p>
+    </div>
+
+    <!-- Quick Battle Screen -->
+    <div id="quickBattleScreen" class="hidden hud-parchment rounded-2xl p-5 sm:p-6 w-full max-w-[520px]">
+      <div class="flex items-center justify-between border-b border-[#7a5a35]/40 pb-3 mb-4">
+        <div>
+          <h2 class="hud-title text-xl font-extrabold text-[#2e1e10]">Quick Battle</h2>
+          <p class="text-[11px] font-medium text-[#5c4124]">Choose your faction, points limit, and starting army</p>
+        </div>
+        <button id="btnQbBack" class="hud-btn text-xs font-semibold px-3 py-1.5 rounded-lg">Back</button>
+      </div>
+
+      <!-- Faction Selection -->
+      <div class="mb-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[#4a3219] mb-1.5">Faction</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnQbRoman" class="hud-btn faction-roman active text-xs font-bold py-2.5 px-3 rounded-xl">
+            Western Roman Empire
+          </button>
+          <button id="btnQbGoth" class="hud-btn faction-goth text-xs font-bold py-2.5 px-3 rounded-xl">
+            Ostrogoths
+          </button>
+        </div>
+      </div>
+
+      <!-- Points Slider (100 - 2000) -->
+      <div class="mb-4 p-3 rounded-xl bg-[#3f2c16]/10 border border-[#593e22]/25">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#4a3219]">Points</span>
+          <span class="text-sm font-extrabold text-[#2a1d12]"><span id="qbPointsLabel">1000</span> pts</span>
+        </div>
+        <input id="qbPointsSlider" type="range" min="100" max="2000" step="50" value="1000" class="w-full accent-[#7c221b] cursor-pointer" />
+        <div class="flex justify-between text-[10px] font-semibold text-[#5c4124] mt-1">
+          <span>100</span>
+          <span>1000</span>
+          <span>2000</span>
+        </div>
+      </div>
+
+      <!-- Starting Army Builder -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-[#4a3219]">Starting Army</span>
+          <span class="text-xs font-bold text-[#3f2c16]">
+            Used: <strong id="qbSpentPts">0</strong> / <strong id="qbMaxPts">1000</strong> pts
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <!-- Comitatenses: 250 -->
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#faf0d7]/55 border border-[#593e22]/30">
+            <div>
+              <div class="text-xs font-bold text-[#2a1d12]">Comitatenses <span class="text-[11px] font-semibold text-[#7c221b]">(250 pts)</span></div>
+              <div class="text-[10px] text-[#5c4124]">Heavy Infantry · Squad of 20</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnComMinus" class="hud-btn w-7 h-7 rounded-lg font-bold text-sm">-</button>
+              <span id="qbComCount" class="w-6 text-center text-sm font-extrabold text-[#2a1d12]">2</span>
+              <button id="btnComPlus" class="hud-btn w-7 h-7 rounded-lg font-bold text-sm">+</button>
+            </div>
+          </div>
+
+          <!-- Cavalry: 350 -->
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#faf0d7]/55 border border-[#593e22]/30">
+            <div>
+              <div class="text-xs font-bold text-[#2a1d12]">Cavalry <span class="text-[11px] font-semibold text-[#7c221b]">(350 pts)</span></div>
+              <div class="text-[10px] text-[#5c4124]">Shock Lancers · Squad of 15</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnCavMinus" class="hud-btn w-7 h-7 rounded-lg font-bold text-sm">-</button>
+              <span id="qbCavCount" class="w-6 text-center text-sm font-extrabold text-[#2a1d12]">1</span>
+              <button id="btnCavPlus" class="hud-btn w-7 h-7 rounded-lg font-bold text-sm">+</button>
+            </div>
+          </div>
+        </div>
+        <p id="qbWarning" class="hidden mt-2 text-[11px] font-semibold text-[#7c221b]">Select at least 1 squad (or raise points to 250+) to start.</p>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#7a5a35]/35">
+        <button id="btnQbAutoFill" class="hud-btn text-xs font-semibold px-3 py-2 rounded-xl">Auto-Fill</button>
+        <button id="btnQbStart" class="hud-btn active hud-title text-sm font-bold px-6 py-2.5 rounded-xl flex-1">
+          Start Battle
+        </button>
+      </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="settingsScreen" class="hidden hud-parchment rounded-2xl p-5 sm:p-6 w-full max-w-[400px]">
+      <div class="flex items-center justify-between border-b border-[#7a5a35]/40 pb-3 mb-4">
+        <h2 class="hud-title text-xl font-extrabold text-[#2e1e10]">Settings</h2>
+        <button id="btnSettingsBack" class="hud-btn text-xs font-semibold px-3 py-1.5 rounded-lg">Back</button>
+      </div>
+      <div class="flex flex-col gap-2.5">
+        <button id="btnSettingsAI" class="hud-btn active text-xs font-semibold py-2.5 px-3 rounded-xl text-left flex justify-between items-center">
+          <span>Enemy AI</span>
+          <span id="settingsAiVal">ON</span>
+        </button>
+        <button id="btnSettingsAutoEngage" class="hud-btn active text-xs font-semibold py-2.5 px-3 rounded-xl text-left flex justify-between items-center">
+          <span>Auto-Engage</span>
+          <span id="settingsEngageVal">ON</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Top-Left: Title, Controls & Battlefield / Courier Telemetry -->
-  <div class="hud-parchment fixed top-3 left-3 rounded-xl px-3.5 py-2.5 z-20 max-w-[300px] pointer-events-auto">
+  <div class="battle-hud hidden hud-parchment fixed top-3 left-3 rounded-xl px-3.5 py-2.5 z-20 max-w-[300px] pointer-events-auto">
     <div class="flex items-baseline justify-between gap-3 border-b border-[#7a5a35]/35 pb-1.5 mb-1.5">
       <h1 class="hud-title text-sm sm:text-base font-bold text-[#332211] leading-none">PHALANX</h1>
       <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#5c3f1f]/15 text-[#4a3118] border border-[#5c3f1f]/25">
@@ -150,7 +280,7 @@
   </div>
 
   <!-- Top-Right: Camera & Sim Controls -->
-  <div class="hud-parchment fixed top-3 right-3 rounded-xl p-1.5 z-20 flex items-center gap-1.5">
+  <div class="battle-hud hidden hud-parchment fixed top-3 right-3 rounded-xl p-1.5 z-20 flex items-center gap-1.5">
     <button id="btnEnemyAI" class="hud-btn active text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap">
       Enemy AI: ON
     </button>
@@ -163,10 +293,13 @@
     <button id="btnPause" class="hud-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap min-w-[68px]">
       Pause
     </button>
+    <button id="btnOpenMenu" class="hud-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+      Menu
+    </button>
   </div>
 
   <!-- Bottom-Center: Command Bar -->
-  <div class="hud-parchment fixed bottom-3 left-1/2 -translate-x-1/2 rounded-xl px-3 py-2 z-20 flex flex-wrap items-center justify-center gap-2 max-w-[98vw]">
+  <div class="battle-hud hidden hud-parchment fixed bottom-3 left-1/2 -translate-x-1/2 rounded-xl px-3 py-2 z-20 flex flex-wrap items-center justify-center gap-2 max-w-[98vw]">
     <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#3f5d2a]/15 border border-[#3f5d2a]/35 text-[11px] font-bold text-[#254015] whitespace-nowrap">
       <span class="state-dot bg-[#3ec936]"></span>
       <span id="selectedCount">0</span>/<span id="totalSquads">0</span> sq
@@ -268,6 +401,40 @@
       const btnSelectGoths = document.getElementById('btnSelectGoths');
       const fmtButtons = Array.from(document.querySelectorAll('.fmt-btn'));
 
+      const menuOverlay = document.getElementById('menuOverlay');
+      const homeScreen = document.getElementById('homeScreen');
+      const quickBattleScreen = document.getElementById('quickBattleScreen');
+      const settingsScreen = document.getElementById('settingsScreen');
+      const homeNotice = document.getElementById('homeNotice');
+      const battleHudEls = Array.from(document.querySelectorAll('.battle-hud'));
+
+      const btnQbRoman = document.getElementById('btnQbRoman');
+      const btnQbGoth = document.getElementById('btnQbGoth');
+      const qbPointsSlider = document.getElementById('qbPointsSlider');
+      const qbPointsLabel = document.getElementById('qbPointsLabel');
+      const qbSpentPts = document.getElementById('qbSpentPts');
+      const qbMaxPts = document.getElementById('qbMaxPts');
+      const qbComCount = document.getElementById('qbComCount');
+      const qbCavCount = document.getElementById('qbCavCount');
+      const btnComPlus = document.getElementById('btnComPlus');
+      const btnCavPlus = document.getElementById('btnCavPlus');
+      const qbWarning = document.getElementById('qbWarning');
+      const btnSettingsAI = document.getElementById('btnSettingsAI');
+      const settingsAiVal = document.getElementById('settingsAiVal');
+      const btnSettingsAutoEngage = document.getElementById('btnSettingsAutoEngage');
+      const settingsEngageVal = document.getElementById('settingsEngageVal');
+
+      const COST_COMITATENSES = 250;
+      const COST_CAVALRY = 350;
+      const qbConfig = {
+        faction: 'roman',
+        points: 1000,
+        comitatenses: 2,
+        cavalry: 1
+      };
+      let playerFaction = 'roman';
+      let inMenu = true;
+
       let units = [];
       let squads = [];
       let orderQueue = { roman: [], ostrogoth: [] };
@@ -280,7 +447,7 @@
       let combatEffects = [];
 
       let formationMode = 'diamond';
-      let isPaused = false;
+      let isPaused = true;
       let autoEngage = true;
       let enemyAIEnabled = true;
       let aiDecisionTimer = 0.75;
@@ -787,6 +954,47 @@
         return sq;
       }
 
+      function buildArmyFromBudget(budget) {
+        let rem = budget;
+        let com = 0;
+        let cav = 0;
+        while (rem >= COST_COMITATENSES) {
+          if (rem >= COST_CAVALRY && (cav < Math.floor(com / 2) + 1 && com > 0)) {
+            cav++;
+            rem -= COST_CAVALRY;
+          } else {
+            com++;
+            rem -= COST_COMITATENSES;
+          }
+        }
+        return { com, cav };
+      }
+
+      function spawnFactionArmy(faction, comCount, cavCount) {
+        const isRoman = faction === 'roman';
+        const dir = isRoman ? -1 : 1;
+        const infBaseX = WORLD_CX + dir * 265;
+        const cavBaseX = WORLD_CX + dir * 350;
+        const leaderX = WORLD_CX + dir * 560;
+
+        for (let i = 0; i < comCount; i++) {
+          const offsetY = (i - (comCount - 1) * 0.5) * 195;
+          const name = isRoman ? ('Comitatenses ' + (i + 1)) : ('Warband ' + (i + 1));
+          const mode = isRoman ? (i % 2 === 0 ? 'wall' : 'diamond') : (i % 2 === 0 ? 'wall' : 'wedge');
+          createSquad(name, faction, infBaseX, WORLD_CY + offsetY, 20, mode, false, 'infantry');
+        }
+
+        for (let i = 0; i < cavCount; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const tier = Math.floor(i / 2);
+          const offsetY = side * (360 + tier * 170);
+          const name = isRoman ? ('Roman Cavalry ' + (i + 1)) : ('Ostrogoth Cavalry ' + (i + 1));
+          createSquad(name, faction, cavBaseX, WORLD_CY + offsetY, 15, 'wedge', false, 'cavalry');
+        }
+
+        createSquad(isRoman ? 'Legate' : 'Chieftain', faction, leaderX, WORLD_CY, 6, 'diamond', true, 'infantry');
+      }
+
       function spawnCompany() {
         units = [];
         squads = [];
@@ -801,17 +1009,12 @@
         aiDecisionTimer = 0.6;
         elBattleBanner.classList.add('hidden');
 
-        createSquad('I Legio', 'roman', WORLD_CX - 280, WORLD_CY - 190, 20, 'diamond', false, 'infantry');
-        createSquad('II Legio', 'roman', WORLD_CX - 245, WORLD_CY + 10, 20, 'wall', false, 'infantry');
-        createSquad('III Legio', 'roman', WORLD_CX - 280, WORLD_CY + 210, 20, 'diamond', false, 'infantry');
-        createSquad('Roman Cavalry', 'roman', WORLD_CX - 340, WORLD_CY - 420, 15, 'wedge', false, 'cavalry');
-        createSquad('Legate', 'roman', WORLD_CX - 540, WORLD_CY + 10, 6, 'diamond', true, 'infantry');
+        playerFaction = qbConfig.faction;
+        const aiFaction = playerFaction === 'roman' ? 'ostrogoth' : 'roman';
+        const aiComp = buildArmyFromBudget(qbConfig.points);
 
-        createSquad('Wolf Band', 'ostrogoth', WORLD_CX + 290, WORLD_CY - 190, 20, 'wall', false, 'infantry');
-        createSquad('Iron Guard', 'ostrogoth', WORLD_CX + 255, WORLD_CY + 10, 20, 'wedge', false, 'infantry');
-        createSquad('Raven Host', 'ostrogoth', WORLD_CX + 290, WORLD_CY + 210, 20, 'wall', false, 'infantry');
-        createSquad('Ostrogoth Cavalry', 'ostrogoth', WORLD_CX + 350, WORLD_CY - 420, 15, 'wedge', false, 'cavalry');
-        createSquad('Chieftain', 'ostrogoth', WORLD_CX + 550, WORLD_CY + 10, 6, 'diamond', true, 'infantry');
+        spawnFactionArmy(playerFaction, qbConfig.comitatenses, qbConfig.cavalry);
+        spawnFactionArmy(aiFaction, aiComp.com, aiComp.cav);
 
         updateHUD();
       }
@@ -1013,8 +1216,7 @@
         if (aiDecisionTimer > 0) return;
         aiDecisionTimer = 1.35;
 
-        const aiFaction = 'ostrogoth';
-        const playerFaction = 'roman';
+        const aiFaction = playerFaction === 'roman' ? 'ostrogoth' : 'roman';
 
         const aiSquads = [];
         const enemySquads = [];
@@ -1040,7 +1242,7 @@
           const engagingCount = readyMembers.filter((u) => u.state === 'engaging').length;
           const movingWithOrder = readyMembers.filter((u) => u.attackOrderActive && u.attackTargetId !== null).length;
 
-          // Leader squad (Chieftain): stay behind frontline for morale/courier support, kite threats, last-stand if alone
+          // Leader squad: stay behind frontline for morale/courier support, kite threats, last-stand if alone
           if (sq.isLeader) {
             let nearestThreat = null;
             let nearestDist = Infinity;
@@ -1090,7 +1292,8 @@
               avgX /= nonLeaderAi.length;
               avgY /= nonLeaderAi.length;
 
-              const supportX = Math.max(120, Math.min(WORLD_W - 120, avgX + 165));
+              const rearOffset = aiFaction === 'ostrogoth' ? 165 : -165;
+              const supportX = Math.max(120, Math.min(WORLD_W - 120, avgX + rearOffset));
               const supportY = Math.max(120, Math.min(WORLD_H - 120, avgY));
               if (Math.hypot(supportX - sq.targetX, supportY - sq.targetY) > 65) {
                 aiDispatchSquadOrder(sq, {
@@ -1775,11 +1978,11 @@
         btnSelectRomans.classList.toggle('active', selR > 0 && selG === 0);
         btnSelectGoths.classList.toggle('active', selG > 0 && selR === 0);
 
-        if (squads.length > 0 && (romanAlive === 0 || gothAlive === 0)) {
+        if (!inMenu && squads.length > 0 && (romanAlive === 0 || gothAlive === 0)) {
           elBattleBanner.classList.remove('hidden');
-          elBattleBannerText.textContent = gothAlive === 0
-            ? 'Victory — Romans Triumph!'
-            : 'Defeat — Ostrogoths Prevail!';
+          const playerWon = playerFaction === 'roman' ? gothAlive === 0 : romanAlive === 0;
+          const winnerName = gothAlive === 0 ? 'Western Roman Empire' : 'Ostrogoths';
+          elBattleBannerText.textContent = (playerWon ? 'Victory — ' : 'Defeat — ') + winnerName + ' Prevail!';
         } else {
           elBattleBanner.classList.add('hidden');
         }
@@ -2800,6 +3003,162 @@
         });
       });
 
+      function showMenuScreen(screenName) {
+        inMenu = true;
+        isPaused = true;
+        btnPause.textContent = 'Resume';
+        btnPause.classList.toggle('active', true);
+        menuOverlay.classList.remove('hidden');
+        battleHudEls.forEach((el) => el.classList.add('hidden'));
+        elBattleBanner.classList.add('hidden');
+        homeScreen.classList.toggle('hidden', screenName !== 'home');
+        quickBattleScreen.classList.toggle('hidden', screenName !== 'quickBattle');
+        settingsScreen.classList.toggle('hidden', screenName !== 'settings');
+      }
+
+      function enterBattle() {
+        inMenu = false;
+        isPaused = false;
+        btnPause.textContent = 'Pause';
+        btnPause.classList.toggle('active', false);
+        menuOverlay.classList.add('hidden');
+        battleHudEls.forEach((el) => el.classList.remove('hidden'));
+        cam.x = WORLD_CX;
+        cam.y = WORLD_CY;
+        cam.zoom = 0.85;
+        spawnCompany();
+        selectFaction(qbConfig.faction);
+      }
+
+      function syncQuickBattleUI() {
+        const spent = qbConfig.comitatenses * COST_COMITATENSES + qbConfig.cavalry * COST_CAVALRY;
+        qbPointsLabel.textContent = qbConfig.points;
+        qbMaxPts.textContent = qbConfig.points;
+        qbSpentPts.textContent = spent;
+        qbComCount.textContent = qbConfig.comitatenses;
+        qbCavCount.textContent = qbConfig.cavalry;
+
+        btnQbRoman.classList.toggle('active', qbConfig.faction === 'roman');
+        btnQbGoth.classList.toggle('active', qbConfig.faction === 'ostrogoth');
+
+        btnComPlus.disabled = spent + COST_COMITATENSES > qbConfig.points;
+        btnCavPlus.disabled = spent + COST_CAVALRY > qbConfig.points;
+        btnComPlus.style.opacity = btnComPlus.disabled ? '0.45' : '1';
+        btnCavPlus.style.opacity = btnCavPlus.disabled ? '0.45' : '1';
+
+        const hasSquad = qbConfig.comitatenses + qbConfig.cavalry > 0;
+        qbWarning.classList.toggle('hidden', hasSquad);
+      }
+
+      function clampArmyToBudget() {
+        while (qbConfig.comitatenses * COST_COMITATENSES + qbConfig.cavalry * COST_CAVALRY > qbConfig.points) {
+          if (qbConfig.cavalry > 0) qbConfig.cavalry--;
+          else if (qbConfig.comitatenses > 0) qbConfig.comitatenses--;
+          else break;
+        }
+      }
+
+      function syncSettingsUI() {
+        btnSettingsAI.classList.toggle('active', enemyAIEnabled);
+        settingsAiVal.textContent = enemyAIEnabled ? 'ON' : 'OFF';
+        btnEnemyAI.textContent = 'Enemy AI: ' + (enemyAIEnabled ? 'ON' : 'OFF');
+        btnEnemyAI.classList.toggle('active', enemyAIEnabled);
+
+        btnSettingsAutoEngage.classList.toggle('active', autoEngage);
+        settingsEngageVal.textContent = autoEngage ? 'ON' : 'OFF';
+        btnAutoEngage.textContent = 'Auto-Engage: ' + (autoEngage ? 'ON' : 'OFF');
+        btnAutoEngage.classList.toggle('active', autoEngage);
+      }
+
+      document.getElementById('btnMenuQuickBattle').addEventListener('click', () => {
+        homeNotice.classList.add('hidden');
+        syncQuickBattleUI();
+        showMenuScreen('quickBattle');
+      });
+
+      document.getElementById('btnMenuCampaign').addEventListener('click', () => {
+        homeNotice.textContent = 'Campaign mode is coming soon.';
+        homeNotice.classList.remove('hidden');
+      });
+
+      document.getElementById('btnMenuOnline').addEventListener('click', () => {
+        homeNotice.textContent = 'Online World is coming soon.';
+        homeNotice.classList.remove('hidden');
+      });
+
+      document.getElementById('btnMenuSettings').addEventListener('click', () => {
+        homeNotice.classList.add('hidden');
+        syncSettingsUI();
+        showMenuScreen('settings');
+      });
+
+      document.getElementById('btnQbBack').addEventListener('click', () => showMenuScreen('home'));
+      document.getElementById('btnSettingsBack').addEventListener('click', () => showMenuScreen('home'));
+      document.getElementById('btnOpenMenu').addEventListener('click', () => showMenuScreen('home'));
+
+      btnQbRoman.addEventListener('click', () => {
+        qbConfig.faction = 'roman';
+        syncQuickBattleUI();
+      });
+
+      btnQbGoth.addEventListener('click', () => {
+        qbConfig.faction = 'ostrogoth';
+        syncQuickBattleUI();
+      });
+
+      qbPointsSlider.addEventListener('input', () => {
+        qbConfig.points = Number(qbPointsSlider.value);
+        clampArmyToBudget();
+        syncQuickBattleUI();
+      });
+
+      document.getElementById('btnComMinus').addEventListener('click', () => {
+        if (qbConfig.comitatenses > 0) qbConfig.comitatenses--;
+        syncQuickBattleUI();
+      });
+
+      btnComPlus.addEventListener('click', () => {
+        const spent = qbConfig.comitatenses * COST_COMITATENSES + qbConfig.cavalry * COST_CAVALRY;
+        if (spent + COST_COMITATENSES <= qbConfig.points) qbConfig.comitatenses++;
+        syncQuickBattleUI();
+      });
+
+      document.getElementById('btnCavMinus').addEventListener('click', () => {
+        if (qbConfig.cavalry > 0) qbConfig.cavalry--;
+        syncQuickBattleUI();
+      });
+
+      btnCavPlus.addEventListener('click', () => {
+        const spent = qbConfig.comitatenses * COST_COMITATENSES + qbConfig.cavalry * COST_CAVALRY;
+        if (spent + COST_CAVALRY <= qbConfig.points) qbConfig.cavalry++;
+        syncQuickBattleUI();
+      });
+
+      document.getElementById('btnQbAutoFill').addEventListener('click', () => {
+        const comp = buildArmyFromBudget(qbConfig.points);
+        qbConfig.comitatenses = comp.com;
+        qbConfig.cavalry = comp.cav;
+        syncQuickBattleUI();
+      });
+
+      document.getElementById('btnQbStart').addEventListener('click', () => {
+        if (qbConfig.comitatenses + qbConfig.cavalry === 0) {
+          qbWarning.classList.remove('hidden');
+          return;
+        }
+        enterBattle();
+      });
+
+      btnSettingsAI.addEventListener('click', () => {
+        enemyAIEnabled = !enemyAIEnabled;
+        syncSettingsUI();
+      });
+
+      btnSettingsAutoEngage.addEventListener('click', () => {
+        autoEngage = !autoEngage;
+        syncSettingsUI();
+      });
+
       function handleResize() {
         viewW = window.innerWidth;
         viewH = window.innerHeight;
@@ -2822,7 +3181,9 @@
       handleResize();
       buildTerrain();
       initDustMotes();
-      spawnCompany();
+      syncQuickBattleUI();
+      syncSettingsUI();
+      showMenuScreen('home');
       requestAnimationFrame(loop);
     })();
   </script>
