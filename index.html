@@ -144,8 +144,16 @@
     </div>
   </div>
 
+  <!-- Top-Center: Battle Outcome Banner (hidden during active battle) -->
+  <div id="battleBanner" class="hidden hud-parchment fixed top-3 left-1/2 -translate-x-1/2 rounded-xl px-4 py-1.5 z-20 text-center pointer-events-none">
+    <span id="battleBannerText" class="hud-title text-sm font-extrabold tracking-wider uppercase text-[#2a1d12]"></span>
+  </div>
+
   <!-- Top-Right: Camera & Sim Controls -->
   <div class="hud-parchment fixed top-3 right-3 rounded-xl p-1.5 z-20 flex items-center gap-1.5">
+    <button id="btnEnemyAI" class="hud-btn active text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap">
+      Enemy AI: ON
+    </button>
     <button id="btnAutoEngage" class="hud-btn active text-[11px] font-semibold px-2.5 py-1.5 rounded-lg whitespace-nowrap">
       Auto-Engage: ON
     </button>
@@ -253,6 +261,9 @@
       const elFactionBreakdown = document.getElementById('factionBreakdown');
       const btnPause = document.getElementById('btnPause');
       const btnAutoEngage = document.getElementById('btnAutoEngage');
+      const btnEnemyAI = document.getElementById('btnEnemyAI');
+      const elBattleBanner = document.getElementById('battleBanner');
+      const elBattleBannerText = document.getElementById('battleBannerText');
       const btnSelectRomans = document.getElementById('btnSelectRomans');
       const btnSelectGoths = document.getElementById('btnSelectGoths');
       const fmtButtons = Array.from(document.querySelectorAll('.fmt-btn'));
@@ -271,6 +282,8 @@
       let formationMode = 'diamond';
       let isPaused = false;
       let autoEngage = true;
+      let enemyAIEnabled = true;
+      let aiDecisionTimer = 0.75;
       let simTime = 0;
       let hitstopTimer = 0;
       let deadTally = 0;
@@ -785,6 +798,8 @@
         combatEffects = [];
         deadTally = 0;
         routedTally = 0;
+        aiDecisionTimer = 0.6;
+        elBattleBanner.classList.add('hidden');
 
         createSquad('I Legio', 'roman', WORLD_CX - 280, WORLD_CY - 190, 20, 'diamond', false, 'infantry');
         createSquad('II Legio', 'roman', WORLD_CX - 245, WORLD_CY + 10, 20, 'wall', false, 'infantry');
@@ -970,6 +985,199 @@
         });
 
         updateHUD();
+      }
+
+      function aiDispatchSquadOrder(sq, orderObj) {
+        if (sq.isLeader) {
+          applySquadOrder(sq, orderObj);
+          return;
+        }
+        const leaderSq = getLeaderSquad(sq.faction);
+        const hasLivingCourier = leaderSq && units.some(
+          (u) => u.squadId === leaderSq.id && u.role === 'courier' && isAliveUnit(u)
+        );
+        if (!hasLivingCourier) {
+          applySquadOrder(sq, orderObj);
+        } else {
+          sq.pendingOrder = orderObj;
+          if (!orderQueue[sq.faction].includes(sq.id)) {
+            orderQueue[sq.faction].push(sq.id);
+          }
+          dispatchPendingOrders(sq.faction);
+        }
+      }
+
+      function updateEnemyAI(dt) {
+        if (!enemyAIEnabled) return;
+        aiDecisionTimer -= dt;
+        if (aiDecisionTimer > 0) return;
+        aiDecisionTimer = 1.35;
+
+        const aiFaction = 'ostrogoth';
+        const playerFaction = 'roman';
+
+        const aiSquads = [];
+        const enemySquads = [];
+        for (const sq of squads) {
+          const alive = getAliveSquadMembers(sq);
+          if (alive.length === 0) continue;
+          if (sq.faction === aiFaction) aiSquads.push({ sq, alive, center: getSquadCenter(sq) });
+          else if (sq.faction === playerFaction) enemySquads.push({ sq, alive, center: getSquadCenter(sq) });
+        }
+
+        if (aiSquads.length === 0 || enemySquads.length === 0) return;
+
+        const nonLeaderAi = aiSquads.filter((item) => !item.sq.isLeader);
+        const nonLeaderEnemy = enemySquads.filter((item) => !item.sq.isLeader);
+
+        for (const item of aiSquads) {
+          const { sq, alive, center } = item;
+          if (sq.pendingOrder) continue;
+
+          const readyMembers = alive.filter((u) => u.courierState === 'ready');
+          if (readyMembers.length === 0) continue;
+
+          const engagingCount = readyMembers.filter((u) => u.state === 'engaging').length;
+          const movingWithOrder = readyMembers.filter((u) => u.attackOrderActive && u.attackTargetId !== null).length;
+
+          // Leader squad (Chieftain): stay behind frontline for morale/courier support, kite threats, last-stand if alone
+          if (sq.isLeader) {
+            let nearestThreat = null;
+            let nearestDist = Infinity;
+            for (const e of enemySquads) {
+              const d = Math.hypot(e.center.x - center.x, e.center.y - center.y);
+              if (d < nearestDist) {
+                nearestDist = d;
+                nearestThreat = e;
+              }
+            }
+
+            if (nonLeaderAi.length === 0 && nearestThreat) {
+              sq.formation = 'wedge';
+              aiDispatchSquadOrder(sq, {
+                x: nearestThreat.center.x,
+                y: nearestThreat.center.y,
+                enemySquadId: nearestThreat.sq.id,
+                courierId: null,
+                queued: false
+              });
+              continue;
+            }
+
+            if (nearestThreat && nearestDist < 145) {
+              const dx = center.x - nearestThreat.center.x;
+              const dy = center.y - nearestThreat.center.y;
+              const len = Math.hypot(dx, dy) || 1;
+              const retreatX = Math.max(120, Math.min(WORLD_W - 120, center.x + (dx / len) * 210));
+              const retreatY = Math.max(120, Math.min(WORLD_H - 120, center.y + (dy / len) * 210));
+              aiDispatchSquadOrder(sq, {
+                x: retreatX,
+                y: retreatY,
+                enemySquadId: null,
+                courierId: null,
+                queued: false
+              });
+              continue;
+            }
+
+            if (nonLeaderAi.length > 0) {
+              let avgX = 0;
+              let avgY = 0;
+              for (const ally of nonLeaderAi) {
+                avgX += ally.center.x;
+                avgY += ally.center.y;
+              }
+              avgX /= nonLeaderAi.length;
+              avgY /= nonLeaderAi.length;
+
+              const supportX = Math.max(120, Math.min(WORLD_W - 120, avgX + 165));
+              const supportY = Math.max(120, Math.min(WORLD_H - 120, avgY));
+              if (Math.hypot(supportX - sq.targetX, supportY - sq.targetY) > 65) {
+                aiDispatchSquadOrder(sq, {
+                  x: supportX,
+                  y: supportY,
+                  enemySquadId: null,
+                  courierId: null,
+                  queued: false
+                });
+              }
+            }
+            continue;
+          }
+
+          // Already locked in melee: let them fight
+          if (engagingCount >= Math.ceil(readyMembers.length * 0.35)) continue;
+
+          // Cavalry: flank around shield walls, intercept enemy cavalry, or hunt Legate / weak squads
+          if (sq.unitType === 'cavalry') {
+            if (movingWithOrder > 0) continue;
+
+            let bestTarget = null;
+            let bestScore = Infinity;
+            for (const e of enemySquads) {
+              const d = Math.hypot(e.center.x - center.x, e.center.y - center.y);
+              let score = d;
+              if (e.sq.unitType === 'cavalry') score -= 180;
+              else if (e.sq.isLeader) score -= 140;
+              else if (e.alive.length <= 10) score -= 110;
+              if (score < bestScore) {
+                bestScore = score;
+                bestTarget = e;
+              }
+            }
+            if (!bestTarget) continue;
+
+            const distToTarget = Math.hypot(bestTarget.center.x - center.x, bestTarget.center.y - center.y);
+            const yOffset = Math.abs(center.y - bestTarget.center.y);
+            if (distToTarget > 320 && yOffset < 140 && center.x > bestTarget.center.x) {
+              const flankDir = center.y <= WORLD_CY ? -1 : 1;
+              const wx = Math.max(120, Math.min(WORLD_W - 120, bestTarget.center.x + 80));
+              const wy = Math.max(120, Math.min(WORLD_H - 120, bestTarget.center.y + flankDir * 230));
+              sq.formation = 'wedge';
+              aiDispatchSquadOrder(sq, {
+                x: wx,
+                y: wy,
+                enemySquadId: null,
+                courierId: null,
+                queued: true
+              });
+            } else {
+              sq.formation = 'wedge';
+              aiDispatchSquadOrder(sq, {
+                x: bestTarget.center.x,
+                y: bestTarget.center.y,
+                enemySquadId: bestTarget.sq.id,
+                courierId: null,
+                queued: true
+              });
+            }
+            continue;
+          }
+
+          // Infantry: advance on nearest enemy squad (preferring non-leader squads first)
+          if (movingWithOrder > 0) continue;
+
+          const targetPool = nonLeaderEnemy.length > 0 ? nonLeaderEnemy : enemySquads;
+          let nearestEnemy = null;
+          let minD = Infinity;
+          for (const e of targetPool) {
+            const d = Math.hypot(e.center.x - center.x, e.center.y - center.y);
+            if (d < minD) {
+              minD = d;
+              nearestEnemy = e;
+            }
+          }
+          if (nearestEnemy) {
+            sq.formation = alive.length >= 12 ? 'wall' : 'wedge';
+            aiDispatchSquadOrder(sq, {
+              x: nearestEnemy.center.x,
+              y: nearestEnemy.center.y,
+              enemySquadId: nearestEnemy.sq.id,
+              courierId: null,
+              queued: true
+            });
+          }
+        }
       }
 
       function spawnDust(x, y, radius, count, alpha, onRoad) {
@@ -1513,13 +1721,20 @@
           }
         }
 
+        updateEnemyAI(dt);
         updateHUD();
       }
 
       function updateHUD() {
         let aliveCount = 0;
+        let romanAlive = 0;
+        let gothAlive = 0;
         for (const u of units) {
-          if (isAliveUnit(u)) aliveCount++;
+          if (isAliveUnit(u)) {
+            aliveCount++;
+            if (u.faction === 'roman') romanAlive++;
+            else gothAlive++;
+          }
         }
 
         let aliveSquads = 0;
@@ -1559,6 +1774,15 @@
 
         btnSelectRomans.classList.toggle('active', selR > 0 && selG === 0);
         btnSelectGoths.classList.toggle('active', selG > 0 && selR === 0);
+
+        if (squads.length > 0 && (romanAlive === 0 || gothAlive === 0)) {
+          elBattleBanner.classList.remove('hidden');
+          elBattleBannerText.textContent = gothAlive === 0
+            ? 'Victory — Romans Triumph!'
+            : 'Defeat — Ostrogoths Prevail!';
+        } else {
+          elBattleBanner.classList.add('hidden');
+        }
       }
 
       function drawShield(c, x, y, rx, ry, design, tilt) {
@@ -2551,6 +2775,13 @@
         isPaused = !isPaused;
         btnPause.textContent = isPaused ? 'Resume' : 'Pause';
         btnPause.classList.toggle('active', isPaused);
+      });
+
+      btnEnemyAI.addEventListener('click', () => {
+        enemyAIEnabled = !enemyAIEnabled;
+        btnEnemyAI.textContent = 'Enemy AI: ' + (enemyAIEnabled ? 'ON' : 'OFF');
+        btnEnemyAI.classList.toggle('active', enemyAIEnabled);
+        if (enemyAIEnabled) aiDecisionTimer = 0.25;
       });
 
       btnAutoEngage.addEventListener('click', () => {
