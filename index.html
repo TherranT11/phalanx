@@ -205,8 +205,8 @@
 
   <script>
     (() => {
-      const WORLD_W = 2400;
-      const WORLD_H = 1600;
+      const WORLD_W = 2400 * 3;
+      const WORLD_H = 1600 * 3;
       const WORLD_CX = WORLD_W * 0.5;
       const WORLD_CY = WORLD_H * 0.5;
 
@@ -237,7 +237,7 @@
         x: WORLD_CX,
         y: WORLD_CY,
         zoom: 0.96,
-        minZoom: 0.55,
+        minZoom: 0.28,
         maxZoom: 2.25
       };
 
@@ -276,7 +276,7 @@
       let deadTally = 0;
       let routedTally = 0;
       let bakedCorpsesCount = 0;
-      const MAX_BAKED_CORPSES = 480;
+      const MAX_BAKED_CORPSES = 1200;
 
       let isPanning = false;
       let panLast = { x: 0, y: 0 };
@@ -335,7 +335,7 @@
         tCtx.fillStyle = baseGrad;
         tCtx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-        for (let i = 0; i < 420; i++) {
+        for (let i = 0; i < 2400; i++) {
           const x = rand() * WORLD_W;
           const y = rand() * WORLD_H;
           const rx = 40 + rand() * 165;
@@ -351,7 +351,7 @@
           tCtx.fill();
         }
 
-        for (let i = 0; i < 2200; i++) {
+        for (let i = 0; i < 12000; i++) {
           const x = rand() * WORLD_W;
           const y = rand() * WORLD_H;
           const w = 3 + rand() * 9;
@@ -434,23 +434,23 @@
 
         const clearGrad = tCtx.createRadialGradient(
           WORLD_CX, WORLD_CY, 30,
-          WORLD_CX, WORLD_CY, 280
+          WORLD_CX, WORLD_CY, 420
         );
         clearGrad.addColorStop(0, 'rgba(190, 162, 118, 0.45)');
         clearGrad.addColorStop(0.6, 'rgba(164, 142, 96, 0.2)');
         clearGrad.addColorStop(1, 'rgba(164, 142, 96, 0)');
         tCtx.fillStyle = clearGrad;
         tCtx.beginPath();
-        tCtx.ellipse(WORLD_CX, WORLD_CY, 320, 220, -0.05, 0, Math.PI * 2);
+        tCtx.ellipse(WORLD_CX, WORLD_CY, 460, 320, -0.05, 0, Math.PI * 2);
         tCtx.fill();
         tCtx.restore();
 
         roadMaskData = rmCtx.getImageData(0, 0, 480, 320).data;
 
-        for (let i = 0; i < 38; i++) {
+        for (let i = 0; i < 240; i++) {
           const rx = 80 + rand() * (WORLD_W - 160);
           const ry = 80 + rand() * (WORLD_H - 160);
-          if (Math.hypot(rx - WORLD_CX, ry - WORLD_CY) < 280) continue;
+          if (Math.hypot(rx - WORLD_CX, ry - WORLD_CY) < 420) continue;
           const s = 9 + rand() * 14;
           tCtx.fillStyle = 'rgba(34, 28, 18, 0.34)';
           tCtx.beginPath();
@@ -474,7 +474,7 @@
         }
 
         tCtx.lineCap = 'round';
-        for (let i = 0; i < 850; i++) {
+        for (let i = 0; i < 5000; i++) {
           const x = rand() * WORLD_W;
           const y = rand() * WORLD_H;
           if (isOnDirtRoad(x, y) && rand() > 0.12) continue;
@@ -530,6 +530,8 @@
 
       const GOTH_WEAPONS = ['spear', 'spear', 'axe', 'daneaxe', 'seax'];
       const GOTH_HELMS = ['spangenhelm', 'nasal', 'hair', 'hair', 'horned'];
+      const ROMAN_HORSE_COATS = ['#6e3f24', '#8b4d2b', '#4d2e1b', '#c8c3b8'];
+      const GOTH_HORSE_COATS = ['#2d2826', '#7a5a38', '#5c3422', '#707478'];
 
       function isAliveUnit(u) {
         return u.state !== 'dead' && u.state !== 'dying' && u.state !== 'routing';
@@ -568,9 +570,10 @@
           || null;
       }
 
-      function createUnit(id, x, y, role, faction) {
+      function createUnit(id, x, y, role, faction, unitType = 'infantry') {
         const isGoth = faction === 'ostrogoth';
         const isCourier = role === 'courier';
+        const isCavalry = unitType === 'cavalry';
 
         const pal = !isGoth
           ? (role === 'officer'
@@ -579,14 +582,18 @@
               ? { main: '#781d18', trim: '#e8c460', armor: 'cuirass' }
               : isCourier
                 ? { main: '#c9a64a', trim: '#8f221d', armor: 'mail' }
-                : TUNIC_PALETTES[Math.floor(Math.random() * TUNIC_PALETTES.length)])
+                : isCavalry
+                  ? { main: '#962822', trim: '#e3b952', armor: 'mail' }
+                  : TUNIC_PALETTES[Math.floor(Math.random() * TUNIC_PALETTES.length)])
           : (role === 'officer'
             ? { main: '#543524', trim: '#d9b259', armor: 'pelt' }
             : role === 'standard'
               ? { main: '#425943', trim: '#e3be62', armor: 'pelt' }
               : isCourier
                 ? { main: '#3f5b6b', trim: '#d9b259', armor: 'pelt' }
-                : GOTH_TUNIC_PALETTES[Math.floor(Math.random() * GOTH_TUNIC_PALETTES.length)]);
+                : isCavalry
+                  ? { main: '#3d515e', trim: '#d4b46a', armor: 'pelt' }
+                  : GOTH_TUNIC_PALETTES[Math.floor(Math.random() * GOTH_TUNIC_PALETTES.length)]);
 
         const shieldPool = isGoth ? GOTH_SHIELD_PALETTES : SHIELD_PALETTES;
         const shield = shieldPool[Math.floor(Math.random() * shieldPool.length)];
@@ -594,29 +601,42 @@
           ? { body: '#8f98a0', hi: '#d6dee4', shade: '#4c545c' }
           : { body: '#d6a947', hi: '#f7df94', shade: '#8f6920' };
 
-        const weaponType = isGoth
-          ? (role === 'officer' ? 'daneaxe' : isCourier ? 'seax' : GOTH_WEAPONS[Math.floor(Math.random() * GOTH_WEAPONS.length)])
-          : (role === 'officer' || isCourier ? 'gladius' : 'spear');
+        const weaponType = isCavalry
+          ? 'lance'
+          : isGoth
+            ? (role === 'officer' ? 'daneaxe' : isCourier ? 'seax' : GOTH_WEAPONS[Math.floor(Math.random() * GOTH_WEAPONS.length)])
+            : (role === 'officer' || isCourier ? 'gladius' : 'spear');
 
         const helmStyle = isGoth
           ? (role === 'officer' ? 'horned' : GOTH_HELMS[Math.floor(Math.random() * GOTH_HELMS.length)])
           : 'roman';
 
-        const maxHp = role === 'standard' ? 150 : role === 'officer' ? 145 : isCourier ? 120 : (isGoth ? 102 : 108);
-        const attackStyle = isGoth
-          ? (weaponType === 'daneaxe' ? 'overhead_cleave' : weaponType === 'axe' ? 'side_chop' : 'leap_slash')
-          : (role === 'officer' ? 'gladius_arc' : Math.random() > 0.45 ? 'spear_thrust' : 'shield_bash');
+        const maxHp = isCavalry
+          ? (role === 'officer' ? 185 : (isGoth ? 160 : 165))
+          : (role === 'standard' ? 150 : role === 'officer' ? 145 : isCourier ? 120 : (isGoth ? 102 : 108));
+        const attackStyle = isCavalry
+          ? 'lance_thrust'
+          : isGoth
+            ? (weaponType === 'daneaxe' ? 'overhead_cleave' : weaponType === 'axe' ? 'side_chop' : 'leap_slash')
+            : (role === 'officer' ? 'gladius_arc' : Math.random() > 0.45 ? 'spear_thrust' : 'shield_bash');
+
+        const horsePool = isGoth ? GOTH_HORSE_COATS : ROMAN_HORSE_COATS;
+        const horseColor = isCavalry ? horsePool[Math.floor(Math.random() * horsePool.length)] : null;
+        const saddleColor = isGoth ? '#46586e' : '#8f221d';
 
         return {
           id,
           squadId: null,
           faction,
+          unitType,
           role,
           weaponType,
           attackStyle,
           helmStyle,
           hairColor: Math.random() > 0.45 ? '#c79346' : '#4a3525',
           peltColor: Math.random() > 0.5 ? '#594b3e' : '#3c3f45',
+          horseColor,
+          saddleColor,
           x,
           y,
           targetX: x,
@@ -624,7 +644,10 @@
           attackTargetId: null,
           attackOrderActive: false,
           speed: 0,
-          maxSpeed: isCourier ? 195 : (isGoth ? 102 : 94) + (Math.random() - 0.5) * 8,
+          maxSpeed: isCavalry
+            ? (isGoth ? 185 : 175) + (Math.random() - 0.5) * 10
+            : (isCourier ? 195 : (isGoth ? 102 : 94) + (Math.random() - 0.5) * 8),
+          chargeTimer: 0,
           facing: isGoth ? -1 : 1,
           selected: false,
           courierState: 'ready',
@@ -632,8 +655,10 @@
           hp: maxHp,
           maxHp,
           hpBarTimer: 0,
-          morale: role === 'standard' || role === 'officer' ? 135 : 88 + Math.random() * 20,
-          maxMorale: 120,
+          morale: isCavalry
+            ? (role === 'officer' ? 140 : 102 + Math.random() * 18)
+            : (role === 'standard' || role === 'officer' ? 135 : 88 + Math.random() * 20),
+          maxMorale: isCavalry ? 130 : 120,
           fleeDirX: isGoth ? 1 : -1,
           fleeDirY: 0,
           attackCooldown: 0.3 + Math.random() * 0.5,
@@ -655,12 +680,18 @@
           shield,
           helmet: helmetMetal,
           crestColor: role === 'officer' ? '#c4271f' : '#ebe3cf',
-          scale: role === 'standard' ? 1.1 : role === 'officer' ? 1.08 : isCourier ? 0.98 : 0.96 + Math.random() * 0.08
+          scale: isCavalry
+            ? (role === 'officer' ? 1.06 : 0.98 + Math.random() * 0.06)
+            : (role === 'standard' ? 1.1 : role === 'officer' ? 1.08 : isCourier ? 0.98 : 0.96 + Math.random() * 0.08)
         };
       }
 
-      function computeFormationOffsets(count, mode) {
+      function computeFormationOffsets(count, mode, unitType = 'infantry') {
         const offsets = [];
+        const stepX = unitType === 'cavalry' ? 40 : 26;
+        const stepY = unitType === 'cavalry' ? 32 : 24;
+        const diamondY = unitType === 'cavalry' ? 28 : 20;
+
         if (mode === 'diamond') {
           const side = Math.ceil(Math.sqrt(count));
           const half = (side - 1) * 0.5;
@@ -670,8 +701,8 @@
               const dr = r - half;
               const dc = c - half;
               offsets.push({
-                x: (dc - dr) * 26,
-                y: (dc + dr) * 20
+                x: (dc - dr) * stepX,
+                y: (dc + dr) * diamondY
               });
               idx++;
             }
@@ -685,8 +716,8 @@
             const c = i % cols;
             const r = Math.floor(i / cols);
             offsets.push({
-              x: (c - halfC) * 26 + (r % 2 === 1 ? 8 : 0),
-              y: (r - halfR) * 24
+              x: (c - halfC) * stepX + (r % 2 === 1 ? 8 : 0),
+              y: (r - halfR) * stepY
             });
           }
         } else {
@@ -697,8 +728,8 @@
             const half = (inRow - 1) * 0.5;
             for (let k = 0; k < inRow; k++) {
               offsets.push({
-                x: (2 - row) * 26,
-                y: (k - half) * 24
+                x: (2 - row) * stepX,
+                y: (k - half) * stepY
               });
             }
             remaining -= inRow;
@@ -708,11 +739,12 @@
         return offsets;
       }
 
-      function createSquad(name, faction, cx, cy, count, mode, isLeader) {
+      function createSquad(name, faction, cx, cy, count, mode, isLeader, unitType = 'infantry') {
         const sq = {
           id: nextSquadId++,
           name,
           faction,
+          unitType,
           isLeader,
           selected: false,
           formation: mode,
@@ -722,7 +754,7 @@
           pendingOrder: null
         };
 
-        const offsets = computeFormationOffsets(count, mode);
+        const offsets = computeFormationOffsets(count, mode, unitType);
         for (let i = 0; i < count; i++) {
           let role = 'soldier';
           if (isLeader) {
@@ -732,7 +764,7 @@
           } else {
             if (i === 0) role = 'officer';
           }
-          const u = createUnit(nextUnitId++, cx + offsets[i].x, cy + offsets[i].y, role, faction);
+          const u = createUnit(nextUnitId++, cx + offsets[i].x, cy + offsets[i].y, role, faction, unitType);
           u.squadId = sq.id;
           units.push(u);
           sq.memberIds.push(u.id);
@@ -754,15 +786,17 @@
         deadTally = 0;
         routedTally = 0;
 
-        createSquad('I Legio', 'roman', WORLD_CX - 280, WORLD_CY - 190, 20, 'diamond', false);
-        createSquad('II Legio', 'roman', WORLD_CX - 245, WORLD_CY + 10, 20, 'wall', false);
-        createSquad('III Legio', 'roman', WORLD_CX - 280, WORLD_CY + 210, 20, 'diamond', false);
-        createSquad('Legate', 'roman', WORLD_CX - 540, WORLD_CY + 10, 6, 'diamond', true);
+        createSquad('I Legio', 'roman', WORLD_CX - 280, WORLD_CY - 190, 20, 'diamond', false, 'infantry');
+        createSquad('II Legio', 'roman', WORLD_CX - 245, WORLD_CY + 10, 20, 'wall', false, 'infantry');
+        createSquad('III Legio', 'roman', WORLD_CX - 280, WORLD_CY + 210, 20, 'diamond', false, 'infantry');
+        createSquad('Roman Cavalry', 'roman', WORLD_CX - 340, WORLD_CY - 420, 15, 'wedge', false, 'cavalry');
+        createSquad('Legate', 'roman', WORLD_CX - 540, WORLD_CY + 10, 6, 'diamond', true, 'infantry');
 
-        createSquad('Wolf Band', 'ostrogoth', WORLD_CX + 290, WORLD_CY - 190, 20, 'wall', false);
-        createSquad('Iron Guard', 'ostrogoth', WORLD_CX + 255, WORLD_CY + 10, 20, 'wedge', false);
-        createSquad('Raven Host', 'ostrogoth', WORLD_CX + 290, WORLD_CY + 210, 20, 'wall', false);
-        createSquad('Chieftain', 'ostrogoth', WORLD_CX + 550, WORLD_CY + 10, 6, 'diamond', true);
+        createSquad('Wolf Band', 'ostrogoth', WORLD_CX + 290, WORLD_CY - 190, 20, 'wall', false, 'infantry');
+        createSquad('Iron Guard', 'ostrogoth', WORLD_CX + 255, WORLD_CY + 10, 20, 'wedge', false, 'infantry');
+        createSquad('Raven Host', 'ostrogoth', WORLD_CX + 290, WORLD_CY + 210, 20, 'wall', false, 'infantry');
+        createSquad('Ostrogoth Cavalry', 'ostrogoth', WORLD_CX + 350, WORLD_CY - 420, 15, 'wedge', false, 'cavalry');
+        createSquad('Chieftain', 'ostrogoth', WORLD_CX + 550, WORLD_CY + 10, 6, 'diamond', true, 'infantry');
 
         updateHUD();
       }
@@ -770,11 +804,31 @@
       function reinforceHosts() {
         const rCount = squads.filter((s) => s.faction === 'roman').length;
         const gCount = squads.filter((s) => s.faction === 'ostrogoth').length;
-        if (rCount < 8) {
-          createSquad('Auxilia ' + rCount, 'roman', WORLD_CX - 460, WORLD_CY + (Math.random() - 0.5) * 380, 20, 'wall', false);
+        if (rCount < 10) {
+          const isCav = rCount % 2 === 1;
+          createSquad(
+            (isCav ? 'Equites ' : 'Auxilia ') + rCount,
+            'roman',
+            WORLD_CX - 520,
+            WORLD_CY + (Math.random() - 0.5) * 520,
+            isCav ? 15 : 20,
+            isCav ? 'wedge' : 'wall',
+            false,
+            isCav ? 'cavalry' : 'infantry'
+          );
         }
-        if (gCount < 8) {
-          createSquad('Warband ' + gCount, 'ostrogoth', WORLD_CX + 460, WORLD_CY + (Math.random() - 0.5) * 380, 20, 'wall', false);
+        if (gCount < 10) {
+          const isCav = gCount % 2 === 1;
+          createSquad(
+            (isCav ? 'Goth Riders ' : 'Warband ') + gCount,
+            'ostrogoth',
+            WORLD_CX + 520,
+            WORLD_CY + (Math.random() - 0.5) * 520,
+            isCav ? 15 : 20,
+            isCav ? 'wedge' : 'wall',
+            false,
+            isCav ? 'cavalry' : 'infantry'
+          );
         }
         updateHUD();
       }
@@ -807,7 +861,7 @@
 
         sq.targetX = order.x;
         sq.targetY = order.y;
-        const offsets = computeFormationOffsets(members.length, sq.formation || formationMode);
+        const offsets = computeFormationOffsets(members.length, sq.formation || formationMode, sq.unitType || 'infantry');
 
         members.forEach((u, i) => {
           if (order.enemySquadId) {
@@ -937,7 +991,7 @@
       function initDustMotes() {
         const rand = mulberry32(90210);
         dustMotes = [];
-        for (let i = 0; i < 80; i++) {
+        for (let i = 0; i < 360; i++) {
           dustMotes.push({
             x: rand() * WORLD_W,
             y: rand() * WORLD_H,
@@ -974,6 +1028,42 @@
         cCtx.translate(u.x, u.y + 4);
         cCtx.rotate(u.deathRot || 0);
         cCtx.scale(u.facing * u.scale, u.scale * 0.82);
+
+        if (u.unitType === 'cavalry') {
+          cCtx.fillStyle = 'rgba(28, 22, 14, 0.42)';
+          cCtx.beginPath();
+          cCtx.ellipse(2, 4, 22, 9, 0, 0, Math.PI * 2);
+          cCtx.fill();
+
+          cCtx.fillStyle = 'rgba(110, 22, 18, 0.35)';
+          cCtx.beginPath();
+          cCtx.ellipse(-2, 3, 13, 5.5, 0, 0, Math.PI * 2);
+          cCtx.fill();
+
+          cCtx.fillStyle = u.horseColor || '#6e3f24';
+          cCtx.strokeStyle = '#2a2118';
+          cCtx.lineWidth = 1.3;
+          cCtx.beginPath();
+          cCtx.ellipse(0, 1, 16, 7.5, 0, 0, Math.PI * 2);
+          cCtx.fill();
+          cCtx.stroke();
+
+          cCtx.fillStyle = u.tunic;
+          cCtx.beginPath();
+          cCtx.roundRect(-8, -5, 16, 7.5, 3);
+          cCtx.fill();
+          cCtx.stroke();
+
+          cCtx.fillStyle = u.helmet.body;
+          cCtx.beginPath();
+          cCtx.arc(-9.5, -1, 4.4, 0, Math.PI * 2);
+          cCtx.fill();
+          cCtx.stroke();
+
+          drawShield(cCtx, 6.5, 2.5, 6.2, 5.0, u.shield, 0.35);
+          cCtx.restore();
+          return;
+        }
 
         cCtx.fillStyle = 'rgba(28, 22, 14, 0.38)';
         cCtx.beginPath();
@@ -1055,7 +1145,7 @@
         spawnCombatEffect('text', u.x, u.y - 30, 0, '#f2b84b', 'ROUT!');
       }
 
-      function applyDamage(attacker, defender, amount) {
+      function applyDamage(attacker, defender, amount, isChargeHit = false) {
         if (!isAliveUnit(defender)) return;
         let finalDmg = amount;
         if (defender.role === 'standard') finalDmg *= 0.85;
@@ -1066,8 +1156,9 @@
         const dx = defender.x - attacker.x;
         const dy = defender.y - attacker.y;
         const dist = Math.hypot(dx, dy) || 1;
-        defender.knockX += (dx / dist) * 42;
-        defender.knockY += (dy / dist) * 42;
+        const knockForce = isChargeHit ? 92 : 42;
+        defender.knockX += (dx / dist) * knockForce;
+        defender.knockY += (dy / dist) * knockForce;
 
         let moraleLoss = finalDmg * 0.42 + 2.4;
         if (defender.facing === attacker.facing) moraleLoss *= 1.45;
@@ -1130,7 +1221,10 @@
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const dSq = dx * dx + dy * dy;
-            const minDist = (a.state === 'engaging' && b.state === 'engaging') ? 19 : 23;
+            const isCavPair = a.unitType === 'cavalry' || b.unitType === 'cavalry';
+            const minDist = isCavPair
+              ? ((a.state === 'engaging' && b.state === 'engaging') ? 26 : 31)
+              : ((a.state === 'engaging' && b.state === 'engaging') ? 19 : 23);
             if (dSq > 0.001 && dSq < minDist * minDist) {
               const dist = Math.sqrt(dSq);
               const force = (minDist - dist) * 0.4 * dt * 10;
@@ -1253,7 +1347,7 @@
             const dx = targetEnemy.x - u.x;
             const dy = targetEnemy.y - u.y;
             const dist = Math.hypot(dx, dy);
-            const meleeRange = u.weaponType === 'spear' ? 36 : 31;
+            const meleeRange = u.weaponType === 'lance' ? 44 : u.weaponType === 'spear' ? 36 : 31;
 
             if (dist <= meleeRange) {
               u.state = 'engaging';
@@ -1279,16 +1373,25 @@
                 const progress = u.attackAnimTime / u.attackAnimDuration;
                 if (!u.attackDealtHit && progress >= 0.45) {
                   u.attackDealtHit = true;
-                  const baseDmg = u.weaponType === 'daneaxe' ? 24
+                  const isChargeHit = u.unitType === 'cavalry' && u.chargeTimer >= 0.45;
+                  const baseDmg = u.weaponType === 'lance' ? (isChargeHit ? 34 : 22)
+                    : u.weaponType === 'daneaxe' ? 24
                     : u.weaponType === 'axe' ? 19
                     : u.weaponType === 'gladius' ? 18
                     : u.weaponType === 'seax' ? 15
                     : 16;
-                  applyDamage(u, targetEnemy, baseDmg + (Math.random() - 0.5) * 5);
+                  if (isChargeHit) {
+                    u.chargeTimer = 0;
+                    spawnCombatEffect('text', u.x, u.y - 38, 0, '#ffe078', 'CHARGE!');
+                  }
+                  applyDamage(u, targetEnemy, baseDmg + (Math.random() - 0.5) * 5, isChargeHit);
                 }
                 if (u.attackAnimTime >= u.attackAnimDuration) {
                   u.attackAnimTime = 0;
-                  u.attackCooldown = u.weaponType === 'seax' ? 0.68 : (u.weaponType === 'daneaxe' ? 1.25 : 0.98);
+                  u.attackCooldown = u.weaponType === 'seax' ? 0.68
+                    : u.weaponType === 'daneaxe' ? 1.25
+                    : u.weaponType === 'lance' ? 1.05
+                    : 0.98;
                 }
               } else {
                 u.attackCooldown -= dt;
@@ -1318,6 +1421,7 @@
           if (u.state === 'idle') {
             u.idlePhase += dt * 2.3;
             u.speed = 0;
+            u.chargeTimer = Math.max(0, u.chargeTimer - dt * 2);
             u.morale = Math.min(u.maxMorale, u.morale + dt * 1.4);
           } else if (u.state === 'starting') {
             u.stateTimer += dt;
@@ -1338,7 +1442,7 @@
             if (dist < 11) {
               u.state = 'stopping';
               u.stateTimer = 0;
-              spawnDust(u.x, u.y + 4, 5.2, 3, 0.65, isOnDirtRoad(u.x, u.y));
+              spawnDust(u.x, u.y + 4, u.unitType === 'cavalry' ? 6.8 : 5.2, 3, 0.65, isOnDirtRoad(u.x, u.y));
             } else {
               const dirX = dx / dist;
               const dirY = dy / dist;
@@ -1346,13 +1450,17 @@
               u.speed = u.maxSpeed;
               u.x += dirX * u.speed * dt;
               u.y += dirY * u.speed * dt;
-              u.stridePhase += dt * 11.2;
+              u.stridePhase += dt * (u.unitType === 'cavalry' ? 14.5 : 11.2);
+              if (u.unitType === 'cavalry') {
+                u.chargeTimer = Math.min(1.5, u.chargeTimer + dt);
+              }
 
               u.dustTimer += dt;
-              if (u.dustTimer >= 0.22) {
+              if (u.dustTimer >= (u.unitType === 'cavalry' ? 0.14 : 0.22)) {
                 u.dustTimer = 0;
                 const onRoad = isOnDirtRoad(u.x, u.y);
-                spawnDust(u.x - dirX * 6, u.y + 3, onRoad ? 4.4 : 3.2, onRoad ? 2 : 1, 0.38, onRoad);
+                const dustR = u.unitType === 'cavalry' ? (onRoad ? 5.6 : 4.2) : (onRoad ? 4.4 : 3.2);
+                spawnDust(u.x - dirX * 6, u.y + 3, dustR, onRoad ? 2 : 1, 0.42, onRoad);
               }
             }
           } else if (u.state === 'stopping') {
@@ -1508,8 +1616,268 @@
         c.restore();
       }
 
+      function drawCavalryUnit(u) {
+        ctx.save();
+        ctx.translate(u.x, u.y);
+
+        const isGoth = u.faction === 'ostrogoth';
+        if (u.state === 'routing') {
+          ctx.strokeStyle = 'rgba(235, 162, 48, 0.85)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.ellipse(0, 5, 22, 9.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = 'rgba(30, 24, 15, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(3, 6, 19.5, 7.6, 0.05, 0, Math.PI * 2);
+        ctx.fill();
+
+        let bodyBob = 0;
+        let lean = 0;
+        let lanceTilt = 0.22;
+        let frontLeg = 0;
+        let backLeg = 0;
+        let tailWave = Math.sin(simTime * 5 + u.id) * 2.2;
+
+        if (u.state === 'dying') {
+          const p = Math.min(u.stateTimer / 0.72, 1);
+          ctx.rotate(-p * 1.48);
+          ctx.translate(0, p * 12);
+          ctx.globalAlpha = 1 - p * 0.25;
+        } else if (u.state === 'routing' || u.state === 'marching') {
+          const s = Math.sin(u.stridePhase);
+          bodyBob = -Math.abs(s) * 4.2;
+          lean = u.state === 'routing' ? 0.16 : 0.09;
+          lanceTilt = u.state === 'routing' ? 0.45 : (u.chargeTimer >= 0.45 ? 1.18 : 0.78);
+          frontLeg = s * 7.2;
+          backLeg = -s * 7.2;
+          tailWave = s * 4.5;
+        } else if (u.state === 'starting') {
+          const p = Math.min(u.stateTimer / 0.35, 1);
+          bodyBob = -Math.sin(p * Math.PI) * 2.6;
+          lean = 0.1 * p;
+          lanceTilt = 0.22 + 0.56 * p;
+          frontLeg = 3.5 * p;
+          backLeg = -3.5 * p;
+        } else if (u.state === 'stopping') {
+          const p = Math.min(u.stateTimer / 0.45, 1);
+          lean = -0.1 * (1 - p);
+          lanceTilt = 0.78 * (1 - p) + 0.22 * p;
+        } else if (u.state === 'engaging') {
+          if (u.attackAnimTime > 0) {
+            const p = u.attackAnimTime / u.attackAnimDuration;
+            const thrust = Math.sin(p * Math.PI);
+            lanceTilt = 1.05 + 0.48 * thrust;
+            lean = 0.14 * thrust;
+            bodyBob = -2.2 * thrust;
+          } else {
+            bodyBob = Math.sin(u.idlePhase * 1.6) * 1.0;
+            lanceTilt = 0.95;
+          }
+        } else {
+          bodyBob = Math.sin(u.idlePhase) * 0.7;
+          lanceTilt = 0.22 + Math.sin(u.idlePhase * 0.85) * 0.03;
+        }
+
+        ctx.scale(u.facing * u.scale, u.scale);
+        ctx.rotate(lean);
+        ctx.translate(0, bodyBob);
+
+        const coat = u.hitFlashTimer > 0 ? '#f0c8b8' : (u.horseColor || '#6e3f24');
+
+        // Horse tail
+        ctx.strokeStyle = '#241a12';
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-14, -13);
+        ctx.quadraticCurveTo(-21, -11 + tailWave * 0.4, -22, -4 + tailWave);
+        ctx.stroke();
+
+        // Far legs
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 3.1;
+        ctx.beginPath();
+        ctx.moveTo(-10, -8);
+        ctx.lineTo(-12 - backLeg * 0.75, 4);
+        ctx.moveTo(9, -8);
+        ctx.lineTo(11 - frontLeg * 0.75, 4);
+        ctx.stroke();
+
+        // Horse body
+        ctx.fillStyle = coat;
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.ellipse(0, -11.5, 14.5, 7.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Horse neck & head
+        ctx.beginPath();
+        ctx.moveTo(8, -14);
+        ctx.lineTo(15.5, -24.5);
+        ctx.lineTo(22.5, -20.5);
+        ctx.lineTo(20.5, -17);
+        ctx.lineTo(14.5, -18.5);
+        ctx.lineTo(12, -8.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Mane
+        ctx.strokeStyle = '#241a12';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(9.5, -15);
+        ctx.lineTo(14.5, -24.2);
+        ctx.stroke();
+
+        // Near legs
+        ctx.strokeStyle = coat;
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(-8.5, -7.5);
+        ctx.lineTo(-10 + backLeg, 4.5);
+        ctx.moveTo(8.5, -7.5);
+        ctx.lineTo(10 + frontLeg, 4.5);
+        ctx.stroke();
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Saddlecloth / caparison
+        ctx.fillStyle = u.saddleColor;
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(-7.5, -18.8, 13.5, 8.2, 2.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rider torso
+        ctx.fillStyle = u.hitFlashTimer > 0 ? '#f7d5c8' : u.tunic;
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.roundRect(-5.2, -29.5, 11.4, 12.6, 3.5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rider armor trim
+        if (u.armor === 'pelt') {
+          ctx.fillStyle = u.peltColor;
+          ctx.beginPath();
+          ctx.moveTo(-5.8, -29.6);
+          ctx.lineTo(6.2, -29.6);
+          ctx.lineTo(4.8, -23.5);
+          ctx.lineTo(-5.0, -24.0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = u.trim;
+          ctx.fillRect(-4.6, -20.5, 10.2, 2.0);
+        }
+
+        // Cavalry lance
+        ctx.save();
+        ctx.translate(4.5, -24.5);
+        ctx.rotate(lanceTilt);
+        ctx.strokeStyle = '#5c3c1e';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(0, 16);
+        ctx.lineTo(0, -34);
+        ctx.stroke();
+        ctx.fillStyle = '#dce2e8';
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -33);
+        ctx.quadraticCurveTo(-2.8, -37, 0, -43);
+        ctx.quadraticCurveTo(2.8, -37, 0, -33);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Rider head
+        ctx.fillStyle = u.hitFlashTimer > 0 ? '#ffe6dc' : '#dbb188';
+        ctx.strokeStyle = '#2a2118';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.arc(0.5, -33.2, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Rider helmet
+        if (u.helmStyle === 'hair') {
+          ctx.fillStyle = u.hairColor;
+          ctx.beginPath();
+          ctx.arc(0.5, -34.2, 4.9, Math.PI * 0.85, Math.PI * 2.15);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = u.helmet.body;
+          ctx.beginPath();
+          ctx.arc(0.5, -34.4, 4.9, Math.PI, 0, false);
+          ctx.lineTo(5.6, -32.8);
+          ctx.lineTo(-4.6, -32.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (!isGoth && u.role === 'officer') {
+            ctx.fillStyle = u.crestColor;
+            ctx.lineWidth = 0.95;
+            ctx.beginPath();
+            ctx.ellipse(0.5, -40.4, 6.2, 2.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          if (u.helmStyle === 'horned') {
+            ctx.fillStyle = '#e6dec8';
+            ctx.lineWidth = 0.95;
+            ctx.beginPath();
+            ctx.moveTo(-3.8, -36.2);
+            ctx.lineTo(-7.0, -43.5);
+            ctx.lineTo(-2.4, -37.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(4.8, -36.2);
+            ctx.lineTo(8.0, -43.5);
+            ctx.lineTo(3.4, -37.6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        // Rider shield
+        drawShield(ctx, -4.5, -22.5, isGoth ? 6.2 : 5.8, isGoth ? 6.8 : 7.2, u.shield, 0.08);
+        ctx.restore();
+
+        if (u.state !== 'dying' && u.hpBarTimer > 0) {
+          const pct = Math.max(0, u.hp / u.maxHp);
+          ctx.save();
+          ctx.fillStyle = 'rgba(24, 18, 12, 0.72)';
+          ctx.fillRect(u.x - 11, u.y - 47, 22, 3.2);
+          ctx.fillStyle = pct > 0.5 ? '#5cb83a' : pct > 0.25 ? '#e0a22e' : '#c9382b';
+          ctx.fillRect(u.x - 10.5, u.y - 46.5, 21 * pct, 2.2);
+          ctx.restore();
+        }
+      }
+
       function drawUnit(u) {
         if (u.state === 'dead') return;
+        if (u.unitType === 'cavalry') {
+          drawCavalryUnit(u);
+          return;
+        }
         ctx.save();
         ctx.translate(u.x, u.y);
 
@@ -1889,7 +2257,7 @@
           ctx.save();
           ctx.font = '700 10px Cinzel, Georgia, serif';
           ctx.textAlign = 'center';
-          const tagY = sc.y - (sq.isLeader ? 58 : 48);
+          const tagY = sc.y - (sq.isLeader || sq.unitType === 'cavalry' ? 60 : 48);
           const label = sq.name + ' (' + alive.length + ')';
           const w = ctx.measureText(label).width + 12;
           ctx.fillStyle = sq.faction === 'roman'
@@ -1927,8 +2295,18 @@
         ctx.scale(cam.zoom, cam.zoom);
         ctx.translate(-cam.x, -cam.y);
 
-        ctx.drawImage(terrainCanvas, 0, 0);
-        ctx.drawImage(corpseCanvas, 0, 0);
+        const halfW = (viewW * 0.5) / cam.zoom + 32;
+        const halfH = (viewH * 0.5) / cam.zoom + 32;
+        const sx = Math.max(0, Math.floor(cam.x - halfW));
+        const sy = Math.max(0, Math.floor(cam.y - halfH));
+        const ex = Math.min(WORLD_W, Math.ceil(cam.x + halfW));
+        const ey = Math.min(WORLD_H, Math.ceil(cam.y + halfH));
+        const sw = Math.max(0, ex - sx);
+        const sh = Math.max(0, ey - sy);
+        if (sw > 0 && sh > 0) {
+          ctx.drawImage(terrainCanvas, sx, sy, sw, sh, sx, sy, sw, sh);
+          ctx.drawImage(corpseCanvas, sx, sy, sw, sh, sx, sy, sw, sh);
+        }
 
         for (const r of moveIndicators) {
           const p = r.life / r.maxLife;
