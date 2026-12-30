@@ -12,7 +12,9 @@
     armyPresent: 1,
     dice: 6,           // the revolt roll
     startLegions: 10,  // a revolt raises 1D10 legions
-    growth: 3          // and gains 1D3 more every turn
+    growth: 3,         // and gains 1D3 more every turn
+    wander: 55,        // furthest rebels aim for in a turn, in world units (about 150 km)
+    speed: 0.5         // of the pace of a marching army
   };
 
   const roll = (sides) => 1 + Math.floor(Math.random() * sides);

@@ -6,7 +6,7 @@
   const {
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
-    supplyGoal, foragers, carryOutOrders, moveCouriers, musterLegions, collectIncome,
+    directArmies, carryOutOrders, moveCouriers, musterLegions, collectIncome,
     hasCommand, rivalsAct
   } = window.PHALANX;
 
@@ -108,12 +108,10 @@
       if (!hasCommand(a)) Object.assign(a, { target: null, route: [], stops: [] }); // it halts
     }
     moveRebels();
-    for (const a of foragers()) {
-      const goal = supplyGoal(a);
-      setRoute(a, (goal && ground.findRoute(a, goal)) || []);
-    }
+    directArmies();
     for (const a of game.armies) {
-      if (a.target) setRoute(a, ground.findRoute(a, a.target) || []); // it may have moved
+      if (a.target) a.route = ground.findRoute(a, a.target) || []; // it may have moved
+      setRoute(a, a.route);
       if (!a.stops.length) continue;
       const { at, rest, covered } = a.stops[0];
       a.trail = covered;

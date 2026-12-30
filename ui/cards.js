@@ -6,7 +6,7 @@
   const {
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, holderOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
+    journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage
   } = window.PHALANX;
 
@@ -130,8 +130,8 @@
     $('btnHalt').hidden = !own || !turns;
     $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
-    const orderless = hasCommand(army) ? null : NO_COMMAND + (canAct(holderOf('emperor', game.player) || { years: 0 })
-      ? ' The Emperor can appoint a Legate through Patronage.' : '');
+    const orderless = hasCommand(army) ? null : NO_COMMAND + (rulerOf(game.player)
+      ? ' ' + rulerOf(game.player).name + ' can appoint a Legate through Patronage.' : '');
     $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, or an enemy to attack.';
     $('armyHint').classList.toggle('problem', Boolean(orderless || problem));
   }
@@ -167,8 +167,8 @@
     const going = c.stops.length > 0;
     $('characterCard').classList.toggle('other', !isOwn(c));
     $('characterName').textContent = c.name;
-    $('characterTitle').textContent = c.title;
-    $('characterTitle').hidden = !c.title;
+    $('characterTitle').textContent = roleOf(c);
+    $('characterTitle').hidden = !roleOf(c);
     $('characterPlace').textContent = whereIs(c);
     $('characterAge').textContent = PEOPLE.ageOf(c, game.turn).years;
     for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + ' of ' + max;

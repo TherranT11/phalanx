@@ -1,10 +1,10 @@
 /*
- * The window for an emperor's actions: Donative, Patronage and Raise Legions.
+ * The window for actions: Donative, Patronage, Raise Legions and Train Army.
  */
 (() => {
   const {
     COURT, PEOPLE, $, game, make, dateOf, giveOrder, vacancies, canHold, roleName, newLegates, provincesOf,
-    incomeOf, courierTurns, armiesIn, newArmyId, pending
+    incomeOf, courierTurns, armiesIn, newArmyId, pending, cardsToDraw, rulerOf
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -58,10 +58,25 @@
     });
   }
 
+  function train(c) {
+    openWindow('Train Army', 'Train', (ready) => {
+      const most = Math.min(Math.floor(treasuryOf(c) / RULES.wealthPerCard), cardsToDraw(c.power));
+      const amount = choice(Array.from({ length: most }, (_, i) => {
+        const cost = (i + 1) * RULES.wealthPerCard;
+        return [cost, cost + ' Wealth for ' + (i + 1) + (i ? ' cards' : ' card')];
+      }));
+      $('actionForm').replaceChildren(
+        make('p', '', 'Draw 1 Battle Card for every ' + RULES.wealthPerCard +
+          ' Wealth. All your armies share one hand. The treasury holds ' + treasuryOf(c) + '.'),
+        field('Spend', amount));
+      ready(most > 0 ? () => giveOrder(c, { kind: 'train', cost: Number(amount.value) }) : null);
+    });
+  }
+
   function patronage(c) {
     openWindow('Patronage', 'Send courier', (ready) => {
       const people = game.characters
-        .filter((o) => o.power === c.power && o !== c && !pending().some((p) => p.to === o.id || p.legate === o.id))
+        .filter((o) => o.power === c.power && o !== c && o.office !== 'emperor' && !pending().some((p) => p.to === o.id || p.legate === o.id))
         .sort((a, b) => PEOPLE.rankOf(a) - PEOPLE.rankOf(b) || b.influence - a.influence);
       const who = choice(people.map((o) => [o.id, PEOPLE.styled(o) + ' (Influence ' + o.influence + ')']));
       const free = vacancies(c.power);
@@ -151,11 +166,12 @@
   $('actionForm').addEventListener('input', () => { $('actionProblem').textContent = ''; });
   $('btnCancelAction').addEventListener('click', () => $('actionWindow').close());
 
-  /** Each action: its name, what it does, the least it costs, and how to open it. */
-  const EMPEROR_ACTIONS = [
-    ['Donative', donative, RULES.wealthPerMorale],
-    ['Patronage', patronage, 0],
-    ['Raise Legions', raiseLegions, RULES.legionCost]
+  /** Each action: its name, how to open it, the least it costs, and its kind of order. */
+  const ACTIONS = [
+    ['Donative', donative, RULES.wealthPerMorale, 'donative'],
+    ['Patronage', patronage, 0, 'patronage'],
+    ['Raise Legions', raiseLegions, RULES.legionCost, 'raise'],
+    ['Train Army', train, RULES.wealthPerCard, 'train']
   ];
 
   function fillTreasuryPage() {
@@ -164,8 +180,8 @@
     $('treasuryPage').replaceChildren(
       make('p', 'sum display', game.treasury[player.id] + ' Wealth'),
       make('p', '', '+' + gain + ' each season: 1 for every ' + RULES.provincesPerWealth + ' provinces that are not in revolt.'),
-      make('p', '', 'The Emperor spends it on Donatives and Raise Legions, from the Characters page.'));
+      make('p', '', (rulerOf(player)?.name || 'An emperor') + ' can spend it on Donatives, Raise Legions and Train Army. Legates and the Magister Militum can also Train Army. All are on the Characters page.'));
   }
 
-  Object.assign(window.PHALANX, { EMPEROR_ACTIONS, fillTreasuryPage });
+  Object.assign(window.PHALANX, { ACTIONS, fillTreasuryPage });
 })();

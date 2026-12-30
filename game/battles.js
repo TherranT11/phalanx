@@ -18,6 +18,12 @@
     return a.side;
   }
 
+  /** How many more cards the attacker or defender can play in this battle. */
+  const cardsLeftFor = (who) => {
+    const b = game.battle;
+    return BATTLE.cardsLeft(b.side[who], b.commander[who].command, b.played[who].length);
+  };
+
   function newSides() {
     return Object.fromEntries(CAMPAIGN.powers.map((p) => [p.id, BATTLE.newSide()]));
   }
@@ -136,18 +142,19 @@
         b.turn = foe;
         continue;
       }
-      if (!BATTLE.canPlay(b.side[who])) {
+      if (!cardsLeftFor(who)) {
         b.passed[who] = true;
         continue;
       }
       if (who === b.player) return;
       move(who, BATTLE.choose({
         side: b.side[who],
+        command: b.commander[who].command,
         strength: b.strength[who],
         played: b.played[who],
         foeStrength: b.strength[foe],
         foeCards: b.played[foe].length,
-        foeCanPlay: b.passed[foe] ? 0 : Math.min(b.side[foe].hand.length, b.side[foe].morale),
+        foeCanPlay: b.passed[foe] ? 0 : cardsLeftFor(foe),
         winsTies: who === 'defender'
       }));
     }
@@ -227,6 +234,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    sideOf, newSides, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
+    sideOf, newSides, cardsLeftFor, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
   });
 })();

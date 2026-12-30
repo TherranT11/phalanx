@@ -4,7 +4,7 @@
  * farms they can requisition. Once full, they go back to their posts.
  */
 (() => {
-  const { SUPPLY, game, provinces, farms } = window.PHALANX;
+  const { SUPPLY, provinces, farms } = window.PHALANX;
 
   const nearest = (a, places) => places.reduce((best, p) => {
     const d = Math.hypot(p.x - a.x, p.y - a.y);
@@ -26,7 +26,5 @@
     return own.some((f) => SUPPLY.near(a, f)) ? null : nearest(a, own);
   }
 
-  const foragers = () => game.armies.filter((a) => !a.power.playable && !a.rising);
-
-  Object.assign(window.PHALANX, { supplyGoal, foragers });
+  Object.assign(window.PHALANX, { supplyGoal });
 })();

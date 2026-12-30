@@ -43,6 +43,17 @@
     return hits.sort((a, b) => armyPoint(b).y - armyPoint(a).y); // front first
   }
 
+  const NEAR = 24; // pixels
+
+  /** Rebels at, or just beside, the pointer: they are small, and a near miss is still an attack. */
+  function rebelsBeside(sx, sy) {
+    const miss = (a) => {
+      const b = armyBox(a);
+      return Math.hypot(Math.max(b.x - sx, 0, sx - b.x - b.w), Math.max(b.y - b.flag - sy, 0, sy - b.y - b.h));
+    };
+    return game.armies.filter((a) => a.rising && miss(a) <= NEAR).sort((a, b) => miss(a) - miss(b))[0] || null;
+  }
+
   function drawArmy(a) {
     const b = armyBox(a);
     if (b.x > viewport.w || b.x + b.w < 0 || b.y - b.flag > viewport.h || b.y + b.h < 0) return;
@@ -265,6 +276,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    armyPoint, armyBox, armiesAt, drawArmies, onRoad, characterBox, charactersAt, drawCharacters
+    armyPoint, armyBox, armiesAt, rebelsBeside, drawArmies, onRoad, characterBox, charactersAt, drawCharacters
   });
 })();

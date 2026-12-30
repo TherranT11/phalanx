@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    BATTLE, PEOPLE, $, TONES, game, make, onChange, holderName, playerMove, leaveBattle, abandonBattles,
+    BATTLE, PEOPLE, $, TONES, game, make, onChange, holderName, playerMove, cardsLeftFor, leaveBattle, abandonBattles,
     cam, flyTo, showTab
   } = window.PHALANX;
 
@@ -85,10 +85,12 @@
       if (result.drew[b.player]) lines.push('You draw a ' + result.drew[b.player] + '.');
       return lines.join(' ');
     }
+    const left = cardsLeftFor(b.player);
     const count = b.played[foe].length;
     const enemy = b.passed[foe] ? 'The enemy has passed.'
       : count ? 'The enemy has played ' + count + (count === 1 ? ' card.' : ' cards.') : '';
-    return (enemy + ' Your move: play a card, or pass. Once you pass, you cannot play again.').trim();
+    return (enemy + ' Your move: play a card, or pass. You can play ' + left + ' more ' +
+      (left === 1 ? 'card' : 'cards') + ', limited by Command, Morale and your hand. Once you pass, you cannot play again.').trim();
   }
 
   function fillBattle() {

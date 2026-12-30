@@ -61,7 +61,12 @@
     return side;
   }
 
-  const canPlay = (side) => side.hand.length > 0 && side.morale > 0;
+  /**
+   * How many more cards a side can play: one for each in hand, for each point of
+   * Morale, and for each point of its commander's Command, less those `played`.
+   */
+  const cardsLeft = (side, command = Infinity, played = 0) =>
+    Math.max(0, Math.min(side.hand.length, side.morale, command - played));
 
   function play(side, index) {
     const [card] = side.hand.splice(index, 1);
@@ -77,11 +82,12 @@
    * The computer's move: which card to play, or -1 to pass. It is told how many
    * cards its enemy has played and could still play, but not what they are.
    */
-  function choose({ side, strength, played, foeStrength, foeCards, foeCanPlay, winsTies }) {
-    if (!canPlay(side)) return -1;
+  function choose({ side, command, strength, played, foeStrength, foeCards, foeCanPlay, winsTies }) {
+    const left = cardsLeft(side, command, played.length);
+    if (!left) return -1;
     const mine = strength + sum(played);
     const theirs = foeStrength + foeCards * AVERAGE_CARD;
-    const best = sum(side.hand.slice(-side.morale));
+    const best = sum(side.hand.slice(-left));
     if (mine + best + (winsTies ? 0.5 : 0) < theirs) return -1; // hopeless: save the cards
     // Aim to be ahead by enough to survive most of what may still come.
     const lead = mine - theirs;
@@ -95,6 +101,6 @@
     Math.min(legions - 1, 1 + Math.floor(Math.random() * RULES.winnerLoses));
 
   window.EMPIRE_BATTLE = {
-    RULES, CARD_NAMES, sum, fullDeck, draw, refill, newSide, canPlay, play, strengthOf, choose, winnersLoss
+    RULES, CARD_NAMES, sum, fullDeck, draw, refill, newSide, cardsLeft, play, strengthOf, choose, winnersLoss
   };
 })();

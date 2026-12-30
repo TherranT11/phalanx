@@ -1,5 +1,5 @@
 /* Battle cards, morale, and armies meeting.
- * Parts: rules, fight, chase, others */
+ * Parts: rules, fight, command, chase, others */
 const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
@@ -113,6 +113,42 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('page works without an emperor', (await pg.locator('.sheet').count()) === 1 && !(await txt('.roster')).includes('Arcadius'));
   }
 
+  if (part === 'command') {
+    // A commander plays as many cards as his Command, and each costs his empire 1 Morale
+    const id = 'rebels-' + await placeRebels('east-III', 30);
+    await ev(`(() => { characterWith(${army('east-III')}).command = 2; game.sides.east.hand = [1, 1, 1, 1, 1]; ${army(id)}.side = BATTLE.newSide(true); ${army(id)}.side.hand = [1]; })()`);
+    await attack('east-III', id);
+    await wait(1500);
+    ok('says how many', (await txt('#battleStatus')).includes('You can play 2 more cards'), await txt('#battleStatus'));
+    await shot('f4');
+    await playCard(0);
+    await playCard(0);
+    ok('no third card with Command 2', (await vis('#btnLeaveBattle')) && await ev('game.battle.played.attacker.length === 2 && game.sides.east.morale === 13 && game.sides.east.hand.length === 4'));
+    ok('the computer is held to it too', await ev(`BATTLE.choose({ side: { hand: [5, 5, 5], morale: 9 }, command: 1, strength: 10, played: [5], foeStrength: 14, foeCards: 1, foeCanPlay: 0, winsTies: false }) === -1`));
+    await pg.click('#btnLeaveBattle');
+    ok('an army without a commander plays none', await ev(`(() => { const a = ${army('east-II')}; characters.filter((c) => c.army === a).forEach((c) => { c.army = null; }); return commanderOf(a).command === 0; })()`));
+
+    // Rebels keep half pace, and stay within reach
+    const most = await ev(`(() => { armies = armies.filter((a) => !a.rising); const v = provinces.find((o) => o.name === 'Asiana'); const r = makeRebels(v, 3, project(30.4, 37.9)); armies.push(r); let far = 0; for (let i = 0; i < 60; i++) { const p = [r.x, r.y]; r.trail = null; moveRebels(); far = Math.max(far, Math.hypot(r.x - p[0], r.y - p[1])); } armies = armies.filter((a) => a !== r); return far; })()`);
+    ok('rebels move at most a quarter of a march', most > 10 && most <= 56, most);
+
+    // Armies of the other empire and of Parthia go for rebels in their province
+    await go('#campaign/east');
+    await ev('UNREST.rollForRevolt = () => 0');
+    for (const [who, foe] of [['west-VI', 'Africa'], ['parthia-1', null]]) {
+      const v = foe || await ev(`provinceAt(${army(who)}).name`);
+      await ev(`(() => { const v = provinces.find((o) => o.name === '${v}'); const a = ${army(who)}; a.men = 90000; a.legions = 90; const far = [...farmsOf(v)].filter((f) => ground.findRoute(a, f)).sort((p, q) => Math.hypot(q.x - a.x, q.y - a.y) - Math.hypot(p.x - a.x, p.y - a.y))[0]; armies.push(makeRebels(v, 1, far)); })()`);
+      const at = await ev(`(() => { const a = ${army(who)}; return [a.x, a.y]; })()`);
+      let n = 0;
+      while (n < 8 && await ev(`Boolean(${army('rebels-' + v)})`)) { await ev('advanceTurn()'); n++; }
+      ok(who + ' destroys the rebels of ' + v, n < 8, n);
+      if (who !== 'west-VI') continue;
+      const home = () => ev(`(() => { const a = ${army(who)}; return Math.hypot(a.x - ${at[0]}, a.y - ${at[1]}) < 2; })()`);
+      for (let i = 0; i < 6 && !(await home()); i++) await ev('advanceTurn()');
+      ok('and goes back to its post', await home());
+    }
+  }
+
   if (part === 'chase') {
     // Order an attack with real clicks, on rebels who wander
     await ev(`armies.push(makeRebels(provinces.find((v) => v.name === 'Pontica'), 4, project(33.4, 39.9))); needsDraw = true`);
@@ -122,6 +158,10 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     q = await at('rebels-Pontica');
     await pg.mouse.click(q.x, q.y, { button: 'right' });
     ok('right-click attacks', (await txt('#armyOrders')).startsWith('Attacking Rebels of Pontica'), await txt('#armyOrders'));
+    await ev('cancelMarch()');
+    q = await ev(`(() => { const b = armyBox(${army('rebels-Pontica')}); return { x: b.x + b.w + 12, y: b.y + b.h * 0.6 }; })()`);
+    await pg.mouse.click(q.x, q.y, { button: 'right' });
+    ok('so does a near miss', (await txt('#armyOrders')).startsWith('Attacking Rebels of Pontica'), await txt('#armyOrders'));
     let turns = 0;
     while (turns < 6 && !(await ev('Boolean(game.battle)'))) {
       await ev('advanceTurn()');

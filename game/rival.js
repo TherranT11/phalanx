@@ -4,10 +4,12 @@
  *   1. Patronage: fill empty posts, those that lead armies first.
  *   2. Raise Legions: against rebels, in restless provinces, or to match the player.
  *   3. Donative: when Morale is low.
+ *   4. Train Army: when short of battle cards.
+ * If he is under 18, his regent does it for him.
  */
 (() => {
   const {
-    COURT, PEOPLE, CAMPAIGN, SUPPLY, game, holderOf, freeSlots, canAct, rebelsIn, isGuarded, placeOrder, vacancies,
+    BATTLE, COURT, PEOPLE, CAMPAIGN, SUPPLY, game, holderOf, rulerOf, freeSlots, canAct, cardsToDraw, rebelsIn, isGuarded, placeOrder, vacancies,
     canHold, newLegates, provincesOf, armiesIn, newArmyId, pending
   } = window.PHALANX;
 
@@ -25,13 +27,14 @@
 
   /** The best person without a title for the most urgent empty post, or null. */
   function appointment(c) {
+    const emperor = holderOf('emperor', c.power);
     const promised = pending().flatMap((o) => [o.to, o.legate]);
     const idle = game.characters.filter((o) => o.power === c.power && !o.office && !promised.includes(o.id));
     const posts = vacancies(c.power).sort((a, b) => URGENCY.indexOf(a.office) - URGENCY.indexOf(b.office));
     for (const post of posts) {
       const by = PEOPLE.OFFICES.find((o) => o.id === post.office).by || 'influence';
       const kin = (o) => (post.office !== 'heir' ? 0
-        : (KIN[c.relationships.find(([id]) => id === o.id)?.[1]] || 0) + (canAct(o) ? 0 : 50));
+        : (KIN[emperor.relationships.find(([id]) => id === o.id)?.[1]] || 0) + (canAct(o) ? 0 : 50));
       const [best] = idle.filter((o) => canHold(o, post)).sort((a, b) => kin(b) + b[by] - kin(a) - a[by]);
       if (best) return { kind: 'patronage', cost: 0, to: best.id, was: null, ...post };
     }
@@ -74,12 +77,20 @@
       ? { kind: 'donative', cost: points * wealthPerMorale } : null;
   }
 
+  function training(c) {
+    const { wealthPerCard } = COURT.RULES;
+    const missing = BATTLE.RULES.hand - game.sides[c.power.id].hand.length;
+    const cards = Math.min(missing, cardsToDraw(c.power),
+      Math.floor((game.treasury[c.power.id] - PLAN.reserve) / wealthPerCard));
+    return cards > 0 && !c.orders.some((o) => o.kind === 'train') ? { kind: 'train', cost: cards * wealthPerCard } : null;
+  }
+
   /** Give orders for every emperor but the player's. Call as a turn begins. */
   function rivalsAct() {
     for (const power of CAMPAIGN.powers.filter((p) => p.playable && p !== game.player)) {
-      const c = holderOf('emperor', power);
-      while (c && canAct(c) && freeSlots(c)) {
-        const order = appointment(c) || levy(c) || donative(c);
+      const c = rulerOf(power);
+      while (c && freeSlots(c)) {
+        const order = appointment(c) || levy(c) || donative(c) || training(c);
         if (!order || placeOrder(c, order)) break;
       }
     }
