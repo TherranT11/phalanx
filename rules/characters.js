@@ -30,12 +30,14 @@
     { id: 'emperor', title: () => 'Emperor' },
     { id: 'heir', title: ({ power }) => 'Heir to the ' + power.name },
     { id: 'pretender', title: () => 'Pretender' },
-    { id: 'magister', title: () => 'Magister Militum', count: () => 1, by: 'command' },
-    { id: 'prefect', title: () => 'Praetorian Prefect', count: () => 1, by: 'influence' },
-    { id: 'aerarii', title: () => 'Praefectus Aerarii', count: () => 1, by: 'influence' },
-    { id: 'domina', title: () => 'Domina', count: () => 1, by: 'influence', sex: 'f' },
-    { id: 'legate', title: () => 'Legate', count: ({ armies }) => armies.length - 1, by: 'command' },
-    { id: 'governor', title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' }
+    { id: 'magister', title: () => 'Magister Militum', count: ({ power }) => (power.playable ? 1 : 0), by: 'command' },
+    { id: 'prefect', title: () => 'Praetorian Prefect', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
+    { id: 'aerarii', title: () => 'Praefectus Aerarii', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
+    { id: 'domina', title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
+    // Parthia has generals instead, one for every army
+    { id: 'legate', title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
+    { id: 'governor', title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
+    { id: 'rebel', title: () => 'Rebel Leader' }
   ];
   const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
@@ -74,6 +76,20 @@
     const generals = ['magister', 'legate'].flatMap((id) => people.filter((c) => c.office === id));
     generals.forEach((c, i) => { c.army = armies[i] || null; });
   }
+
+  const between = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
+
+  /** Someone new to lead a revolt that breaks out on `turn`. */
+  const rebelLeader = (id, names, turn) => ({
+    id,
+    name: names[between(0, names.length - 1)],
+    sex: 'm',
+    years: between(20, 55) - turn / TURNS_PER_YEAR, // age when the campaign opened
+    wealth: between(1, 2),
+    command: between(1, 5),
+    influence: between(1, 8),
+    relationships: []
+  });
 
   /** 'Emperor Arcadius', 'Probus, Legate' or just 'Marsa'. */
   function styled(c) {
@@ -160,6 +176,6 @@
 
   window.EMPIRE_CHARACTERS = {
     AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf,
-    appoint, handOutTitles, styled, ART_W, ART_H, paintRiders
+    appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

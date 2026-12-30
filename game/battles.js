@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, game, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, PEOPLE
+    charactersWith, characterWith, succeed, PEOPLE
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -25,8 +25,7 @@
   function commanderOf(a) {
     const leader = characterWith(a);
     if (leader) return { name: PEOPLE.styled(leader), command: leader.command };
-    if (!a.commander) return { name: 'No commander', command: 0 };
-    return { name: a.commander, command: a.rising ? CAMPAIGN.rebelCommand : CAMPAIGN.generals[a.commander] };
+    return { name: 'No commander', command: 0 };
   }
 
   // --- Meeting ----------------------------------------------------------------
@@ -188,14 +187,18 @@
 
     const drew = {};
     for (const who of SIDES) drew[who] = b.armies[who].rising ? null : BATTLE.draw(b.side[who]);
-    b.result = { total, winner, lost, drew, fallen };
+    const emperor = fallen.find((c) => c.office === 'emperor');
+    const successor = emperor ? succeed(emperor.power) : null;
+    b.result = { total, winner, lost, drew, fallen, emperor, successor };
 
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
       (b.player ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
     for (const c of fallen) {
       if (c.office === 'emperor') {
-        news.push(PEOPLE.styled(c) + ' has fallen in battle. The throne of the ' + c.power.name + ' is empty.');
+        news.push(PEOPLE.styled(c) + ' has fallen in battle. ' + (successor
+          ? successor.name + ' is now Emperor.'
+          : 'With no Heir, the ' + c.power.name + ' is in a Succession Crisis.'));
       } else if (c.power === game.player) news.push(PEOPLE.styled(c) + ' has fallen in battle.');
     }
   }

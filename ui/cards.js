@@ -6,7 +6,8 @@
   const {
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    actionsOf, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, fillCharactersPage
+    actionsOf, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
+    governorOf, fillCharactersPage
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -28,8 +29,8 @@
   }
 
   /** A character's name, which selects them when clicked. */
-  function linkTo(c) {
-    const b = make('button', 'link', PEOPLE.styled(c));
+  function linkTo(c, text = PEOPLE.styled(c)) {
+    const b = make('button', 'link', text);
     b.type = 'button';
     b.addEventListener('click', () => select({ character: c }));
     return b;
@@ -47,7 +48,7 @@
     const here = game.characters.filter((c) => c.city === city)
       .sort((a, b) => PEOPLE.rankOf(a) - PEOPLE.rankOf(b));
     $('cityCard').classList.toggle('hosts', here.length > 0);
-    $('cityPeople').replaceChildren(...here.map(linkTo));
+    $('cityPeople').replaceChildren(...here.map((c) => linkTo(c)));
     if (v) {
       $('cityHolder').textContent = holderName(v.power);
       $('cityCapital').textContent = v.name;
@@ -65,6 +66,8 @@
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
     $('provinceStore').textContent = storeText(province);
+    const governor = governorOf(province);
+    $('provinceGovernor').replaceChildren(governor ? linkTo(governor, governor.name) : 'None');
     const need = SUPPLY.provinceNeed(province);
     const short = province.power.playable && province.store < need;
     $('provincePopulation').textContent = province.population.toLocaleString('en-US');
@@ -98,7 +101,7 @@
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));
     $('armyCard').classList.toggle('other', !own);
     const leader = characterWith(army);
-    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander || 'No commander');
+    $('armyCommander').replaceChildren(leader ? linkTo(leader) : 'No commander');
     const known = army.power.playable || army.rising;
     $('armyLegions').textContent = known ? army.legions : '';
     $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
@@ -164,6 +167,8 @@
     $('characterTitle').textContent = c.title;
     $('characterTitle').hidden = !c.title;
     $('characterPlace').textContent = whereIs(c);
+    $('characterAge').textContent = PEOPLE.ageOf(c, game.turn).years;
+    for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + ' of ' + max;
     $('characterAction').textContent = actionsOf(c)[0] || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;
     $('btnLeave').hidden = !isOwn(c) || !c.army;
@@ -187,6 +192,9 @@
 
   function showDate() {
     $('date').textContent = dateOf(game.turn);
+    const crisis = inCrisis(game.player);
+    $('crisis').hidden = !crisis;
+    $('empire').classList.toggle('in-crisis', crisis);
   }
 
   onChange(({ problem, notice }) => {

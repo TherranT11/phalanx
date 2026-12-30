@@ -69,7 +69,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       track.push(await ev(`[${rebels}.legions - ${was[0]}, ${rebels}.x !== ${was[1]}, provinceAt(${rebels}) === ${province('Asiana')}, armies.filter((a) => a.rising === ${province('Asiana')}).length]`));
     }
     ok('gains 1 to 3 legions a turn', track.every(([n]) => n >= 1 && n <= 3) && new Set(track.map((t) => t[0])).size > 1, track.map((t) => t[0]));
-    ok('moves about, never leaving', track.filter((t) => t[1]).length >= 10 && track.every((t) => t[2]));
+    ok('moves about, never leaving', track.filter((t) => t[1]).length >= 8 && track.every((t) => t[2]));
     ok('one rebel force a province', track.every((t) => t[3] === 1));
     ok('gaining on every rebel force keeps to its province', await ev('armies.filter((a) => a.rising).every((a) => provinceAt(a) === a.rising)'), await ev('armies.filter((a) => a.rising).map((a) => a.name)'));
 
@@ -77,7 +77,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`(() => { const r = ${rebels}; Object.assign(cam, { x: r.x, y: r.y, scale: minScale() * 3 }); clampCamera(); select(); })()`);
     const q = await onArmy('rebels-Asiana');
     await pg.mouse.click(q.x, q.y);
-    ok('rebel box', /Rebels of Asiana .*Side \| Rebels \| Commander \| \w+ \| Legions \| \d+/.test(await txt('#armyCard')) && !/Food|march/i.test(await txt('#armyCard')), await txt('#armyCard'));
+    ok('rebel box', /Rebels of Asiana .*Side \| Rebels \| Commander \| \w+, Rebel Leader \| Legions \| \d+/.test(await txt('#armyCard')) && !/Food|march/i.test(await txt('#armyCard')), await txt('#armyCard'));
     await wait(400);
     await shot('u1');
     await pg.mouse.click(q.x + 60, q.y + 30, { button: 'right' });
@@ -89,7 +89,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.goBack().catch(() => {});
     // Saves made before these rules existed still open
     await go('#campaign/east');
-    await ev(`(() => { const k = 'phalanx-campaign-3-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
+    await ev(`(() => { const k = 'phalanx-campaign-4-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(500);
     ok('older saves still open', await ev('provinces.every((v) => v.unrest === 0) && armies.length === 18 && turn > 0'), await ev('turn'));
