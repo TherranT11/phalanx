@@ -430,7 +430,7 @@
   }
 
   // Armies grow a little as you zoom in, but far less than the map does.
-  const armyScale = () => Math.min(0.9, 0.56 * Math.pow(cam.scale / minScale(), 0.45));
+  const armyScale = () => Math.min(0.45, 0.28 * Math.pow(cam.scale / minScale(), 0.45));
 
   /** Where an army is drawn: its place, or somewhere along this turn's march. */
   function armyPoint(a) {
@@ -446,7 +446,7 @@
     const w = ARMIES.ART_W * k;
     const h = ARMIES.ART_H * k;
     const top = p.y - h * ARMIES.ART_FEET;
-    const flag = Math.max(17, 34 * k);
+    const flag = Math.max(18, 40 * k); // any smaller and the number is unreadable
     return { p, k, x: p.x - w / 2, y: top, w, h, flag };
   }
 
@@ -497,7 +497,7 @@
     ctx.strokeStyle = '#f4cf5e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.font = '700 ' + s * 0.56 + "px 'Cinzel', Georgia, serif";
+    ctx.font = '700 ' + s * 0.6 + "px 'Cinzel', Georgia, serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff3d8';
