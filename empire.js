@@ -1,5 +1,5 @@
 /*
- * Home screen and Empire view.
+ * Home screen, faction choice and Empire view.
  *
  * Longitude/latitude run through a conic projection once, at load, giving
  * "world" units. The camera (x, y, scale) then turns world into screen.
@@ -17,8 +17,8 @@
   const INK = '#2a2118';
   const SEA = '#3a6472';
   const TONES = {
-    west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538' },
-    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682' }
+    west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538', banner: '#8f2a20' },
+    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682', banner: '#65397a' }
   };
 
   // --- Geography ------------------------------------------------------------
@@ -141,13 +141,17 @@
   let dpr = 1;
   let selected = null;
   let hovered = null;
-  let screen = 'home';
+  let screen = 'home'; // 'home', 'factions' or 'campaign'
+  let player = null; // the power being played, once chosen
   let flight = null; // camera animation
   let needsDraw = true;
 
+  const powerAt = (lon, lat) => CAMPAIGN.powers.find((p) => inside(p.ring, lon, lat)) || null;
+
   function holderOf(city) {
-    const power = CAMPAIGN.powers.find((p) => inside(p.ring, city.lon, city.lat));
-    return power ? power.name : 'Outside the Empire';
+    const power = powerAt(city.lon, city.lat);
+    if (!power) return 'Outside the Empire';
+    return power.name + (power === player ? ' (you)' : '');
   }
 
   // --- Camera ---------------------------------------------------------------
@@ -160,6 +164,19 @@
 
   function wholeEmpire() {
     return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2, scale: minScale() };
+  }
+
+  /** The closest view that holds every city of a power. */
+  function viewOf(power) {
+    const own = DATA.cities.filter((c) => powerAt(c.lon, c.lat) === power);
+    const xs = own.map((c) => c.x);
+    const ys = own.map((c) => c.y);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    const scale = Math.min((viewW - 160) / (x1 - x0), (viewH - 190) / (y1 - y0));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale };
   }
 
   function clampCamera() {
@@ -254,9 +271,10 @@
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
     c.stroke(riverPath);
 
-    for (const power of CAMPAIGN.powers) {
-      c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
-      c.lineWidth = 5 * px;
+    // The player's frontier is edged in gold, and drawn last to stay on top.
+    for (const power of [...CAMPAIGN.powers].sort((a, b) => (a === player) - (b === player))) {
+      c.strokeStyle = power === player ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
+      c.lineWidth = (power === player ? 7 : 5) * px;
       c.stroke(power.path);
       c.strokeStyle = TONES[power.tone].line;
       c.lineWidth = 2.6 * px;
@@ -506,7 +524,7 @@
   }
 
   function step(dt) {
-    if (screen === 'home') {
+    if (screen !== 'campaign') {
       if (reducedMotion) return;
       homeTime += dt;
       Object.assign(cam, homeView());
@@ -543,7 +561,7 @@
     ctx.fillRect(0, 0, viewW, viewH);
     if (!isSharp()) blit(overview);
     if (sharp.view) blit(sharp);
-    if (screen === 'empire') drawLabels();
+    if (screen === 'campaign') drawLabels();
   }
 
   function frame(now) {
@@ -563,15 +581,52 @@
 
   // --- Screens and panels ---------------------------------------------------
 
-  function fillCampaignPanels() {
-    $('eraTitle').textContent = CAMPAIGN.year + ' AD';
-    $('eraNote').textContent = CAMPAIGN.note;
-    $('legend').replaceChildren(...CAMPAIGN.powers.map(({ name, tone }) => {
-      const item = document.createElement('span');
-      item.textContent = name;
-      item.style.setProperty('--swatch', TONES[tone].swatch);
-      return item;
+  function make(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function buildFactionCards() {
+    $('factionList').replaceChildren(...CAMPAIGN.powers.map((power) => {
+      const provinces = CAMPAIGN.regions
+        .filter(([, lon, lat]) => powerAt(lon, lat) === power)
+        .map(([name]) => name);
+      const card = make('button', 'faction parchment');
+      card.type = 'button';
+      card.style.setProperty('--tone', TONES[power.tone].banner);
+      const facts = make('span', 'facts');
+      for (const [label, value, note] of [
+        ['Ruler', power.ruler, power.rulerNote],
+        ['Provinces', provinces.length, provinces.join(', ')],
+        ['Legions available', power.legions],
+        ['Difficulty', power.difficulty, power.difficultyNote]
+      ]) {
+        const fact = make('span', 'fact');
+        fact.append(make('span', 'label', label), make('span', 'value', value));
+        if (note) fact.append(make('span', 'note', note));
+        facts.append(fact);
+      }
+      card.append(make('span', 'name display', power.name), facts);
+      card.addEventListener('click', () => { window.location.hash = 'campaign/' + power.id; });
+      return card;
     }));
+  }
+
+  function setPlayer(power) {
+    if (power === player) return;
+    player = power;
+    if (power) {
+      $('factionName').textContent = power.name;
+      $('factionNote').textContent = CAMPAIGN.year + ' AD, ruled by ' + power.ruler;
+      $('legend').replaceChildren(...CAMPAIGN.powers.map((p) => {
+        const item = make('span', '', p.name + (p === power ? ' (you)' : ''));
+        item.style.setProperty('--swatch', TONES[p.tone].swatch);
+        return item;
+      }));
+    }
+    refreshOverview();
   }
 
   function selectCity(city) {
@@ -586,21 +641,27 @@
     needsDraw = true;
   }
 
-  // The address (#empire) decides the screen, so Back and Refresh both work.
+  // The address decides the screen, so Back and Refresh both work:
+  // nothing = home, #factions = faction choice, #campaign/west = playing the West.
   function syncScreen(first) {
-    screen = window.location.hash === '#empire' ? 'empire' : 'home';
+    const [name, id] = window.location.hash.slice(1).split('/');
+    const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.id === id) : null;
+    screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = screen;
     flight = null;
     keys.clear();
     setHovered(null);
-    if (screen === 'empire') {
-      if (first) Object.assign(cam, wholeEmpire());
-      else flyTo(wholeEmpire(), 1.4);
+    selectCity(null);
+    setPlayer(power);
+    if (power) {
+      if (first) Object.assign(cam, viewOf(power));
+      else flyTo(viewOf(power), 1.4);
     } else {
-      selectCity(null);
       Object.assign(cam, homeView());
     }
     clampCamera();
+    // The button just pressed is now hidden, so hand keyboard focus on.
+    if (!first && screen === 'factions') $('factionList').firstChild.focus();
   }
 
   function setHovered(city) {
@@ -610,7 +671,7 @@
     needsDraw = true;
   }
 
-  $('btnStart').addEventListener('click', () => { window.location.hash = 'empire'; });
+  $('btnStart').addEventListener('click', () => { window.location.hash = 'factions'; });
   $('btnHome').addEventListener('click', () => { window.location.hash = ''; });
   $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.4));
@@ -637,7 +698,7 @@
   let drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (screen !== 'empire' || e.button > 1) return;
+    if (screen !== 'campaign' || e.button > 1) return;
     e.preventDefault();
     flight = null;
     drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
@@ -646,7 +707,7 @@
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (screen !== 'empire') return;
+    if (screen !== 'campaign') return;
     if (!drag) {
       setHovered(cityAt(e.clientX, e.clientY));
       return;
@@ -674,13 +735,13 @@
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (screen !== 'empire') return;
+    if (screen !== 'campaign') return;
     const pixels = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
     zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-150, Math.min(150, pixels)) * 0.0016));
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (screen !== 'empire' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (screen !== 'campaign' || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (PAN_KEYS[key]) keys.add(key);
     else if (key === '+' || key === '=') zoomAt(viewW / 2, viewH / 2, 1.25);
@@ -706,7 +767,7 @@
   window.addEventListener('resize', resize);
 
   resize();
-  fillCampaignPanels();
+  buildFactionCards();
   syncScreen(true);
   document.fonts.ready.then(() => { needsDraw = true; });
   requestAnimationFrame(frame);

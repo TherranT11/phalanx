@@ -171,10 +171,20 @@
 
   const campaign = {
     year: 395,
-    note: 'The Empire divided',
+    /*
+     * The two playable factions. Provinces are not listed here: they are the
+     * `regions` below that fall inside each outline. Legion counts are modern
+     * estimates from the Notitia Dignitatum: about 180 in all, about 92 eastern.
+     */
     powers: [
       {
-        name: 'Western Empire',
+        id: 'west',
+        name: 'Western Roman Empire',
+        ruler: 'Honorius',
+        rulerNote: 'Aged 10. The general Stilicho holds real power.',
+        legions: 88,
+        difficulty: 'Hard',
+        difficultyNote: 'A long Rhine and Danube frontier, fed by African grain.',
         tone: 'west',
         outline: [
           ...BRITAIN_TO_RHINE,
@@ -185,7 +195,13 @@
         ]
       },
       {
-        name: 'Eastern Empire',
+        id: 'east',
+        name: 'Eastern Roman Empire',
+        ruler: 'Arcadius',
+        rulerNote: 'Aged about 18. The prefect Rufinus holds real power.',
+        legions: 92,
+        difficulty: 'Medium',
+        difficultyNote: 'Rich Egyptian grain, but Goths, Huns and Sasanians to face.',
         tone: 'east',
         outline: [
           alongDanube([20.2, 45.1], [28.7, 45.2]),
