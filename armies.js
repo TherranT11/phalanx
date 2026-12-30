@@ -302,10 +302,11 @@
     /**
      * One season's march along a route. The army always ends somewhere it may
      * stand, so it halts short of a mountain or strait it cannot get across.
-     * `speed` is a fraction of the normal pace.
+     * `speed` is a multiple of the normal pace. `toCity` means the route ends in
+     * a city, where a traveller may stop even if it stands on the water's edge.
      * Returns where it ends, the rest of the route, and the ground it covered.
      */
-    function march(from, route, speed = 1) {
+    function march(from, route, speed = 1, toCity = false) {
       const STRIDE = 1;
       let left = RULES.marchPerTurn * speed;
       let at = { x: from.x, y: from.y };
@@ -321,17 +322,17 @@
         if (stride === d) at = rest.shift();
         else at = { x: at.x + ((rest[0].x - at.x) / d) * stride, y: at.y + ((rest[0].y - at.y) / d) * stride };
         covered.push(at);
-        if (!problemAt(at)) halt = { at, rest: rest.slice(), covered: covered.length };
+        if (!problemAt(at) || (toCity && !rest.length)) halt = { at, rest: rest.slice(), covered: covered.length };
       }
       if (!halt) return { at: covered[0], rest: [], covered: [covered[0]] };
       return { at: halt.at, rest: halt.rest, covered: covered.slice(0, halt.covered) };
     }
 
     /** Where each season of a route would end. */
-    function plan(from, route, speed) {
+    function plan(from, route, speed, toCity) {
       const stops = [];
       for (let at = from, rest = route; rest.length && stops.length < 60;) {
-        const season = march(at, rest, speed);
+        const season = march(at, rest, speed, toCity);
         ({ at, rest } = season);
         stops.push(season);
       }

@@ -10,6 +10,7 @@
   const PROVINCES = window.EMPIRE_PROVINCES;
   const ARMIES = window.EMPIRE_ARMIES;
   const SUPPLY = window.EMPIRE_SUPPLY;
+  const PEOPLE = window.EMPIRE_CHARACTERS;
   const CAMPAIGN = DATA.campaign;
 
   const $ = (id) => document.getElementById(id);
@@ -184,6 +185,9 @@
   let carting = null; // animation of the harvest going to store
   let farm = null; // selected farm
   let hoveredFarm = null;
+  let characters = [];
+  let character = null; // selected on the map
+  let hoveredCharacter = null;
   let screen = 'home'; // 'home', 'factions' or 'campaign'
   let player = null; // the power being played, once chosen
   let turn = 0; // seasons since the campaign began
@@ -542,7 +546,7 @@
   /** The ordered march: a dashed line, with a numbered stop for each season. */
   function drawMarch(a) {
     if (!a.stops.length || marching) return;
-    const strong = a === army;
+    const strong = a === army || a === character;
     ctx.save();
     ctx.globalAlpha = strong ? 1 : 0.6;
     ctx.lineJoin = 'round';
@@ -585,6 +589,47 @@
     for (const a of [...armies].sort((m, n) => armyPoint(m).y - armyPoint(n).y)) {
       drawArmy(a);
       if (a.power.playable) drawFood(a);
+    }
+  }
+
+  // --- Emperors on the road ------------------------------------------------
+
+  const emperorArt = PEOPLE.paintEmperor(() => { needsDraw = true; });
+
+  /** Characters inside a city are not drawn; they appear once they leave. */
+  const onRoad = (c) => !c.city || Boolean(marching && c.trail);
+
+  function characterBox(c) {
+    const p = toScreen(armyPoint(c));
+    const k = Math.min(0.95, 0.52 * Math.pow(cam.scale / minScale(), 0.45));
+    const w = PEOPLE.ART_W * k;
+    const h = PEOPLE.ART_H * k;
+    return { p, k, x: p.x - w / 2, y: p.y - h * 0.9, w, h };
+  }
+
+  const charactersAt = (sx, sy) => characters.filter((c) => {
+    const b = characterBox(c);
+    return onRoad(c) && sx > b.x && sx < b.x + b.w && sy > b.y && sy < b.y + b.h;
+  });
+
+  function drawCharacters() {
+    for (const c of characters) {
+      if (c.power === player) drawMarch(c);
+      const b = characterBox(c);
+      const picked = c === character;
+      if (picked || c === hoveredCharacter) {
+        ctx.beginPath();
+        if (onRoad(c)) ctx.ellipse(b.p.x, b.p.y - 2 * b.k, b.w * 0.6, b.h * 0.2, 0, 0, Math.PI * 2);
+        else ctx.arc(b.p.x, b.p.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 224, 120, 0.42)';
+        ctx.fill();
+        ctx.strokeStyle = '#ffe89a';
+        ctx.lineWidth = picked ? 2.4 : 1.4;
+        ctx.stroke();
+      }
+      if (!onRoad(c)) continue;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(emperorArt, b.x, b.y, b.w, b.h);
     }
   }
 
@@ -735,7 +780,8 @@
       if (at.east) ctx.scale(-1, 1);
       ctx.drawImage(supplyArt.wagon, -w / 2, -h / 2, w, h);
       ctx.restore();
-      if (cam.scale / minScale() < 1.5) continue; // too crowded for numbers
+      // No numbers where they would crowd, or for Parthia, whose grain is hidden
+      if (cam.scale / minScale() < 1.5 || load.hidden) continue;
       ctx.strokeStyle = 'rgba(30, 20, 12, 0.9)';
       ctx.lineWidth = 3.4;
       ctx.lineJoin = 'round';
@@ -834,8 +880,9 @@
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    // Labels keep clear of armies.
+    // Labels keep clear of armies and travellers.
     taken = armies.map(armyBox).map((b) => ({ x: b.x, y: b.y - b.flag, w: b.w, h: b.h + b.flag + 7 }));
+    taken.push(...characters.filter(onRoad).map(characterBox));
     taken.push(...provinces.filter((v) => v.power.playable).map(storeTag));
 
     const zoom = cam.scale / minScale();
@@ -968,6 +1015,7 @@
     drawLabels();
     drawStoreTags();
     drawArmies();
+    drawCharacters();
     drawWagons();
   }
 
@@ -1050,16 +1098,18 @@
     refreshOverview();
   }
 
-  /** Select a city, a province, an army or a farm. Only one is ever selected; none clears it. */
-  function select({ city = null, province: v = null, army: a = null, farm: f = null } = {}) {
+  /** Select a city, a province, an army, a farm or a character. Only one is ever selected; none clears it. */
+  function select({ city = null, province: v = null, army: a = null, farm: f = null, character: c = null } = {}) {
     selected = city;
     province = v;
     army = a;
     farm = f;
+    character = c;
     $('cityCard').hidden = !city;
     $('provinceCard').hidden = !v;
     $('armyCard').hidden = !a;
     $('farmCard').hidden = !f;
+    $('characterCard').hidden = !c;
     refreshCards();
     needsDraw = true;
   }
@@ -1070,6 +1120,8 @@
     if (province) fillProvinceCard();
     if (army) fillArmyCard(problem);
     if (farm) fillFarmCard();
+    if (character) fillCharacterCard(problem);
+    if (tab === 'characters') fillCharactersPage();
   }
 
   function fillCityCard() {
@@ -1079,6 +1131,14 @@
     $('cityHolder').textContent = holderName(powerAt(selected.lon, selected.lat));
     $('cityAccess').textContent = selected.port ? 'Sea and road' : 'Road';
     $('cityCard').classList.toggle('governs', Boolean(v));
+    const here = characters.filter((c) => c.city === selected);
+    $('cityCard').classList.toggle('hosts', here.length > 0);
+    $('cityPeople').replaceChildren(...here.map((c) => {
+      const b = make('button', 'link', c.title + ' ' + c.name);
+      b.type = 'button';
+      b.addEventListener('click', () => select({ character: c }));
+      return b;
+    }));
     if (v) {
       $('cityHolder').textContent = holderName(v.power);
       $('cityCapital').textContent = v.name;
@@ -1095,7 +1155,7 @@
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
     $('provinceStore').textContent = storeText(province);
-    $('provinceFarms').textContent = !province.power.playable ? 'Unknown' : all.length + (stripped ? ' (' + stripped + ' stripped)' : '');
+    $('provinceFarms').textContent = all.length + (stripped ? ' (' + stripped + ' stripped)' : '');
   }
 
   const isSummer = () => turn % 4 === 1;
@@ -1157,10 +1217,151 @@
       b.addEventListener('click', () => requisition(a, farm));
       return b;
     }));
-    $('farmHint').hidden = farm.province.power !== player || farm.stripped;
+    const enemy = !farm.province.power.playable;
+    $('farmHint').hidden = farm.stripped || !(enemy || farm.province.power === player);
     $('farmHint').textContent = takers.length
       ? 'Takes 1 to 6 grain now. This farm then has no harvest this year.'
       : 'In summer, an army of yours within reach can requisition the crop.';
+  }
+
+  // --- Characters -----------------------------------------------------------
+
+  const isOwn = (c) => c.power === player;
+
+  function whereIs(c) {
+    if (c.city) return c.city.name;
+    const v = provinceAt(c);
+    return v ? 'On the road in ' + v.name : 'On the road, beyond the frontier';
+  }
+
+  /** What fills each action slot. Travel is the only action so far. */
+  function actionsOf(c) {
+    const turns = c.stops.length;
+    const travel = turns
+      ? ['Travel to ' + (c.bound ? c.bound.name : 'the marked place') + ', arriving ' + dateOf(turn + turns)]
+      : [];
+    return Array.from({ length: PEOPLE.ACTION_SLOTS }, (_, i) => travel[i] || null);
+  }
+
+  function fillCharacterCard(problem) {
+    const c = character;
+    const going = c.stops.length > 0;
+    $('characterCard').classList.toggle('other', !isOwn(c));
+    $('characterName').textContent = c.name;
+    $('characterTitle').textContent = c.title;
+    $('characterPlace').textContent = whereIs(c);
+    $('characterAction').textContent = actionsOf(c)[0] || 'None';
+    $('btnStay').hidden = !isOwn(c) || !going;
+    $('btnDetails').hidden = !isOwn(c);
+    $('characterHint').hidden = !isOwn(c);
+    $('characterHint').textContent = problem || 'Right-click a city, or anywhere on land, to travel there.';
+    $('characterHint').classList.toggle('problem', Boolean(problem));
+  }
+
+  /** A row of boxes, `value` of them filled. */
+  function pips(value, max, colour) {
+    const row = make('span', 'pips');
+    row.style.setProperty('--pip', colour);
+    row.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < max; i++) row.append(make('i', i < value ? 'on' : ''));
+    return row;
+  }
+
+  function statRow(label, boxes, value) {
+    const row = make('div', 'stat');
+    row.append(make('span', '', label), boxes, make('b', '', value));
+    return row;
+  }
+
+  function characterSheet(c) {
+    const sheet = make('article', 'sheet');
+
+    const head = make('header', '');
+    const go = make('button', 'btn', 'Go to on Map');
+    go.type = 'button';
+    go.addEventListener('click', () => goToOnMap(c));
+    head.append(make('h2', 'display', c.name), make('span', 'title', c.title), go);
+
+    const facts = make('dl', 'facts');
+    facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
+    if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
+
+    const age = PEOPLE.ageOf(c, turn);
+    const stats = make('section', 'panel');
+    stats.append(make('h3', 'display', 'Stats'));
+    stats.append(statRow('Age', pips(age.stage, PEOPLE.AGES.length - 1, '#2a2118'), age.name));
+    stats.append(make('p', 'note', age.years + ' years old.' + (age.next
+      ? ' ' + age.next + ' in ' + age.turnsToNext + (age.turnsToNext === 1 ? ' turn.' : ' turns.')
+      : '')));
+    for (const [key, label, colour, max] of PEOPLE.STATS) {
+      stats.append(statRow(label, pips(c[key], max, colour), c[key] + ' / ' + max));
+    }
+
+    const kin = make('section', 'panel');
+    kin.append(make('h3', 'display', 'Relationships'));
+    const list = make('dl', 'facts');
+    for (const [name, relation] of c.relationships) {
+      list.append(make('dt', '', relation), make('dd', '', name));
+    }
+    kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
+
+    const queue = make('section', 'panel');
+    queue.append(make('h3', 'display', 'Action Queue'));
+    const slots = make('ol', 'slots');
+    for (const [i, action] of actionsOf(c).entries()) {
+      const slot = make('li', action ? 'filled' : '');
+      slot.append(make('span', '', 'Action ' + (i + 1)), make('b', '', action || 'None'));
+      slots.append(slot);
+    }
+    queue.append(slots);
+
+    sheet.append(head, facts, stats, kin, queue);
+    return sheet;
+  }
+
+  function fillCharactersPage() {
+    $('sheets').replaceChildren(...characters.filter(isOwn).map(characterSheet));
+  }
+
+  function goToOnMap(c) {
+    showTab('map');
+    select({ character: c });
+    flyTo({ x: c.x, y: c.y, scale: Math.max(cam.scale, minScale() * 2.4) }, 0.8);
+  }
+
+  function setJourney(c, route, bound) {
+    c.route = route;
+    c.bound = bound; // the city it ends in, if any
+    c.stops = ground.plan(c, route, PEOPLE.TRAVEL_SPEED, Boolean(bound));
+  }
+
+  function orderTravel(p, city) {
+    if (!isOwn(character) || (city && city === character.city)) return;
+    marching = null;
+    let problem = city ? null : ground.problemAt(p);
+    if (problem) problem = problem.replace('Armies', 'Travellers');
+    else {
+      const route = ground.findRoute(character, city || p);
+      if (route) setJourney(character, route, city);
+      else problem = 'No way there by land. That would take ships.';
+    }
+    refreshCards(problem);
+    save();
+    needsDraw = true;
+  }
+
+  /** One season's travel for everyone on the road. */
+  function moveCharacters() {
+    for (const c of characters) {
+      c.trail = null;
+      if (!c.stops.length) continue;
+      const { at, rest, covered } = c.stops[0];
+      c.trail = covered;
+      c.x = at.x;
+      c.y = at.y;
+      c.city = rest.length ? null : c.bound;
+      setJourney(c, rest, rest.length ? c.bound : null);
+    }
   }
 
   // What happened this turn, shown over the map until closed or replaced
@@ -1207,6 +1408,9 @@
   function save() {
     const state = {
       turn,
+      characters: characters.map(({ id, x, y, route, city, bound }) => (
+        { id, x, y, route, city: city && city.name, bound: bound && bound.name }
+      )),
       armies: armies.map(({ id, x, y, route, men, food, hungry }) => ({ id, x, y, route, men, food, hungry })),
       stores: provinces.map((v) => v.store),
       stripped: farms.filter((f) => f.stripped).map((f) => f.id)
@@ -1222,12 +1426,31 @@
     } catch { /* nothing was saved */ }
   }
 
+  function loadCharacters(saved) {
+    const cityNamed = (name) => DATA.cities.find((c) => c.name === name) || null;
+    characters = PEOPLE.PEOPLE.map((person) => {
+      const home = cityNamed(person.home);
+      const c = {
+        ...person,
+        power: CAMPAIGN.powers.find((p) => p.id === person.power),
+        x: home.x, y: home.y, city: home, bound: null, route: [], stops: []
+      };
+      const was = saved && saved.find((o) => o.id === c.id);
+      if (was) {
+        Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city) });
+        setJourney(c, was.route, cityNamed(was.bound));
+      }
+      return c;
+    });
+  }
+
   function loadCampaign() {
     let state = null;
     try {
       state = JSON.parse(window.sessionStorage.getItem(saveKey(player)));
     } catch { /* start afresh */ }
     turn = state ? state.turn : 0;
+    loadCharacters(state?.characters);
     marching = null;
     carting = null;
     notify([]);
@@ -1277,11 +1500,12 @@
       a.y = at.y;
       a.route = rest;
     }
+    moveCharacters();
     const fed = armies.filter((a) => a.power.playable); // Parthia looks after its own
     const { loads, losses } = SUPPLY.endSeason({ season: turn % 4, armies: fed, provinces, farms, player });
     for (const a of armies) setRoute(a, a.route); // hunger changes how fast they march
     carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
-    if (!reducedMotion && armies.some((a) => a.trail)) marching = { t: 0 };
+    if (!reducedMotion && [...armies, ...characters].some((a) => a.trail)) marching = { t: 0 };
     turn += 1;
     showDate();
     notify(reportTurn(loads, losses));
@@ -1292,6 +1516,7 @@
 
   const withRoad = ({ farm: f, army: a, grain }) => ({
     grain,
+    hidden: !f.province.power.playable,
     road: a ? [f, ...(ground.findRoute(f, a) || [a])] : roadToStore(f)
   });
 
@@ -1324,6 +1549,9 @@
     }
     $('mapUI').hidden = name !== 'map';
     $('page').hidden = name === 'map';
+    $('sheets').hidden = name !== 'characters';
+    $('pageEmpty').hidden = name === 'characters';
+    if (name === 'characters') fillCharactersPage();
     if (name !== 'map') {
       $('pageTitle').textContent = document.querySelector('[data-tab="' + name + '"]').textContent;
     }
@@ -1354,13 +1582,15 @@
     if (!first && screen === 'factions') $('factionList').firstChild.focus();
   }
 
-  function setHovered({ city = null, province: v = null, army: a = null, farm: f = null } = {}) {
-    if (city === hovered && v === hoveredProvince && a === hoveredArmy && f === hoveredFarm) return;
+  function setHovered({ city = null, province: v = null, army: a = null, farm: f = null, character: c = null } = {}) {
+    if (city === hovered && v === hoveredProvince && a === hoveredArmy &&
+        f === hoveredFarm && c === hoveredCharacter) return;
     hovered = city;
     hoveredProvince = v;
     hoveredArmy = a;
     hoveredFarm = f;
-    canvas.classList.toggle('over-target', Boolean(city || v || a || f));
+    hoveredCharacter = c;
+    canvas.classList.toggle('over-target', Boolean(city || v || a || f || c));
     needsDraw = true;
   }
 
@@ -1373,6 +1603,14 @@
   $('btnCloseProvince').addEventListener('click', () => select());
   $('btnCloseArmy').addEventListener('click', () => select());
   $('btnCloseFarm').addEventListener('click', () => select());
+  $('btnCloseCharacter').addEventListener('click', () => select());
+  $('btnDetails').addEventListener('click', () => showTab('characters'));
+  $('btnStay').addEventListener('click', () => {
+    setJourney(character, [], null);
+    refreshCards();
+    save();
+    needsDraw = true;
+  });
   $('btnCloseNotice').addEventListener('click', () => notify([]));
   $('btnRequisition').addEventListener('click', () => {
     requisition(army, SUPPLY.farmsNear(army, farms).find((f) => canRequisition(army, f)));
@@ -1410,10 +1648,16 @@
     y: (sy - viewH / 2) / cam.scale + cam.y
   });
 
-  /** What is under the pointer: an army first, then a city, a farm, or a province. */
+  /** Everyone standing under the pointer, front first. */
+  const peopleAt = (sx, sy) => [
+    ...charactersAt(sx, sy).map((c) => ({ character: c })),
+    ...armiesAt(sx, sy).map((a) => ({ army: a }))
+  ];
+
+  /** What is under the pointer: a character or army first, then a city, a farm, or a province. */
   function targetAt(sx, sy) {
-    const stack = armiesAt(sx, sy);
-    if (stack.length) return { army: stack[0] };
+    const stack = peopleAt(sx, sy);
+    if (stack.length) return stack[0];
     const city = cityAt(sx, sy);
     if (city) return { city };
     const f = farmAt(sx, sy);
@@ -1454,14 +1698,18 @@
     drag = null;
     canvas.classList.remove('dragging');
     if (!wasClick) return;
-    // Clicking again on overlapping armies picks the next one behind.
-    const stack = armiesAt(e.clientX, e.clientY);
-    if (stack.length) select({ army: stack[(stack.indexOf(army) + 1) % stack.length] });
+    // Clicking again where several overlap picks the next one behind.
+    const stack = peopleAt(e.clientX, e.clientY);
+    const current = stack.findIndex((s) => (s.army ? s.army === army : s.character === character));
+    if (stack.length) select(stack[(current + 1) % stack.length]);
     else select(targetAt(e.clientX, e.clientY));
   };
   canvas.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    if (screen === 'campaign' && !drag) orderMarch(toWorld(e.clientX, e.clientY));
+    if (screen !== 'campaign' || drag) return;
+    const p = toWorld(e.clientX, e.clientY);
+    if (character) orderTravel(p, cityAt(e.clientX, e.clientY));
+    else orderMarch(p);
   });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
