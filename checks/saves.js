@@ -40,7 +40,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`select({ province: provinces.find((v) => v.name === 'Media') })`);
     ok('province shows its governor', !(await txt('#provinceGovernor')).includes('None'), await txt('#provinceCard'));
     await pg.click('#provinceGovernor button');
-    ok('and opens them', /Governor of Media .*Age \| \d+ \| Command \| \d+ of 10 \| Influence \| \d+ of 20 \| Wealth \| [1-4] of 4/.test(await txt('#characterCard')), await txt('#characterCard'));
+    ok('and opens them', /Governor of Media .*Age \| \d+ \| Command \| \d+ of 10 \| Influence \| \d+ of 20 \| Wealth \| \d+/.test(await txt('#characterCard')), await txt('#characterCard'));
     await shot('h3');
   }
 

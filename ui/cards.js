@@ -7,7 +7,7 @@
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
     journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
-    governorOf, fillCharactersPage
+    governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -19,6 +19,7 @@
 
   /** Bring whichever card is open up to date. */
   function refreshCards(problem) {
+    showHand();
     for (const kind of Object.keys(NOTHING)) $(kind + 'Card').hidden = !picked[kind];
     if (picked.city) fillCityCard();
     if (picked.province) fillProvinceCard();
@@ -66,6 +67,17 @@
     $('provinceName').textContent = province.name;
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
+    $('provinceCard').classList.toggle('tribal', Boolean(province.power.tribal));
+    $('provinceCard').classList.toggle('foreign', !province.power.playable);
+    if (province.power.tribal) {
+      const ruler = game.characters.find((c) => c.power === province.power);
+      $('provinceRuler').replaceChildren(ruler ? linkTo(ruler) : 'None');
+      return;
+    }
+    $('provinceTreasury').textContent = province.treasury + ' Wealth';
+    $('provinceTax').textContent = taxOf(province) + ' Wealth';
+    $('provinceWorks').textContent = [[province.estates, 'estate'], [province.monuments, 'monument']]
+      .filter(([n]) => n).map(([n, what]) => n + ' ' + what + (n === 1 ? '' : 's')).join(', ') || 'None';
     $('provinceStore').textContent = storeText(province);
     const governor = governorOf(province);
     $('provinceGovernor').replaceChildren(governor ? linkTo(governor, governor.name) : 'None');
@@ -106,6 +118,12 @@
     const known = army.power.playable || army.rising;
     $('armyLegions').textContent = known ? army.legions : '';
     $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
+    $('armyMerges').replaceChildren(...(own ? armiesToMerge(army) : []).map((a) => {
+      const b = make('button', 'btn', 'Merge with ' + a.name);
+      b.type = 'button';
+      b.addEventListener('click', () => mergeArmies(army, a));
+      return b;
+    }));
     if (!army.power.playable) return; // the rest is hidden, or does not apply
     const left = seasonsLeft(army);
     $('armyFood').textContent = army.food + ' of ' + capacity(army) + ' grain';
@@ -132,7 +150,7 @@
     $('armyHint').hidden = !own;
     const orderless = hasCommand(army) ? null : NO_COMMAND + (rulerOf(game.player)
       ? ' ' + rulerOf(game.player).name + ' can appoint a Legate through Patronage.' : '');
-    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, or an enemy to attack.';
+    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.';
     $('armyHint').classList.toggle('problem', Boolean(orderless || problem));
   }
 
@@ -171,7 +189,7 @@
     $('characterTitle').hidden = !roleOf(c);
     $('characterPlace').textContent = whereIs(c);
     $('characterAge').textContent = PEOPLE.ageOf(c, game.turn).years;
-    for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + ' of ' + max;
+    for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + (max ? ' of ' + max : '');
     $('characterAction').textContent = [journeyOf(c), ...c.orders.map(describeOrder)].filter(Boolean).join('; ') || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;
     $('btnLeave').hidden = !isOwn(c) || !c.army || !canAct(c);

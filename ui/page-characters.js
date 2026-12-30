@@ -5,8 +5,10 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    ACTIONS, mayOrder, regentOf, roleOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf
   } = window.PHALANX;
+
+  const PLENTY = 15; // boxes shown for a stat with no upper limit
 
   /** A row of boxes, `value` of them filled. */
   function pips(value, max, colour) {
@@ -64,7 +66,7 @@
     const treasury = game.treasury[c.power.id];
     for (const [name, open, cost, kind] of ACTIONS) {
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && c.office !== 'emperor') continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit'].includes(kind))) continue;
       const b = button(name, () => open(c));
       b.disabled = young || full || treasury < cost;
       if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
@@ -107,7 +109,7 @@
       ? ' ' + age.next + ' in ' + age.turnsToNext + (age.turnsToNext === 1 ? ' turn.' : ' turns.')
       : '')));
     for (const [key, label, colour, max] of PEOPLE.STATS) {
-      stats.append(statRow(label, pips(c[key], max, colour), c[key] + ' / ' + max));
+      stats.append(statRow(label, pips(c[key], max || Math.min(PLENTY, Math.max(4, c[key])), colour), c[key] + (max ? ' / ' + max : '')));
     }
 
     const kin = make('section', 'panel');
@@ -119,7 +121,16 @@
     kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
 
     const queue = actionQueue(c);
-    sheet.append(head, facts, stats, kin, queue);
+    sheet.append(head, facts, stats, kin);
+    if (COMMANDERS.includes(c.office)) {
+      const cards = make('section', 'panel');
+      const { hand } = cardsOf(c);
+      cards.append(make('h3', 'display', 'Battle Cards'),
+        make('p', '', hand.join(', ') || 'None'),
+        make('p', 'note', hand.length + ' of ' + cardLimit(c) + '. Nobody can hold more than twice their Command.'));
+      sheet.append(cards);
+    }
+    sheet.append(queue);
     return sheet;
   }
 

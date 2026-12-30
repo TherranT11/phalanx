@@ -70,7 +70,7 @@
     changed();
   }
 
-  const COMMANDERS = ['emperor', 'magister', 'legate', 'rebel'];
+  const COMMANDERS = ['emperor', 'magister', 'legate', 'ruler', 'rebel'];
 
   /** Everyone with an army, the one in command first: by title, then by Command. */
   const charactersWith = (a) => game.characters.filter((c) => c.army === a)
@@ -80,7 +80,7 @@
 
   /** Armies obey only a Legate or Magister Militum who is with them. */
   const hasCommand = (a) => Boolean(a.rising) || game.characters.some((c) =>
-    c.army === a && ['legate', 'magister'].includes(c.office));
+    c.army === a && ['legate', 'magister', 'ruler'].includes(c.office));
 
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
@@ -136,7 +136,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    isOwn, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
+    COMMANDERS, isOwn, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();

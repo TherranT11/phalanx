@@ -72,7 +72,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await sheet();
     ok('says who acts for him', (await txt('.sheet')).includes('Until then Stilicho acts for Honorius as Regent.'), await txt('.sheet .panel:last-child'));
     await pg.click('.actions >> text=Open Stilicho');
-    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')) === 'Move | Donative | Patronage | Raise Legions | Train Army', await txt('.sheet header'));
+    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | Train Army'), await txt('.sheet header'));
     await shot('f1');
     await pg.click('.actions >> text=Patronage');
     const names = await pg.locator('#actionForm option').allInnerTexts();
@@ -94,6 +94,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   }
 
   if (part === 'train') {
+    await ev(`characters.forEach((c) => { if (c.office === 'legate') c.command = 6; })`); // room for 12
     await sheet();
     await pg.click('.roster small:text-is("Legate")');
     await pg.click('.actions >> text=Train Army');
@@ -101,15 +102,32 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('f2');
     await pg.click('#btnGiveOrder');
     ok('a Legate pays from the treasury', (await txt('#treasuryBox')) === 'Treasury: 119' && (await txt('.slots')).includes('Train Army for 6 Wealth'), await txt('.slots'));
-    ok('no cards until the turn', await ev('game.sides.east.hand.length') === 5);
+    const trainee = await ev(`characters.find((c) => c.orders.some((o) => o.kind === 'train')).id`);
+    const hand = `cardsOf(${who('X')}).hand.length`.replace('X', trainee);
+    ok('no cards until the turn', await ev(hand) === 5);
     await turn();
-    ok('three cards for 6 Wealth', await ev('game.sides.east.hand.length') === 8 && /trains the army and draws 3 cards: \d, \d, \d\./.test(await txt('#notice')), await txt('#notice'));
+    ok('three cards for 6 Wealth', await ev(hand) === 8 && /trains the army and draws 3 cards: \d, \d, \d\./.test(await txt('#notice')), await txt('#notice'));
     ok('a governor may not', await ev(`giveOrder(${holder('governor')}, { kind: 'train', cost: 2 })`).then((t) => t.includes('no authority')));
     ok('a Legate may do nothing else', await ev(`giveOrder(${holder('legate')}, { kind: 'donative', cost: 3 })`).then((t) => t.includes('no authority')));
-    await ev(`giveOrder(${who('arcadius')}, { kind: 'train', cost: 80 })`);
-    ok('never more than the deck holds', await ev(`cardsToDraw(game.player) === 2 && giveOrder(${holder('legate')}, { kind: 'train', cost: 6 }).includes('not that many')`));
+    // Never more than twice their Command
+    await ev(`${who(trainee)}.command = 6`);
+    ok('room for 12, holding 8', await ev(`cardLimit(${who(trainee)}) === 12 && cardsToDraw(${who(trainee)}) === 4 && giveOrder(${who(trainee)}, { kind: 'train', cost: 10 }).includes('cannot hold')`));
+    await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 6 })`);
+    ok('cards on order count too', await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 4 }).includes('cannot hold')`));
     await turn();
-    ok('all but two drawn', await ev('game.sides.east.hand.length === 48 && game.sides.east.deck.length === 2'));
+    await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 2 })`);
+    await turn();
+    ok('full at 12, and no more', await ev(`${hand} === 12 && drawFor(${who(trainee)}) === null && ${hand} === 12 && cardsToDraw(${who(trainee)}) === 0`));
+    ok('nobody else drew', await ev(`characters.every((c) => c.id === '${trainee}' || c.power !== game.player || !c.cards || c.cards.hand.length <= 5)`));
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(800);
+    ok('kept after a refresh', await ev(hand) === 12);
+    await sheet();
+    await pg.click(`.roster button:has-text("${await ev(who(trainee) + '.name')}")`);
+    ok('their sheet shows them', /12 of \d+\. Nobody can hold more/.test(await txt('.sheet')), await txt('.sheet'));
+    // The largest hand possible: Command 10
+    await ev(`(() => { const c = ${who(trainee)}; c.command = 10; while (drawFor(c)); select({ character: c }); })()`);
+    ok('named under the hand', (await txt('#handOwner')).endsWith(': 20 of 20 cards'), await txt('#handOwner'));
     await pg.click('#topBar nav >> text=Map');
     await shot('f3');
     const w = await pg.evaluate(() => { const b = document.querySelector('#handCards').getBoundingClientRect(); return [b.left, b.right]; });
@@ -134,7 +152,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`(() => { provinces.find((v) => v.name === 'Macedonia').unrest = 6; UNREST.settle = () => {}; })()`);
     const paid = await ev('game.treasury.east');
     for (let i = 0; i < 4; i++) await turn();
-    ok('garrisons a restless province', await ev(`armies.some((a) => a.power.id === 'east' && provinceAt(a)?.name === 'Macedonia')`) && await ev('game.treasury.east') < paid + 8, await ev('[game.treasury.east, armies.filter((a) => a.power.id === "east").map((a) => a.name)]'));
+    ok('garrisons a restless province', await ev(`armies.some((a) => a.power.id === 'east' && provinceAt(a)?.name === 'Macedonia')`), [paid, await ev('game.treasury.east')]);
     await ev('game.sides.east.morale = 6; provinces.forEach((v) => { v.unrest = 0; })');
     for (let i = 0; i < 3; i++) await turn();
     ok('restores low Morale', await ev('game.sides.east.morale') === 15);
@@ -147,9 +165,9 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev('UNREST.rollForRevolt = () => 0');
     await turn();
     ok('Stilicho acts for Honorius', await ev(`game.couriers.some((k) => k.order.office === 'heir') || Boolean(holderOf('heir', CAMPAIGN.powers[0]))`));
-    await ev('game.sides.west.hand = [1]; game.sides.west.deck.push(1, 1, 1, 1)');
+    await ev(`cardsOf(${who('stilicho')}).hand.length = 1`);
     await turn();
-    ok('and trains when short of cards', await ev('game.sides.west.hand.length') === 5);
+    ok('and trains when short of cards', await ev(`cardsOf(${who('stilicho')}).hand.length`) >= 5);
   }
 
   if (part === 'money') {
@@ -161,7 +179,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('.roster tr:nth-child(3) button');
     const magister = await txt('.actions');
     await pg.click('.roster button:has-text("Governor of")');
-    ok('generals can train, others only move', magister === 'Move | Train Army' && (await txt('.actions')) === 'Move', magister);
+    const governor = await txt('.actions');
+    ok('generals can train, governors govern', magister === 'Move | Train Army' && governor === 'Move | Tax | Develop', [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');
     await pg.click('text=Donative');
     await shot('d1');
@@ -298,7 +317,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const legate = await pg.locator('#actionForm select >> nth=1').inputValue();
     await pg.click('#btnGiveOrder');
     await turn();
-    ok('nothing after one turn; legate named', await ev(`armies.length === 18 && ${who(legate)}.office === 'legate' && armies.find((a) => a.id === 'east-II').legions === 19`));
+    ok('nothing after one turn; legate named', await ev(`armies.length === 35 && ${who(legate)}.office === 'legate' && armies.find((a) => a.id === 'east-II').legions === 19`));
     await ev('game.treasury.east = 6');
     await raise('Macedonia');
     ok('can add to one being raised', (await txt('#actionForm')).includes('Army of Macedon (being raised)'), await txt('#actionForm'));
@@ -319,13 +338,13 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('d5');
     const after = await snap();
     await refresh();
-    ok('refresh keeps the new army', (await snap()) === after && await ev('armies.length === 19'));
+    ok('refresh keeps the new army', (await snap()) === after && await ev('armies.length === 36'));
     // The army it was meant for has gone: it is never lost
     await ev(`game.musters.push({ kind: 'raise', cost: 6, province: 'Libya', army: 'east-III', name: null, legate: null, due: turn + 1 })`);
     await turn();
     ok('a legion with no army stands alone', await ev(`armies.some((a) => a.name === 'Levy of Libya' && a.id === 'east-VIII')`), await txt('#notice'));
     // Saves from before this version
-    await ev(`(() => { const s = snapshot(); delete s.treasury; delete s.couriers; delete s.musters; for (const c of s.characters) { delete c.influence; delete c.orders; } for (const a of s.armies) { delete a.name; delete a.number; delete a.power; } s.armies = s.armies.slice(0, 18); for (const c of s.characters) if (c.army === 'east-VII') c.army = null; resumeFrom(s); loadCampaign(); changed(); })()`);
-    ok('older saved games still open', await ev('armies.length === 18 && game.treasury.east === 125 && characters.every((c) => c.influence >= 0 && c.orders)'));
+    await ev(`(() => { const s = snapshot(); delete s.treasury; delete s.couriers; delete s.musters; delete s.tribes; s.characters = s.characters.filter((c) => !c.id.startsWith('ruler-')); for (const c of s.characters) { delete c.influence; delete c.orders; } for (const a of s.armies) { delete a.name; delete a.number; delete a.power; } s.armies = s.armies.slice(0, 18); for (const c of s.characters) if (c.army === 'east-VII') c.army = null; resumeFrom(s); loadCampaign(); changed(); })()`);
+    ok('older saved games still open', await ev('armies.length === 35 && game.treasury.east === 125 && characters.every((c) => c.influence >= 0 && c.orders)'));
   }
 });

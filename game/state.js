@@ -15,6 +15,8 @@
   const COURT = window.EMPIRE_COURT;
   const PEOPLE = window.EMPIRE_CHARACTERS;
   const CAMPAIGN = DATA.campaign;
+  const TRIBES = window.EMPIRE_TRIBES;
+  const EVERYONE = [...CAMPAIGN.powers, ...TRIBES];
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('map');
@@ -29,6 +31,7 @@
     parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' },
     rebels: { banner: '#2f3a2c' }
   };
+  for (const { id, colour } of TRIBES) TONES[id] = { fill: colour + '8c', line: '#3a2c1c', swatch: colour, banner: colour };
 
   // Height of the campaign's top bar, which covers part of the map.
   const TOP_BAR = 56;
@@ -43,7 +46,9 @@
     treasury: {}, // Wealth, by power
     couriers: [], // riding from an emperor with news of a title
     musters: [], // legions being raised
-    sides: null, // each faction's battle cards and morale
+    skims: [], // taxes governors have kept for themselves; the player is never told
+    requests: [], // for the player's governors to answer
+    sides: null, // each faction's morale
     battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1
     carting: null, // animation of the harvest going to store
@@ -87,7 +92,7 @@
   }
 
   window.PHALANX = {
-    DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA,
+    DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
     TONES, TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
     dateOf, isSummer
   };

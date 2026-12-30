@@ -4,7 +4,7 @@
 (() => {
   const {
     COURT, PEOPLE, $, game, make, dateOf, giveOrder, vacancies, canHold, roleName, newLegates, provincesOf,
-    incomeOf, courierTurns, armiesIn, newArmyId, pending, cardsToDraw, rulerOf
+    courierTurns, armiesIn, newArmyId, pending, cardsToDraw, cardsOf, cardLimit
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -60,14 +60,15 @@
 
   function train(c) {
     openWindow('Train Army', 'Train', (ready) => {
-      const most = Math.min(Math.floor(treasuryOf(c) / RULES.wealthPerCard), cardsToDraw(c.power));
+      const most = Math.min(Math.floor(treasuryOf(c) / RULES.wealthPerCard), cardsToDraw(c));
       const amount = choice(Array.from({ length: most }, (_, i) => {
         const cost = (i + 1) * RULES.wealthPerCard;
         return [cost, cost + ' Wealth for ' + (i + 1) + (i ? ' cards' : ' card')];
       }));
       $('actionForm').replaceChildren(
         make('p', '', 'Draw 1 Battle Card for every ' + RULES.wealthPerCard +
-          ' Wealth. All your armies share one hand. The treasury holds ' + treasuryOf(c) + '.'),
+          ' Wealth. ' + c.name + ' holds ' + cardsOf(c).hand.length + ', and with Command ' + c.command +
+          ' can hold no more than ' + cardLimit(c) + '. The treasury holds ' + treasuryOf(c) + '.'),
         field('Spend', amount));
       ready(most > 0 ? () => giveOrder(c, { kind: 'train', cost: Number(amount.value) }) : null);
     });
@@ -174,14 +175,5 @@
     ['Train Army', train, RULES.wealthPerCard, 'train']
   ];
 
-  function fillTreasuryPage() {
-    const { player } = game;
-    const gain = incomeOf(player);
-    $('treasuryPage').replaceChildren(
-      make('p', 'sum display', game.treasury[player.id] + ' Wealth'),
-      make('p', '', '+' + gain + ' each season: 1 for every ' + RULES.provincesPerWealth + ' provinces that are not in revolt.'),
-      make('p', '', (rulerOf(player)?.name || 'An emperor') + ' can spend it on Donatives, Raise Legions and Train Army. Legates and the Magister Militum can also Train Army. All are on the Characters page.'));
-  }
-
-  Object.assign(window.PHALANX, { ACTIONS, fillTreasuryPage });
+  Object.assign(window.PHALANX, { ACTIONS, openWindow, field, choice });
 })();

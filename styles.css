@@ -401,7 +401,7 @@ body[data-screen='campaign'] #empire {
   bottom: 0;
   max-width: calc(100vw - 510px); /* clear of the legend */
   padding: 8px 10px 12px;
-  transform: translate(-50%, 58px);
+  transform: translate(-50%, 56px);
   transition: transform 0.18s ease-out;
 }
 #hand:hover, #hand:focus-visible { transform: translate(-50%, 0); }
@@ -542,3 +542,14 @@ body[data-screen='campaign'] #empire {
   #date { font-size: 16px; }
   #btnTurn { padding: 9px 12px; font-size: 13px; }
 }
+
+/* The hand's owner, provinces beyond the frontier, and governing */
+#hand[hidden] { display: none; }
+#handOwner { margin: 0 0 5px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+#provinceCard .tribe, #provinceCard.tribal .roman, #provinceCard.foreign .own { display: none; }
+#provinceCard.tribal .tribe { display: block; }
+#armyMerges .btn { margin-top: 8px; }
+.role.off { opacity: 0.55; cursor: default; }
+#treasuryPage .roster { margin-top: 18px; }
+#treasuryPage .roster td, #treasuryPage .roster th { cursor: default; }
+#legend .frontier { --swatch: linear-gradient(90deg, #3f6fa0 33%, #c0923c 33% 66%, #5d8a4a 66%); }

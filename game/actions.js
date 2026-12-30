@@ -1,7 +1,8 @@
 /*
  * Actions: what fills a character's action slots besides travel, and what comes of
  * them. An emperor, or his regent, has Donative, Patronage, Raise Legions and Train
- * Army. A Legate or Magister Militum has Train Army alone.
+ * Army. A Legate or Magister Militum has Train Army alone. Governors and the
+ * Praefectus Aerarii have those in game/governing.js.
  *
  * An order is plain data in `c.orders`, paid for when given and refunded if
  * cancelled. It is carried out as the turn advances:
@@ -13,15 +14,15 @@
  */
 (() => {
   const {
-    BATTLE, COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
-    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, rulerOf, succeed
+    COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
+    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, rulerOf, succeed,
+    provinceNamed, roomForWork, roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit
   } = window.PHALANX;
 
   const { RULES } = COURT;
   const FIELD_ROLES = ['legate', 'magister'];
   const person = (id) => game.characters.find((c) => c.id === id) || null;
   const armyById = (id) => game.armies.find((a) => a.id === id) || null;
-  const provinceNamed = (name) => provinces.find((v) => v.name === name) || null;
   const officeNamed = (id) => PEOPLE.OFFICES.find((o) => o.id === id);
   const provincesOf = (power) => provinces.filter((v) => v.power === power);
   const incomeOf = (power) => COURT.income(provincesOf(power).filter((v) => !rebelsIn(v)).length);
@@ -34,19 +35,23 @@
 
   // --- Giving orders ----------------------------------------------------------
 
+  const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
+  const OF_OFFICE = { train: FIELD_ROLES, tax: ['governor'], develop: ['governor'], remit: ['aerarii'] };
+
   /** Whether a character's position, and age, let them give a kind of order. */
   const mayOrder = (c, kind) => canAct(c) &&
-    (rulerOf(c.power) === c || (kind === 'train' && FIELD_ROLES.includes(c.office)));
+    (Boolean(OF_OFFICE[kind]?.includes(c.office)) || (!OWN_WORK.includes(kind) && rulerOf(c.power) === c));
 
   /** Queue an order for a character. Returns why it was refused, or null. */
   function placeOrder(c, order) {
     if (game.battle) return 'Not during a battle.';
     if (!canAct(c)) return tooYoung(c);
     if (!mayOrder(c, order.kind)) return c.name + ' has no authority to do that.';
-    if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c.power)) return 'There are not that many cards left to draw.';
+    if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c)) return c.name + ' cannot hold that many cards.';
+    if (order.kind === 'tax' && c.orders.some((o) => o.kind === 'tax')) return c.province.name + ' is already being taxed this turn.';
+    if (order.kind === 'develop' && roomForWork(c.province, order.work) <= 0) return 'There is no room for more.';
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
-    if (order.cost > game.treasury[c.power.id]) return 'The treasury does not have enough Wealth.';
-    game.treasury[c.power.id] -= order.cost;
+    if (!pay(c, order, order.cost)) return 'The treasury does not have enough Wealth.';
     c.orders.push(order);
     return null;
   }
@@ -58,19 +63,30 @@
     return problem;
   }
 
+  /** Take an order's cost from the treasury it falls to. False if there is not enough. */
+  function pay(c, order, cost) {
+    if (order.kind === 'develop') {
+      const v = provinceNamed(order.province);
+      if (v.treasury < cost) return false;
+      v.treasury -= cost;
+      return true;
+    }
+    if (game.treasury[c.power.id] < cost) return false;
+    game.treasury[c.power.id] -= cost;
+    return true;
+  }
+
   function cancelOrder(c, order) {
     if (game.battle) return;
     c.orders = c.orders.filter((o) => o !== order);
-    game.treasury[c.power.id] += order.cost;
+    pay(c, order, -order.cost);
     changed();
   }
 
-  /** Battle cards an empire could still draw, beyond any it is already training for. */
-  function cardsToDraw(power) {
-    const { deck, discard } = game.sides[power.id];
-    const training = game.characters.filter((c) => c.power === power).flatMap((c) => c.orders)
-      .filter((o) => o.kind === 'train').reduce((n, o) => n + o.cost, 0);
-    return deck.length + discard.length - training / RULES.wealthPerCard;
+  /** Battle cards a character could still draw, beyond any they are already training for. */
+  function cardsToDraw(c) {
+    const training = c.orders.filter((o) => o.kind === 'train').reduce((n, o) => n + o.cost, 0);
+    return Math.max(0, roomFor(c) - training / RULES.wealthPerCard);
   }
 
   // --- Titles ----------------------------------------------------------------
@@ -276,30 +292,35 @@
   function carryOutOrders() {
     game.couriers = game.couriers.filter((k) => !k.arrived);
     const news = [];
-    for (const c of game.characters) {
-      const { orders } = c;
-      c.orders = [];
-      for (const order of orders) {
-        if (order.kind === 'donative') {
-          const gain = order.cost / RULES.wealthPerMorale;
-          game.sides[c.power.id].morale += gain;
-          if (c.power === game.player) news.push('A donative of ' + order.cost + ' Wealth raises Morale by ' + gain + '.');
-        } else if (order.kind === 'train') {
-          const drawn = Array.from({ length: order.cost / RULES.wealthPerCard }, () => BATTLE.draw(game.sides[c.power.id]))
-            .filter(Boolean);
-          if (c.power === game.player) news.push(c.name + ' trains the army and draws ' + (drawn.length === 1 ? 'a card: ' : drawn.length + ' cards: ') + drawn.join(', ') + '.');
-        } else if (order.kind === 'patronage') {
-          game.couriers.push({ power: c.power.id, x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
-        } else {
-          const legate = order.legate && person(order.legate);
-          if (legate) {
-            PEOPLE.appoint(legate, 'legate');
-            addInfluence(legate, officeNamed('legate').gain);
-            const { capital } = provinceNamed(order.province);
-            if (legate.city !== capital) travelTo(legate, { city: capital });
-          }
-          game.musters.push({ ...order, due: game.turn + RULES.musterTurns });
+    // Taxes come in before anything is asked of them
+    const FIRST = { tax: 0, remit: 2 };
+    const queue = game.characters.flatMap((c) => c.orders.map((order) => ({ c, order })))
+      .sort((a, b) => (FIRST[a.order.kind] ?? 1) - (FIRST[b.order.kind] ?? 1));
+    for (const c of game.characters) c.orders = [];
+    const governing = { tax: carryOutTax, develop: carryOutWork, remit: carryOutRemit };
+    for (const { c, order } of queue) {
+      if (governing[order.kind]) {
+        const line = governing[order.kind](c, order);
+        if (line && c.power === game.player) news.push(line);
+      } else if (order.kind === 'donative') {
+        const gain = order.cost / RULES.wealthPerMorale;
+        game.sides[c.power.id].morale += gain;
+        if (c.power === game.player) news.push('A donative of ' + order.cost + ' Wealth raises Morale by ' + gain + '.');
+      } else if (order.kind === 'train') {
+        const drawn = Array.from({ length: order.cost / RULES.wealthPerCard }, () => drawFor(c))
+          .filter(Boolean);
+        if (c.power === game.player) news.push(c.name + ' trains the army and draws ' + (drawn.length === 1 ? 'a card: ' : drawn.length + ' cards: ') + (drawn.join(', ') || 'none') + '.');
+      } else if (order.kind === 'patronage') {
+        game.couriers.push({ power: c.power.id, x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
+      } else {
+        const legate = order.legate && person(order.legate);
+        if (legate) {
+          PEOPLE.appoint(legate, 'legate');
+          addInfluence(legate, officeNamed('legate').gain);
+          const { capital } = provinceNamed(order.province);
+          if (legate.city !== capital) travelTo(legate, { city: capital });
         }
+        game.musters.push({ ...order, due: game.turn + RULES.musterTurns });
       }
     }
     return news;
@@ -313,6 +334,9 @@
   function describeOrder(o) {
     if (o.kind === 'donative') return 'Donative of ' + o.cost + ' Wealth';
     if (o.kind === 'train') return 'Train Army for ' + o.cost + ' Wealth';
+    if (o.kind === 'tax') return 'Tax ' + o.province + ' for ' + o.amount + ' Wealth';
+    if (o.kind === 'develop') return 'Build ' + RULES.works[o.work].name + ' in ' + o.province;
+    if (o.kind === 'remit') return 'Remit: ask ' + o.provinces.join(', ');
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
     const c = person(o.to);
     return o.office

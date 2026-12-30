@@ -3,7 +3,7 @@
  * The odds are in rules/unrest.js.
  */
 (() => {
-  const { UNREST, PEOPLE, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
+  const { UNREST, COURT, PEOPLE, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
 
   // Rebels stand on the map like armies, but `rising` names their province.
   const REBELS = { id: 'rebels', name: 'Rebels', tone: 'rebels', playable: false };
@@ -72,7 +72,8 @@
   function stirProvinces(hungry) {
     const revolts = [];
     for (const v of provinces) {
-      UNREST.settle(v, hungry.includes(v));
+      UNREST.settle(v, hungry.includes(v), v.taxed ? COURT.RULES.taxUnrest : 0);
+      v.taxed = false;
       if (rebelsIn(v)) continue;
       const legions = UNREST.rollForRevolt(v, isGuarded(v));
       if (!legions) continue;
