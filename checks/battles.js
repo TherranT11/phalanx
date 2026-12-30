@@ -67,7 +67,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(1500);
     ok('window opens', await vis('#battle'), await txt('#combatants'));
     const box = await txt('#combatants');
-    ok('both sides named, with commander and Command', /Attacker \| Eastern Roman Empire \(you\) \| Army of Dacia \| Commander \| Probus \| Command \| 4 \| Strength \| 15 .*vs \| Defender \| Rebels \| Rebels of/.test(box));
+    ok('both sides named, with commander and Command', /Attacker \| Eastern Roman Empire \(you\) \| Army of Dacia \| Commander \| \w+, (Legate|Magister Militum) \| Command \| \d+ \| Strength \| 15 .*vs \| Defender \| Rebels \| Rebels of/.test(box));
     ok('turn is paused', (await txt('#date')) === 'Spring, 395 AD');
     ok('cannot play before choosing a card', await pg.isDisabled('#btnPlayCard'));
     await shot('b1');
@@ -101,12 +101,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(1500);
     ok('emperor commands', (await txt('#combatants')).includes('Emperor Arcadius | Command | 2'));
     await pg.click('#btnPass');
-    ok('defeat', (await txt('#battleStatus')).startsWith('Defeat.') && (await txt('#battleStatus')).includes('Emperor Arcadius escapes'), await txt('#battleStatus'));
+    ok('defeat', (await txt('#battleStatus')).startsWith('Defeat.') && (await txt('#battleStatus')).includes('Fallen: Emperor Arcadius; '), await txt('#battleStatus'));
     await pg.click('#btnLeaveBattle');
-    ok('whole army lost; emperor on the map', !(await ev(`Boolean(${army('east-V')})`)) && (await ev('onRoad(characters[0]) && !characters[0].army')));
+    ok('whole army lost; emperor and legate dead', !(await ev(`Boolean(${army('east-V')})`)) && (await ev(`characters.length === 52 && !characters.some((c) => c.id === 'arcadius')`)) && (await txt('#notice')).includes('Emperor Arcadius has fallen in battle. The throne of the Eastern Roman Empire is empty.'), await txt('#notice'));
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
-    ok('a lost army stays lost after refresh', !(await ev(`Boolean(${army('east-V')})`)));
+    ok('lost armies and people stay lost after refresh', !(await ev(`Boolean(${army('east-V')})`)) && (await ev('characters.length')) === 52);
+    await pg.click('#topBar nav >> text=Characters');
+    ok('page works without an emperor', (await pg.locator('.sheet').count()) === 1 && !(await txt('.roster')).includes('Arcadius'));
   }
 
   if (part === 'chase') {

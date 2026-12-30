@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    SUPPLY, UNREST, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
+    SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
     actionsOf, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, fillCharactersPage
   } = window.PHALANX;
@@ -29,7 +29,7 @@
 
   /** A character's name, which selects them when clicked. */
   function linkTo(c) {
-    const b = make('button', 'link', c.title + ' ' + c.name);
+    const b = make('button', 'link', PEOPLE.styled(c));
     b.type = 'button';
     b.addEventListener('click', () => select({ character: c }));
     return b;
@@ -44,7 +44,8 @@
     $('cityPopulation').textContent = city.population.toLocaleString('en-US');
     $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
     $('cityCard').classList.toggle('governs', Boolean(v));
-    const here = game.characters.filter((c) => c.city === city);
+    const here = game.characters.filter((c) => c.city === city)
+      .sort((a, b) => PEOPLE.rankOf(a) - PEOPLE.rankOf(b));
     $('cityCard').classList.toggle('hosts', here.length > 0);
     $('cityPeople').replaceChildren(...here.map(linkTo));
     if (v) {
@@ -97,7 +98,7 @@
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));
     $('armyCard').classList.toggle('other', !own);
     const leader = characterWith(army);
-    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander);
+    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander || 'No commander');
     const known = army.power.playable || army.rising;
     $('armyLegions').textContent = known ? army.legions : '';
     $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
@@ -161,6 +162,7 @@
     $('characterCard').classList.toggle('other', !isOwn(c));
     $('characterName').textContent = c.name;
     $('characterTitle').textContent = c.title;
+    $('characterTitle').hidden = !c.title;
     $('characterPlace').textContent = whereIs(c);
     $('characterAction').textContent = actionsOf(c)[0] || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;

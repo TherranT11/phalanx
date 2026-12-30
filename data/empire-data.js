@@ -309,13 +309,9 @@
      * A legion of this period is about 1,000 men.
      */
     menPerLegion: 1000,
-    // Command levels, 0 to 10, for generals. Emperors' are in rules/characters.js.
-    // Stilicho, Gildo, Timasius, Gainas and Addaeus are historical; the rest are invented.
-    generals: {
-      Stilicho: 9, Flavianus: 4, Ursicinus: 6, Marcellus: 3, Severus: 4, Gildo: 5,
-      Timasius: 7, Gainas: 6, Probus: 4, Addaeus: 5, Arsacius: 3, Serapion: 2,
-      Surena: 8, Vologases: 6, Tiridates: 5, Pacorus: 5, Ardashir: 4, Gondophares: 6
-    },
+    // Command levels, 0 to 10, of Parthia's generals. Roman armies are led by
+    // characters (data/empire-characters.js), given their commands as a game starts.
+    generals: { Surena: 8, Vologases: 6, Tiridates: 5, Pacorus: 5, Ardashir: 4, Gondophares: 6 },
     rebelCommand: 1,
     // Names for rebel leaders, by who rules the province
     rebelLeaders: {
@@ -324,18 +320,18 @@
       parthia: ['Mazdak', 'Bahram', 'Gushnasp', 'Farrukh', 'Artaban', 'Mihran', 'Rostam', 'Kaveh']
     },
     armies: [
-      ['west', 'I', 'Army of Italy', 'Stilicho', 10.6, 45.1, 24],
-      ['west', 'II', 'Army of Gaul', 'Flavianus', 5.0, 49.2, 22],
-      ['west', 'III', 'Army of Pannonia', 'Ursicinus', 17.7, 47.0, 14],
-      ['west', 'IV', 'Army of Britain', 'Marcellus', -1.5, 52.6, 7],
-      ['west', 'V', 'Army of Hispania', 'Severus', -3.9, 41.4, 8],
-      ['west', 'VI', 'Army of Africa', 'Gildo', 8.8, 36.1, 13],
-      ['east', 'I', 'Imperial Army', 'Timasius', 27.9, 41.4, 24],
-      ['east', 'II', 'Army of Thrace', 'Gainas', 26.8, 43.0, 19],
-      ['east', 'III', 'Army of Dacia', 'Probus', 21.6, 43.7, 15],
-      ['east', 'IV', 'Army of the East', 'Addaeus', 37.25, 35.9, 20],
-      ['east', 'V', 'Army of Armenia', 'Arsacius', 38.6, 39.7, 6],
-      ['east', 'VI', 'Army of Egypt', 'Serapion', 30.9, 30.4, 8],
+      ['west', 'I', 'Army of Italy', null, 10.6, 45.1, 24],
+      ['west', 'II', 'Army of Gaul', null, 5.0, 49.2, 22],
+      ['west', 'III', 'Army of Pannonia', null, 17.7, 47.0, 14],
+      ['west', 'IV', 'Army of Britain', null, -1.5, 52.6, 7],
+      ['west', 'V', 'Army of Hispania', null, -3.9, 41.4, 8],
+      ['west', 'VI', 'Army of Africa', null, 8.8, 36.1, 13],
+      ['east', 'I', 'Imperial Army', null, 27.9, 41.4, 24],
+      ['east', 'II', 'Army of Thrace', null, 26.8, 43.0, 19],
+      ['east', 'III', 'Army of Dacia', null, 21.6, 43.7, 15],
+      ['east', 'IV', 'Army of the East', null, 37.25, 35.9, 20],
+      ['east', 'V', 'Army of Armenia', null, 38.6, 39.7, 6],
+      ['east', 'VI', 'Army of Egypt', null, 30.9, 30.4, 8],
       ['parthia', '1', 'Royal Army', 'Surena', 45.5, 33.2, 22],
       ['parthia', '2', 'Army of Mesopotamia', 'Vologases', 42.4, 36.7, 14],
       ['parthia', '3', 'Army of the Araxes', 'Tiridates', 45.8, 39.6, 10],

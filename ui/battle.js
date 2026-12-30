@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    BATTLE, $, TONES, game, make, onChange, holderName, playerMove, leaveBattle, abandonBattles,
+    BATTLE, PEOPLE, $, TONES, game, make, onChange, holderName, playerMove, leaveBattle, abandonBattles,
     cam, flyTo, showTab
   } = window.PHALANX;
 
@@ -80,7 +80,7 @@
       if (result.total.attacker === result.total.defender) lines.push('A tie goes to the defender.');
       lines.push((won ? 'The enemy is destroyed. You lose ' : 'Your army is destroyed. The enemy loses ') +
         result.lost + (result.lost === 1 ? ' legion.' : ' legions.'));
-      if (result.survivor && !won) lines.push(result.survivor.title + ' ' + result.survivor.name + ' escapes.');
+      if (result.fallen.length) lines.push('Fallen: ' + result.fallen.map(PEOPLE.styled).join('; ') + '.');
       if (result.drew[b.player]) lines.push('You draw a ' + result.drew[b.player] + '.');
       return lines.join(' ');
     }

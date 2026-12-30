@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, game, picked, hovered, changed, provinceAt, ground, setJourney,
-    characterWith
+    charactersWith, characterWith, PEOPLE
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -24,7 +24,8 @@
 
   function commanderOf(a) {
     const leader = characterWith(a);
-    if (leader) return { name: leader.title + ' ' + leader.name, command: leader.command };
+    if (leader) return { name: PEOPLE.styled(leader), command: leader.command };
+    if (!a.commander) return { name: 'No commander', command: 0 };
     return { name: a.commander, command: a.rising ? CAMPAIGN.rebelCommand : CAMPAIGN.generals[a.commander] };
   }
 
@@ -182,25 +183,29 @@
     victor.legions -= lost;
     victor.men = Math.max(CAMPAIGN.menPerLegion, victor.men - lost * CAMPAIGN.menPerLegion);
     if (!victor.rising) victor.food = Math.min(victor.food, SUPPLY.capacity(victor));
-    const survivor = characterWith(beaten);
+    const fallen = charactersWith(beaten);
     destroy(beaten);
 
     const drew = {};
     for (const who of SIDES) drew[who] = b.armies[who].rising ? null : BATTLE.draw(b.side[who]);
-    b.result = { total, winner, lost, drew, survivor };
+    b.result = { total, winner, lost, drew, fallen };
 
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
       (b.player ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
+    for (const c of fallen) {
+      if (c.office === 'emperor') {
+        news.push(PEOPLE.styled(c) + ' has fallen in battle. The throne of the ' + c.power.name + ' is empty.');
+      } else if (c.power === game.player) news.push(PEOPLE.styled(c) + ' has fallen in battle.');
+    }
   }
 
-  /** Remove a beaten army. An emperor with it escapes, alone, to where it fell. */
+  /** Remove a beaten army. Everyone with it dies, an emperor included. */
   function destroy(a) {
     game.armies = game.armies.filter((o) => o !== a);
-    for (const c of game.characters) {
-      if (c.army === a) Object.assign(c, { army: null, x: a.x, y: a.y });
-      if (c.joining === a) setJourney(c, []);
-    }
+    game.characters = game.characters.filter((c) => c.army !== a);
+    for (const c of game.characters) if (c.joining === a) setJourney(c, []);
+    for (const held of [picked, hovered]) if (held.character?.army === a) held.character = null;
     for (const o of game.armies) if (o.target === a) o.target = null;
     if (picked.army === a) picked.army = null;
     if (hovered.army === a) hovered.army = null;

@@ -17,7 +17,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
         'Paranoid',
         'Youth',
         '18 years old. Young Adult in 8 turns.',
-        '14 / 20',
+        '4 / 4',
         '2 / 10',
         '9 / 20',
         'Aelia Eudoxia',
@@ -77,7 +77,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('sprite gone in city', await ev('!onRoad(characters[0])'));
     p = await city('Antiochia');
     await ev(`select({city:DATA.cities.find(c=>c.name==='Antiochia')})`);
-    ok('city card lists him', (await txt('#cityPeople')) === 'Emperor Arcadius');
+    ok('city card lists him', (await txt('#cityPeople')).startsWith('Emperor Arcadius'));
     await pg.click('#cityPeople button');
     await ev(`orderTravel(project(20,34.5))`);
     ok('sea refused', (await txt('#characterHint')).includes('water'), await txt('#characterHint'));
@@ -114,7 +114,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       'Honorius',
       (await txt('#sheets')).includes('Honorius') &&
         (await txt('#sheets')).includes('Mediolanum') &&
-        !(await txt('#sheets')).includes('Arcadius')
+        !(await txt('.roster')).includes('Arcadius')
     );
     for (const [w, h] of [
       [1100, 640],
@@ -137,6 +137,63 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     }
     await pg.click('#topBar nav >> text=Court');
     ok('other tabs still empty', (await vis('#pageEmpty')) && !(await vis('#sheets')));
+  }
+  if (part === 'titles') {
+    await go('#campaign/east');
+    const deal = () => ev(`characters.map((c) => [c.id, c.sex, c.years, c.power.id, c.office, c.title, c.province?.name, c.city?.name, c.army?.id, c.command, c.influence, c.wealth])`);
+    const all = await deal();
+    const women = all.filter((c) => c[1] === 'f');
+    ok('54 people, men and women, all ages', all.length === 54 && women.length >= 10 && all.some((c) => c[2] < 10) && all.some((c) => c[2] > 70), women.length);
+    ok('wealth is 1 to 4', all.every((c) => c[11] >= 1 && c[11] <= 4));
+    const list = await ev('PEOPLE.OFFICES.map((o) => o.id)');
+    ok('all titles exist', list.join() === 'emperor,heir,pretender,magister,prefect,aerarii,domina,legate,governor');
+    ok('heir and pretender titles', await ev(`(() => { const o = { name: 'x', power: CAMPAIGN.powers[0] }; PEOPLE.appoint(o, 'heir'); return o.title; })()`) === 'Heir to the Western Roman Empire');
+    // Many deals of the titles: the rules must hold in every one
+    const seen = new Set();
+    const bad = [];
+    for (let i = 0; i < 25; i++) {
+      await ev(`sessionStorage.clear(); loadCampaign()`);
+      const people = await deal();
+      for (const [side, govs] of [['west', 9], ['east', 8]]) {
+        const of = (id) => people.filter((c) => c[3] === side && c[4] === id);
+        const want = { emperor: 1, magister: 1, prefect: 1, aerarii: 1, domina: 1, legate: 5, governor: govs, heir: 0, pretender: 0 };
+        for (const [id, n] of Object.entries(want)) if (of(id).length !== n) bad.push([side, id, of(id).length]);
+        if (new Set(of('governor').map((c) => c[6])).size !== govs) bad.push('provinces');
+        if (new Set([...of('legate'), ...of('magister')].map((c) => c[8])).size !== 6) bad.push('armies');
+        seen.add(side + of('magister')[0][0]);
+        seen.add(side + of('domina')[0][0]);
+      }
+      if (people.some((c) => (c[4] === 'domina') !== (c[1] === 'f' && Boolean(c[4])))) bad.push('sex');
+      if (people.some((c) => c[4] && c[4] !== 'emperor' && c[2] < 16)) bad.push('child');
+      if (people.some((c) => c[4] === 'governor' && !c[7])) bad.push('post');
+    }
+    ok('titles follow the rules every time', !bad.length, bad.slice(0, 5));
+    ok('and vary from game to game', seen.size > 5, [...seen]);
+    const before = JSON.stringify(await ev('(changed(), 1)') && await deal());
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(600);
+    ok('refresh keeps titles', JSON.stringify(await deal()) === before);
+    await pg.click('#topBar nav >> text=Characters');
+    ok('list shows your side', (await pg.locator('.roster button').count()) === 27 && (await pg.locator('.sheet').count()) === 1);
+    await shot('c7');
+    await pg.click('.roster button:has-text("Aelia Eudoxia")');
+    const sheet = await txt('.sheet');
+    ok('choosing opens their box', sheet.startsWith('Aelia Eudoxia | Domina') && sheet.includes('Spouse | Arcadius') && sheet.includes('Female'), sheet);
+    await shot('c8');
+    await pg.click('.sheet .btn');
+    await wait(900);
+    ok('goes to them on the map', (await txt('#characterName')) === 'Aelia Eudoxia');
+    await shot('c9');
+    await ev(`(() => { const at = (id, lon, lat) => Object.assign(characters.find((c) => c.id === id), { city: null, army: null, ...project(lon, lat) }); at('eudoxia', 31, 40); at('rufinus', 32.2, 40); at('arcadius', 33.4, 40); Object.assign(cam, { ...project(32, 40), scale: minScale() * 6 }); clampCamera(); needsDraw = true; })()`);
+    await wait(400);
+    await shot('c10');
+    for (const w of [1100, 1300]) {
+      await pg.setViewportSize({ width: w, height: 700 });
+      await pg.click('#topBar nav >> text=Characters');
+      const r = await pg.evaluate(() => { const p = document.querySelector('#page'), a = document.querySelector('.roster').getBoundingClientRect(), b = document.querySelector('.sheet').getBoundingClientRect(); return [p.scrollWidth - p.clientWidth, Math.round(a.right), Math.round(b.left), Math.round(b.right)]; });
+      ok('page fits at ' + w, r[0] === 0 && r[1] <= r[2] && r[3] <= w, r);
+    }
+    await shot('c11');
   }
   if (part === 'farms') {
     await go('#campaign/east');

@@ -85,7 +85,7 @@
     ctx.strokeStyle = '#f4cf5e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    if (characterWith(a)) drawCrown(b.p.x, y - 1, s * 0.62);
+    if (characterWith(a)?.office === 'emperor') drawCrown(b.p.x, y - 1, s * 0.62);
     if (!roman && !a.rising) {
       drawStarAndCrescent(b.p.x, y + s / 2, s * 0.34);
       return;
@@ -193,9 +193,9 @@
     }
   }
 
-  // --- Emperors on the road ------------------------------------------------
+  // --- Characters on the road ----------------------------------------------
 
-  const emperorArt = PEOPLE.paintEmperor(redraw);
+  const riderOf = PEOPLE.paintRiders(redraw);
 
   /** Characters in a city or with an army are not drawn; they appear once they leave. */
   const onRoad = (c) => !c.army && (!c.city || Boolean(game.marching && c.trail));
@@ -230,7 +230,7 @@
       }
       if (!onRoad(c)) continue;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(emperorArt, b.x, b.y, b.w, b.h);
+      ctx.drawImage(riderOf(c), b.x, b.y, b.w, b.h);
     }
   }
 

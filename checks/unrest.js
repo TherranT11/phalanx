@@ -89,7 +89,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.goBack().catch(() => {});
     // Saves made before these rules existed still open
     await go('#campaign/east');
-    await ev(`(() => { const k = 'phalanx-campaign-2-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
+    await ev(`(() => { const k = 'phalanx-campaign-3-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(500);
     ok('older saves still open', await ev('provinces.every((v) => v.unrest === 0) && armies.length === 18 && turn > 0'), await ev('turn'));
@@ -119,7 +119,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('#btnLeave');
     ok('leaves; back on the map', await ev('onRoad(characters[0]) && !characters[0].army'), await txt('#characterPlace'));
     await ev(`select({ army: ${armyId('east-I')} })`);
-    ok('general takes over again', (await txt('#armyCommander')) === 'Timasius');
+    ok('general takes over again', (await txt('#armyCommander')).endsWith(', Magister Militum'));
 
     // Travel to a distant army, which itself marches off meanwhile
     await wait(1300);

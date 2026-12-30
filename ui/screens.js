@@ -6,7 +6,7 @@
     CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle
+    clearBattle, picked, openSheet
   } = window.PHALANX;
 
   function symbolOf(power) {
@@ -104,7 +104,10 @@
   $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1 / 1.4));
-  $('btnDetails').addEventListener('click', () => showTab('characters'));
+  $('btnDetails').addEventListener('click', () => {
+    openSheet(picked.character);
+    showTab('characters');
+  });
   $('sheets').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go-to]');
     if (go) goToOnMap(game.characters.find((c) => c.id === go.dataset.goTo));

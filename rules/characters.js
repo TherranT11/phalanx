@@ -1,6 +1,6 @@
 /*
- * Characters: who they are, how they age, and how an emperor looks on the map.
- * Edit the people here. Wealth, command and influence are game values.
+ * Characters: their titles, how they age, and how they look on the map.
+ * The people themselves are in data/empire-characters.js.
  */
 (() => {
   // Everyone moves on one stage every 40 turns (ten years), so Middle Age,
@@ -11,7 +11,7 @@
 
   // name, colour and highest value
   const STATS = [
-    ['wealth', 'Wealth', '#cf9430', 20],
+    ['wealth', 'Wealth', '#cf9430', 4],
     ['command', 'Command', '#a3302a', 10],
     ['influence', 'Influence', '#65397a', 20]
   ];
@@ -19,34 +19,67 @@
   const TRAVEL_SPEED = 1; // times the pace of a marching army
   const JOIN_RANGE = 10; // how near an army must be to join it at once (about 28 km)
 
-  const PEOPLE = [
-    {
-      id: 'arcadius',
-      name: 'Arcadius',
-      title: 'Emperor',
-      power: 'east',
-      home: 'Constantinopolis',
-      personality: 'Paranoid', // emperors only
-      years: 18, // age when the campaign opens
-      wealth: 14,
-      command: 2,
-      influence: 9,
-      relationships: [['Aelia Eudoxia', 'Spouse'], ['Theodosius I (deceased)', 'Parent']]
-    },
-    {
-      id: 'honorius',
-      name: 'Honorius',
-      title: 'Emperor',
-      power: 'west',
-      home: 'Mediolanum',
-      personality: 'Timid',
-      years: 10,
-      wealth: 11,
-      command: 1,
-      influence: 7,
-      relationships: [['Theodosius I (deceased)', 'Parent']]
-    }
+  const PEOPLE = window.EMPIRE_PEOPLE;
+  const ADULT = 16;
+
+  /**
+   * Titles, highest first. `count` is how many an empire hands out when a game
+   * starts; those without one must be won in play. `by` is what suits someone to it.
+   */
+  const OFFICES = [
+    { id: 'emperor', title: () => 'Emperor' },
+    { id: 'heir', title: ({ power }) => 'Heir to the ' + power.name },
+    { id: 'pretender', title: () => 'Pretender' },
+    { id: 'magister', title: () => 'Magister Militum', count: () => 1, by: 'command' },
+    { id: 'prefect', title: () => 'Praetorian Prefect', count: () => 1, by: 'influence' },
+    { id: 'aerarii', title: () => 'Praefectus Aerarii', count: () => 1, by: 'influence' },
+    { id: 'domina', title: () => 'Domina', count: () => 1, by: 'influence', sex: 'f' },
+    { id: 'legate', title: () => 'Legate', count: ({ armies }) => armies.length - 1, by: 'command' },
+    { id: 'governor', title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' }
   ];
+  const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
+  const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
+  const LUCK = 6; // how far chance can outweigh a character's command or influence
+
+  /** Give a character a title, or take it away with null. Only women can be Domina. */
+  function appoint(c, id, province = null) {
+    c.office = id;
+    c.province = province;
+    c.title = id ? officeOf(c).title(c) : '';
+  }
+
+  /**
+   * Hand out the titles for one power at the start of a game: the able are likelier
+   * to be chosen, but every game differs. Generals get armies, the largest going to
+   * the Magister Militum. Returns nothing; the characters are changed.
+   */
+  function handOutTitles(people, realm) {
+    const free = people.filter((c) => !c.office && c.years >= ADULT);
+    for (const office of OFFICES.filter((o) => o.count)) {
+      const emperor = people.find((c) => c.office === 'emperor');
+      const worth = (c) => c[office.by] + Math.random() * LUCK +
+        (office.id === 'domina' && c.relationships.some(([id, r]) => id === emperor?.id && r === 'Spouse') ? 100 : 0);
+      const chosen = free
+        .filter((c) => c.sex === (office.sex || 'm'))
+        .map((c) => ({ c, worth: worth(c) }))
+        .sort((a, b) => b.worth - a.worth)
+        .slice(0, office.count(realm))
+        .map(({ c }) => c);
+      chosen.forEach((c, i) => {
+        free.splice(free.indexOf(c), 1);
+        appoint(c, office.id, office.id === 'governor' ? realm.provinces[i] : null);
+      });
+    }
+    const armies = realm.armies.slice().sort((a, b) => b.men - a.men);
+    const generals = ['magister', 'legate'].flatMap((id) => people.filter((c) => c.office === id));
+    generals.forEach((c, i) => { c.army = armies[i] || null; });
+  }
+
+  /** 'Emperor Arcadius', 'Probus, Legate' or just 'Marsa'. */
+  function styled(c) {
+    if (!c.title) return c.name;
+    return c.office === 'emperor' ? c.title + ' ' + c.name : c.name + ', ' + c.title;
+  }
 
   /** Age of a person after `turn` seasons: in years, as a stage, and turns to the next. */
   function ageOf(person, turn) {
@@ -95,8 +128,16 @@
       <path d="M25.500 11L27 3L30.500 7L33.500 1.500L36.500 7L40.500 3.500L41 12Z" fill="#f4cf5e" stroke-width="1.700"/>
     </g>`;
 
-  /** Draws the emperor once and returns the picture as a canvas. */
-  function paintEmperor(onReady) {
+  const without = (art, ...starts) => art.split('\n')
+    .filter((line) => !starts.some((start) => line.includes(start))).join('\n');
+  // Everyone else rides a brown horse, with no crown or sceptre
+  const RIDER = without(EMPEROR, 'M25.500 11L27', 'M16 34V10', 'cx="16" cy="8"')
+    .replaceAll('#f4efe4', '#a9774a').replaceAll('#d8cfbd', '#5b3a20');
+  const MAN = RIDER.replaceAll('#5a2a7d', '#8c3226').replaceAll('#7a3fa3', '#e4d6b4').replaceAll('#f4cf5e', '#b8862b');
+  const WOMAN = RIDER.replaceAll('#5a2a7d', '#2f6a68').replaceAll('#7a3fa3', '#7fb0a2')
+    .replace('<path d="M26 13Q27 5', '<path d="M36 7Q45 8 43 24Q38 26 37 14Z" fill="#6b3f1e" stroke-width="1.600"/><path d="M26 13Q27 5');
+
+  function paint(art, onReady) {
     const picture = document.createElement('canvas');
     picture.width = ART_W * 3;
     picture.height = ART_H * 3;
@@ -107,11 +148,18 @@
     };
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART_W} ${ART_H}"
-        width="${ART_W * 3}" height="${ART_H * 3}">${EMPEROR}</svg>`);
+        width="${ART_W * 3}" height="${ART_H * 3}">${art}</svg>`);
     return picture;
   }
 
+  /** Draws the riders once each. Returns a function giving a character's picture. */
+  function paintRiders(onReady) {
+    const [emperor, man, woman] = [EMPEROR, MAN, WOMAN].map((art) => paint(art, onReady));
+    return (c) => (c.office === 'emperor' ? emperor : c.sex === 'f' ? woman : man);
+  }
+
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, ART_W, ART_H, paintEmperor
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf,
+    appoint, handOutTitles, styled, ART_W, ART_H, paintRiders
   };
 })();

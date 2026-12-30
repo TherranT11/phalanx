@@ -60,8 +60,11 @@
     changed();
   }
 
-  /** Who commands an army: a character who has joined it, or null for its own general. */
-  const characterWith = (a) => game.characters.find((c) => c.army === a) || null;
+  /** Everyone with an army, the one in command first: by title, then by Command. */
+  const charactersWith = (a) => game.characters.filter((c) => c.army === a)
+    .sort((c, d) => PEOPLE.rankOf(c) - PEOPLE.rankOf(d) || d.command - c.command);
+  /** The character commanding an army, or null if it has none. */
+  const characterWith = (a) => charactersWith(a)[0] || null;
 
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
@@ -112,7 +115,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    isOwn, whereIs, actionsOf, setJourney, armiesToJoin, joinArmy, leaveArmy, characterWith,
+    isOwn, whereIs, actionsOf, setJourney, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();
