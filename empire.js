@@ -8,6 +8,7 @@
   const GEO = window.EMPIRE_GEO;
   const DATA = window.EMPIRE_DATA;
   const PROVINCES = window.EMPIRE_PROVINCES;
+  const ARMIES = window.EMPIRE_ARMIES;
   const CAMPAIGN = DATA.campaign;
 
   const $ = (id) => document.getElementById(id);
@@ -149,6 +150,8 @@
     y1: project(33, 22.4).y
   };
 
+  const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
+
   // Height of the campaign's top bar, which covers part of the map.
   const TOP_BAR = 56;
 
@@ -165,6 +168,10 @@
   let hovered = null;
   let province = null; // selected province
   let hoveredProvince = null;
+  let army = null; // selected army
+  let hoveredArmy = null;
+  let armies = [];
+  let marching = null; // animation of the last turn's marches, 0 to 1
   let screen = 'home'; // 'home', 'factions' or 'campaign'
   let player = null; // the power being played, once chosen
   let turn = 0; // seasons since the campaign began
@@ -415,6 +422,134 @@
     ctx.restore();
   }
 
+  // --- Armies ---------------------------------------------------------------
+
+  const armyArt = {};
+  for (const power of CAMPAIGN.powers) {
+    armyArt[power.id] = ARMIES.paintArmy(power.id, () => { needsDraw = true; });
+  }
+
+  // Armies grow a little as you zoom in, but far less than the map does.
+  const armyScale = () => Math.min(0.9, 0.56 * Math.pow(cam.scale / minScale(), 0.45));
+
+  /** Where an army is drawn: its place, or somewhere along this turn's march. */
+  function armyPoint(a) {
+    if (!marching || !a.trail) return a;
+    const e = marching.t * marching.t * (3 - 2 * marching.t);
+    return a.trail[Math.round(e * (a.trail.length - 1))];
+  }
+
+  /** Screen box of an army, banner included. Its feet are at the army's place. */
+  function armyBox(a) {
+    const p = toScreen(armyPoint(a));
+    const k = armyScale();
+    const w = ARMIES.ART_W * k;
+    const h = ARMIES.ART_H * k;
+    const top = p.y - h * ARMIES.ART_FEET;
+    const flag = Math.max(17, 34 * k);
+    return { p, k, x: p.x - w / 2, y: top, w, h, flag };
+  }
+
+  function armiesAt(sx, sy) {
+    const hits = armies.filter((a) => {
+      const b = armyBox(a);
+      const onSoldiers = sx > b.x && sx < b.x + b.w && sy > b.y && sy < b.y + b.h;
+      const onFlag = Math.abs(sx - b.p.x) < b.flag / 2 && sy <= b.y && sy > b.y - b.flag;
+      return onSoldiers || onFlag;
+    });
+    return hits.sort((a, b) => armyPoint(b).y - armyPoint(a).y); // front first
+  }
+
+  function drawArmy(a) {
+    const b = armyBox(a);
+    if (b.x > viewW || b.x + b.w < 0 || b.y - b.flag > viewH || b.y + b.h < 0) return;
+    const active = a === army || a === hoveredArmy;
+    if (active) {
+      ctx.beginPath();
+      ctx.ellipse(b.p.x, b.p.y - 4 * b.k, b.w * 0.54, b.h * 0.26, 0, 0, Math.PI * 2);
+      ctx.fillStyle = a === army ? 'rgba(255, 224, 120, 0.42)' : 'rgba(255, 236, 178, 0.24)';
+      ctx.fill();
+      ctx.strokeStyle = '#ffe89a';
+      ctx.lineWidth = a === army ? 2.4 : 1.4;
+      ctx.stroke();
+    }
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(armyArt[a.power.id], b.x, b.y, b.w, b.h);
+
+    // Banner: a swallow-tailed flag in the faction's colour
+    const s = b.flag;
+    const w = s * 1.16;
+    const x = b.p.x - w / 2;
+    const y = b.y - s + 3 * b.k;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + s);
+    ctx.lineTo(x + w / 2, y + s * 0.8);
+    ctx.lineTo(x, y + s);
+    ctx.closePath();
+    ctx.fillStyle = TONES[a.power.tone].banner;
+    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+    ctx.strokeStyle = '#f4cf5e';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = '700 ' + s * 0.56 + "px 'Cinzel', Georgia, serif";
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff3d8';
+    ctx.fillText(a.number, b.p.x, y + s * 0.44);
+  }
+
+  /** The ordered march: a dashed line, with a numbered stop for each season. */
+  function drawMarch(a) {
+    if (!a.stops.length || marching) return;
+    const strong = a === army;
+    ctx.save();
+    ctx.globalAlpha = strong ? 1 : 0.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    for (const [colour, width, dash] of [[INK, 5, []], ['#ffd45e', 2.6, [9, 7]]]) {
+      ctx.beginPath();
+      for (const [i, p] of [a, ...a.route].entries()) {
+        const q = toScreen(p);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      }
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 12px 'Inter', system-ui, sans-serif";
+    a.stops.forEach((stop, i) => {
+      const q = toScreen(stop.at);
+      const last = i === a.stops.length - 1;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, last ? 11 : 9, 0, Math.PI * 2);
+      ctx.fillStyle = last ? '#ffd45e' : '#f6ead0';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.fillText(String(i + 1), q.x, q.y + 0.5);
+    });
+    ctx.restore();
+  }
+
+  function drawArmies() {
+    for (const a of armies) if (a !== army) drawMarch(a);
+    if (army) drawMarch(army);
+    for (const a of [...armies].sort((m, n) => armyPoint(m).y - armyPoint(n).y)) drawArmy(a);
+  }
+
   // --- Labels and cities ----------------------------------------------------
 
   let taken = [];
@@ -480,7 +615,11 @@
     const text = city.name;
     ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
     const w = ctx.measureText(text).width;
-    const forced = city === selected || city === hovered;
+    const active = city === selected || city === hovered;
+    // Capitals keep their label in a crowd, unless an army would cover more than its edge.
+    const covered = () => armies.map(armyBox).some((b) =>
+      p.x + 21 < b.x + b.w && p.x + w - 3 > b.x && p.y + size / 2 > b.y - b.flag && p.y - size / 2 < b.y + b.h);
+    const forced = active || (CAMPAIGN.capitals.includes(city.name) && !covered());
     // Try right, left, above, then below the dot.
     const spots = [
       [p.x + 9, p.y], [p.x - 9 - w, p.y], [p.x - w / 2, p.y - 15], [p.x - w / 2, p.y + 15]
@@ -492,14 +631,15 @@
     ctx.strokeStyle = 'rgba(30, 20, 12, 0.88)';
     ctx.lineWidth = 3.4;
     ctx.strokeText(text, spot[0], spot[1]);
-    ctx.fillStyle = forced ? '#ffe89a' : '#fdf4de';
+    ctx.fillStyle = active ? '#ffe89a' : '#fdf4de';
     ctx.fillText(text, spot[0], spot[1]);
   }
 
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    taken = [];
+    // Labels keep clear of armies.
+    taken = armies.map(armyBox).map((b) => ({ x: b.x, y: b.y - b.flag, w: b.w, h: b.h + b.flag }));
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -583,6 +723,11 @@
       clampCamera();
       return;
     }
+    if (marching) {
+      marching.t += dt / 1.1;
+      if (marching.t >= 1) marching = null;
+      needsDraw = true;
+    }
     if (flight) {
       flight.t = Math.min(1, flight.t + dt / flight.seconds);
       const e = flight.t * flight.t * (3 - 2 * flight.t);
@@ -619,6 +764,7 @@
     }
     if (province) drawProvince(province, 'rgba(255, 236, 178, 0.26)', '#ffe89a');
     drawLabels();
+    drawArmies();
   }
 
   function frame(now) {
@@ -676,7 +822,10 @@
       const banner = make('span', 'name display');
       banner.append(symbolOf(power), power.name);
       card.append(banner, facts);
-      card.addEventListener('click', () => { window.location.hash = 'campaign/' + power.id; });
+      card.addEventListener('click', () => {
+        clearSave(power); // choosing a faction always starts afresh
+        window.location.hash = 'campaign/' + power.id;
+      });
       return card;
     }));
   }
@@ -697,43 +846,136 @@
     refreshOverview();
   }
 
-  // One thing is selected at a time: a city or a province.
-  function selectProvince(v) {
-    if (v) selectCity(null);
-    province = v;
-    $('provinceCard').hidden = !v;
-    if (v) {
-      $('provinceName').textContent = v.name;
-      $('provinceHolder').textContent = holderName(v.power);
-    }
-    needsDraw = true;
-  }
-
-  function selectCity(city) {
-    if (city) selectProvince(null);
+  /** Select a city, a province or an army. Only one is ever selected; none clears it. */
+  function select({ city = null, province: v = null, army: a = null } = {}) {
     selected = city;
+    province = v;
+    army = a;
     $('cityCard').hidden = !city;
+    $('provinceCard').hidden = !v;
+    $('armyCard').hidden = !a;
     if (city) {
       $('cityName').textContent = city.name;
       $('cityModern').textContent = city.modern;
       $('cityHolder').textContent = holderName(powerAt(city.lon, city.lat));
       $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
     }
+    if (v) {
+      $('provinceName').textContent = v.name;
+      $('provinceHolder').textContent = holderName(v.power);
+    }
+    if (a) fillArmyCard();
     needsDraw = true;
+  }
+
+  function fillArmyCard(problem) {
+    const own = army.power === player;
+    $('armyName').textContent = army.name;
+    $('armyHolder').textContent = holderName(army.power);
+    $('armyCommander').textContent = army.commander || 'Not recorded';
+    $('armyLegions').textContent = army.legions;
+    $('armyMen').textContent = 'About ' + (army.legions * CAMPAIGN.menPerLegion).toLocaleString('en-US') + ' men';
+    const turns = army.stops.length;
+    $('armyOrders').textContent = turns
+      ? 'Arrives ' + dateOf(turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
+      : 'Holding position';
+    $('armyCard').classList.toggle('other', !own);
+    $('btnHalt').hidden = !own || !turns;
+    $('armyHint').hidden = !own;
+    $('armyHint').textContent = problem || 'Right-click the map to march there.';
+    $('armyHint').classList.toggle('problem', Boolean(problem));
+  }
+
+  // --- Orders and turns -----------------------------------------------------
+
+  function setRoute(a, route) {
+    a.route = route;
+    a.stops = ground.plan(a, route);
+  }
+
+  function orderMarch(p) {
+    if (!army || army.power !== player) return;
+    marching = null;
+    let problem = ground.problemAt(p);
+    if (!problem) {
+      const route = ground.findRoute(army, p);
+      if (route) setRoute(army, route);
+      else problem = 'No way there by land. That would take ships.';
+    }
+    fillArmyCard(problem);
+    save();
+    needsDraw = true;
+  }
+
+  // The campaign is kept for as long as the browser tab is open, so Refresh
+  // resumes it. Storage can be switched off in the browser; play goes on without.
+  const saveKey = (power) => 'phalanx-campaign-' + power.id;
+
+  function save() {
+    const state = { turn, armies: armies.map(({ id, x, y, route }) => ({ id, x, y, route })) };
+    try {
+      window.sessionStorage.setItem(saveKey(player), JSON.stringify(state));
+    } catch { /* not saved */ }
+  }
+
+  function clearSave(power) {
+    try {
+      window.sessionStorage.removeItem(saveKey(power));
+    } catch { /* nothing was saved */ }
+  }
+
+  function loadCampaign() {
+    let state = null;
+    try {
+      state = JSON.parse(window.sessionStorage.getItem(saveKey(player)));
+    } catch { /* start afresh */ }
+    turn = state ? state.turn : 0;
+    marching = null;
+    armies = CAMPAIGN.armies.map(([owner, number, name, commander, lon, lat, legions]) => {
+      const id = owner + '-' + number;
+      const a = {
+        id, number, name, commander, legions,
+        power: CAMPAIGN.powers.find((p) => p.id === owner),
+        ...project(lon, lat),
+        route: [],
+        stops: []
+      };
+      const saved = state && state.armies.find((o) => o.id === id);
+      if (saved) {
+        a.x = saved.x;
+        a.y = saved.y;
+        setRoute(a, saved.route);
+      }
+      return a;
+    });
+    showDate();
   }
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 
+  const dateOf = (t) => SEASONS[t % 4] + ', ' + (CAMPAIGN.year + Math.floor(t / 4)) + ' AD';
+
   function showDate() {
-    $('season').textContent = SEASONS[turn % 4];
-    $('year').textContent = CAMPAIGN.year + Math.floor(turn / 4) + ' AD';
+    $('date').textContent = dateOf(turn);
   }
 
   function advanceTurn() {
+    for (const a of armies) {
+      a.trail = null;
+      if (!a.stops.length) continue;
+      const { at, rest, covered } = a.stops[0];
+      a.trail = covered;
+      a.x = at.x;
+      a.y = at.y;
+      a.route = rest;
+      a.stops = a.stops.slice(1);
+    }
+    if (!reducedMotion && armies.some((a) => a.trail)) marching = { t: 0 };
     turn += 1;
     showDate();
-    // Kept in the address so Refresh resumes here, without filling up Back.
-    window.history.replaceState(null, '', '#campaign/' + player.id + '/' + turn);
+    if (army) fillArmyCard();
+    save();
+    needsDraw = true;
   }
 
   function showTab(name) {
@@ -751,23 +993,20 @@
   }
 
   // The address decides the screen, so Back and Refresh both work:
-  // nothing = home, #factions = faction choice, #campaign/west = playing the West
-  // (with the number of turns played after it, once there are any).
+  // nothing = home, #factions = faction choice, #campaign/west = playing the West.
   function syncScreen(first) {
-    const [name, id, turns] = window.location.hash.slice(1).split('/');
+    const [name, id] = window.location.hash.slice(1).split('/');
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.id === id) : null;
     screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = screen;
     flight = null;
     keys.clear();
-    setHovered(null);
-    selectCity(null);
-    selectProvince(null);
+    setHovered();
+    select();
     setPlayer(power);
     showTab('map');
     if (power) {
-      turn = Math.max(0, parseInt(turns, 10) || 0);
-      showDate();
+      loadCampaign();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {
@@ -778,11 +1017,12 @@
     if (!first && screen === 'factions') $('factionList').firstChild.focus();
   }
 
-  function setHovered(city, v = null) {
-    if (city === hovered && v === hoveredProvince) return;
+  function setHovered({ city = null, province: v = null, army: a = null } = {}) {
+    if (city === hovered && v === hoveredProvince && a === hoveredArmy) return;
     hovered = city;
     hoveredProvince = v;
-    canvas.classList.toggle('over-target', Boolean(city || v));
+    hoveredArmy = a;
+    canvas.classList.toggle('over-target', Boolean(city || v || a));
     needsDraw = true;
   }
 
@@ -791,8 +1031,15 @@
   $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.4));
-  $('btnCloseCity').addEventListener('click', () => selectCity(null));
-  $('btnCloseProvince').addEventListener('click', () => selectProvince(null));
+  $('btnCloseCity').addEventListener('click', () => select());
+  $('btnCloseProvince').addEventListener('click', () => select());
+  $('btnCloseArmy').addEventListener('click', () => select());
+  $('btnHalt').addEventListener('click', () => {
+    setRoute(army, []);
+    fillArmyCard();
+    save();
+    needsDraw = true;
+  });
   $('btnTurn').addEventListener('click', advanceTurn);
   for (const b of document.querySelectorAll('[data-tab]')) {
     b.addEventListener('click', () => showTab(b.dataset.tab));
@@ -820,10 +1067,19 @@
     y: (sy - viewH / 2) / cam.scale + cam.y
   });
 
+  /** What is under the pointer: an army first, then a city, then a province. */
+  function targetAt(sx, sy) {
+    const stack = armiesAt(sx, sy);
+    if (stack.length) return { army: stack[0] };
+    const city = cityAt(sx, sy);
+    if (city) return { city };
+    return { province: provinceAt(toWorld(sx, sy)) };
+  }
+
   let drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (screen !== 'campaign' || e.button > 1) return;
+    if (screen !== 'campaign' || e.button > 1 || e.ctrlKey) return; // Ctrl+click is a right-click on a Mac
     e.preventDefault();
     flight = null;
     drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
@@ -834,8 +1090,7 @@
   canvas.addEventListener('pointermove', (e) => {
     if (screen !== 'campaign') return;
     if (!drag) {
-      const city = cityAt(e.clientX, e.clientY);
-      setHovered(city, city ? null : provinceAt(toWorld(e.clientX, e.clientY)));
+      setHovered(targetAt(e.clientX, e.clientY));
       return;
     }
     const dx = e.clientX - drag.x;
@@ -854,16 +1109,18 @@
     drag = null;
     canvas.classList.remove('dragging');
     if (!wasClick) return;
-    const city = cityAt(e.clientX, e.clientY);
-    if (city) selectCity(city);
-    else {
-      selectCity(null);
-      selectProvince(provinceAt(toWorld(e.clientX, e.clientY)));
-    }
+    // Clicking again on overlapping armies picks the next one behind.
+    const stack = armiesAt(e.clientX, e.clientY);
+    if (stack.length) select({ army: stack[(stack.indexOf(army) + 1) % stack.length] });
+    else select(targetAt(e.clientX, e.clientY));
   };
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (screen === 'campaign' && !drag) orderMarch(toWorld(e.clientX, e.clientY));
+  });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
-  canvas.addEventListener('pointerleave', () => { if (!drag) setHovered(null); });
+  canvas.addEventListener('pointerleave', () => { if (!drag) setHovered(); });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -878,10 +1135,7 @@
     if (PAN_KEYS[key]) keys.add(key);
     else if (key === '+' || key === '=') zoomAt(viewW / 2, viewH / 2, 1.25);
     else if (key === '-') zoomAt(viewW / 2, viewH / 2, 1 / 1.25);
-    else if (key === 'escape') {
-      selectCity(null);
-      selectProvince(null);
-    }
+    else if (key === 'escape') select();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());

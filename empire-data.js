@@ -215,6 +215,26 @@
       }
     ],
     capitals: ['Mediolanum', 'Constantinopolis'],
+    /*
+     * Starting armies: owner, number, name, commander (null where history gives
+     * no name), longitude, latitude, legions. Each side's legions add up to the
+     * total on its faction card. A legion of this period is about 1,000 men.
+     */
+    menPerLegion: 1000,
+    armies: [
+      ['west', 'I', 'Army of Italy', 'Stilicho', 10.6, 45.1, 24],
+      ['west', 'II', 'Army of Gaul', null, 4.6, 48.9, 22],
+      ['west', 'III', 'Army of Pannonia', null, 17.6, 47.1, 14],
+      ['west', 'IV', 'Army of Britain', null, -1.5, 52.6, 7],
+      ['west', 'V', 'Army of Hispania', null, -3.9, 41.4, 8],
+      ['west', 'VI', 'Army of Africa', 'Gildo', 8.8, 36.1, 13],
+      ['east', 'I', 'Imperial Army', 'Timasius', 27.4, 41.5, 24],
+      ['east', 'II', 'Army of Thrace', 'Gainas', 26.6, 43.4, 19],
+      ['east', 'III', 'Army of Dacia', null, 21.6, 43.7, 15],
+      ['east', 'IV', 'Army of the East', 'Addaeus', 37.6, 35.7, 20],
+      ['east', 'V', 'Army of Armenia', null, 38.6, 39.7, 6],
+      ['east', 'VI', 'Army of Egypt', null, 30.6, 29.6, 8]
+    ],
     regions: [
       ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
       ['Hispaniae', -4.0, 40.7], ['Italia', 11.6, 43.3], ['Africa', 7.4, 35.9],
