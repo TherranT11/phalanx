@@ -91,7 +91,7 @@
     ['Novae', 'Svishtov', 25.39, 43.61, 3],
     ['Dorostorum', 'Silistra', 27.26, 44.12, 3],
     ['Tomis', 'Constanța', 28.66, 44.17, 2, 1],
-    ['Hadrianopolis', 'Edirne', 26.56, 41.68, 3, 0, { 117: 'Uscudama' }],
+    ['Hadrianopolis', 'Edirne', 26.56, 41.68, 3],
     ['Salona', 'Solin', 16.48, 43.54, 2, 1],
     ['Dyrrachium', 'Durrës', 19.45, 41.32, 3, 1],
     ['Thessalonica', 'Thessaloniki', 22.94, 40.64, 1, 1],
@@ -102,7 +102,7 @@
     ['Panticapaeum', 'Kerch', 36.47, 45.35, 3, 1],
 
     // Asia Minor
-    ['Constantinopolis', 'Istanbul', 28.98, 41.01, 1, 1, { 117: 'Byzantium' }],
+    ['Constantinopolis', 'Istanbul', 28.98, 41.01, 1, 1],
     ['Nicaea', 'İznik', 29.72, 40.43, 3],
     ['Pergamon', 'Bergama', 27.18, 39.12, 3],
     ['Smyrna', 'İzmir', 27.14, 38.42, 3, 1],
@@ -142,8 +142,8 @@
     ['Thebae', 'Luxor', 32.64, 25.70, 2],
     ['Syene', 'Aswan', 32.90, 24.09, 2],
     ['Myos Hormos', 'near Quseir', 34.24, 26.16, 3, 1]
-  ].map(([name, modern, lon, lat, tier, port, names]) => (
-    { name, modern, lon, lat, tier, port: Boolean(port), names: names || {} }
+  ].map(([name, modern, lon, lat, tier, port]) => (
+    { name, modern, lon, lat, tier, port: Boolean(port) }
   ));
 
   /*
@@ -169,140 +169,54 @@
     [18.9, 40], [19.2, 37], [19.2, 30.25]
   ];
 
-  const eras = {
-    395: {
-      note: 'The Empire divided',
-      powers: [
-        {
-          name: 'Western Empire',
-          tone: 'west',
-          outline: [
-            ...BRITAIN_TO_RHINE,
-            alongRhine([4.0, 51.9], [7.6, 47.6]),
-            [8.5, 47.57], [9.2, 47.65], [9.7, 47.5], [10.1, 47.8],
-            alongDanube([10.0, 48.4], [20.2, 45.1]),
-            ...EAST_WEST_SPLIT, ...SAHARA_WEST, ...ATLANTIC
-          ]
-        },
-        {
-          name: 'Eastern Empire',
-          tone: 'east',
-          outline: [
-            alongDanube([20.2, 45.1], [28.7, 45.2]),
-            [29.9, 45.25], [31, 44], [33.5, 43.4], [38, 43], [41, 42], [41.6, 41.5],
-            [41.9, 40.4], [41.7, 39.6], [41.1, 38.6], [41.2, 37.9], [41.0, 37.3], [40.9, 36.5],
-            [40.6, 35.1], [39.2, 34.2], [38.6, 33.2], [37.2, 32.2], [36.9, 31.2], [36.2, 30.0],
-            [35.6, 29.2], [34.6, 28.0], [34.8, 26.6], [36, 24.3], [33.4, 23.9], [32.4, 23.9],
-            [31.6, 24.7], [29.8, 25.0], [28.3, 26.8], [27.8, 28.6], [25, 29.0], [22, 30.0],
-            ...[...EAST_WEST_SPLIT].reverse()
-          ]
-        }
-      ],
-      capitals: ['Mediolanum', 'Constantinopolis'],
-      regions: [
-        ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
-        ['Hispaniae', -4.0, 40.7], ['Italia', 11.6, 43.3], ['Africa', 7.4, 35.9],
-        ['Mauretania', 0.4, 35.5], ['Pannonia', 17.3, 46.4], ['Dacia', 22.4, 43.9],
-        ['Macedonia', 21.4, 41.5], ['Thracia', 26.1, 42.4], ['Asiana', 29.4, 38.5],
-        ['Pontica', 36.6, 40.0], ['Oriens', 38.7, 35.4], ['Aegyptus', 30.3, 27.9],
-        ['Tripolitania', 13.2, 32.0], ['Libya', 23.2, 31.4]
-      ],
-      peoples: [
-        ['Picti', -4.0, 57.0], ['Scotti', -7.8, 53.3], ['Saxones', 9.2, 53.3],
-        ['Franci', 7.9, 51.5], ['Alamanni', 9.3, 48.9], ['Burgundiones', 10.6, 50.1],
-        ['Thuringi', 11.7, 51.4], ['Langobardi', 15.4, 51.6], ['Marcomanni', 15.0, 49.7],
-        ['Vandali', 20.6, 48.4], ['Gepidae', 22.8, 47.4], ['Ostrogothi', 29.6, 47.4],
-        ['Hunni', 33.5, 47.6], ['Alani', 41.5, 45.4], ['Iberia', 44.4, 41.9],
-        ['Albania', 47.6, 41.0], ['Armenia', 43.8, 40.6], ['Sasanian Empire', 47.0, 34.6],
-        ['Saraceni', 40.6, 31.6], ['Mauri', -3.4, 33.2], ['Gaetuli', 3.6, 33.6],
-        ['Garamantes', 14.2, 28.2], ['Blemmyes', 34.0, 22.9]
-      ]
-    },
-    117: {
-      note: 'The Empire at its greatest extent',
-      powers: [
-        {
-          name: 'Roman Empire',
-          tone: 'west',
-          outline: [
-            ...BRITAIN_TO_RHINE,
-            alongRhine([4.0, 51.9], [7.35, 50.5]),
-            [8.0, 50.25], [8.5, 50.4], [8.95, 50.45], [9.0, 49.95], [9.4, 49.4], [9.7, 48.85],
-            [10.6, 49.05], [11.4, 48.95],
-            alongDanube([11.8, 48.9], [20.5, 44.85]),
-            [21.3, 44.85], [21.4, 45.7], [22.0, 46.6], [22.8, 47.25], [23.8, 47.45],
-            [24.8, 47.2], [25.7, 46.4], [26.1, 45.8], [25.2, 45.4], [24.8, 44.6],
-            alongDanube([24.7, 43.7], [28.7, 45.2]),
-            [29.9, 45.25], [31, 44], [33.5, 43.4], [38, 43], [41, 42.4], [41.7, 42.1],
-            [43.2, 41.7], [45.0, 41.4], [46.5, 41.0], [48.2, 40.2], [49.5, 39.5], [48.8, 38.5],
-            [47.2, 38.6], [45.9, 37.6], [45.6, 36.4], [45.9, 35.2], [46.0, 34.0], [46.8, 33.0],
-            [47.9, 31.6], [48.8, 30.4], [49, 29.7], [47.9, 29.9], [46.6, 30.6], [45, 31.2],
-            [43.6, 32.4], [42.0, 33.6], [40.6, 34.2], [39.4, 33.6], [38.8, 32.4], [39.3, 31.2],
-            [40.4, 30.2], [40.0, 28.8], [38.9, 27.2], [37.6, 25.9], [36.6, 25.4], [36, 24],
-            [35.9, 23.6], [34, 23.3], [32.8, 22.9], [32.2, 23.4], [31, 24.4], [29.8, 24.9],
-            [28.3, 26.8], [26.5, 28.3], [24, 29.2], [22, 30], [19.2, 30.2],
-            ...SAHARA_WEST, ...ATLANTIC
-          ]
-        },
-        {
-          name: 'Client peoples: Jazyges',
-          tone: 'client',
-          outline: [
-            alongDanube([19.0, 47.75], [20.5, 44.85]),
-            [21.3, 44.85], [21.4, 45.7], [22.0, 46.6], [22.8, 47.25], [21.5, 48.0], [20, 48.1]
-          ]
-        },
-        {
-          name: 'Client peoples: Roxolani',
-          tone: 'client',
-          outline: [
-            alongDanube([24.7, 43.7], [28.1, 45.45]),
-            [27.9, 46.0], [26.3, 46.2], [26.1, 45.8], [25.2, 45.4], [24.8, 44.6]
-          ]
-        },
-        {
-          name: 'Client kingdom: Bosporus',
-          tone: 'client',
-          outline: [
-            [34.6, 45.5], [36.7, 45.7], [38.0, 45.5], [38.2, 44.3], [37.3, 44.3], [35.2, 44.3],
-            [33.2, 44.2], [33.2, 44.9]
-          ]
-        },
-        {
-          name: 'Client kingdoms: Caucasus',
-          tone: 'client',
-          outline: [
-            [38.5, 44.0], [41, 43.6], [43.5, 43.0], [45.5, 42.7], [47.5, 42.0], [49.5, 41.6],
-            [50.6, 40.3], [49.5, 39.5], [48.2, 40.2], [46.5, 41.0], [45.0, 41.4], [43.2, 41.7],
-            [41.7, 42.1], [41, 42.4], [39, 43.3]
-          ]
-        }
-      ],
-      capitals: ['Roma'],
-      regions: [
-        ['Britannia', -1.6, 52.6], ['Gallia', 3.0, 48.0], ['Aquitania', 0.3, 45.7],
-        ['Germania', 7.2, 49.3], ['Tarraconensis', -2.4, 41.5], ['Lusitania', -7.6, 39.6],
-        ['Baetica', -4.9, 37.3], ['Italia', 11.6, 43.3], ['Mauretania', 0.4, 35.5],
-        ['Africa', 9.0, 35.8], ['Raetia', 10.6, 47.6], ['Noricum', 14.2, 47.3],
-        ['Pannonia', 17.6, 46.6], ['Dalmatia', 17.4, 44.2], ['Dacia', 24.0, 46.3],
-        ['Moesia', 23.4, 43.3], ['Thracia', 26.0, 42.0], ['Macedonia', 21.4, 41.5],
-        ['Achaia', 22.2, 38.6], ['Asia', 28.8, 38.6], ['Galatia', 32.6, 39.0],
-        ['Cappadocia', 36.6, 39.4], ['Armenia', 43.0, 40.2], ['Syria', 38.5, 35.4],
-        ['Mesopotamia', 42.4, 36.2], ['Assyria', 44.3, 35.0], ['Babylonia', 45.6, 31.9],
-        ['Judaea', 35.9, 30.8], ['Arabia', 37.9, 29.6], ['Aegyptus', 30.3, 27.9],
-        ['Cyrenaica', 22.6, 31.2], ['Tripolitania', 13.2, 32.0]
-      ],
-      peoples: [
-        ['Caledonii', -4.0, 57.0], ['Hiberni', -7.8, 53.3], ['Frisii', 6.0, 53.0],
-        ['Chatti', 9.3, 51.2], ['Cherusci', 9.7, 52.3], ['Suebi', 12.5, 52.4],
-        ['Hermunduri', 11.3, 50.3], ['Marcomanni', 14.6, 49.8], ['Quadi', 17.8, 48.9],
-        ['Burgundiones', 16.4, 52.4], ['Lugii', 18.6, 51.3], ['Jazyges', 20.3, 46.7],
-        ['Roxolani', 26.6, 44.9], ['Bastarnae', 28.3, 47.2], ['Sarmatae', 34.5, 47.8],
-        ['Alani', 41.5, 45.4], ['Iberia', 44.2, 42.3], ['Albania', 47.6, 41.5],
-        ['Parthian Empire', 49.0, 34.4], ['Mauri', -3.4, 33.2], ['Gaetuli', 3.6, 33.6],
-        ['Garamantes', 14.2, 28.2]
-      ]
-    }
+  const campaign = {
+    year: 395,
+    note: 'The Empire divided',
+    powers: [
+      {
+        name: 'Western Empire',
+        tone: 'west',
+        outline: [
+          ...BRITAIN_TO_RHINE,
+          alongRhine([4.0, 51.9], [7.6, 47.6]),
+          [8.5, 47.57], [9.2, 47.65], [9.7, 47.5], [10.1, 47.8],
+          alongDanube([10.0, 48.4], [20.2, 45.1]),
+          ...EAST_WEST_SPLIT, ...SAHARA_WEST, ...ATLANTIC
+        ]
+      },
+      {
+        name: 'Eastern Empire',
+        tone: 'east',
+        outline: [
+          alongDanube([20.2, 45.1], [28.7, 45.2]),
+          [29.9, 45.25], [31, 44], [33.5, 43.4], [38, 43], [41, 42], [41.6, 41.5],
+          [41.9, 40.4], [41.7, 39.6], [41.1, 38.6], [41.2, 37.9], [41.0, 37.3], [40.9, 36.5],
+          [40.6, 35.1], [39.2, 34.2], [38.6, 33.2], [37.2, 32.2], [36.9, 31.2], [36.2, 30.0],
+          [35.6, 29.2], [34.6, 28.0], [34.8, 26.6], [36, 24.3], [33.4, 23.9], [32.4, 23.9],
+          [31.6, 24.7], [29.8, 25.0], [28.3, 26.8], [27.8, 28.6], [25, 29.0], [22, 30.0],
+          ...[...EAST_WEST_SPLIT].reverse()
+        ]
+      }
+    ],
+    capitals: ['Mediolanum', 'Constantinopolis'],
+    regions: [
+      ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
+      ['Hispaniae', -4.0, 40.7], ['Italia', 11.6, 43.3], ['Africa', 7.4, 35.9],
+      ['Mauretania', 0.4, 35.5], ['Pannonia', 17.3, 46.4], ['Dacia', 22.4, 43.9],
+      ['Macedonia', 21.4, 41.5], ['Thracia', 26.1, 42.4], ['Asiana', 29.4, 38.5],
+      ['Pontica', 36.6, 40.0], ['Oriens', 38.7, 35.4], ['Aegyptus', 30.3, 27.9],
+      ['Tripolitania', 13.2, 32.0], ['Libya', 23.2, 31.4]
+    ],
+    peoples: [
+      ['Picti', -4.0, 57.0], ['Scotti', -7.8, 53.3], ['Saxones', 9.2, 53.3],
+      ['Franci', 7.9, 51.5], ['Alamanni', 9.3, 48.9], ['Burgundiones', 10.6, 50.1],
+      ['Thuringi', 11.7, 51.4], ['Langobardi', 15.4, 51.6], ['Marcomanni', 15.0, 49.7],
+      ['Vandali', 20.6, 48.4], ['Gepidae', 22.8, 47.4], ['Ostrogothi', 29.6, 47.4],
+      ['Hunni', 33.5, 47.6], ['Alani', 41.5, 45.4], ['Iberia', 44.4, 41.9],
+      ['Albania', 47.6, 41.0], ['Armenia', 43.8, 40.6], ['Sasanian Empire', 47.0, 34.6],
+      ['Saraceni', 40.6, 31.6], ['Mauri', -3.4, 33.2], ['Gaetuli', 3.6, 33.6],
+      ['Garamantes', 14.2, 28.2], ['Blemmyes', 34.0, 22.9]
+    ]
   };
 
   const seas = [
@@ -340,5 +254,5 @@
     { size: 0.6, line: [[35.9, 33.6], [36.2, 34.4]] }
   ];
 
-  window.EMPIRE_DATA = { defaultEra: 395, cities, eras, seas, rivers, mountains };
+  window.EMPIRE_DATA = { campaign, cities, seas, rivers, mountains };
 })();

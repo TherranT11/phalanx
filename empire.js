@@ -7,6 +7,7 @@
 (() => {
   const GEO = window.EMPIRE_GEO;
   const DATA = window.EMPIRE_DATA;
+  const CAMPAIGN = DATA.campaign;
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('map');
@@ -17,8 +18,7 @@
   const SEA = '#3a6472';
   const TONES = {
     west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538' },
-    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682' },
-    client: { fill: 'rgba(226, 134, 124, 0.68)', line: '#9c4a3b', swatch: '#cc8a78' }
+    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682' }
   };
 
   // --- Geography ------------------------------------------------------------
@@ -76,13 +76,11 @@
     return a <= b ? pts.slice(a, b + 1) : pts.slice(b, a + 1).reverse();
   }
 
-  for (const era of Object.values(DATA.eras)) {
-    era.empirePath = new Path2D();
-    for (const power of era.powers) {
-      power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
-      power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
-      era.empirePath.addPath(power.path);
-    }
+  const empirePath = new Path2D();
+  for (const power of CAMPAIGN.powers) {
+    power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
+    power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
+    empirePath.addPath(power.path);
   }
 
   function inside(ring, lon, lat) {
@@ -141,18 +139,14 @@
   let viewW = 0;
   let viewH = 0;
   let dpr = 1;
-  let eraKey = DATA.defaultEra;
   let selected = null;
   let hovered = null;
   let screen = 'home';
   let flight = null; // camera animation
   let needsDraw = true;
 
-  const era = () => DATA.eras[eraKey];
-  const cityName = (city) => city.names[eraKey] || city.name;
-
   function holderOf(city) {
-    const power = era().powers.find((p) => inside(p.ring, city.lon, city.lat));
+    const power = CAMPAIGN.powers.find((p) => inside(p.ring, city.lon, city.lat));
     return power ? power.name : 'Outside the Empire';
   }
 
@@ -245,13 +239,13 @@
     c.save();
     const beyond = new Path2D();
     beyond.rect(-4000, -4000, 8000, 8000);
-    beyond.addPath(era().empirePath);
+    beyond.addPath(empirePath);
     c.clip(beyond, 'evenodd');
     c.fillStyle = 'rgba(52, 50, 40, 0.4)';
     c.fillRect(-4000, -4000, 8000, 8000);
     c.restore();
 
-    for (const power of era().powers) {
+    for (const power of CAMPAIGN.powers) {
       c.fillStyle = TONES[power.tone].fill;
       c.fill(power.path);
     }
@@ -260,19 +254,13 @@
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
     c.stroke(riverPath);
 
-    // Client borders go first so the imperial frontier sits on top.
-    for (const client of [true, false]) {
-      for (const power of era().powers) {
-        if ((power.tone === 'client') !== client) continue;
-        if (!client) {
-          c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
-          c.lineWidth = 5 * px;
-          c.stroke(power.path);
-        }
-        c.strokeStyle = TONES[power.tone].line;
-        c.lineWidth = (client ? 1.4 : 2.6) * px;
-        c.stroke(power.path);
-      }
+    for (const power of CAMPAIGN.powers) {
+      c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
+      c.lineWidth = 5 * px;
+      c.stroke(power.path);
+      c.strokeStyle = TONES[power.tone].line;
+      c.lineWidth = 2.6 * px;
+      c.stroke(power.path);
     }
     c.restore();
 
@@ -398,7 +386,7 @@
 
   function drawCityDot(city, p) {
     const active = city === selected || city === hovered;
-    const isCapital = era().capitals.includes(city.name);
+    const isCapital = CAMPAIGN.capitals.includes(city.name);
     const r = (city.tier === 1 ? 4.6 : city.tier === 2 ? 3.7 : 3) + (active ? 1.6 : 0);
     if (city === selected) {
       ctx.beginPath();
@@ -419,7 +407,7 @@
 
   function drawCityLabel(city, p) {
     const size = city.tier === 1 ? 14 : 12.5;
-    const text = cityName(city);
+    const text = city.name;
     ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
     const w = ctx.measureText(text).width;
     const forced = city === selected || city === hovered;
@@ -449,7 +437,7 @@
       .filter(cityShown)
       .map((city) => ({ city, p: toScreen(city) }))
       .filter(({ p }) => p.x > -150 && p.x < viewW + 150 && p.y > -30 && p.y < viewH + 30);
-    const priority = (c) => (c === selected || c === hovered ? 0 : era().capitals.includes(c.name) ? 1 : c.tier + 1);
+    const priority = (c) => (c === selected || c === hovered ? 0 : CAMPAIGN.capitals.includes(c.name) ? 1 : c.tier + 1);
     shown.sort((a, b) => priority(a.city) - priority(b.city));
 
     for (const { p } of shown) taken.push({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 });
@@ -460,7 +448,7 @@
 
     const regionSize = Math.min(22, 12.5 + zoom * 1.8);
     const at = ([, lon, lat]) => toScreen(project(lon, lat));
-    for (const r of era().regions) {
+    for (const r of CAMPAIGN.regions) {
       placeLabel(r[0], at(r), {
         font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
         size: regionSize,
@@ -476,7 +464,7 @@
         color: '#c4e0e0'
       });
     }
-    for (const n of era().peoples) {
+    for (const n of CAMPAIGN.peoples) {
       placeLabel(n[0], at(n), {
         font: "italic 600 " + (regionSize - 0.5) + "px Georgia, serif",
         size: regionSize,
@@ -575,30 +563,22 @@
 
   // --- Screens and panels ---------------------------------------------------
 
-  function setEra(key) {
-    eraKey = Number(key);
-    $('eraTitle').textContent = eraKey + ' AD';
-    $('eraNote').textContent = era().note;
-    for (const b of document.querySelectorAll('[data-era]')) {
-      b.setAttribute('aria-pressed', String(Number(b.dataset.era) === eraKey));
-    }
-    const entries = era().powers.filter((p) => p.tone !== 'client').map((p) => [p.name, p.tone]);
-    if (era().powers.some((p) => p.tone === 'client')) entries.push(['Client peoples', 'client']);
-    $('legend').replaceChildren(...entries.map(([name, tone]) => {
+  function fillCampaignPanels() {
+    $('eraTitle').textContent = CAMPAIGN.year + ' AD';
+    $('eraNote').textContent = CAMPAIGN.note;
+    $('legend').replaceChildren(...CAMPAIGN.powers.map(({ name, tone }) => {
       const item = document.createElement('span');
       item.textContent = name;
       item.style.setProperty('--swatch', TONES[tone].swatch);
       return item;
     }));
-    refreshOverview();
-    selectCity(selected);
   }
 
   function selectCity(city) {
     selected = city;
     $('cityCard').hidden = !city;
     if (city) {
-      $('cityName').textContent = cityName(city);
+      $('cityName').textContent = city.name;
       $('cityModern').textContent = city.modern;
       $('cityHolder').textContent = holderOf(city);
       $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
@@ -636,9 +616,6 @@
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.4));
   $('btnCloseCity').addEventListener('click', () => selectCity(null));
-  for (const b of document.querySelectorAll('[data-era]')) {
-    b.addEventListener('click', () => setEra(b.dataset.era));
-  }
 
   // --- Mouse and keyboard ---------------------------------------------------
 
@@ -729,7 +706,7 @@
   window.addEventListener('resize', resize);
 
   resize();
-  setEra(eraKey);
+  fillCampaignPanels();
   syncScreen(true);
   document.fonts.ready.then(() => { needsDraw = true; });
   requestAnimationFrame(frame);
