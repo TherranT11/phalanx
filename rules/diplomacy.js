@@ -17,6 +17,7 @@
   const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
 
   const RULES = {
+    firstMarch: 2,   // turns into the campaign before hosts at war set out
     raidDice: 6,
     raidOn: 5,       // this or higher adds Unrest
     raidUnrest: 1,
