@@ -4,7 +4,7 @@
 (() => {
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
-    setJourney
+    setJourney, makeRebels
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -14,10 +14,18 @@
   function save() {
     const state = {
       turn: game.turn,
-      characters: game.characters.map(({ id, x, y, route, city, bound }) => (
-        { id, x, y, route, city: city && city.name, bound: bound && bound.name }
+      characters: game.characters.map(({ id, x, y, route, city, bound, army, joining }) => (
+        {
+          id, x, y, route,
+          city: city && city.name, bound: bound && bound.name,
+          army: army && army.id, joining: joining && joining.id
+        }
       )),
-      armies: game.armies.map(({ id, x, y, route, men, food, hungry }) => ({ id, x, y, route, men, food, hungry })),
+      armies: game.armies.filter((a) => !a.rising).map(({ id, x, y, route, men, food, hungry }) => ({ id, x, y, route, men, food, hungry })),
+      rebels: game.armies.filter((a) => a.rising).map(({ rising, x, y, legions }) => (
+        { province: rising.name, x, y, legions }
+      )),
+      unrest: provinces.map((v) => v.unrest),
       stores: provinces.map((v) => v.store),
       stripped: farms.filter((f) => f.stripped).map((f) => f.id)
     };
@@ -36,17 +44,18 @@
 
   function loadCharacters(saved) {
     const cityNamed = (name) => DATA.cities.find((c) => c.name === name) || null;
+    const armyWith = (id) => game.armies.find((a) => a.id === id) || null;
     game.characters = PEOPLE.PEOPLE.map((person) => {
       const home = cityNamed(person.home);
       const c = {
         ...person,
         power: CAMPAIGN.powers.find((p) => p.id === person.power),
-        x: home.x, y: home.y, city: home, bound: null, route: [], stops: []
+        x: home.x, y: home.y, city: home, bound: null, army: null, joining: null, route: [], stops: []
       };
       const was = saved && saved.find((o) => o.id === c.id);
       if (was) {
-        Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city) });
-        setJourney(c, was.route, cityNamed(was.bound));
+        Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyWith(was.army) });
+        setJourney(c, was.route, { city: cityNamed(was.bound), army: armyWith(was.joining) });
       }
       return c;
     });
@@ -58,11 +67,11 @@
       state = JSON.parse(window.sessionStorage.getItem(saveKey(game.player)));
     } catch { /* start afresh */ }
     game.turn = state ? state.turn : 0;
-    loadCharacters(state?.characters);
     game.marching = null;
     game.carting = null;
     provinces.forEach((v, i) => {
       v.store = state?.stores[i] ?? farmsOf(v).length * SUPPLY.RULES.startStorePerFarm;
+      v.unrest = state?.unrest?.[i] ?? 0;
     });
     for (const f of farms) f.stripped = Boolean(state && state.stripped.includes(f.id));
     game.armies = CAMPAIGN.armies.map(([owner, number, name, commander, lon, lat, legions]) => {
@@ -86,6 +95,10 @@
       }
       return a;
     });
+    for (const r of state?.rebels || []) {
+      game.armies.push(makeRebels(provinces.find((v) => v.name === r.province), r.legions, r));
+    }
+    loadCharacters(state?.characters);
   }
 
   Object.assign(window.PHALANX, { clearSave, loadCampaign });

@@ -16,7 +16,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   };
   if (part === 'flow') {
     await shot('s1');
-    ok('26 capitals, 100 farms', await ev('governs.size===26&&farms.length===100'));
+    ok('26 capitals, 105 farms', await ev('governs.size===26&&farms.length===105'));
     ok(
       'farms on legal ground in own province',
       await ev('farms.every(f=>!ground.problemAt(f)&&provinceAt(f)===f.province)')

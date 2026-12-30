@@ -10,6 +10,7 @@
   const DATA = window.EMPIRE_DATA;
   const ARMIES = window.EMPIRE_ARMIES;
   const SUPPLY = window.EMPIRE_SUPPLY;
+  const UNREST = window.EMPIRE_UNREST;
   const PEOPLE = window.EMPIRE_CHARACTERS;
   const CAMPAIGN = DATA.campaign;
 
@@ -23,7 +24,8 @@
   const TONES = {
     west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538', banner: '#8f2a20' },
     east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682', banner: '#65397a' },
-    parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' }
+    parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' },
+    rebels: { banner: '#2f3a2c' }
   };
 
   // Height of the campaign's top bar, which covers part of the map.
@@ -66,6 +68,10 @@
     return power.name + (power === game.player ? ' (you)' : '');
   }
 
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const dateOf = (t) => SEASONS[t % 4] + ', ' + (CAMPAIGN.year + Math.floor(t / 4)) + ' AD';
+  const isSummer = () => game.turn % 4 === 1;
+
   function make(tag, className, text) {
     const el = document.createElement(tag);
     el.className = className;
@@ -74,7 +80,8 @@
   }
 
   window.PHALANX = {
-    DATA, ARMIES, SUPPLY, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA, TONES,
-    TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make
+    DATA, ARMIES, SUPPLY, UNREST, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA, TONES,
+    TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
+    dateOf, isSummer
   };
 })();

@@ -74,7 +74,7 @@
       const t = storeTag(v);
       ctx.beginPath();
       ctx.roundRect(t.x, t.y, t.w, t.h, 5);
-      ctx.fillStyle = v.store ? '#f3e3b8' : '#d9b3a0';
+      ctx.fillStyle = v.store < SUPPLY.provinceNeed(v) ? '#e59a86' : '#f3e3b8'; // red: people will go hungry
       ctx.fill();
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.3;

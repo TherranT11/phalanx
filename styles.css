@@ -280,6 +280,7 @@ body[data-screen='campaign'] #empire {
 .card small { display: block; font-size: 13px; font-weight: 500; color: #4a3823; }
 #armyCard.other .orders { display: none; }
 #armyCard.unknown .known, #armyCard:not(.unknown) .unknown { display: none; }
+#armyCard.rebels .loyal { display: none; }
 #cityCard:not(.governs) .governor, #cityCard:not(.hosts) .host { display: none; }
 #characterCard { width: 310px; }
 #characterCard .title { display: inline-block; margin-bottom: 10px; }

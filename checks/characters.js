@@ -79,13 +79,13 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`select({city:DATA.cities.find(c=>c.name==='Antiochia')})`);
     ok('city card lists him', (await txt('#cityPeople')) === 'Emperor Arcadius');
     await pg.click('#cityPeople button');
-    await ev(`orderTravel(project(20,34.5),null)`);
+    await ev(`orderTravel(project(20,34.5))`);
     ok('sea refused', (await txt('#characterHint')).includes('water'), await txt('#characterHint'));
-    await ev(`orderTravel(null,DATA.cities.find(c=>c.name==='Constantinopolis'))`);
+    await ev(`orderTravel(null,{city:DATA.cities.find(c=>c.name==='Constantinopolis')})`);
     const m = await ev('character.stops.length');
     await pg.click('#btnStay');
     ok('cancel', await ev('character.stops.length===0'));
-    await ev(`orderTravel(null,DATA.cities.find(c=>c.name==='Constantinopolis'))`);
+    await ev(`orderTravel(null,{city:DATA.cities.find(c=>c.name==='Constantinopolis')})`);
     for (let i = 0; i < m; i++) await ev('advanceTurn()');
     ok('home to Constantinople', (await ev(`characters[0].city?.name`)) === 'Constantinopolis', m);
     const ages = await ev(

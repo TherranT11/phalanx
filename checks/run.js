@@ -11,7 +11,8 @@ const PARTS = {
   'characters': ['people', 'west', 'farms'],
   'parthia': ['geo', 'ui'],
   'provinces-and-tabs': ['geo', 'bar', 'prov'],
-  'supply': ['flow', 'starve', 'west']
+  'supply': ['flow', 'starve', 'west'],
+  'unrest': ['hunger', 'revolt', 'join']
 };
 const AT_ONCE = 4;
 

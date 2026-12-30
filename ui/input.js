@@ -92,8 +92,10 @@
     e.preventDefault();
     if (game.screen !== 'campaign' || drag) return;
     const p = toWorld(e.clientX, e.clientY);
-    if (picked.character) orderTravel(p, cityAt(e.clientX, e.clientY));
-    else orderMarch(p);
+    if (picked.character) {
+      const army = armiesAt(e.clientX, e.clientY).find((a) => a.power === game.player);
+      orderTravel(p, army ? { army } : { city: cityAt(e.clientX, e.clientY) });
+    } else orderMarch(p);
   });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);

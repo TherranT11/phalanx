@@ -3,12 +3,12 @@
  */
 (() => {
   const {
-    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, ctx, INK, TONES, game, picked, hovered, redraw, cam,
+    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam,
     viewport, minScale, toScreen
   } = window.PHALANX;
 
   const armyArt = {};
-  for (const power of CAMPAIGN.powers) {
+  for (const power of [...CAMPAIGN.powers, REBELS]) {
     armyArt[power.id] = ARMIES.paintArmy(power.id, redraw);
   }
 
@@ -46,21 +46,23 @@
   function drawArmy(a) {
     const b = armyBox(a);
     if (b.x > viewport.w || b.x + b.w < 0 || b.y - b.flag > viewport.h || b.y + b.h < 0) return;
-    const active = a === picked.army || a === hovered.army;
+    const chosen = a === picked.army || Boolean(picked.character && picked.character.army === a);
+    const active = chosen || a === hovered.army;
     if (active) {
       ctx.beginPath();
       ctx.ellipse(b.p.x, b.p.y - 4 * b.k, b.w * 0.54, b.h * 0.26, 0, 0, Math.PI * 2);
-      ctx.fillStyle = a === picked.army ? 'rgba(255, 224, 120, 0.42)' : 'rgba(255, 236, 178, 0.24)';
+      ctx.fillStyle = chosen ? 'rgba(255, 224, 120, 0.42)' : 'rgba(255, 236, 178, 0.24)';
       ctx.fill();
       ctx.strokeStyle = '#ffe89a';
-      ctx.lineWidth = a === picked.army ? 2.4 : 1.4;
+      ctx.lineWidth = chosen ? 2.4 : 1.4;
       ctx.stroke();
     }
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(armyArt[a.power.id], b.x, b.y, b.w, b.h);
 
     // Banner in the faction's colour: swallow-tailed and numbered for Rome,
-    // square with a star and crescent for Parthia
+    // square with a star and crescent for Parthia, and torn, showing how many
+    // legions have risen, for rebels
     const s = b.flag;
     const w = s * 1.16;
     const x = b.p.x - w / 2;
@@ -71,6 +73,7 @@
     ctx.lineTo(x + w, y);
     ctx.lineTo(x + w, y + s);
     if (roman) ctx.lineTo(x + w / 2, y + s * 0.8);
+    if (a.rising) for (const [i, j] of [[0.8, 0.78], [0.62, 1], [0.4, 0.8], [0.22, 0.96]]) ctx.lineTo(x + w * i, y + s * j);
     ctx.lineTo(x, y + s);
     ctx.closePath();
     ctx.fillStyle = TONES[a.power.tone].banner;
@@ -82,7 +85,8 @@
     ctx.strokeStyle = '#f4cf5e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    if (!roman) {
+    if (characterWith(a)) drawCrown(b.p.x, y - 1, s * 0.62);
+    if (!roman && !a.rising) {
       drawStarAndCrescent(b.p.x, y + s / 2, s * 0.34);
       return;
     }
@@ -90,7 +94,21 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff3d8';
-    ctx.fillText(a.number, b.p.x, y + s * 0.44);
+    ctx.fillText(a.rising ? a.legions : a.number, b.p.x, y + s * 0.44);
+  }
+
+  /** Marks the army an emperor is with. `y` is the bottom of the crown. */
+  function drawCrown(x, y, w) {
+    ctx.beginPath();
+    for (const [i, j] of [[-0.5, 0], [-0.58, -0.62], [-0.24, -0.32], [0, -0.78], [0.24, -0.32], [0.58, -0.62], [0.5, 0]]) {
+      ctx.lineTo(x + i * w, y + j * w);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffd45e';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fill();
   }
 
   function drawStarAndCrescent(x, y, r) {
@@ -179,8 +197,8 @@
 
   const emperorArt = PEOPLE.paintEmperor(redraw);
 
-  /** Characters inside a city are not drawn; they appear once they leave. */
-  const onRoad = (c) => !c.city || Boolean(game.marching && c.trail);
+  /** Characters in a city or with an army are not drawn; they appear once they leave. */
+  const onRoad = (c) => !c.army && (!c.city || Boolean(game.marching && c.trail));
 
   function characterBox(c) {
     const p = toScreen(armyPoint(c));
@@ -200,7 +218,7 @@
       if (c.power === game.player) drawMarch(c);
       const b = characterBox(c);
       const chosen = c === picked.character;
-      if (chosen || c === hovered.character) {
+      if (!c.army && (chosen || c === hovered.character)) {
         ctx.beginPath();
         if (onRoad(c)) ctx.ellipse(b.p.x, b.p.y - 2 * b.k, b.w * 0.6, b.h * 0.2, 0, 0, Math.PI * 2);
         else ctx.arc(b.p.x, b.p.y, 12, 0, Math.PI * 2);

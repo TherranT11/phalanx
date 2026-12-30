@@ -91,8 +91,15 @@
     power: powerAt(lon, lat),
     capital: DATA.cities.find((c) => c.name === CAMPAIGN.provincialCapitals[name]),
     store: 0, // grain held in the provincial capital
+    unrest: 0,
     path: shapePath([flatten(PROVINCES.outlines[name])], true)
   }));
+  // Every city belongs to the province it stands in, and brings its people with it.
+  for (const v of provinces) {
+    v.cities = DATA.cities.filter((c) =>
+      powerAt(c.lon, c.lat) === v.power && inside(PROVINCES.outlines[v.name], c.lon, c.lat));
+    v.population = v.cities.reduce((sum, c) => sum + c.population, 0);
+  }
   const governs = new Map(provinces.map((v) => [v.capital, v])); // capital city -> province
   const farms = provinces.flatMap((v) => (CAMPAIGN.farms[v.name] || []).map(([lon, lat], i) => (
     { id: v.name + '-' + i, province: v, stripped: false, ...project(lon, lat) }

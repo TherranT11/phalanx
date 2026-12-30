@@ -4,9 +4,9 @@
  */
 (() => {
   const {
-    SUPPLY, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
+    SUPPLY, UNREST, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    actionsOf, cancelTravel, fillCharactersPage
+    actionsOf, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, fillCharactersPage
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -27,22 +27,26 @@
     if (game.tab === 'characters') fillCharactersPage();
   }
 
+  /** A character's name, which selects them when clicked. */
+  function linkTo(c) {
+    const b = make('button', 'link', c.title + ' ' + c.name);
+    b.type = 'button';
+    b.addEventListener('click', () => select({ character: c }));
+    return b;
+  }
+
   function fillCityCard() {
     const { city } = picked;
     const v = governs.get(city);
     $('cityName').textContent = city.name;
     $('cityModern').textContent = city.modern;
     $('cityHolder').textContent = holderName(powerAt(city.lon, city.lat));
+    $('cityPopulation').textContent = city.population.toLocaleString('en-US');
     $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
     $('cityCard').classList.toggle('governs', Boolean(v));
     const here = game.characters.filter((c) => c.city === city);
     $('cityCard').classList.toggle('hosts', here.length > 0);
-    $('cityPeople').replaceChildren(...here.map((c) => {
-      const b = make('button', 'link', c.title + ' ' + c.name);
-      b.type = 'button';
-      b.addEventListener('click', () => select({ character: c }));
-      return b;
-    }));
+    $('cityPeople').replaceChildren(...here.map(linkTo));
     if (v) {
       $('cityHolder').textContent = holderName(v.power);
       $('cityCapital').textContent = v.name;
@@ -60,7 +64,27 @@
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
     $('provinceStore').textContent = storeText(province);
+    const need = SUPPLY.provinceNeed(province);
+    const short = province.power.playable && province.store < need;
+    $('provincePopulation').textContent = province.population.toLocaleString('en-US');
+    $('provinceNeed').textContent = need + ' grain a season';
+    $('provinceNeedNote').textContent = short ? 'Not enough in store.' : '';
+    $('provinceUnrest').textContent = province.unrest;
+    $('provinceOdds').textContent = oddsOfRevolt(province);
+    $('provinceOdds').classList.toggle('problem', Boolean(rebelsIn(province)) ||
+      UNREST.revoltOn(province, isGuarded(province)) > 0);
     $('provinceFarms').textContent = all.length + (stripped ? ' (' + stripped + ' stripped)' : '');
+  }
+
+  /** What the next revolt roll means, in words. */
+  function oddsOfRevolt(v) {
+    if (rebelsIn(v)) return 'In revolt. Rebel legions: ' + rebelsIn(v).legions + '.';
+    if (!v.unrest) return 'The people are calm.';
+    const highest = UNREST.revoltOn(v, isGuarded(v));
+    const guard = isGuarded(v) ? ' An army is keeping order.' : '';
+    if (!highest) return 'No risk of revolt yet.' + guard;
+    if (highest >= UNREST.RULES.dice) return 'Revolt is certain.' + guard;
+    return 'Revolt on a roll of ' + (highest === 1 ? '1' : '1 to ' + highest) + '.' + guard;
   }
 
   function fillArmyCard(problem) {
@@ -69,12 +93,14 @@
     const { need, capacity, seasonsLeft, isSlow, farmsNear, storesNear } = SUPPLY;
     $('armyName').textContent = army.name;
     $('armyHolder').textContent = holderName(army.power);
-    $('armyCard').classList.toggle('unknown', !army.power.playable);
+    $('armyCard').classList.toggle('unknown', !army.power.playable && !army.rising);
+    $('armyCard').classList.toggle('rebels', Boolean(army.rising));
     $('armyCard').classList.toggle('other', !own);
-    if (!army.power.playable) return; // the rest is hidden from the player
-    $('armyCommander').textContent = army.commander || 'Not recorded';
     $('armyLegions').textContent = army.legions;
     $('armyMen').textContent = 'About ' + army.men.toLocaleString('en-US') + ' men';
+    if (!army.power.playable) return; // the rest is hidden, or does not apply
+    const leader = characterWith(army);
+    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander || 'Not recorded');
     const left = seasonsLeft(army);
     $('armyFood').textContent = army.food + ' of ' + capacity(army) + ' grain';
     $('armyFoodNote').textContent = 'Eats ' + need(army) + ' a season. ' +
@@ -137,9 +163,16 @@
     $('characterPlace').textContent = whereIs(c);
     $('characterAction').textContent = actionsOf(c)[0] || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;
+    $('btnLeave').hidden = !isOwn(c) || !c.army;
+    $('characterJoins').replaceChildren(...(isOwn(c) ? armiesToJoin(c) : []).map((a) => {
+      const b = make('button', 'btn', 'Join ' + a.name);
+      b.type = 'button';
+      b.addEventListener('click', () => joinArmy(c, a));
+      return b;
+    }));
     $('btnDetails').hidden = !isOwn(c);
     $('characterHint').hidden = !isOwn(c);
-    $('characterHint').textContent = problem || 'Right-click a city, or anywhere on land, to travel there.';
+    $('characterHint').textContent = problem || 'Right-click a city, an army of yours, or anywhere on land to travel there.';
     $('characterHint').classList.toggle('problem', Boolean(problem));
   }
 
@@ -162,6 +195,7 @@
   for (const b of document.querySelectorAll('.card .close')) b.addEventListener('click', () => select());
   $('btnCloseNotice').addEventListener('click', () => notify([]));
   $('btnHalt').addEventListener('click', cancelMarch);
+  $('btnLeave').addEventListener('click', () => leaveArmy(picked.character));
   $('btnStay').addEventListener('click', cancelTravel);
   $('btnRequisition').addEventListener('click', () => {
     const { army } = picked;

@@ -1,20 +1,15 @@
 /*
- * Orders and turns: marching, travelling, requisitioning and ending a season.
+ * Orders to armies, and ending a turn.
  * Nothing here touches the page; it changes the game, then calls changed().
  */
 (() => {
   const {
-    SUPPLY, PEOPLE, CAMPAIGN, reducedMotion, game, picked, changed, provinces, farms, provinceAt,
-    ground
+    SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
+    moveRebels, stirProvinces, moveCharacters
   } = window.PHALANX;
 
-  const isSummer = () => game.turn % 4 === 1;
   const canRequisition = (a, f) =>
     isSummer() && a.power === game.player && !f.stripped && SUPPLY.room(a) > 0;
-
-  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-
-  const dateOf = (t) => SEASONS[t % 4] + ', ' + (CAMPAIGN.year + Math.floor(t / 4)) + ' AD';
 
   function setRoute(a, route) {
     a.route = route;
@@ -45,63 +40,6 @@
     changed();
   }
 
-  // --- Characters -----------------------------------------------------------
-
-  const isOwn = (c) => c.power === game.player;
-
-  function whereIs(c) {
-    if (c.city) return c.city.name;
-    const v = provinceAt(c);
-    return v ? 'On the road in ' + v.name : 'On the road, beyond the frontier';
-  }
-
-  /** What fills each action slot. Travel is the only action so far. */
-  function actionsOf(c) {
-    const turns = c.stops.length;
-    const travel = turns
-      ? ['Travel to ' + (c.bound ? c.bound.name : 'the marked place') + ', arriving ' + dateOf(game.turn + turns)]
-      : [];
-    return Array.from({ length: PEOPLE.ACTION_SLOTS }, (_, i) => travel[i] || null);
-  }
-
-  function setJourney(c, route, bound) {
-    c.route = route;
-    c.bound = bound; // the city it ends in, if any
-    c.stops = ground.plan(c, route, PEOPLE.TRAVEL_SPEED, Boolean(bound));
-  }
-
-  function orderTravel(p, city) {
-    if (!isOwn(picked.character) || (city && city === picked.character.city)) return;
-    game.marching = null;
-    let problem = city ? null : ground.problemAt(p);
-    if (problem) problem = problem.replace('Armies', 'Travellers');
-    else {
-      const route = ground.findRoute(picked.character, city || p);
-      if (route) setJourney(picked.character, route, city);
-      else problem = 'No way there by land. That would take ships.';
-    }
-    changed({ problem });
-  }
-
-  function cancelTravel() {
-    setJourney(picked.character, [], null);
-    changed();
-  }
-
-  /** One season's travel for everyone on the road. */
-  function moveCharacters() {
-    for (const c of game.characters) {
-      c.trail = null;
-      if (!c.stops.length) continue;
-      const { at, rest, covered } = c.stops[0];
-      c.trail = covered;
-      c.x = at.x;
-      c.y = at.y;
-      c.city = rest.length ? null : c.bound;
-      setJourney(c, rest, rest.length ? c.bound : null);
-    }
-  }
-
   // --- Advancing the turn ----------------------------------------------------
 
   /** The road from a farm to its provincial capital, worked out once. */
@@ -116,13 +54,24 @@
     road: a ? [f, ...(ground.findRoute(f, a) || [a])] : roadToStore(f)
   });
 
-  function reportTurn(loads, losses) {
+  function reportTurn(loads, losses, hungry = [], revolts = []) {
     const lines = [];
     const own = loads.filter((l) => l.farm.province.power === game.player);
     if (loads.length) {
       const total = (list) => list.reduce((sum, l) => sum + l.grain, 0);
       lines.push('The harvest brought in ' + total(own) + ' grain: ' + total(own.filter((l) => l.army)) +
         ' to your armies and ' + total(own.filter((l) => l.province)) + ' to your provincial capitals.');
+    }
+    for (const a of revolts) {
+      const { name, power } = a.rising;
+      lines.push(power === game.player
+        ? 'Revolt in ' + name + '! ' + a.legions + (a.legions === 1 ? ' legion has' : ' legions have') + ' risen.'
+        : 'Revolt in ' + name + ', in the ' + power.name + '.');
+    }
+    const restless = hungry.filter((v) => v.power === game.player);
+    if (restless.length) {
+      lines.push('Not enough grain for the people, so Unrest grows: ' +
+        restless.map((v) => v.name + ' (' + v.unrest + ')').join(', ') + '.');
     }
     const yours = game.armies.filter((a) => a.power === game.player);
     for (const a of yours) {
@@ -146,20 +95,21 @@
       a.y = at.y;
       a.route = rest;
     }
+    moveRebels();
     moveCharacters();
     const fed = game.armies.filter((a) => a.power.playable); // Parthia looks after its own
-    const { loads, losses } = SUPPLY.endSeason({
+    const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
     });
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
+    const revolts = stirProvinces(hungry);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
     if (!reducedMotion && [...game.armies, ...game.characters].some((a) => a.trail)) game.marching = { t: 0 };
     game.turn += 1;
-    changed({ notice: reportTurn(loads, losses) });
+    changed({ notice: reportTurn(loads, losses, hungry, revolts) });
   }
 
   Object.assign(window.PHALANX, {
-    canRequisition, dateOf, setRoute, requisition, orderMarch, cancelMarch, isOwn, whereIs,
-    actionsOf, setJourney, orderTravel, cancelTravel, reportTurn, advanceTurn
+    canRequisition, setRoute, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
   });
 })();
