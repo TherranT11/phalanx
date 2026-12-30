@@ -3,29 +3,16 @@
  */
 (() => {
   const {
-    BATTLE, PEOPLE, $, TONES, game, make, onChange, holderName, playerMove, cardsLeftFor, leaveBattle, abandonBattles,
+    BATTLE, PEOPLE, $, TONES, game, make, onChange, holderName, card, playerMove, cardsLeftFor, leaveBattle, abandonBattles,
     cam, flyTo, showTab
   } = window.PHALANX;
 
   let chosen = null; // place in the hand of the card about to be played
 
-  function card(value, tag = 'span') {
-    const el = make(tag, 'battleCard value' + value);
-    el.append(make('b', '', value), make('small', '', BATTLE.CARD_NAMES[value]));
-    return el;
-  }
-
   function cardBack() {
     const el = make('span', 'battleCard back');
     el.setAttribute('aria-label', 'A face-down card');
     return el;
-  }
-
-  function showHand() {
-    const side = game.sides?.[game.player?.id];
-    if (!side) return;
-    $('morale').textContent = side.morale;
-    $('handCards').replaceChildren(...side.hand.map((value) => card(value)));
   }
 
   // --- The battle window ------------------------------------------------------
@@ -82,7 +69,7 @@
         result.lost + (result.lost === 1 ? ' legion.' : ' legions.'));
       if (result.fallen.length) lines.push('Fallen: ' + result.fallen.map(PEOPLE.styled).join('; ') + '.');
       if (result.emperor) lines.push(result.successor ? result.successor.name + ' is now Emperor.' : 'There is no Heir: a Succession Crisis begins.');
-      if (result.drew[b.player]) lines.push('You draw a ' + result.drew[b.player] + '.');
+      if (result.drew[b.player]) lines.push(b.commander[b.player].name.split(',')[0] + ' draws a ' + result.drew[b.player] + '.');
       return lines.join(' ');
     }
     const left = cardsLeftFor(b.player);
@@ -154,10 +141,7 @@
   $('battle').addEventListener('cancel', (e) => e.preventDefault());
   $('battle').addEventListener('close', () => { if (game.battle) showBattle(); });
 
-  onChange(() => {
-    showHand();
-    showBattle();
-  });
+  onChange(showBattle);
 
   /** Forget any battle when moving to another screen. */
   function clearBattle() {
@@ -166,5 +150,5 @@
     showBattle();
   }
 
-  Object.assign(window.PHALANX, { showHand, clearBattle });
+  Object.assign(window.PHALANX, { clearBattle });
 })();

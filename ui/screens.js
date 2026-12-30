@@ -6,7 +6,7 @@
     CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, picked, openSheet, closeMenus
+    clearBattle, clearRequest, showRequest, picked, openSheet, closeMenus
   } = window.PHALANX;
 
   function symbolOf(power) {
@@ -59,7 +59,7 @@
         const item = make('span', '', p.name + (p === power ? ' (you)' : ''));
         item.style.setProperty('--swatch', TONES[p.tone].swatch);
         return item;
-      }));
+      }), make('span', 'frontier', 'Frontier peoples'));
     }
     refreshOverview();
   }
@@ -78,6 +78,7 @@
     game.screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = game.screen;
     clearBattle();
+    clearRequest();
     closeMenus();
     stopFlight();
     keys.clear();
@@ -90,6 +91,7 @@
       notify([]);
       showDate();
       showHand();
+      showRequest();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {

@@ -5,7 +5,7 @@
  * "world" units. The camera then turns world into screen.
  */
 (() => {
-  const { DATA, ARMIES, CAMPAIGN } = window.PHALANX;
+  const { DATA, ARMIES, CAMPAIGN, TRIBES, EVERYONE } = window.PHALANX;
 
   const GEO = window.EMPIRE_GEO;
   const PROVINCES = window.EMPIRE_PROVINCES;
@@ -63,6 +63,15 @@
     return a <= b ? pts.slice(a, b + 1) : pts.slice(b, a + 1).reverse();
   }
 
+  // Each people beyond the frontier has a seat, shown once you zoom in.
+  for (const { seat: [name, modern, lon, lat, population] } of TRIBES) {
+    DATA.cities.push({ name, modern, lon, lat, tier: 3, port: false, population });
+  }
+  for (const tribe of TRIBES) {
+    tribe.ring = tribe.outline;
+    tribe.path = shapePath([tribe.ring.flat().map((v) => v * 100)], true);
+  }
+
   const empirePath = new Path2D();
   for (const power of CAMPAIGN.powers) {
     power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
@@ -83,7 +92,7 @@
 
   for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
 
-  const powerAt = (lon, lat) => CAMPAIGN.powers.find((p) => inside(p.ring, lon, lat)) || null;
+  const powerAt = (lon, lat) => EVERYONE.find((p) => inside(p.ring, lon, lat)) || null;
 
   const flatten = (line) => line.flat().map((v) => v * 100);
   const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
@@ -100,6 +109,13 @@
       powerAt(c.lon, c.lat) === v.power && inside(PROVINCES.outlines[v.name], c.lon, c.lat));
     v.population = v.cities.reduce((sum, c) => sum + c.population, 0);
   }
+  // What lies beyond the frontiers, one to a people. They have no farms or stores.
+  const territories = TRIBES.map((tribe) => ({
+    name: tribe.region[0],
+    power: tribe,
+    capital: DATA.cities.find((c) => c.name === tribe.seat[0]),
+    path: tribe.path
+  }));
   const governs = new Map(provinces.map((v) => [v.capital, v])); // capital city -> province
   const farms = provinces.flatMap((v) => (CAMPAIGN.farms[v.name] || []).map(([lon, lat], i) => (
     { id: v.name + '-' + i, province: v, stripped: false, ...project(lon, lat) }
@@ -110,7 +126,8 @@
   const hitTest = document.createElement('canvas').getContext('2d');
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
-    if (!hit(empirePath) || !hit(landPath)) return null;
+    if (!hit(landPath)) return null;
+    if (!hit(empirePath)) return territories.find((v) => hit(v.path)) || null;
     return provinces.find((v) => hit(v.path) && hit(v.power.path)) || null;
   }
 
@@ -152,7 +169,7 @@
   const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
 
   Object.assign(window.PHALANX, {
-    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, governs, farms,
+    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, territories, governs, farms,
     farmsOf, provinceAt, peaks, WORLD, ground
   });
 })();

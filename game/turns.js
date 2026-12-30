@@ -132,7 +132,7 @@
       const goal = a.resume || a.target;
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
     }
-    const fed = game.armies.filter((a) => !a.rising); // rebels live off the land
+    const fed = game.armies.filter((a) => !a.rising && !a.power.tribal); // the rest live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
     });

@@ -11,11 +11,25 @@
     legionCost: 6,
     musterTurns: 2,         // turns until a legion raised is ready
     influenceLost: 2,       // by anyone whose title is taken away
-    courierSpeed: 2         // times the pace of a marching army
+    courierSpeed: 2,        // times the pace of a marching army
+    taxPerFarm: 1,          // Wealth from taxing a province, less its Unrest
+    taxPerEstate: 1,        // Unrest does not touch this
+    taxUnrest: 1,           // Unrest added by taxing; nor does it fall that season
+    mostSkimmed: 3,
+    mostRemitted: 3,        // provinces asked at once
+    works: {                // paid for from the province's own treasury
+      farm: { name: 'a farm', cost: 40, most: 2, effect: 'grain, and +1 Wealth when taxed' },
+      estate: { name: 'an estate', cost: 10, effect: '+1 Wealth when taxed' },
+      monument: { name: 'a monument', cost: 6, effect: '+1 Influence for the Governor' }
+    }
   };
 
   /** Wealth a season from a number of provinces not in revolt. */
   const income = (provinces) => Math.floor(provinces / RULES.provincesPerWealth);
+
+  /** Wealth from taxing a province: { farms, unrest, estates }. */
+  const tax = ({ farms, unrest, estates }) =>
+    Math.max(0, farms * RULES.taxPerFarm - unrest) + estates * RULES.taxPerEstate;
 
   function roman(n) {
     let out = '';
@@ -28,5 +42,5 @@
     return out;
   }
 
-  window.EMPIRE_COURT = { RULES, income, roman };
+  window.EMPIRE_COURT = { RULES, income, tax, roman };
 })();

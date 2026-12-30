@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
+    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, TRIBES, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
     viewport, minScale, toScreen
   } = window.PHALANX;
 
@@ -11,6 +11,8 @@
   for (const power of [...CAMPAIGN.powers, REBELS]) {
     armyArt[power.id] = ARMIES.paintArmy(power.id, redraw);
   }
+  const warriors = ARMIES.paintArmy('tribes', redraw);
+  for (const tribe of TRIBES) armyArt[tribe.id] = warriors;
 
   // Armies grow a little as you zoom in, but far less than the map does.
   const armyScale = () => Math.min(0.45, 0.28 * Math.pow(cam.scale / minScale(), 0.45));
@@ -72,7 +74,8 @@
     ctx.drawImage(armyArt[a.power.id], b.x, b.y, b.w, b.h);
 
     // Banner in the faction's colour: swallow-tailed and numbered for Rome,
-    // square with a star and crescent for Parthia, and torn, showing how many
+    // square with a star and crescent for Parthia or an initial for other peoples,
+    // and torn, showing how many
     // legions have risen, for rebels
     const s = b.flag;
     const w = s * 1.16;
@@ -97,7 +100,7 @@
     ctx.lineWidth = 1.5;
     ctx.stroke();
     if (characterWith(a)?.office === 'emperor') drawCrown(b.p.x, y - 1, s * 0.62);
-    if (!roman && !a.rising) {
+    if (a.power.id === 'parthia') {
       drawStarAndCrescent(b.p.x, y + s / 2, s * 0.34);
       return;
     }

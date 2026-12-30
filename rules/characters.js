@@ -11,9 +11,9 @@
 
   const MOST_INFLUENCE = 20;
 
-  // name, colour and highest value
+  // name, colour and highest value, if there is one
   const STATS = [
-    ['wealth', 'Wealth', '#cf9430', 4],
+    ['wealth', 'Wealth', '#cf9430', null],
     ['command', 'Command', '#a3302a', 10],
     ['influence', 'Influence', '#65397a', MOST_INFLUENCE]
   ];
@@ -41,6 +41,7 @@
     // Parthia has generals instead, one for every army
     { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
     { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
+    { id: 'ruler', title: ({ power }) => power.rulerTitle },
     { id: 'rebel', title: () => 'Rebel Leader' }
   ];
   const oldEnough = (office, years) => years >= (office.age ?? ADULT);

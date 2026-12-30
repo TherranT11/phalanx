@@ -149,11 +149,43 @@
   const rebels = () => `<defs>${REBEL_KIT}</defs>` + REBEL_RANKS.map(([kind, x, y, tunic]) =>
     `<use href="#${kind}" x="${x}" y="${y}" style="--tunic:${tunic}"/>`).join('');
 
+  // Warriors from beyond the frontier: bare-headed, in wool and fur, with painted
+  // oval shields and either a spear or an axe.
+  const WARRIOR_BODY = `
+      <ellipse cx="0" cy="24" rx="11" ry="4.500" fill="rgba(20, 14, 10, 0.35)" stroke="none"/>
+      <path d="M-6 13H-1V22H-6ZM1 13H6V22H1Z" fill="#6b5a45"/>
+      <path d="M-7 -1H7L8.500 15H-8.500Z" fill="var(--tunic)"/>
+      <path d="M-9 -1Q0 6 9 -1L8 4Q0 9 -8 4Z" fill="#8f7450"/>
+      <circle cx="0" cy="-7" r="6" fill="#dcae86"/>
+      <path d="M-7 -2Q-9 -15 0 -15Q9 -15 7 -2Q5 -9 0 -10Q-5 -9 -7 -2Z" fill="var(--hair)"/>
+      <path d="M-14 -2Q-7 -8 0 -2V15Q-7 21 -14 15Z" fill="var(--shield)" stroke-width="1.900"/>
+      <circle cx="-7" cy="6.500" r="3" fill="#cfd5dc"/>`;
+  const WARRIORS = `
+    <g id="spear" ${EASTERN_LINE}>
+      <path d="M12 22V-24" stroke="#4a311d" stroke-width="2.400"/>
+      <path d="M12 -33L8.500 -23H15.500Z" fill="#cfd5dc"/>${WARRIOR_BODY}
+    </g>
+    <g id="axe" ${EASTERN_LINE}>
+      <path d="M12 12V-17" stroke="#4a311d" stroke-width="2.800"/>
+      <path d="M11 -19Q19 -22 20 -11Q15 -13 11 -10Z" fill="#cfd5dc"/>${WARRIOR_BODY}
+    </g>`;
+  // kind, x, y, tunic, hair, shield: back rank first
+  const WARRIOR_RANKS = [
+    ['spear', 48, 38, '#6f7a52', '#5b3a20', '#a5442f'], ['axe', 76, 36, '#8b6a45', '#b5823c', '#d9c48a'],
+    ['spear', 104, 38, '#5d6f78', '#3b2616', '#476b8a'], ['axe', 131, 37, '#7a5a48', '#8a4b24', '#c79b3e'],
+    ['axe', 32, 53, '#5d6f78', '#8a4b24', '#476b8a'], ['spear', 61, 52, '#8b6a45', '#5b3a20', '#c79b3e'],
+    ['axe', 91, 54, '#6f7a52', '#b5823c', '#a5442f'], ['spear', 120, 52, '#7a5a48', '#3b2616', '#d9c48a'],
+    ['spear', 148, 53, '#6f7a52', '#5b3a20', '#476b8a']
+  ];
+  const warriors = () => `<defs>${WARRIORS}</defs>` + WARRIOR_RANKS.map(([kind, x, y, tunic, hair, shield]) =>
+    `<use href="#${kind}" x="${x}" y="${y}" style="--tunic:${tunic};--hair:${hair};--shield:${shield}"/>`).join('');
+
   const TROOPS = {
     west: () => romans(TUNICS.west),
     east: () => romans(TUNICS.east),
     parthia: parthians,
-    rebels
+    rebels,
+    tribes: warriors
   };
 
   /** Draws a power's troops once and returns the picture as a canvas. */

@@ -19,9 +19,10 @@
 
   const roll = (sides) => 1 + Math.floor(Math.random() * sides);
 
-  /** One season's change in a province's mood. */
-  function settle(province, hungry) {
-    province.unrest = Math.max(0, province.unrest + (hungry ? RULES.whenHungry : RULES.whenFed));
+  /** One season's change in a province's mood. `taxed` is the Unrest a tax adds. */
+  function settle(province, hungry, taxed = 0) {
+    const change = (hungry ? RULES.whenHungry : taxed ? 0 : RULES.whenFed) + taxed;
+    province.unrest = Math.max(0, province.unrest + change);
   }
 
   /** The highest roll that starts a revolt: 0 is no risk, 6 is certain. */

@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    DATA, CAMPAIGN, ctx, INK, game, picked, hovered, project, provinces, governs, cam, viewport,
+    DATA, CAMPAIGN, TRIBES, ctx, INK, game, picked, hovered, project, provinces, governs, cam, viewport,
     minScale, toScreen, armyBox, onRoad, characterBox, storeTag
   } = window.PHALANX;
 
@@ -136,7 +136,7 @@
         color: '#c4e0e0'
       });
     }
-    for (const n of CAMPAIGN.peoples) {
+    for (const n of [...TRIBES.map((t) => t.region), ...CAMPAIGN.peoples]) {
       placeLabel(n[0], at(n), {
         font: "italic 600 " + (regionSize - 0.5) + "px Georgia, serif",
         size: regionSize,

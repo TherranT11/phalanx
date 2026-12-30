@@ -1,15 +1,16 @@
 /*
  * Battles: the deck, morale, the computer's choices and who wins.
  *
- * Each faction has a `side`: { morale, hand, deck, discard }, where cards are
- * plain numbers from 1 to 5. The rules know nothing about the map or the page.
+ * A commander has `cards`: { hand, deck, discard }, plain numbers from 1 to 5.
+ * A `side` in a battle has { morale, hand }. The rules know nothing about the map or the page.
  */
 (() => {
   const RULES = {
     // How many of each card are in a deck of 50: value -> copies
     deck: { 1: 15, 2: 13, 3: 10, 4: 7, 5: 5 },
     morale: 15,
-    hand: 5,
+    hand: 5,            // dealt to every commander, or as many as they may hold
+    cardsPerCommand: 2, // a character may hold this many cards for each point of Command
     rebelMorale: 5,
     rebelHand: 3,       // refilled before every battle
     winnerLoses: 3,     // the winner loses 1D3 legions, but always keeps one
@@ -34,31 +35,23 @@
   const fullDeck = () => Object.entries(RULES.deck).flatMap(([value, n]) => Array(n).fill(Number(value)));
 
   /** Draw a card into the hand. When the deck runs out, played cards are shuffled back in. */
-  function draw(side) {
-    if (!side.deck.length) {
-      side.deck = shuffle(side.discard);
-      side.discard = [];
+  function draw(cards) {
+    if (!cards.deck.length) {
+      cards.deck = shuffle(cards.discard);
+      cards.discard = [];
     }
-    if (!side.deck.length) return null;
-    const card = side.deck.pop();
-    side.hand.push(card);
-    side.hand.sort((a, b) => a - b);
+    if (!cards.deck.length) return null;
+    const card = cards.deck.pop();
+    cards.hand.push(card);
+    cards.hand.sort((a, b) => a - b);
     return card;
   }
 
-  function refill(side, size) {
-    while (side.hand.length < size && draw(side) !== null);
-  }
-
-  function newSide(rebels = false) {
-    const side = {
-      morale: rebels ? RULES.rebelMorale : RULES.morale,
-      hand: [],
-      deck: shuffle(fullDeck()),
-      discard: []
-    };
-    refill(side, rebels ? RULES.rebelHand : RULES.hand);
-    return side;
+  /** A shuffled deck, with `size` cards drawn from it. */
+  function newCards(size) {
+    const cards = { hand: [], deck: shuffle(fullDeck()), discard: [] };
+    while (cards.hand.length < size) draw(cards);
+    return cards;
   }
 
   /**
@@ -71,7 +64,6 @@
   function play(side, index) {
     const [card] = side.hand.splice(index, 1);
     side.morale -= 1;
-    side.discard.push(card);
     return card;
   }
 
@@ -101,6 +93,6 @@
     Math.min(legions - 1, 1 + Math.floor(Math.random() * RULES.winnerLoses));
 
   window.EMPIRE_BATTLE = {
-    RULES, CARD_NAMES, sum, fullDeck, draw, refill, newSide, cardsLeft, play, strengthOf, choose, winnersLoss
+    RULES, CARD_NAMES, sum, fullDeck, draw, newCards, cardsLeft, play, strengthOf, choose, winnersLoss
   };
 })();

@@ -98,7 +98,8 @@
     } else {
       const enemy = armiesAt(e.clientX, e.clientY).find((a) => a.power !== game.player) ||
         rebelsBeside(e.clientX, e.clientY);
-      orderMarch(enemy || p, enemy);
+      const friend = armiesAt(e.clientX, e.clientY).find((a) => a.power === game.player && a !== picked.army);
+      orderMarch(enemy || friend || p, enemy);
     }
   });
   canvas.addEventListener('pointerup', endDrag);

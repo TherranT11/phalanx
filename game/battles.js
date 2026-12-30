@@ -4,19 +4,12 @@
  */
 (() => {
   const {
-    BATTLE, SUPPLY, CAMPAIGN, game, picked, hovered, changed, provinceAt, ground, setJourney,
+    BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
     charactersWith, characterWith, succeed, PEOPLE
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
   const otherSide = (who) => (who === 'attacker' ? 'defender' : 'attacker');
-
-  /** An army's cards and morale: its faction's, or a rebel force's own. */
-  function sideOf(a) {
-    if (!a.rising) return game.sides[a.power.id];
-    a.side ??= BATTLE.newSide(true);
-    return a.side;
-  }
 
   /** How many more cards the attacker or defender can play in this battle. */
   const cardsLeftFor = (who) => {
@@ -24,8 +17,9 @@
     return BATTLE.cardsLeft(b.side[who], b.commander[who].command, b.played[who].length);
   };
 
+  /** Every faction's Morale, for a new game. */
   function newSides() {
-    return Object.fromEntries(CAMPAIGN.powers.map((p) => [p.id, BATTLE.newSide()]));
+    return Object.fromEntries(EVERYONE.map((p) => [p.id, { morale: BATTLE.RULES.morale }]));
   }
 
   function commanderOf(a) {
@@ -111,7 +105,8 @@
     const armies = { attacker, defender };
     const each = (f) => ({ attacker: f(attacker), defender: f(defender) });
     for (const a of [attacker, defender]) {
-      if (a.rising) BATTLE.refill(sideOf(a), BATTLE.RULES.rebelHand);
+      const leader = a.rising && characterWith(a);
+      while (leader && cardsOf(leader).hand.length < BATTLE.RULES.rebelHand && drawFor(leader));
     }
     game.battle = {
       armies,
@@ -164,7 +159,11 @@
   function move(who, index) {
     const b = game.battle;
     if (index < 0) b.passed[who] = true;
-    else b.played[who].push(BATTLE.play(b.side[who], index));
+    else {
+      const card = BATTLE.play(b.side[who], index);
+      b.played[who].push(card);
+      cardsOf(characterWith(b.armies[who])).discard.push(card);
+    }
     b.turn = otherSide(who);
   }
 
@@ -193,7 +192,8 @@
     destroy(beaten);
 
     const drew = {};
-    for (const who of SIDES) drew[who] = b.armies[who].rising ? null : BATTLE.draw(b.side[who]);
+    const learner = victor.rising ? null : characterWith(victor);
+    for (const who of SIDES) drew[who] = who === winner && learner ? drawFor(learner) : null;
     const emperor = fallen.find((c) => c.office === 'emperor');
     const successor = emperor ? succeed(emperor.power) : null;
     b.result = { total, winner, lost, drew, fallen, emperor, successor };
@@ -234,6 +234,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    sideOf, newSides, cardsLeftFor, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
+    newSides, cardsLeftFor, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
   });
 })();

@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    CAMPAIGN, ctx, INK, SEA, TONES, game, redraw, project, landPath, lakePath, riverPath,
+    CAMPAIGN, TRIBES, ctx, INK, SEA, TONES, game, redraw, project, landPath, lakePath, riverPath,
     empirePath, peaks, WORLD, cam, viewport, MARGIN, minScale, wholeEmpire
   } = window.PHALANX;
 
@@ -20,6 +20,11 @@
       return gradient;
     };
   })();
+
+  // Everything outside the empires
+  const beyond = new Path2D();
+  beyond.rect(-4000, -4000, 8000, 8000);
+  beyond.addPath(empirePath);
 
   function drawTerrain(c, view, w, h, ratio) {
     const px = 1 / view.scale; // one screen pixel, in world units
@@ -47,12 +52,21 @@
 
     // Lands beyond the frontier are dimmed.
     c.save();
-    const beyond = new Path2D();
-    beyond.rect(-4000, -4000, 8000, 8000);
-    beyond.addPath(empirePath);
     c.clip(beyond, 'evenodd');
     c.fillStyle = 'rgba(52, 50, 40, 0.4)';
     c.fillRect(-4000, -4000, 8000, 8000);
+    // Their peoples' outlines overrun the frontier, so they are drawn in here too.
+    for (const tribe of TRIBES) {
+      c.fillStyle = TONES[tribe.tone].fill;
+      c.fill(tribe.path);
+    }
+    for (const tribe of TRIBES) {
+      c.strokeStyle = 'rgba(38, 28, 16, 0.75)';
+      c.lineWidth = 1.8 * px;
+      c.setLineDash([6 * px, 5 * px]);
+      c.stroke(tribe.path);
+    }
+    c.setLineDash([]);
     c.restore();
 
     for (const power of CAMPAIGN.powers) {
@@ -172,6 +186,7 @@
     ctx.translate(-cam.x, -cam.y);
     ctx.clip(landPath);
     ctx.clip(v.power.path);
+    if (v.power.tribal) ctx.clip(beyond, 'evenodd');
     ctx.fillStyle = fill;
     ctx.fill(v.path);
     if (edge) {

@@ -92,7 +92,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`(() => { const k = 'phalanx-campaign-4-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(500);
-    ok('older saves still open', await ev('provinces.every((v) => v.unrest === 0) && armies.length === 18 && turn > 0'), await ev('turn'));
+    ok('older saves still open', await ev('provinces.every((v) => v.unrest === 0) && armies.length === 35 && turn > 0'), await ev('turn'));
   }
 
   if (part === 'join') {

@@ -117,12 +117,16 @@
         <dl>
           <dt>Held by</dt><dd id="provinceHolder"></dd>
           <dt>Capital</dt><dd id="provinceCapital"></dd>
-          <dt>Governor</dt><dd id="provinceGovernor"></dd>
-          <dt>People</dt><dd id="provincePopulation"></dd>
-          <dt>In store</dt><dd id="provinceStore"></dd>
-          <dt>Eats</dt><dd><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
-          <dt>Farms</dt><dd id="provinceFarms"></dd>
-          <dt>Unrest</dt><dd><span id="provinceUnrest"></span><small id="provinceOdds"></small></dd>
+          <dt class="roman">Governor</dt><dd class="roman" id="provinceGovernor"></dd>
+          <dt class="roman">People</dt><dd class="roman" id="provincePopulation"></dd>
+          <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
+          <dt class="roman">Eats</dt><dd class="roman"><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
+          <dt class="roman">Farms</dt><dd class="roman" id="provinceFarms"></dd>
+          <dt class="roman">Unrest</dt><dd class="roman"><span id="provinceUnrest"></span><small id="provinceOdds"></small></dd>
+          <dt class="roman own">Treasury</dt><dd class="roman own" id="provinceTreasury"></dd>
+          <dt class="roman own">Tax yields</dt><dd class="roman own" id="provinceTax"></dd>
+          <dt class="roman own">Built</dt><dd class="roman own" id="provinceWorks"></dd>
+          <dt class="tribe">Ruler</dt><dd class="tribe" id="provinceRuler"></dd>
         </dl>
       </section>
 
@@ -140,6 +144,7 @@
         </dl>
         <p id="armyHunger" class="hint problem known loyal"></p>
         <button id="btnRequisition" class="btn known loyal" type="button">Requisition nearest farm</button>
+        <div id="armyMerges" class="known loyal"></div>
         <button id="btnHalt" class="btn known loyal" type="button">Cancel march</button>
         <p id="armyHint" class="hint known loyal"></p>
       </section>
@@ -180,7 +185,8 @@
         <div id="noticeLines"></div>
       </section>
 
-      <section id="hand" tabindex="0" aria-label="Your battle cards">
+      <section id="hand" tabindex="0" aria-label="Battle cards" hidden>
+        <p id="handOwner"></p>
         <div id="handCards" class="cards"></div>
       </section>
 
@@ -196,6 +202,15 @@
           <button id="btnGiveOrder" class="btn" type="submit"></button>
           <button id="btnCancelAction" class="btn" type="button">Cancel</button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="requestWindow" class="parchment window" aria-labelledby="requestTitle">
+      <form method="dialog">
+        <h2 id="requestTitle" class="display">A request for taxes</h2>
+        <p id="requestText"></p>
+        <div id="requestForm"></div>
+        <div class="choices"><button id="btnAnswer" class="btn" type="submit">Answer</button></div>
       </form>
     </dialog>
 
@@ -237,6 +252,7 @@
   <script src="data/empire-data.js"></script>
   <script src="data/empire-provinces.js"></script>
   <script src="data/empire-characters.js"></script>
+  <script src="data/empire-tribes.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
   <script src="rules/armies.js"></script>
@@ -252,7 +268,10 @@
   <script src="game/unrest.js"></script>
   <script src="game/journeys.js"></script>
   <script src="game/succession.js"></script>
+  <script src="game/hands.js"></script>
+  <script src="game/governing.js"></script>
   <script src="game/actions.js"></script>
+  <script src="game/merging.js"></script>
   <script src="game/rival.js"></script>
   <script src="game/battles.js"></script>
   <script src="game/foraging.js"></script>
@@ -269,7 +288,9 @@
   <script src="map/draw-labels.js"></script>
 
   <!-- Boxes, pages, mouse and screens -->
+  <script src="ui/hand.js"></script>
   <script src="ui/actions.js"></script>
+  <script src="ui/governing.js"></script>
   <script src="ui/page-characters.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>

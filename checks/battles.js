@@ -29,7 +29,9 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   if (part === 'rules') {
     const deck = await ev('(() => { const n = {}; for (const c of BATTLE.fullDeck()) n[c] = (n[c] || 0) + 1; return n; })()');
     ok('50 cards; five 5s; lower cards are commoner', Object.values(deck).reduce((a, b) => a + b) === 50 && deck[5] === 5 && deck[1] > deck[2] && deck[2] > deck[3] && deck[3] > deck[4] && deck[4] > deck[5], deck);
-    ok('everyone starts with 5 cards and 15 Morale', await ev(`['west', 'east', 'parthia'].every((id) => game.sides[id].hand.length === 5 && game.sides[id].morale === 15 && game.sides[id].deck.length === 45)`));
+    ok('everyone starts with 5 cards and 15 Morale', await ev(`armies.every((a) => { const c = characterWith(a), n = Math.min(5, c.command * 2), k = cardsOf(c); return k.hand.length === n && k.deck.length === 50 - n && sideOf(a).morale === 15; })`));
+    ok('no hand until someone is selected', !(await vis('#hand')));
+    await ev(`select({ army: ${army('east-I')} })`);
     ok('hand and Morale on screen', (await txt('#moraleBox')) === 'Morale: 15' && (await pg.locator('#handCards .battleCard').count()) === 5);
     const side = await pg.evaluate(() => ({ m: document.querySelector('#moraleBox').getBoundingClientRect().right, b: document.querySelector('#btnTurn').getBoundingClientRect().left }));
     ok('Morale sits left of the turn button', side.m <= side.b && side.b - side.m < 30, side);
@@ -37,12 +39,12 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('5,000 men are 5 strength', await ev('BATTLE.strengthOf({ men: 5000 }) === 5'));
     const loss = await ev('[1, 2, 3, 20].map((n) => { const s = new Set(); for (let i = 0; i < 400; i++) s.add(BATTLE.winnersLoss(n)); return [...s].sort().join(""); })');
     ok('winner loses 1D3 but keeps one legion', loss.join() === '0,1,12,123', loss);
-    const reuse = await ev('(() => { const s = BATTLE.newSide(); let n = 0; s.morale = 999; for (let i = 0; i < 200; i++) { BATTLE.play(s, 0); if (BATTLE.draw(s)) n++; } return [n, s.hand.length + s.deck.length + s.discard.length]; })()');
+    const reuse = await ev('(() => { const s = { morale: 999, ...BATTLE.newCards(5) }; let n = 0; for (let i = 0; i < 200; i++) { s.discard.push(BATTLE.play(s, 0)); if (BATTLE.draw(s)) n++; } return [n, s.hand.length + s.deck.length + s.discard.length]; })()');
     ok('played cards return when the deck runs out', reuse[0] === 200 && reuse[1] === 50, reuse);
     // The computer against itself, at various odds
     const odds = await ev(`(() => {
       const fight = (A, D) => {
-        const s = [BATTLE.newSide(), BATTLE.newSide()], P = [[], []], pass = [false, false], S = [A, D];
+        const s = [0, 0].map(() => ({ morale: 15, ...BATTLE.newCards(5) })), P = [[], []], pass = [false, false], S = [A, D];
         let w = 0;
         while (!pass[0] || !pass[1]) {
           if (!pass[w]) {
@@ -61,7 +63,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   if (part === 'fight') {
     const province = await placeRebels('east-III', 9);
     const id = 'rebels-' + province;
-    await ev(`(() => { game.sides.east.hand = [1, 2, 3, 4, 5]; ${army(id)}.side = BATTLE.newSide(true); ${army(id)}.side.hand = [1, 1, 2]; })()`);
+    await ev(`(() => { Object.assign(characterWith(${army('east-III')}), { command: 6 }); cardsOf(characterWith(${army('east-III')})).hand = [1, 2, 3, 4, 5]; cardsOf(characterWith(${army(id)})).hand = [1, 1, 2]; })()`);
     await attack('east-III', id);
     ok('waits for the march to finish', !(await vis('#battle')));
     await wait(1500);
@@ -84,15 +86,15 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const r = await ev('({ t: game.battle.result.total, w: game.battle.result.winner, lost: game.battle.result.lost, s: game.battle.strength, p: [BATTLE.sum(game.battle.played.attacker), BATTLE.sum(game.battle.played.defender)] })');
     ok('total is strength plus cards', r.t.attacker === r.s.attacker + r.p[0] && r.t.defender === r.s.defender + r.p[1] && r.w === 'attacker', r);
     ok('loser destroyed; winner loses 1 to 3', !(await ev(`Boolean(${army(id)})`)) && r.lost >= 1 && r.lost <= 3 && (await ev(`${army('east-III')}.legions`)) === 15 - r.lost && (await ev(`${army('east-III')}.men`)) === (15 - r.lost) * 1000);
-    ok('one card drawn', await ev('game.sides.east.hand.length === 5'), await txt('#battleStatus'));
+    ok('one card drawn', await ev(`cardsOf(characterWith(${army('east-III')})).hand.length === 5`), await txt('#battleStatus'));
     await pg.click('#btnLeaveBattle');
     ok('turn then finishes', !(await vis('#battle')) && (await txt('#date')) === 'Summer, 395 AD' && (await txt('#notice')).includes('Army of Dacia destroyed Rebels'), await txt('#notice'));
     ok('then holds its ground', (await txt('#armyOrders')) === 'Holding position');
     ok('bar shows Morale', (await txt('#moraleBox')) === 'Morale: 14');
-    const before = await ev(`JSON.stringify([game.sides, armies.map((a) => [a.id, a.legions, a.men])])`);
+    const before = await ev(`JSON.stringify([game.sides, characters.map((c) => c.cards), armies.map((a) => [a.id, a.legions, a.men])])`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
-    ok('refresh keeps cards, Morale and losses', (await ev(`JSON.stringify([game.sides, armies.map((a) => [a.id, a.legions, a.men])])`)) === before);
+    ok('refresh keeps cards, Morale and losses', (await ev(`JSON.stringify([game.sides, characters.map((c) => c.cards), armies.map((a) => [a.id, a.legions, a.men])])`)) === before);
 
     // Losing, with the emperor in command
     await ev(`joinArmy(characters[0], ${army('east-V')})`);
@@ -116,14 +118,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   if (part === 'command') {
     // A commander plays as many cards as his Command, and each costs his empire 1 Morale
     const id = 'rebels-' + await placeRebels('east-III', 30);
-    await ev(`(() => { characterWith(${army('east-III')}).command = 2; game.sides.east.hand = [1, 1, 1, 1, 1]; ${army(id)}.side = BATTLE.newSide(true); ${army(id)}.side.hand = [1]; })()`);
+    await ev(`(() => { characterWith(${army('east-III')}).command = 2; cardsOf(characterWith(${army('east-III')})).hand = [1, 1, 1]; cardsOf(characterWith(${army(id)})).hand = [1]; })()`);
     await attack('east-III', id);
     await wait(1500);
     ok('says how many', (await txt('#battleStatus')).includes('You can play 2 more cards'), await txt('#battleStatus'));
     await shot('f4');
     await playCard(0);
     await playCard(0);
-    ok('no third card with Command 2', (await vis('#btnLeaveBattle')) && await ev('game.battle.played.attacker.length === 2 && game.sides.east.morale === 13 && game.sides.east.hand.length === 4'));
+    ok('no third card with Command 2', (await vis('#btnLeaveBattle')) && await ev('game.battle.played.attacker.length === 2 && game.sides.east.morale === 13 && game.battle.side.attacker.hand.length === 1'));
     ok('the computer is held to it too', await ev(`BATTLE.choose({ side: { hand: [5, 5, 5], morale: 9 }, command: 1, strength: 10, played: [5], foeStrength: 14, foeCards: 1, foeCanPlay: 0, winsTies: false }) === -1`));
     await pg.click('#btnLeaveBattle');
     ok('an army without a commander plays none', await ev(`(() => { const a = ${army('east-II')}; characters.filter((c) => c.army === a).forEach((c) => { c.army = null; }); return commanderOf(a).command === 0; })()`));
@@ -201,11 +203,11 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev('advanceTurn()');
     await wait(200);
     ok('computer battles need no window', !(await vis('#battle')) && (await txt('#notice')).includes('Army of Hispania destroyed Rebels of ' + v), await txt('#notice'));
-    ok('and it draws a card', await ev('game.sides.west.hand.length + (15 - game.sides.west.morale) === 6'));
+    ok('and it draws a card', await ev(`(() => { const n = cardsOf(characterWith(${army('west-V')})).hand.length; return n + (15 - game.sides.west.morale); })()`) === 6);
 
     // One rebel force: a hand of 3 each time, Morale 5 in all
     await ev(`armies.push(makeRebels(provinces.find((v) => v.name === 'Asiana'), 5, project(30.4, 37.9)))`);
-    ok('rebels: 3 cards, 5 Morale', await ev(`(() => { const s = sideOf(${army('rebels-Asiana')}); return s.hand.length === 3 && s.morale === 5; })()`));
+    ok('rebels: 3 cards, or twice their Command; 5 Morale', await ev(`(() => { const s = sideOf(${army('rebels-Asiana')}); return s.hand.length === Math.min(3, commanderOf(${army('rebels-Asiana')}).command * 2) && s.morale === 5; })()`));
 
     // Two enemies in one march
     await ev(`(() => { const a = ${army('east-I')}; a.men = 60000; a.legions = 60; const T = provinces.find((v) => v.name === 'Pontica'); armies.push(makeRebels(T, 1, project(31.0, 40.4)), Object.assign(makeRebels(T, 1, project(32.0, 40.3)), { id: 'second' })); UNREST.growth = () => 0; select({ army: a }); Object.assign(a, project(30.0, 40.4)); orderMarch(project(33.2, 40.3)); })()`);
@@ -222,9 +224,9 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
 
     for (const w of [1100, 1366, 1920]) {
       await pg.setViewportSize({ width: w, height: w === 1100 ? 640 : 800 });
-      await ev(`game.sides.east.hand = [1,1,1,2,2,2,3,3,4,5,5,5]; showHand(); select({ city: DATA.cities[0] })`);
+      await ev(`(() => { const a = ${army('east-I')}; cardsOf(characterWith(a)).hand = [1,1,1,2,2,2,3,3,4,5,5,5]; select({ army: a }); })()`);
       await wait(150);
-      const r = await pg.evaluate(() => ['#handCards', '#legend', '#cityCard', '#hand'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom].map(Math.round); }));
+      const r = await pg.evaluate(() => ['#handCards', '#legend', '#armyCard', '#hand'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.right, b.top, b.bottom].map(Math.round); }));
       ok('hand clear of other boxes at ' + w, r[1][1] <= r[3][0] && Math.abs(r[3][0] + r[3][1] - w) <= 2 && r[2][0] > w / 2, r);
     }
     await wait(300);

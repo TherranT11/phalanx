@@ -349,15 +349,10 @@
       ['Babylonia', 45.2, 32.0], ['Media', 50.3, 33.9], ['Susiana', 49.0, 31.4],
       ['Persis', 52.6, 30.9], ['Parthia', 58.0, 34.4], ['Carmania', 57.4, 31.5]
     ],
+    // Peoples with no part in the game yet. The rest are in data/empire-tribes.js.
     peoples: [
-      ['Picti', -4.0, 57.0], ['Scotti', -7.8, 53.3], ['Saxones', 9.2, 53.3],
-      ['Franci', 7.9, 51.5], ['Alamanni', 9.3, 48.9], ['Burgundiones', 10.6, 50.1],
-      ['Thuringi', 11.7, 51.4], ['Langobardi', 15.4, 51.6], ['Marcomanni', 15.0, 49.7],
-      ['Vandali', 20.6, 48.4], ['Gepidae', 22.8, 47.4], ['Ostrogothi', 29.6, 47.4],
-      ['Hunni', 33.5, 47.6], ['Alani', 41.5, 45.4], ['Iberia', 44.4, 41.9],
-      ['Albania', 47.6, 41.0], ['Chionitae', 58.5, 40.6],
-      ['Saraceni', 40.6, 31.6], ['Mauri', -3.4, 33.2], ['Gaetuli', 3.6, 33.6],
-      ['Garamantes', 14.2, 28.2], ['Blemmyes', 34.0, 22.9]
+      ['Burgundiones', 12.2, 49.9], ['Thuringi', 12.0, 51.7], ['Langobardi', 15.4, 51.8],
+      ['Albania', 47.6, 41.0], ['Chionitae', 58.5, 40.6]
     ]
   };
 
