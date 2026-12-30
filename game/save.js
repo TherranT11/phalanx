@@ -3,8 +3,9 @@
  */
 (() => {
   const {
-    DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
-    setJourney, makeRebels, REBELS, characterWith, newSides
+    DATA, COURT, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
+    setJourney, makeRebels, REBELS, characterWith, newSides,
+    makeArmy
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -15,19 +16,22 @@
   function snapshot() {
     return {
       turn: game.turn,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, orders }) => (
         {
-          id, x, y, route, office, province: province && province.name,
+          id, x, y, route, office, influence, orders, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id
         }
       )),
       armies: game.armies.filter((a) => !a.rising).map(
-        ({ id, x, y, route, legions, men, food, hungry, target }) => (
-          { id, x, y, route, legions, men, food, hungry, target: target ? target.id : null }
+        ({ id, name, number, power, x, y, route, legions, men, food, hungry, target }) => (
+          { id, name, number, power: power.id, x, y, route, legions, men, food, hungry, target: target ? target.id : null }
         )
       ),
       sides: game.sides,
+      treasury: game.treasury,
+      couriers: game.couriers.filter((k) => !k.arrived).map(({ x, y, name, order }) => ({ x, y, name, order })),
+      musters: game.musters,
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
       )),
@@ -79,7 +83,7 @@
         ...person,
         power: CAMPAIGN.powers.find((p) => p.id === person.power),
         x: home.x, y: home.y, city: home, bound: null, army: null, joining: null, route: [], stops: [],
-        title: '', province: null
+        title: '', province: null, orders: []
       };
     });
     if (!saved) {
@@ -90,6 +94,7 @@
     for (const c of game.characters) {
       const was = saved.find((o) => o.id === c.id);
       PEOPLE.appoint(c, was.office, provinces.find((v) => v.name === was.province) || null);
+      Object.assign(c, { influence: was.influence ?? c.influence, orders: was.orders || [] });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyWith(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyWith(was.joining) });
     }
@@ -124,6 +129,11 @@
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
     game.sides = state?.sides || newSides();
+    // Saves made before there was a treasury start with a full one
+    game.treasury = state?.treasury ||
+      Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, COURT.RULES.startTreasury]));
+    game.couriers = (state?.couriers || []).map((k) => ({ ...k, trail: null }));
+    game.musters = state?.musters || [];
     game.marching = null;
     game.carting = null;
     provinces.forEach((v, i) => {
@@ -131,27 +141,20 @@
       v.unrest = state?.unrest?.[i] ?? 0;
     });
     for (const f of farms) f.stripped = Boolean(state && state.stripped.includes(f.id));
-    game.armies = CAMPAIGN.armies.map(([owner, number, name, lon, lat, legions]) => {
-      const id = owner + '-' + number;
-      const a = {
-        id, number, name, legions,
-        power: CAMPAIGN.powers.find((p) => p.id === owner),
-        ...project(lon, lat),
-        men: legions * CAMPAIGN.menPerLegion,
-        hungry: 0, // seasons in a row without enough food
-        route: [],
-        stops: []
-      };
-      a.post = { x: a.x, y: a.y };
-      a.food = SUPPLY.need(a) * SUPPLY.RULES.startSeasons;
-      const saved = state && state.armies.find((o) => o.id === id);
-      if (saved) {
-        const { x, y, legions: left, men, food, hungry } = saved;
-        Object.assign(a, { x, y, legions: left, men, food, hungry });
-        setRoute(a, saved.route);
-      }
-      return a;
-    }).filter((a) => !state || state.armies.some((o) => o.id === a.id)); // the rest were destroyed
+    const powerWith = (id) => CAMPAIGN.powers.find((p) => p.id === id);
+    game.armies = CAMPAIGN.armies.map(([owner, number, name, lon, lat, legions]) => makeArmy({
+      id: owner + '-' + number, number, name, legions, power: powerWith(owner), ...project(lon, lat)
+    }));
+    if (state) {
+      const first = game.armies;
+      game.armies = state.armies.map((was) => { // any missing were destroyed
+        const a = first.find((o) => o.id === was.id) || makeArmy({ ...was, power: powerWith(was.power) });
+        const { x, y, legions, men, food, hungry } = was;
+        Object.assign(a, { x, y, legions, men, food, hungry });
+        setRoute(a, was.route);
+        return a;
+      });
+    }
     loadCharacters(state?.characters);
     for (const r of state?.rebels || []) {
       const rebels = makeRebels(provinces.find((v) => v.name === r.province), r.legions, r, r.leader);

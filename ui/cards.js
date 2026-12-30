@@ -6,7 +6,7 @@
   const {
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    actionsOf, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
+    journeyOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage
   } = window.PHALANX;
 
@@ -26,6 +26,7 @@
     if (picked.farm) fillFarmCard();
     if (picked.character) fillCharacterCard(problem);
     if (game.tab === 'characters') fillCharactersPage();
+    if (game.tab === 'treasury') fillTreasuryPage();
   }
 
   /** A character's name, which selects them when clicked. */
@@ -169,7 +170,7 @@
     $('characterPlace').textContent = whereIs(c);
     $('characterAge').textContent = PEOPLE.ageOf(c, game.turn).years;
     for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + ' of ' + max;
-    $('characterAction').textContent = actionsOf(c)[0] || 'None';
+    $('characterAction').textContent = [journeyOf(c), ...c.orders.map(describeOrder)].filter(Boolean).join('; ') || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;
     $('btnLeave').hidden = !isOwn(c) || !c.army;
     $('characterJoins').replaceChildren(...(isOwn(c) ? armiesToJoin(c) : []).map((a) => {
@@ -192,6 +193,7 @@
 
   function showDate() {
     $('date').textContent = dateOf(game.turn);
+    $('treasury').textContent = game.treasury[game.player.id];
     const crisis = inCrisis(game.player);
     $('crisis').hidden = !crisis;
     $('empire').classList.toggle('in-crisis', crisis);
@@ -207,7 +209,7 @@
   $('btnCloseNotice').addEventListener('click', () => notify([]));
   $('btnHalt').addEventListener('click', cancelMarch);
   $('btnLeave').addEventListener('click', () => leaveArmy(picked.character));
-  $('btnStay').addEventListener('click', cancelTravel);
+  $('btnStay').addEventListener('click', () => cancelTravel(picked.character));
   $('btnRequisition').addEventListener('click', () => {
     const { army } = picked;
     requisition(army, SUPPLY.farmsNear(army, farms).find((f) => canRequisition(army, f)));

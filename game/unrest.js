@@ -28,7 +28,7 @@
     const leader = {
       ...(person || PEOPLE.rebelLeader('leader-' + v.name, CAMPAIGN.rebelLeaders[v.power.id], game.turn)),
       power: REBELS,
-      x: at.x, y: at.y, city: null, bound: null, army: rebels, joining: null, route: [], stops: []
+      x: at.x, y: at.y, city: null, bound: null, army: rebels, joining: null, route: [], stops: [], orders: []
     };
     PEOPLE.appoint(leader, 'rebel');
     game.characters.push(leader);

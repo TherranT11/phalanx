@@ -3,7 +3,10 @@
  * chosen from it.
  */
 (() => {
-  const { PEOPLE, $, game, make, isOwn, whereIs, actionsOf, canBeHeir, nameHeir } = window.PHALANX;
+  const {
+    PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, describeOrder, cancelOrder, cancelTravel,
+    EMPEROR_ACTIONS
+  } = window.PHALANX;
 
   /** A row of boxes, `value` of them filled. */
   function pips(value, max, colour) {
@@ -25,6 +28,50 @@
     const person = PEOPLE.PEOPLE.find((p) => p.id === relative);
     if (!person) return relative;
     return person.name + (game.characters.some((c) => c.id === relative) ? '' : ' (deceased)');
+  }
+
+  function button(text, act) {
+    const b = make('button', 'btn', text);
+    b.type = 'button';
+    b.addEventListener('click', act);
+    return b;
+  }
+
+  /** The two action slots, and buttons for filling them. */
+  function actionQueue(c) {
+    const queue = make('section', 'panel');
+    queue.append(make('h3', 'display', 'Action Queue'));
+    const slots = make('ol', 'slots');
+    const taken = c.orders.map((o) => [describeOrder(o), () => cancelOrder(c, o)]);
+    if (journeyOf(c)) taken.unshift([journeyOf(c), () => cancelTravel(c)]);
+    for (let i = 0; i < PEOPLE.ACTION_SLOTS; i++) {
+      const [text, cancel] = taken[i] || ['None'];
+      const slot = make('li', cancel ? 'filled' : '');
+      slot.append(make('span', '', 'Action ' + (i + 1)), make('b', '', text));
+      if (cancel) slot.append(button('Cancel', cancel));
+      slots.append(slot);
+    }
+    queue.append(slots);
+
+    const full = !freeSlots(c);
+    const row = make('div', 'actions');
+    const move = make('button', 'btn', 'Move');
+    move.type = 'button';
+    move.dataset.goTo = c.id; // screens.js listens for this
+    move.disabled = full && !c.stops.length;
+    row.append(move);
+    if (c.office === 'emperor') {
+      const treasury = game.treasury[c.power.id];
+      for (const [name, open, cost] of EMPEROR_ACTIONS) {
+        const b = button(name, () => open(c));
+        b.disabled = full || treasury < cost;
+        if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
+        row.append(b);
+      }
+    }
+    queue.append(row, make('p', 'note', full ? 'Both slots are taken this turn.'
+      : 'Move opens the map: right-click where to go. Travel keeps its slot until they arrive.'));
+    return queue;
   }
 
   function characterSheet(c) {
@@ -62,24 +109,7 @@
     }
     kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
 
-    const queue = make('section', 'panel');
-    queue.append(make('h3', 'display', 'Action Queue'));
-    const slots = make('ol', 'slots');
-    for (const [i, action] of actionsOf(c).entries()) {
-      const slot = make('li', action ? 'filled' : '');
-      slot.append(make('span', '', 'Action ' + (i + 1)), make('b', '', action || 'None'));
-      slots.append(slot);
-    }
-    queue.append(slots);
-
-    if (canBeHeir(c)) {
-      const heir = make('button', 'btn', 'Name as Heir');
-      heir.type = 'button';
-      heir.addEventListener('click', () => nameHeir(c));
-      facts.append(make('dt', '', 'Succession'), make('dd', ''));
-      facts.lastChild.append(heir);
-    }
-
+    const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin, queue);
     return sheet;
   }

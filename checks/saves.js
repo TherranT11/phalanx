@@ -4,22 +4,10 @@ const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   await go('#campaign/east');
-  const openSheetOf = async (name) => {
-    await pg.click('#topBar nav >> text=Characters');
-    await pg.click(`.roster button:has-text("${name}")`);
-  };
-
   if (part === 'heir') {
     ok('no crisis at the start', !(await vis('#crisis')) && !(await ev('inCrisis(game.player)')));
-    await openSheetOf('Isidorus');
-    await pg.click('text=Name as Heir');
-    ok('named', (await txt('.sheet')).startsWith('Isidorus | Heir to the Eastern Roman Empire'), await txt('.sheet'));
-    await shot('h1');
-    await openSheetOf('Syagrius');
-    await pg.click('text=Name as Heir');
-    ok('one Heir at a time', await ev(`characters.filter((c) => c.office === 'heir').map((c) => c.id).join() === 'syagrius'`));
-    await openSheetOf('Hypatia');
-    ok('women and office holders cannot be named', !(await vis('text=Name as Heir')) && await ev(`!canBeHeir(characters.find((c) => c.office === 'magister')) && !canBeHeir(characters.find((c) => c.id === 'honorius'))`));
+    ok('no button for naming an Heir', !(await vis('text=Name as Heir')));
+    await ev(`PEOPLE.appoint(characters.find((c) => c.id === 'syagrius'), 'heir'); changed()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
     ok('refresh keeps the Heir', await ev(`characters.find((c) => c.office === 'heir')?.id === 'syagrius'`));
@@ -37,7 +25,6 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await fall('east-VI');
     await pg.click('#btnLeaveBattle');
     ok('no Heir: crisis', (await txt('#crisis')).startsWith('Succession Crisis') && (await txt('#notice')).includes('Succession Crisis'), await txt('#notice'));
-    ok('nobody can be named in a crisis', await ev('!characters.some(canBeHeir)'));
     for (const w of [1100, 1500]) {
       await pg.setViewportSize({ width: w, height: 800 });
       await ev(`select({ army: armies.find((a) => a.id === 'east-I') })`);

@@ -95,7 +95,7 @@
   /** Put every menu away when moving to another screen. */
   function closeMenus() {
     openMenu(false);
-    for (const id of ['quitWindow', 'loadWindow']) if ($(id).open) $(id).close();
+    for (const id of ['quitWindow', 'loadWindow', 'actionWindow']) if ($(id).open) $(id).close();
   }
 
   Object.assign(window.PHALANX, { closeMenus });

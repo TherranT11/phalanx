@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam,
+    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
     viewport, minScale, toScreen
   } = window.PHALANX;
 
@@ -195,7 +195,7 @@
 
   // --- Characters on the road ----------------------------------------------
 
-  const riderOf = PEOPLE.paintRiders(redraw);
+  const { riderOf, courier, boat } = PEOPLE.paintRiders(redraw);
 
   /** Characters in a city or with an army are not drawn; they appear once they leave. */
   const onRoad = (c) => !c.army && (!c.city || Boolean(game.marching && c.trail));
@@ -228,9 +228,39 @@
         ctx.lineWidth = chosen ? 2.4 : 1.4;
         ctx.stroke();
       }
-      if (!onRoad(c)) continue;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(riderOf(c), b.x, b.y, b.w, b.h);
+      if (onRoad(c)) drawRider(riderOf(c), c, b);
+    }
+    drawCouriers();
+  }
+
+  /** A rider, in a boat while crossing water. */
+  function drawRider(picture, c, b) {
+    ctx.imageSmoothingQuality = 'high';
+    const afloat = game.marching && c.trail && (ground.problemAt(armyPoint(c)) || '').includes('water');
+    ctx.drawImage(picture, b.x, b.y - (afloat ? b.h * 0.12 : 0), b.w, b.h);
+    if (afloat) ctx.drawImage(boat, b.x, b.y, b.w, b.h);
+  }
+
+  /** Couriers, with a dotted line to whoever they are looking for. */
+  function drawCouriers() {
+    for (const k of game.couriers) {
+      if (k.arrived && !(game.marching && k.trail)) continue;
+      const b = characterBox(k);
+      const to = game.characters.find((c) => c.id === k.order.to);
+      if (to && !k.arrived) {
+        const q = toScreen(armyPoint(to));
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(b.p.x, b.p.y);
+        ctx.lineTo(q.x, q.y);
+        ctx.lineCap = 'round';
+        ctx.setLineDash([1, 8]);
+        ctx.strokeStyle = '#fffaf0';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawRider(courier, k, b);
     }
   }
 
