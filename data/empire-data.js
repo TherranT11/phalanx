@@ -208,6 +208,7 @@
         ruler: 'Honorius',
         rulerNote: 'Aged 10. The general Stilicho holds real power.',
         legions: 88,
+        treasury: 30, // Wealth when the campaign opens
         difficulty: 'Hard',
         difficultyNote: 'A long Rhine and Danube frontier, fed by African grain.',
         tone: 'west',
@@ -226,6 +227,7 @@
         ruler: 'Arcadius',
         rulerNote: 'Aged about 18. The prefect Rufinus holds real power.',
         legions: 92,
+        treasury: 125,
         difficulty: 'Medium',
         difficultyNote: 'Rich Egyptian grain, but Goths, Huns and Parthians to face.',
         tone: 'east',

@@ -6,11 +6,14 @@
   const {
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
-    supplyGoal, foragers, carryOutOrders, moveCouriers, musterLegions, collectIncome
+    supplyGoal, foragers, carryOutOrders, moveCouriers, musterLegions, collectIncome,
+    hasCommand, rivalsAct
   } = window.PHALANX;
 
+  const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
+
   const canRequisition = (a, f) =>
-    isSummer() && a.power === game.player && !f.stripped && SUPPLY.room(a) > 0;
+    isSummer() && a.power === game.player && hasCommand(a) && !f.stripped && SUPPLY.room(a) > 0;
 
   function setRoute(a, route) {
     a.route = route;
@@ -28,6 +31,10 @@
   /** March the selected army to a point, or after an enemy `target` until they meet. */
   function orderMarch(p, target = null) {
     if (game.battle || !picked.army || picked.army.power !== game.player) return;
+    if (!hasCommand(picked.army)) {
+      changed({ problem: NO_COMMAND });
+      return;
+    }
     game.marching = null;
     let problem = ground.problemAt(p);
     if (!problem) {
@@ -94,8 +101,12 @@
   /** Everyone marches; opposing armies that meet fight; then the season ends. */
   function advanceTurn() {
     if (game.battle) return;
+    rivalsAct();
     const tidings = carryOutOrders();
-    for (const a of game.armies) Object.assign(a, { trail: null, resume: null });
+    for (const a of game.armies) {
+      Object.assign(a, { trail: null, resume: null });
+      if (!hasCommand(a)) Object.assign(a, { target: null, route: [], stops: [] }); // it halts
+    }
     moveRebels();
     for (const a of foragers()) {
       const goal = supplyGoal(a);
@@ -137,6 +148,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    canRequisition, setRoute, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
+    NO_COMMAND, canRequisition, setRoute, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
   });
 })();

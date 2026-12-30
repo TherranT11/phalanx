@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, describeOrder, cancelOrder, cancelTravel,
+    PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
     EMPEROR_ACTIONS
   } = window.PHALANX;
 
@@ -53,23 +53,24 @@
     }
     queue.append(slots);
 
+    const young = !canAct(c);
     const full = !freeSlots(c);
     const row = make('div', 'actions');
     const move = make('button', 'btn', 'Move');
     move.type = 'button';
     move.dataset.goTo = c.id; // screens.js listens for this
-    move.disabled = full && !c.stops.length;
+    move.disabled = young || (full && !c.stops.length);
     row.append(move);
     if (c.office === 'emperor') {
       const treasury = game.treasury[c.power.id];
       for (const [name, open, cost] of EMPEROR_ACTIONS) {
         const b = button(name, () => open(c));
-        b.disabled = full || treasury < cost;
+        b.disabled = young || full || treasury < cost;
         if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
         row.append(b);
       }
     }
-    queue.append(row, make('p', 'note', full ? 'Both slots are taken this turn.'
+    queue.append(row, make('p', 'note', young ? tooYoung(c) : full ? 'Both slots are taken this turn.'
       : 'Move opens the map: right-click where to go. Travel keeps its slot until they arrive.'));
     return queue;
   }

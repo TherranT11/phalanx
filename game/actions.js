@@ -12,7 +12,7 @@
 (() => {
   const {
     COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
-    travelTo, join, isBeside, freeSlots, rebelsIn, inCrisis, holderOf, succeed
+    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, succeed
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -33,14 +33,21 @@
   // --- Giving orders ----------------------------------------------------------
 
   /** Queue an order for an emperor. Returns why it was refused, or null. */
-  function giveOrder(c, order) {
+  function placeOrder(c, order) {
     if (game.battle || c.office !== 'emperor') return 'Only an emperor can do that.';
+    if (!canAct(c)) return tooYoung(c);
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
     if (order.cost > game.treasury[c.power.id]) return 'The treasury does not have enough Wealth.';
     game.treasury[c.power.id] -= order.cost;
     c.orders.push(order);
-    changed();
     return null;
+  }
+
+  /** The same, for the player. */
+  function giveOrder(c, order) {
+    const problem = placeOrder(c, order);
+    if (!problem) changed();
+    return problem;
   }
 
   function cancelOrder(c, order) {
@@ -82,7 +89,7 @@
   function canHold(c, { office }) {
     if (c.office === 'emperor' || c.sex !== (officeNamed(office).sex || 'm')) return false;
     if (c.office === office && office !== 'governor' && office !== 'legate') return false;
-    return office === 'heir' || PEOPLE.ageOf(c, game.turn).years >= PEOPLE.ADULT;
+    return PEOPLE.oldEnough(officeNamed(office), PEOPLE.ageOf(c, game.turn).years);
   }
 
   /** Characters free to lead a new army: grown men with no title, and none on the way. */
@@ -153,14 +160,15 @@
     for (const k of game.couriers) {
       const c = person(k.order.to);
       if (!c) {
-        news.push('A courier turned back: ' + k.name + ' is dead.');
+        if (k.power === game.player.id) news.push('A courier turned back: ' + k.name + ' is dead.');
         continue;
       }
       const [season] = isBeside(k, c) ? [] : courierRoute(k, c);
       k.trail = season ? season.covered : null;
       if (season) Object.assign(k, season.at);
       if (isBeside(k, c)) {
-        news.push(deliver(k));
+        const line = deliver(k);
+        if (k.power === game.player.id) news.push(line);
         k.arrived = true; // it stays only while its last ride is drawn
       }
       still.push(k);
@@ -215,29 +223,35 @@
     const ready = game.musters.filter((m) => m.due <= game.turn);
     game.musters = game.musters.filter((m) => m.due > game.turn);
     return ready.map((m) => {
-      const v = provinceNamed(m.province);
-      const here = game.armies.filter((a) => a.power === v.power && provinceAt(a) === v);
-      // If the army it was meant for has gone, it joins another, or stands alone.
-      const army = m.name ? null : here.find((a) => a.id === m.army) || here[0];
-      if (army) {
-        army.legions += 1;
-        army.men += CAMPAIGN.menPerLegion;
-        return 'A new legion has joined the ' + army.name + ' in ' + v.name + '.';
-      }
-      const id = m.name ? m.army : newArmyId(v.power);
-      const made = makeArmy({
-        id, number: id.split('-')[1], name: m.name || 'Levy of ' + v.name, power: v.power, legions: 1,
-        ...standingRoomNear(v.capital)
-      });
-      game.armies.push(made);
-      const legate = m.legate && person(m.legate);
-      if (legate?.office === 'legate' && !legate.army) {
-        if (isBeside(legate, made)) join(legate, made);
-        else travelTo(legate, { army: made });
-      }
-      return 'The ' + made.name + ' has been raised in ' + v.name + '.' +
-        (legate && !legate.army ? ' ' + legate.name + ' is on the way to lead it.' : '');
+      const line = muster(m);
+      return provinceNamed(m.province).power === game.player ? line : null;
+    }).filter(Boolean);
+  }
+
+  /** One new legion takes the field. Returns a line of news. */
+  function muster(m) {
+    const v = provinceNamed(m.province);
+    const here = game.armies.filter((a) => a.power === v.power && provinceAt(a) === v);
+    // If the army it was meant for has gone, it joins another, or stands alone.
+    const army = m.name ? null : here.find((a) => a.id === m.army) || here[0];
+    if (army) {
+      army.legions += 1;
+      army.men += CAMPAIGN.menPerLegion;
+      return 'A new legion has joined the ' + army.name + ' in ' + v.name + '.';
+    }
+    const id = m.name ? m.army : newArmyId(v.power);
+    const made = makeArmy({
+      id, number: id.split('-')[1], name: m.name || 'Levy of ' + v.name, power: v.power, legions: 1,
+      ...standingRoomNear(v.capital)
     });
+    game.armies.push(made);
+    const legate = m.legate && person(m.legate);
+    if (legate?.office === 'legate' && !legate.army) {
+      if (isBeside(legate, made)) join(legate, made);
+      else travelTo(legate, { army: made });
+    }
+    return 'The ' + made.name + ' has been raised in ' + v.name + '.' +
+      (legate && !legate.army ? ' ' + legate.name + ' is on the way to lead it.' : '');
   }
 
   // --- Carrying orders out ------------------------------------------------------
@@ -253,9 +267,9 @@
         if (order.kind === 'donative') {
           const gain = order.cost / RULES.wealthPerMorale;
           game.sides[c.power.id].morale += gain;
-          news.push('A donative of ' + order.cost + ' Wealth raises Morale by ' + gain + '.');
+          if (c.power === game.player) news.push('A donative of ' + order.cost + ' Wealth raises Morale by ' + gain + '.');
         } else if (order.kind === 'patronage') {
-          game.couriers.push({ x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
+          game.couriers.push({ power: c.power.id, x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
         } else {
           const legate = order.legate && person(order.legate);
           if (legate) {
@@ -286,7 +300,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf, incomeOf,
+    placeOrder, giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf, incomeOf,
     courierTurns, moveCouriers, armiesIn, makeArmy, newArmyId, musterLegions, carryOutOrders, collectIncome, pending
   });
 })();

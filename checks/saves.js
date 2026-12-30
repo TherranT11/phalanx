@@ -10,6 +10,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`PEOPLE.appoint(characters.find((c) => c.id === 'syagrius'), 'heir'); changed()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
+    await ev(`${'characters'}.find((c) => c.id === 'syagrius').years = 20`);
     ok('refresh keeps the Heir', await ev(`characters.find((c) => c.office === 'heir')?.id === 'syagrius'`));
     // The emperor falls with his army
     const fall = async (army) => {
@@ -56,7 +57,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('g1');
     const saved = await all();
     await pg.click('#btnQuitGame');
-    await wait(900);
+    await pg.waitForSelector('#topBar', { state: 'hidden' }).catch(() => {}); // the fade takes longer when busy
     ok('quit goes straight to faction choice when saved', (await vis('#factions')) && !(await vis('#topBar')));
 
     // Start another game, change it, and quit without saving

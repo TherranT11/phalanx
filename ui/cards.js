@@ -6,7 +6,7 @@
   const {
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    journeyOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
+    journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, holderOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage
   } = window.PHALANX;
 
@@ -130,8 +130,10 @@
     $('btnHalt').hidden = !own || !turns;
     $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
-    $('armyHint').textContent = problem || 'Right-click the map to march there, or an enemy to attack.';
-    $('armyHint').classList.toggle('problem', Boolean(problem));
+    const orderless = hasCommand(army) ? null : NO_COMMAND + (canAct(holderOf('emperor', game.player) || { years: 0 })
+      ? ' The Emperor can appoint a Legate through Patronage.' : '');
+    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, or an enemy to attack.';
+    $('armyHint').classList.toggle('problem', Boolean(orderless || problem));
   }
 
   function fillFarmCard() {
@@ -172,7 +174,7 @@
     for (const [key, label, , max] of PEOPLE.STATS) $('character' + label).textContent = c[key] + ' of ' + max;
     $('characterAction').textContent = [journeyOf(c), ...c.orders.map(describeOrder)].filter(Boolean).join('; ') || 'None';
     $('btnStay').hidden = !isOwn(c) || !going;
-    $('btnLeave').hidden = !isOwn(c) || !c.army;
+    $('btnLeave').hidden = !isOwn(c) || !c.army || !canAct(c);
     $('characterJoins').replaceChildren(...(isOwn(c) ? armiesToJoin(c) : []).map((a) => {
       const b = make('button', 'btn', 'Join ' + a.name);
       b.type = 'button';
@@ -181,8 +183,9 @@
     }));
     $('btnDetails').hidden = !isOwn(c);
     $('characterHint').hidden = !isOwn(c);
-    $('characterHint').textContent = problem || 'Right-click a city, an army of yours, or anywhere on land to travel there.';
-    $('characterHint').classList.toggle('problem', Boolean(problem));
+    const young = canAct(c) ? null : tooYoung(c);
+    $('characterHint').textContent = young || problem || 'Right-click a city, an army of yours, or anywhere on land to travel there.';
+    $('characterHint').classList.toggle('problem', Boolean(problem && !young));
   }
 
   // What happened this turn, shown over the map until closed or replaced
