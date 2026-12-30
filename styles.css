@@ -195,9 +195,10 @@ body[data-screen='campaign'] #empire {
 #topBar nav button[aria-current] { color: #fff3d8; border-bottom-color: #f4cf5e; }
 #topBar nav button:focus-visible { outline-offset: -4px; }
 #date { align-self: center; font-size: 19px; font-weight: 700; white-space: nowrap; }
+#topBar .right { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+#moraleBox { font-size: 16px; font-weight: 700; white-space: nowrap; }
+#moraleBox b { color: #ffd45e; font-variant-numeric: tabular-nums; }
 #btnTurn {
-  justify-self: end;
-  align-self: center;
   padding: 9px 18px;
   font-size: 14px;
   font-weight: 700;
@@ -214,6 +215,8 @@ body[data-screen='campaign'] #empire {
   #topBar { gap: 10px; }
   #faction { gap: 8px; padding: 0 11px 0 8px; font-size: 14px; }
   #topBar nav button { padding: 2px 8px 0; font-size: 13.5px; }
+  #topBar .right { gap: 10px; }
+  #moraleBox { font-size: 14px; }
 }
 @media (max-width: 1080px) {
   #factionName { display: none; }
@@ -274,8 +277,7 @@ body[data-screen='campaign'] #empire {
 #tools { top: 68px; left: 12px; padding: 7px; display: flex; gap: 6px; }
 #tools .gap { width: 1px; margin: 3px; background: rgba(89, 62, 34, 0.4); }
 
-#cityCard { left: 12px; bottom: 12px; }
-#provinceCard, #armyCard, #farmCard, #characterCard { right: 12px; top: 68px; }
+#cityCard, #provinceCard, #armyCard, #farmCard, #characterCard { right: 12px; top: 68px; }
 #armyCard { width: 310px; }
 .card small { display: block; font-size: 13px; font-weight: 500; color: #4a3823; }
 #armyCard.other .orders { display: none; }
@@ -323,12 +325,11 @@ body[data-screen='campaign'] #empire {
 .close:hover { background: rgba(89, 62, 34, 0.15); }
 
 #legend {
-  right: 12px;
+  left: 12px;
   bottom: 12px;
   padding: 9px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  display: grid;
+  gap: 4px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -345,5 +346,83 @@ body[data-screen='campaign'] #empire {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen, .faction { transition: none !important; }
+  .screen, .faction, #hand { transition: none !important; }
 }
+
+/* Battle cards */
+.cards { display: flex; gap: 6px; }
+.battleCard {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 78px;
+  padding: 4px 2px;
+  text-align: center;
+  color: #2a2118;
+  background: linear-gradient(170deg, #fbf3dc, #e6d3a6);
+  border: 2px solid #6b4a24;
+  border-radius: 6px;
+  box-shadow: 0 2px 5px rgba(20, 12, 6, 0.4);
+}
+.battleCard b { font: 700 27px/1 'Cinzel', Georgia, serif; }
+.battleCard small { margin-top: 6px; font-size: 11px; font-weight: 600; line-height: 1.1; }
+.value4 { background: linear-gradient(170deg, #f8e6ee, #d9b7cf); border-color: #65397a; }
+.value5 { background: linear-gradient(170deg, #fff0b8, #e3b23c); border-color: #7d1f16; }
+.back {
+  background: repeating-linear-gradient(45deg, #7d1f16 0 6px, #93302a 6px 12px);
+  border-color: #e0bd62;
+}
+
+/* The hand is tucked under the bottom edge, and rises when pointed at */
+#hand {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  max-width: calc(100vw - 510px); /* clear of the legend */
+  padding: 8px 10px 12px;
+  transform: translate(-50%, 58px);
+  transition: transform 0.18s ease-out;
+}
+#hand:hover, #hand:focus-visible { transform: translate(-50%, 0); }
+#hand .battleCard { justify-content: flex-start; padding-top: 7px; }
+#handCards .battleCard { flex: 0 1 58px; min-width: 0; }
+#handCards .battleCard small { width: 52px; }
+#handCards:has(:nth-child(9)) { gap: 0; }
+#handCards:has(:nth-child(9)) .battleCard { overflow: hidden; }
+
+#battle {
+  width: 780px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+  padding: 18px 24px 20px;
+  overflow-y: auto;
+  color: #2a2118;
+}
+#battle::backdrop { background: rgba(20, 13, 7, 0.62); }
+#battle h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.2; text-align: center; }
+#combatants { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: stretch; }
+.versus { align-self: center; font-size: 22px; font-weight: 700; }
+.combatant { padding: 12px 14px; background: rgba(255, 248, 226, 0.55); border: 1px solid #b19c6d; border-top: 5px solid var(--tone); border-radius: 4px; }
+.combatant.won { box-shadow: 0 0 0 3px #c79a2b; }
+.combatant.lost { opacity: 0.72; }
+.combatant p { margin: 0; }
+.combatant .role { font-size: 13px; color: #58422a; }
+.combatant h3 { margin: 2px 0 8px; font-size: 18px; line-height: 1.25; color: var(--tone); }
+.combatant h3 span { display: block; font-size: 16px; color: #2a2118; }
+.combatant dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; font-size: 14px; }
+.combatant dt { color: #5d482d; }
+.combatant dd { margin: 0; font-weight: 600; }
+.played { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 78px; margin: 12px 0 8px; }
+.played .none { font-size: 14px; color: #58422a; }
+.combatant .total { min-height: 22px; font-size: 15px; font-weight: 700; }
+#battleStatus { margin: 14px 0; font-size: 15px; font-weight: 500; text-align: center; }
+#battleHand { flex-wrap: wrap; justify-content: center; padding-top: 8px; }
+#battleHand .battleCard { cursor: pointer; }
+#battleHand .battleCard:hover { filter: brightness(1.05); }
+#battleHand [aria-pressed="true"] { transform: translateY(-8px); outline: 3px solid #b03a2e; }
+#battle .choices { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+#battle .btn { padding: 9px 18px; font-size: 14px; }
+#battle .btn:disabled { opacity: 0.5; filter: none; cursor: default; }

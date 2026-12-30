@@ -17,6 +17,7 @@
   ];
   const ACTION_SLOTS = 2;
   const TRAVEL_SPEED = 1; // times the pace of a marching army
+  const JOIN_RANGE = 10; // how near an army must be to join it at once (about 28 km)
 
   const PEOPLE = [
     {
@@ -111,6 +112,6 @@
   }
 
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, PEOPLE, ageOf, ART_W, ART_H, paintEmperor
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, ART_W, ART_H, paintEmperor
   };
 })();

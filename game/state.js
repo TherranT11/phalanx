@@ -11,6 +11,7 @@
   const ARMIES = window.EMPIRE_ARMIES;
   const SUPPLY = window.EMPIRE_SUPPLY;
   const UNREST = window.EMPIRE_UNREST;
+  const BATTLE = window.EMPIRE_BATTLE;
   const PEOPLE = window.EMPIRE_CHARACTERS;
   const CAMPAIGN = DATA.campaign;
 
@@ -38,6 +39,8 @@
     turn: 0, // seasons since the campaign began
     armies: [],
     characters: [],
+    sides: null, // each faction's battle cards and morale
+    battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1
     carting: null, // animation of the harvest going to store
     needsDraw: true
@@ -80,8 +83,8 @@
   }
 
   window.PHALANX = {
-    DATA, ARMIES, SUPPLY, UNREST, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA, TONES,
-    TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
+    DATA, ARMIES, SUPPLY, UNREST, BATTLE, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA,
+    TONES, TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
     dateOf, isSummer
   };
 })();

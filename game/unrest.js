@@ -13,11 +13,14 @@
   const isGuarded = (v) => game.armies.some((a) => !a.rising && provinceAt(a) === v);
 
   function makeRebels(v, legions, at) {
+    const names = CAMPAIGN.rebelLeaders[v.power.id];
     return {
       id: 'rebels-' + v.name,
       name: 'Rebels of ' + v.name,
+      commander: names[Math.floor(Math.random() * names.length)],
       power: REBELS,
       rising: v,
+      side: null, // its battle cards and morale
       legions,
       men: legions * CAMPAIGN.menPerLegion,
       x: at.x, y: at.y,

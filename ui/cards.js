@@ -12,13 +12,13 @@
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
   function select(target = {}) {
     Object.assign(picked, NOTHING, target);
-    for (const kind of Object.keys(NOTHING)) $(kind + 'Card').hidden = !picked[kind];
     refreshCards();
     redraw();
   }
 
   /** Bring whichever card is open up to date. */
   function refreshCards(problem) {
+    for (const kind of Object.keys(NOTHING)) $(kind + 'Card').hidden = !picked[kind];
     if (picked.city) fillCityCard();
     if (picked.province) fillProvinceCard();
     if (picked.army) fillArmyCard(problem);
@@ -96,11 +96,12 @@
     $('armyCard').classList.toggle('unknown', !army.power.playable && !army.rising);
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));
     $('armyCard').classList.toggle('other', !own);
-    $('armyLegions').textContent = army.legions;
-    $('armyMen').textContent = 'About ' + army.men.toLocaleString('en-US') + ' men';
-    if (!army.power.playable) return; // the rest is hidden, or does not apply
     const leader = characterWith(army);
-    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander || 'Not recorded');
+    $('armyCommander').replaceChildren(leader ? linkTo(leader) : army.commander);
+    const known = army.power.playable || army.rising;
+    $('armyLegions').textContent = known ? army.legions : '';
+    $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
+    if (!army.power.playable) return; // the rest is hidden, or does not apply
     const left = seasonsLeft(army);
     $('armyFood').textContent = army.food + ' of ' + capacity(army) + ' grain';
     $('armyFoodNote').textContent = 'Eats ' + need(army) + ' a season. ' +
@@ -119,12 +120,12 @@
       (isSlow(army) ? ' Marching at half speed.' : '');
     const turns = army.stops.length;
     $('armyOrders').textContent = turns
-      ? 'Arrives ' + dateOf(game.turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
+      ? (army.target ? 'Attacking ' + army.target.name + '. ' : '') + 'Arrives ' + dateOf(game.turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
       : 'Holding position';
     $('btnHalt').hidden = !own || !turns;
     $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
-    $('armyHint').textContent = problem || 'Right-click the map to march there.';
+    $('armyHint').textContent = problem || 'Right-click the map to march there, or an enemy to attack.';
     $('armyHint').classList.toggle('problem', Boolean(problem));
   }
 

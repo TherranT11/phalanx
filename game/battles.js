@@ -1,0 +1,224 @@
+/*
+ * Battles on the map: finding where opposing armies meet, then fighting them out
+ * one at a time. The card rules are in rules/battle.js.
+ */
+(() => {
+  const {
+    BATTLE, SUPPLY, CAMPAIGN, game, picked, hovered, changed, provinceAt, ground, setJourney,
+    characterWith
+  } = window.PHALANX;
+
+  const SIDES = ['attacker', 'defender'];
+  const otherSide = (who) => (who === 'attacker' ? 'defender' : 'attacker');
+
+  /** An army's cards and morale: its faction's, or a rebel force's own. */
+  function sideOf(a) {
+    if (!a.rising) return game.sides[a.power.id];
+    a.side ??= BATTLE.newSide(true);
+    return a.side;
+  }
+
+  function newSides() {
+    return Object.fromEntries(CAMPAIGN.powers.map((p) => [p.id, BATTLE.newSide()]));
+  }
+
+  function commanderOf(a) {
+    const leader = characterWith(a);
+    if (leader) return { name: leader.title + ' ' + leader.name, command: leader.command };
+    return { name: a.commander, command: a.rising ? CAMPAIGN.rebelCommand : CAMPAIGN.generals[a.commander] };
+  }
+
+  // --- Meeting ----------------------------------------------------------------
+
+  /**
+   * Follow this turn's marches side by side. Opposing armies that come close stop
+   * there. Returns the battles in the order they happen. Call once armies have moved.
+   */
+  function findMeetings() {
+    const STEPS = 110;
+    const meetings = [];
+    const halted = new Map(); // army -> where along its trail it stopped
+    const indexAt = (a, s) => halted.get(a) ?? Math.round((s / STEPS) * (a.trail.length - 1));
+    const placeAt = (a, s) => (a.trail ? a.trail[indexAt(a, s)] : a);
+    const met = new Set();
+    for (let s = 0; s <= STEPS; s++) {
+      game.armies.forEach((a, i) => {
+        for (const b of game.armies.slice(i + 1)) {
+          if (a.power === b.power || met.has(a.id + b.id)) continue;
+          const p = placeAt(a, s);
+          const q = placeAt(b, s);
+          if (Math.hypot(p.x - q.x, p.y - q.y) > BATTLE.RULES.meet) continue;
+          met.add(a.id + b.id);
+          for (const c of [a, b]) if (c.trail && !halted.has(c)) halted.set(c, indexAt(c, s));
+          // The attacker is whoever was ordered to attack, or else marched further.
+          // Rebels attack if neither moved.
+          const marched = (c, foe) => (c.target === foe ? 1e6 : 0) + (c.trail ? c.trail.length : 0) + (c.rising ? 0.5 : 0);
+          const [attacker, defender] = marched(b, a) > marched(a, b) ? [b, a] : [a, b];
+          meetings.push({ attacker, defender });
+        }
+      });
+    }
+    for (const [a, stop] of halted) {
+      let n = stop;
+      while (n > 0 && ground.problemAt(a.trail[n])) n -= 1; // back to somewhere it can stand
+      if (n === a.trail.length - 1) continue;
+      // Afterwards it marches on, unless this enemy was all it came for.
+      if (!a.target) a.resume = a.route.length ? a.route[a.route.length - 1] : a.trail[a.trail.length - 1];
+      a.trail = a.trail.slice(0, n + 1);
+      Object.assign(a, { x: a.trail[n].x, y: a.trail[n].y, route: [], stops: [] });
+    }
+    return meetings;
+  }
+
+  // --- Fighting ---------------------------------------------------------------
+
+  let queue = [];
+  let news = []; // what to report once the turn is over
+  let whenOver = null;
+
+  /** Fight every battle in turn, then call `done` with lines describing them. */
+  function fightAll(meetings, done) {
+    queue = meetings.slice();
+    news = [];
+    whenOver = done;
+    nextBattle();
+  }
+
+  function nextBattle() {
+    game.battle = null;
+    while (queue.length) {
+      const { attacker, defender } = queue.shift();
+      if (![attacker, defender].every((a) => game.armies.includes(a))) continue;
+      begin(attacker, defender);
+      if (game.battle.player) {
+        changed();
+        return; // the player decides from here
+      }
+      game.battle = null;
+    }
+    const done = whenOver;
+    whenOver = null;
+    if (done) done(news);
+  }
+
+  function begin(attacker, defender) {
+    const armies = { attacker, defender };
+    const each = (f) => ({ attacker: f(attacker), defender: f(defender) });
+    for (const a of [attacker, defender]) {
+      if (a.rising) BATTLE.refill(sideOf(a), BATTLE.RULES.rebelHand);
+    }
+    game.battle = {
+      armies,
+      place: provinceAt(defender)?.name || 'the lands beyond the frontier',
+      player: SIDES.find((who) => armies[who].power === game.player) || null,
+      strength: each(BATTLE.strengthOf),
+      commander: each(commanderOf),
+      side: each(sideOf),
+      played: each(() => []),
+      passed: each(() => false),
+      turn: 'attacker',
+      result: null
+    };
+    carryOn();
+  }
+
+  /** Let the computer move until the player must decide or the battle is over. */
+  function carryOn() {
+    const b = game.battle;
+    while (!b.result) {
+      const who = b.turn;
+      const foe = otherSide(who);
+      if (b.passed.attacker && b.passed.defender) {
+        finish();
+        return;
+      }
+      if (b.passed[who]) {
+        b.turn = foe;
+        continue;
+      }
+      if (!BATTLE.canPlay(b.side[who])) {
+        b.passed[who] = true;
+        continue;
+      }
+      if (who === b.player) return;
+      move(who, BATTLE.choose({
+        side: b.side[who],
+        strength: b.strength[who],
+        played: b.played[who],
+        foeStrength: b.strength[foe],
+        foeCards: b.played[foe].length,
+        foeCanPlay: b.passed[foe] ? 0 : Math.min(b.side[foe].hand.length, b.side[foe].morale),
+        winsTies: who === 'defender'
+      }));
+    }
+  }
+
+  /** Play the card at `index` in the hand, or pass if it is -1. */
+  function move(who, index) {
+    const b = game.battle;
+    if (index < 0) b.passed[who] = true;
+    else b.played[who].push(BATTLE.play(b.side[who], index));
+    b.turn = otherSide(who);
+  }
+
+  /** The player's choice: a card's place in the hand, or -1 to pass. */
+  function playerMove(index) {
+    const b = game.battle;
+    if (!b || b.result || b.turn !== b.player) return;
+    move(b.player, index);
+    carryOn();
+    changed();
+  }
+
+  function finish() {
+    const b = game.battle;
+    const total = {};
+    for (const who of SIDES) total[who] = b.strength[who] + BATTLE.sum(b.played[who]);
+    const winner = total.attacker > total.defender ? 'attacker' : 'defender'; // defenders win ties
+    const victor = b.armies[winner];
+    const beaten = b.armies[otherSide(winner)];
+
+    const lost = BATTLE.winnersLoss(victor.legions);
+    victor.legions -= lost;
+    victor.men = Math.max(CAMPAIGN.menPerLegion, victor.men - lost * CAMPAIGN.menPerLegion);
+    if (!victor.rising) victor.food = Math.min(victor.food, SUPPLY.capacity(victor));
+    const survivor = characterWith(beaten);
+    destroy(beaten);
+
+    const drew = {};
+    for (const who of SIDES) drew[who] = b.armies[who].rising ? null : BATTLE.draw(b.side[who]);
+    b.result = { total, winner, lost, drew, survivor };
+
+    const score = total[winner] + ' to ' + total[otherSide(winner)];
+    news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
+      (b.player ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
+  }
+
+  /** Remove a beaten army. An emperor with it escapes, alone, to where it fell. */
+  function destroy(a) {
+    game.armies = game.armies.filter((o) => o !== a);
+    for (const c of game.characters) {
+      if (c.army === a) Object.assign(c, { army: null, x: a.x, y: a.y });
+      if (c.joining === a) setJourney(c, []);
+    }
+    for (const o of game.armies) if (o.target === a) o.target = null;
+    if (picked.army === a) picked.army = null;
+    if (hovered.army === a) hovered.army = null;
+  }
+
+  /** Close a finished battle and move on to the next, or to the end of the turn. */
+  function leaveBattle() {
+    if (game.battle?.result) nextBattle();
+  }
+
+  /** Drop everything: the player has left the campaign mid-battle. */
+  function abandonBattles() {
+    game.battle = null;
+    queue = [];
+    whenOver = null;
+  }
+
+  Object.assign(window.PHALANX, {
+    sideOf, newSides, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
+  });
+})();

@@ -3,10 +3,13 @@
  */
 (() => {
   const {
-    SUPPLY, PEOPLE, game, picked, changed, dateOf, provinceAt, ground
+    PEOPLE, game, picked, changed, dateOf, provinceAt, ground
   } = window.PHALANX;
 
   const isOwn = (c) => c.power === game.player;
+
+  /** Beside an army, and so able to join it. Further off, a character must travel. */
+  const isBeside = (c, a) => Math.hypot(c.x - a.x, c.y - a.y) <= PEOPLE.JOIN_RANGE;
 
   /** 'the Army of Thrace', for use in a sentence. */
   const the = (a) => 'the ' + a.name;
@@ -39,7 +42,7 @@
 
   /** Armies of a character's own side close enough to join at once. */
   const armiesToJoin = (c) => game.armies.filter((a) =>
-    a.power === c.power && a !== c.army && SUPPLY.near(c, a));
+    a.power === c.power && a !== c.army && isBeside(c, a));
 
   /** A character with an army is off the map, commands it, and goes where it goes. */
   function join(c, a) {
@@ -63,9 +66,10 @@
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
     const c = picked.character;
+    if (game.battle) return;
     if (!isOwn(c) || (city && city === c.city) || (army && army === c.army)) return;
     game.marching = null;
-    if (army && SUPPLY.near(c, army)) {
+    if (army && isBeside(c, army)) {
       joinArmy(c, army);
       return;
     }
@@ -101,7 +105,7 @@
         const { at, rest, covered } = c.stops[0];
         Object.assign(c, { trail: covered, x: at.x, y: at.y, city: rest.length ? null : bound });
         setJourney(c, rest, rest.length ? { city: bound, army: joining } : {});
-        if (joining && SUPPLY.near(c, joining)) join(c, joining);
+        if (joining && isBeside(c, joining)) join(c, joining);
         else c.joining = joining;
       }
     }
