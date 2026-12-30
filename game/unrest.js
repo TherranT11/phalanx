@@ -65,6 +65,20 @@
     }
   }
 
+  /** A province rises, or more men join a revolt already there. */
+  function raiseRevolt(v, legions) {
+    let rebels = rebelsIn(v);
+    if (rebels) {
+      rebels.legions += legions;
+      rebels.men = rebels.legions * CAMPAIGN.menPerLegion;
+    } else {
+      rebels = makeRebels(v, legions, somewhereIn(v) || farmsOf(v)[0]);
+      game.armies.push(rebels);
+    }
+    v.unrest = 0; // the angry have gone to fight
+    return rebels;
+  }
+
   /**
    * After the season's meals: change each province's Unrest, then roll for revolts.
    * A province already in revolt does not raise a second force.
@@ -78,13 +92,10 @@
       if (rebelsIn(v)) continue;
       const legions = UNREST.rollForRevolt(v, isGuarded(v));
       if (!legions) continue;
-      const rebels = makeRebels(v, legions, somewhereIn(v) || farmsOf(v)[0]);
-      game.armies.push(rebels);
-      v.unrest = 0; // the angry have gone to fight
-      revolts.push(rebels);
+      revolts.push(raiseRevolt(v, legions));
     }
     return revolts;
   }
 
-  Object.assign(window.PHALANX, { REBELS, rebelsIn, isGuarded, makeRebels, moveRebels, stirProvinces });
+  Object.assign(window.PHALANX, { REBELS, rebelsIn, isGuarded, makeRebels, moveRebels, raiseRevolt, stirProvinces });
 })();

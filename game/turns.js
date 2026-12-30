@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    rollRaids, hearPetitions
+    rollRaids, hearPetitions, keepAgreements
   } = window.PHALANX;
 
   const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
@@ -163,6 +163,7 @@
     for (const { tribe, province: v } of raids.filter((r) => r.province.power === game.player)) {
       news.push('The ' + tribe.name + ' raid ' + v.name + '. Unrest there is now ' + v.unrest + '.');
     }
+    news.push(...keepAgreements());
     hearPetitions();
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }

@@ -172,5 +172,5 @@
       table);
   }
 
-  Object.assign(window.PHALANX, { fillTreasuryPage, mustAnswer, showRequest, clearRequest });
+  Object.assign(window.PHALANX, { fillTreasuryPage, radioList, mustAnswer, showRequest, clearRequest });
 })();

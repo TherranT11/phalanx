@@ -1,12 +1,15 @@
 /*
  * What armies run by the computer do with themselves. Those of the peoples beyond
  * the frontier attack anyone hostile in their land, and seek out empires they are at
- * war with. Any other that shares a province
- * with rebels attacks them. Otherwise Parthia's look for food, and the other
+ * war with; allies fight for the empire that pays them. Any other army that shares a
+ * province with rebels attacks them. Otherwise Parthia's look for food, and the other
  * empire's go back to their posts. Its orders go by courier, as the player's do.
  */
 (() => {
-  const { DIPLOMACY, game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders, senderFor, isHostile, isAtWar } = window.PHALANX;
+  const {
+    DIPLOMACY, game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
+    senderFor, isHostile, isAtWar, alliedFoe, invaderIn
+  } = window.PHALANX;
 
   const homeward = (a) => (Math.hypot(a.x - a.post.x, a.y - a.post.y) > 1 ? a.post : null);
 
@@ -22,15 +25,11 @@
     .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))
     .find((o) => ground.findRoute(a, o)) || null;
 
-  /** A host at war with an empire, in one of its provinces. */
-  const invaderIn = (v) => game.armies.find((o) =>
-    o.power.tribal && isAtWar(o.power, v.power) && provinceAt(o) === v) || null;
-
   /** Choose this turn's march for each of them. Call once rebels have moved. */
   function directArmies() {
     for (const a of game.armies.filter((o) => o.power !== game.player && !o.rising && hasCommand(o))) {
       const here = provinceAt(a);
-      const foe = a.power.tribal ? intruder(a) || prey(a)
+      const foe = a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
         : here && here.power === a.power && (invaderIn(here) || rebelsIn(here));
       const chase = foe && ground.findRoute(a, foe);
       if (awaitsCourier(a)) {
