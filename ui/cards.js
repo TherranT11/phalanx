@@ -7,7 +7,8 @@
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
     journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
-    governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand
+    governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
+    courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -145,13 +146,34 @@
     $('armyOrders').textContent = turns
       ? (army.target ? 'Attacking ' + army.target.name + '. ' : '') + 'Arrives ' + dateOf(game.turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
       : 'Holding position';
-    $('btnHalt').hidden = !own || !turns;
+    const courier = own && courierTo(army);
+    $('armyCourier').textContent = courier ? courierText(courier, army) : '';
+    const recall = Boolean(courier && !courier.sent);
+    $('btnHalt').hidden = !own || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
+    $('btnHalt').textContent = recall ? 'Recall courier' : own && awaitsCourier(army) ? 'Send order to halt' : 'Cancel march';
     $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
     const orderless = hasCommand(army) ? null : NO_COMMAND + (rulerOf(game.player)
       ? ' ' + rulerOf(game.player).name + ' can appoint a Legate through Patronage.' : '');
-    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.';
+    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.' + orderDelay(army);
     $('armyHint').classList.toggle('problem', Boolean(orderless || problem));
+  }
+
+  /** The orders a courier brings, and when they take effect. */
+  function courierText({ order }, army) {
+    const foe = order.target && game.armies.find((a) => a.id === order.target);
+    const what = foe ? 'attack ' + foe.name : order.goal ? 'march' : 'halt';
+    return 'A courier brings orders to ' + what + ', arriving ' +
+      dateOf(game.turn + courierTurns(courierTo(army), army)) + '.' + (order.goal ? ' It sets out the turn after.' : '');
+  }
+
+  /** How long orders take to arrive, for the hint. */
+  function orderDelay(army) {
+    if (army.power !== game.player || !awaitsCourier(army)) return '';
+    const sender = senderFor(army.power);
+    if (!sender) return ' Nobody is left who can send it orders.';
+    const turns = turnsToReach(army);
+    return ' Without the Magister Militum it waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
   }
 
   function fillFarmCard() {

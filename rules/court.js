@@ -5,13 +5,13 @@
  */
 (() => {
   const RULES = {
-    provincesPerWealth: 3,  // each season brings 1 Wealth for this many provinces at peace
     wealthPerMorale: 3,     // donative: Wealth paid for each point of Morale
     wealthPerCard: 2,       // train army: Wealth paid for each battle card
     legionCost: 6,
     musterTurns: 2,         // turns until a legion raised is ready
     influenceLost: 2,       // by anyone whose title is taken away
     courierSpeed: 2,        // times the pace of a marching army
+    ordersByCourier: true,  // armies without the Magister Militum wait for one
     taxPerFarm: 1,          // Wealth from taxing a province, less its Unrest
     taxPerEstate: 1,        // Unrest does not touch this
     taxUnrest: 1,           // Unrest added by taxing; nor does it fall that season
@@ -23,9 +23,6 @@
       monument: { name: 'a monument', cost: 6, effect: '+1 Influence for the Governor' }
     }
   };
-
-  /** Wealth a season from a number of provinces not in revolt. */
-  const income = (provinces) => Math.floor(provinces / RULES.provincesPerWealth);
 
   /** Wealth from taxing a province: { farms, unrest, estates }. */
   const tax = ({ farms, unrest, estates }) =>
@@ -42,5 +39,5 @@
     return out;
   }
 
-  window.EMPIRE_COURT = { RULES, income, tax, roman };
+  window.EMPIRE_COURT = { RULES, tax, roman };
 })();

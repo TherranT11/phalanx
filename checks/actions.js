@@ -203,14 +203,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`orderTravel(null, { city: DATA.cities.find((c) => c.name === 'Antiochia') })`);
     ok('travel takes the other slot', await ev(`freeSlots(${who('arcadius')})`) === 0);
     await turn();
-    ok('3 Morale for 9 Wealth, plus income of 2', (await ev('[game.sides.east.morale, game.treasury.east, game.treasury.west]')).join() === '18,5,15' && (await txt('#notice')).includes('A donative of 9 Wealth raises Morale by 3.'), await txt('#notice'));
+    ok('3 Morale for 9 Wealth, and no income', (await ev('[game.sides.east.morale, game.treasury.east, game.treasury.west]')).join() === '18,3,12' && (await txt('#notice')).includes('A donative of 9 Wealth raises Morale by 3.'), await txt('#notice'));
     ok('only travel still holds a slot', await ev(`freeSlots(${who('arcadius')})`) === 1);
     await ev(`(() => { const c = ${who('arcadius')}; cancelTravel(c); for (let i = 0; i < 3; i++) giveOrder(c, { kind: 'donative', cost: 0 }); })()`);
     ok('never more than two', await ev(`${who('arcadius')}.orders.length`) === 2);
     await ev(`select({ character: ${who('arcadius')} }); orderTravel(null, { city: DATA.cities.find((c) => c.name === 'Antiochia') })`);
     ok('full slots stop travel', (await txt('#characterHint')).startsWith('Both action slots') && await ev(`${who('arcadius')}.stops.length`) === 0);
     await pg.click('#topBar nav >> text=Treasury');
-    ok('treasury page', (await txt('#treasuryPage')).startsWith('5 Wealth | +2 each season') && !(await vis('#pageEmpty')), await txt('#treasuryPage'));
+    ok('treasury page', (await txt('#treasuryPage')).startsWith('3 Wealth | Governors tax') && !(await vis('#pageEmpty')), await txt('#treasuryPage'));
     await pg.setViewportSize({ width: 1100, height: 700 });
     const r = await pg.evaluate(() => ['#date', '#treasuryBox', '#moraleBox', '#btnTurn', '#btnGear'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }));
     ok('bar fits at 1100', r.every((b, i) => !i || r[i - 1][1] <= b[0]) && r[4][1] <= 1100, r);

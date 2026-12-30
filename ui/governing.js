@@ -4,7 +4,7 @@
 (() => {
   const {
     COURT, $, game, make, onChange, openWindow, field, choice, ACTIONS, giveOrder, provincesOf, provinceNamed,
-    farmsOf, governorOf, taxOf, roomForWork, nextRequest, answerRequest, incomeOf, rulerOf
+    farmsOf, governorOf, taxOf, roomForWork, nextRequest, answerRequest, rulerOf
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -154,8 +154,7 @@
     }
     $('treasuryPage').replaceChildren(
       make('p', 'sum display', game.treasury[player.id] + ' Wealth'),
-      make('p', '', '+' + incomeOf(player) + ' each season: 1 for every ' + RULES.provincesPerWealth + ' provinces that are not in revolt.'),
-      make('p', '', 'Governors tax their provinces into the treasuries below. The Praefectus Aerarii can ask them to Remit it here.'),
+      make('p', '', 'Governors tax their provinces into the treasuries below. It comes here only when the Praefectus Aerarii asks them to Remit it.'),
       make('p', '', (rulerOf(player)?.name || 'An emperor') + ' can spend it on Donatives, Raise Legions and Train Army. Legates and the Magister Militum can also Train Army.'),
       table);
   }

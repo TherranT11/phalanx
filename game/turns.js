@@ -6,19 +6,14 @@
   const {
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
-    directArmies, carryOutOrders, moveCouriers, musterLegions, collectIncome,
-    hasCommand, rivalsAct
+    directArmies, carryOutOrders, moveCouriers, musterLegions,
+    hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders
   } = window.PHALANX;
 
   const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
 
   const canRequisition = (a, f) =>
     isSummer() && a.power === game.player && hasCommand(a) && !f.stripped && SUPPLY.room(a) > 0;
-
-  function setRoute(a, route) {
-    a.route = route;
-    a.stops = ground.plan(a, route, SUPPLY.isSlow(a) ? SUPPLY.RULES.hungrySpeed : 1);
-  }
 
   function requisition(a, f) {
     if (game.battle) return;
@@ -28,28 +23,49 @@
       (taken < rolled ? ' It could not carry the other ' + (rolled - taken) + '.' : '')] });
   }
 
-  /** March the selected army to a point, or after an enemy `target` until they meet. */
+  /**
+   * March the selected army to a point, or after an enemy `target` until they meet.
+   * The order goes by courier if the army has to wait for one.
+   */
   function orderMarch(p, target = null) {
     if (game.battle || !picked.army || picked.army.power !== game.player) return;
-    if (!hasCommand(picked.army)) {
+    const { army } = picked;
+    if (!hasCommand(army)) {
       changed({ problem: NO_COMMAND });
+      return;
+    }
+    const byCourier = awaitsCourier(army);
+    if (byCourier && !senderFor(army.power)) {
+      changed({ problem: 'Nobody is left who can send it orders.' });
       return;
     }
     game.marching = null;
     let problem = ground.problemAt(p);
     if (!problem) {
-      const route = ground.findRoute(picked.army, p);
-      if (route) {
-        setRoute(picked.army, route);
-        picked.army.target = target;
+      const route = ground.findRoute(army, p);
+      if (route && byCourier) sendOrders(army, { goal: p, target });
+      else if (route) {
+        dismiss(couriersTo(army));
+        setRoute(army, route);
+        army.target = target;
       } else problem = 'No way there by land. That would take ships.';
     }
     changed({ problem });
   }
 
+  /** Halt the selected army, or call back a courier who has not left yet. */
   function cancelMarch() {
-    setRoute(picked.army, []);
-    picked.army.target = null;
+    const { army } = picked;
+    if (game.battle) return;
+    if (awaitsCourier(army)) {
+      const courier = courierTo(army);
+      if (courier && !courier.sent) dismiss([courier]);
+      else if (senderFor(army.power)) sendOrders(army, {});
+    } else {
+      dismiss(couriersTo(army));
+      setRoute(army, []);
+      army.target = null;
+    }
     changed();
   }
 
@@ -132,6 +148,7 @@
       const goal = a.resume || a.target;
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
     }
+    news.push(...takeOrders());
     const fed = game.armies.filter((a) => !a.rising && !a.power.tribal); // the rest live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
@@ -139,13 +156,12 @@
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
     const revolts = stirProvinces(hungry);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
-    collectIncome();
     game.turn += 1;
     news.push(...musterLegions());
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 
   Object.assign(window.PHALANX, {
-    NO_COMMAND, canRequisition, setRoute, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
+    NO_COMMAND, canRequisition, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
   });
 })();

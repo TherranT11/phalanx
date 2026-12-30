@@ -8,6 +8,7 @@ const path = require('path');
 
 const PARTS = {
   'armies': ['nav', 'ui', 'look'],
+  'couriers': ['orders', 'exceptions', 'revolt'],
   'governing': ['tax', 'develop', 'remit', 'merge'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
