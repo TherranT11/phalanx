@@ -1,7 +1,7 @@
 /*
  * Actions: what fills a character's action slots besides travel, and what comes of
  * them. An emperor, or his regent, has Donative, Patronage, Raise Legions and Train
- * Army. A Legate or Magister Militum has Train Army alone. Governors and the
+ * Army, and Offer Bribe and Call Allies from game/diplomacy.js. A Legate or Magister Militum has Train Army alone. Governors and the
  * Praefectus Aerarii have those in game/governing.js.
  *
  * An order is plain data in `c.orders`, paid for when given and refunded if
@@ -14,7 +14,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
+    COURT, PEOPLE, TRIBES, bribable, carryOutBribe, carryOutCall, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
     travelTo, join, isBeside, freeSlots, canAct, tooYoung, inCrisis, holderOf, rulerOf, succeed,
     provinceNamed, roomForWork, roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit
   } = window.PHALANX;
@@ -49,6 +49,7 @@
     if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c)) return c.name + ' cannot hold that many cards.';
     if (order.kind === 'tax' && c.orders.some((o) => o.kind === 'tax')) return c.province.name + ' is already being taxed this turn.';
     if (order.kind === 'develop' && roomForWork(c.province, order.work) <= 0) return 'There is no room for more.';
+    if (order.kind === 'bribe' && !bribable(c.power).some((t) => t.id === order.tribe)) return 'They cannot be bribed now.';
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
     if (!pay(c, order, order.cost)) return 'The treasury does not have enough Wealth.';
     c.orders.push(order);
@@ -303,7 +304,7 @@
     const queue = game.characters.flatMap((c) => c.orders.map((order) => ({ c, order })))
       .sort((a, b) => (FIRST[a.order.kind] ?? 1) - (FIRST[b.order.kind] ?? 1));
     for (const c of game.characters) c.orders = [];
-    const governing = { tax: carryOutTax, develop: carryOutWork, remit: carryOutRemit };
+    const governing = { tax: carryOutTax, develop: carryOutWork, remit: carryOutRemit, bribe: carryOutBribe, call: carryOutCall };
     for (const { c, order } of queue) {
       if (governing[order.kind]) {
         const line = governing[order.kind](c, order);
@@ -338,6 +339,8 @@
     if (o.kind === 'train') return 'Train Army for ' + o.cost + ' Wealth';
     if (o.kind === 'tax') return 'Tax ' + o.province + ' for ' + o.amount + ' Wealth';
     if (o.kind === 'develop') return 'Build ' + RULES.works[o.work].name + ' in ' + o.province;
+    if (o.kind === 'bribe') return 'Bribe the ' + TRIBES.find((t) => t.id === o.tribe).name + ' with ' + o.cost + ' Wealth';
+    if (o.kind === 'call') return 'Call the ' + TRIBES.find((t) => t.id === o.tribe).name + ' to fight ' + (armyById(o.foe)?.name || 'an enemy');
     if (o.kind === 'remit') return 'Remit: ask ' + o.provinces.join(', ');
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
     const c = person(o.to);

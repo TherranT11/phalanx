@@ -11,7 +11,7 @@
  */
 (() => {
   const {
-    BATTLE, COURT, PEOPLE, CAMPAIGN, SUPPLY, game, holderOf, rulerOf, freeSlots, canAct, cardsToDraw, cardsOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
+    BATTLE, COURT, PEOPLE, CAMPAIGN, SUPPLY, game, holderOf, rulerOf, freeSlots, canAct, cardsToDraw, cardsOf, bribable, askPrice, levelOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
     canHold, newLegates, provincesOf, armiesIn, newArmyId, pending
   } = window.PHALANX;
 
@@ -24,6 +24,8 @@
     provinceKeeps: 50,  // provincial Wealth at which a governor stops taxing
     estates: 3,         // built before saving for farms
     skimOdds: 1 / 3,    // how often a governor helps himself
+    bribeOdds: 0.25,    // how often he offers one, if there is anyone to bribe
+    mostBribe: 12,
     restless: 2         // Unrest at which a province needs a garrison
   };
 
@@ -92,6 +94,15 @@
     return cards > 0 && !c.orders.some((o) => o.kind === 'train') ? { kind: 'train', cost: cards * wealthPerCard } : null;
   }
 
+  /** Buy off a people at war with him or raiding, if the price is right. */
+  function bribe(c) {
+    const [tribe] = bribable(c.power).sort((a, b) => levelOf(a, c.power) - levelOf(b, c.power));
+    if (!tribe || Math.random() >= PLAN.bribeOdds) return null;
+    const cost = askPrice(tribe, c.power);
+    const spare = game.treasury[c.power.id] - PLAN.reserve;
+    return cost <= Math.min(spare, PLAN.mostBribe) ? { kind: 'bribe', cost, tribe: tribe.id } : null;
+  }
+
   /** What a governor does with his province this turn. */
   function govern(c) {
     const v = c.province;
@@ -116,7 +127,7 @@
     for (const power of CAMPAIGN.powers.filter((p) => p.playable && p !== game.player)) {
       const c = rulerOf(power);
       while (c && freeSlots(c)) {
-        const order = appointment(c) || levy(c) || donative(c) || training(c);
+        const order = appointment(c) || levy(c) || donative(c) || training(c) || bribe(c);
         if (!order || placeOrder(c, order)) break;
       }
       for (const o of game.characters.filter((p) => p.power === power && p !== c && canAct(p))) {

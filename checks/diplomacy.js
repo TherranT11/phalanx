@@ -75,6 +75,106 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('the other empire attacks invaders', await ev(`${army('east-II')}.target === ${army('gothi-1')} && ${army('gothi-1')}.target?.power.id === 'east'`));
   }
 
+  const people = (id) => `game.relations.${id}.west`;
+
+  if (part === 'bribe') {
+    await calm();
+    await ev(`setLevel(${tribe('saxones')}, game.player, 1); setLevel(${tribe('franci')}, game.player, 0); setLevel(${tribe('alamanni')}, game.player, 2); game.treasury.west = 25; changed()`);
+    const prices = await ev(`(() => { const s = []; for (let i = 0; i < 3000; i++) s.push(DIPLOMACY.bribeAsked()); return [Math.min(...s), Math.max(...s)].join(); })()`);
+    ok('they ask for 1D20', prices === '1,20', prices);
+    const open = async () => {
+      await pg.click('#topBar nav >> text=Characters');
+      await pg.click('.roster button:has-text("Regent")');
+      await pg.click('.actions >> text=Offer Bribe');
+    };
+    await open();
+    ok('only those at War or raiding', (await pg.locator('#actionForm .role').allInnerTexts()).map((t) => t.split(',')[0]).sort().join() === 'Franks,Saxons', await txt('#actionForm'));
+    ok('no price until asked', await pg.isDisabled('#btnGiveOrder'));
+    await pg.click('#actionForm .role:has-text("Saxons")');
+    await pg.click('#actionForm button:has-text("Offer Bribe")');
+    const said = await txt('#actionForm .answer');
+    const cost = Number(said.match(/wants (\d+) Wealth/)[1]);
+    ok('they come back with a price', cost >= 1 && cost <= 20 && said.startsWith('Hadugat'), said);
+    await shot('n-bribe');
+    await pg.click('#btnCancelAction');
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(700);
+    await ev('UNREST.rollForRevolt = () => 0; DIPLOMACY.raidSucceeds = () => false; EMPIRE_BATTLE.RULES.meet = -1');
+    await open();
+    await pg.click('#actionForm .role:has-text("Saxons")');
+    await pg.click('#actionForm button:has-text("Offer Bribe")');
+    ok('and keep to it all turn', (await txt('#actionForm .answer')).includes('wants ' + cost + ' Wealth'));
+    await pg.click('#btnGiveOrder');
+    ok('paid, in a slot', await ev('game.treasury.west') === 25 - cost && (await txt('.slots')).includes('Bribe the Saxons with ' + cost + ' Wealth'), await txt('.slots'));
+    ok('not twice', await ev(`giveOrder(rulerOf(game.player), { kind: 'bribe', cost: 1, tribe: 'saxones' })`) === 'They cannot be bribed now.');
+    await turn();
+    ok('relations up by 1', await ev(`levelOf(${tribe('saxones')}, game.player)`) === 2 && /The Saxons take \d+ Wealth\. Relations are now Aggressive, until/.test(await txt('#notice')), await txt('#notice'));
+    ok('for 1D30 turns', await ev(`${people('saxones')}.bribe.until >= 1 && ${people('saxones')}.bribe.until <= 30`));
+    await ev(`setLevel(${tribe('saxones')}, game.player, 1)`);
+    ok('no second bribe meanwhile', !(await ev(`bribable(game.player).some((t) => t.id === 'saxones')`)));
+    await ev(`setLevel(${tribe('saxones')}, game.player, 2); ${people('saxones')}.bribe.until = turn + 1; changed()`);
+    await pg.click('#topBar nav >> text=Diplomacy');
+    ok('listed on the page', (await txt('#diplomacyPage')).includes('Bribed until'));
+    await turn();
+    ok('then they fall back, and can be bribed again', await ev(`levelOf(${tribe('saxones')}, game.player) === 1 && bribable(game.player).some((t) => t.id === 'saxones')`) && (await txt('#notice')).includes('The bribe paid to the Saxons is spent'), await txt('#notice'));
+    await ev(`(() => { const t = ${tribe('franci')}; ${people('franci')}.bribe = { until: turn + 1, falls: false }; setLevel(t, game.player, 3); })()`);
+    await turn();
+    ok('nothing falls if they were attacked since', await ev(`levelOf(${tribe('franci')}, game.player) === 3 && !${people('franci')}.bribe`));
+    // The other emperor bribes too
+    ok('the other empire bribes as well', await ev(`(() => { const east = CAMPAIGN.powers[1]; game.treasury.east = 400; setLevel(${tribe('gothi')}, east, 0); for (let i = 0; i < 60; i++) { game.turn += 1; rivalsAct(); if (rulerOf(east).orders.some((o) => o.kind === 'bribe')) return true; characters.forEach((c) => { c.orders = []; }); } return false; })()`));
+  }
+
+  if (part === 'allies') {
+    await calm();
+    const ally = (home = 'Pannonia') => ev(`(() => { setLevel(${tribe('marcomanni')}, game.player, 6); Object.assign(${people('marcomanni')}, { home: '${home}', due: turn + 1, call: null }); changed(); })()`);
+    const level = () => ev(`levelOf(${tribe('marcomanni')}, game.player)`);
+    await ally();
+    const owed = await ev(`payFor(${tribe('marcomanni')})`);
+    ok('1 Wealth for each legion', owed === await ev(`${army('marcomanni-1')}.legions`), owed);
+    await pg.click('#topBar nav >> text=Diplomacy');
+    ok('terms on the page', new RegExp('Settled in Pannonia\\. ' + owed + ' Wealth due Summer, 395').test(await txt('#diplomacyPage')), (await txt('#diplomacyPage')).slice(-900));
+    await shot('n-allies');
+    await pg.click('#topBar nav >> text=Map');
+    await ev('game.treasury.west = 20');
+    await turn();
+    ok('paid from the treasury, and next in a year', await ev('game.treasury.west') === 20 - owed && await level() === 6 && await ev(`${people('marcomanni')}.due === turn + 4`), await txt('#notice'));
+    await ev(`${people('marcomanni')}.due = turn + 1; game.treasury.west = owed0`.replace('owed0', owed - 1));
+    await turn();
+    ok('miss one and relations drop by 1', await level() === 5 && await ev('game.treasury.west') === owed - 1 && (await txt('#notice')).includes('cannot pay the Marcomanni'), await txt('#notice'));
+    ok('settled already, they do not ask again', await ev(`(() => { ${people('marcomanni')}.ask = turn; hearPetitions(); return game.petitions.length === 0; })()`));
+    await ev(`${people('marcomanni')}.due = turn + 1; game.treasury.west = 50`);
+    await turn();
+    ok('pay again and they rise by 1', await level() === 6, await txt('#notice'));
+
+    // Their host fights rebels near its land, and those it is called against
+    await ev(`(() => { UNREST.growth = () => 0; const v = provinceNamed('Pannonia'), a = ${army('marcomanni-1')}; armies.push(makeRebels(v, 1, farmsOf(v).find((f) => ground.findRoute(a, f)))); EMPIRE_BATTLE.RULES.meet = 25; ${people('marcomanni')}.due = 999; Object.assign(a, { legions: 40, men: 40000 }); })()`);
+    let n = 0;
+    while (n < 8 && await ev(`Boolean(rebelsIn(provinceNamed('Pannonia')))`)) { await turn(); n++; }
+    ok('it destroys rebels in Pannonia', n < 8 && await ev(`Boolean(${army('marcomanni-1')})`), n);
+    await ev(`(() => { const v = provinceNamed('Italia'), a = ${army('marcomanni-1')}; armies.push(makeRebels(v, 1, farmsOf(v).find((f) => ground.findRoute(a, f)))); for (const o of armies) if (o.power === game.player) o.post = o.post; })()`);
+    ok('Italia is not theirs to guard', await ev(`alliedFoe(${army('marcomanni-1')}) === null`));
+    await pg.click('#topBar nav >> text=Characters');
+    await pg.click('.roster button:has-text("Regent")');
+    await pg.click('.actions >> text=Call Allies');
+    await shot('n-call');
+    ok('call them against rebels', (await txt('#actionForm')).includes('Marcomanni') && (await txt('#actionForm')).includes('Rebels of Italia'));
+    await pg.click('#btnGiveOrder');
+    ok('in a slot', (await txt('.slots')).includes('Call the Marcomanni to fight Rebels of Italia'), await txt('.slots'));
+    n = 0;
+    while (n < 10 && await ev(`Boolean(rebelsIn(provinceNamed('Italia')))`)) { await turn(); n++; }
+    ok('and they go and beat them', n < 10, n);
+    await turn();
+    ok('then the call is over', await ev(`${people('marcomanni')}.call === null`));
+    ok('never fighting their paymasters', await ev(`armies.filter((a) => a.power === game.player).length === 6 && !game.battle`));
+
+    // War with settled allies
+    await ev(`(() => { const h = ${army('marcomanni-1')}; const a = ${army('west-III')}; provinceNamed('Pannonia').unrest = 3; a.target = h; const news = takeOffence(a, h); a.target = null; game.told = news; })()`);
+    ok('at war, the settled revolt', await level() === 0 && await ev(`rebelsIn(provinceNamed('Pannonia'))?.legions >= 1 && provinceNamed('Pannonia').unrest === 0 && !${people('marcomanni')}.home && game.told.includes('settled in Pannonia rise in revolt')`), await ev('game.told'));
+    const had = await ev(`rebelsIn(provinceNamed('Pannonia')).legions`);
+    ok('or join a revolt already there', await ev(`raiseRevolt(provinceNamed('Pannonia'), 3).legions`) === had + 3 && await ev(`armies.filter((a) => a.rising?.name === 'Pannonia').length`) === 1);
+    ok('allies of the same empire pass each other', await ev(`willPass(${army('gothi-1')}, ${army('gepidae-1')})`));
+  }
+
   if (part === 'settle') {
     await calm();
     const asks = await ev(`(() => { const s = new Set(); for (let i = 0; i < 2000; i++) { setLevel(${tribe('marcomanni')}, game.player, 5); s.add(game.relations.marcomanni.west.ask - turn); } return [Math.min(...s), Math.max(...s), s.size]; })()`);

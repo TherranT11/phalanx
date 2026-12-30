@@ -12,7 +12,7 @@
     { name: 'Neutral', colour: '#7a7263', effect: 'They leave Roman armies alone, even in their land.' },
     { name: 'Warm', colour: '#7d8a3a', effect: 'As Neutral, but well disposed.' },
     { name: 'Conciliatory', colour: '#4d8a4a', effect: 'Every 1D20 turns they ask to settle in a Roman province.' },
-    { name: 'Allied', colour: '#2c6a5a', effect: 'Settled among the Romans, and at peace with them.' }
+    { name: 'Allied', colour: '#2c6a5a', effect: 'Their host attacks rebels and invaders in the provinces near them, and can be called to fight elsewhere.' }
   ];
   const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
 
@@ -25,6 +25,10 @@
     settlers: 6,     // 1D6 notable children of both peoples appear
     settlerAge: 20,
     cards: [5, 5, 5, 5, 5, 6, 6, 6, 7, 7], // added to that empire's battle cards
+    bribeDice: 20,   // Wealth they ask for to be bribed
+    bribeLasts: 30,  // and 1D30 turns before relations fall back
+    legionsPerPay: 1, // allies cost 1 Wealth a year for each legion in their host
+    payEvery: 4,     // turns
     welcome: 0.75    // how often the computer's governors agree
   };
 
@@ -33,6 +37,10 @@
 
   const raidSucceeds = () => roll(RULES.raidDice) >= RULES.raidOn;
   const turnsToAsk = () => roll(RULES.askDice);
+
+  const bribeAsked = () => roll(RULES.bribeDice);
+  const bribeTurns = () => roll(RULES.bribeLasts);
+  const pay = (host) => Math.ceil(host.legions / RULES.legionsPerPay);
 
   const FAMILIES = [['Flavius', 'Flavia'], ['Aurelius', 'Aurelia'], ['Julius', 'Julia'],
     ['Valerius', 'Valeria'], ['Claudius', 'Claudia'], ['Aelius', 'Aelia']];
@@ -67,6 +75,6 @@
   }
 
   window.EMPIRE_DIPLOMACY = {
-    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, turnsToAsk, settlers, pick
+    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, turnsToAsk, bribeAsked, bribeTurns, pay, settlers, pick
   };
 })();

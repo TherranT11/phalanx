@@ -566,3 +566,4 @@ body[data-screen='campaign'] #empire {
 .levels dd { margin: 0; }
 .value6 { background: linear-gradient(170deg, #d6e8d2, #7fa77b); border-color: #24482b; }
 .value7 { background: linear-gradient(170deg, #cfe0ee, #6d93b5); border-color: #1c3550; }
+#actionForm .answer { min-height: 1.4em; font-weight: 700; }

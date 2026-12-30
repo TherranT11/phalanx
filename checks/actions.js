@@ -175,7 +175,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('West has 30', await ev('game.treasury.west') === 30);
     await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
-    ok('emperor has five buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army', await txt('.actions'));
+    ok('emperor has seven buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army Offer Bribe Call Allies', await txt('.actions'));
     await pg.click('.roster tr:nth-child(3) button');
     const magister = await txt('.actions');
     await pg.click('.roster button:has-text("Governor of")');
