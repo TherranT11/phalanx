@@ -94,7 +94,9 @@
   function willPass(a, b) {
     if (a.target === b || b.target === a) return false;
     const s = sides(a, b);
-    return s ? !isHostile(s.tribe.power, s.empire.power) : Boolean(a.power.tribal && b.power.tribal);
+    if (s) return !isHostile(s.tribe.power, s.empire.power);
+    // Nor do the two empires fight each other, or peoples among themselves
+    return Boolean((a.power.tribal && b.power.tribal) || (a.power.playable && b.power.playable));
   }
 
   /** A battle begins. An empire that sought it out is at war with that people. Returns news, or null. */
@@ -308,12 +310,28 @@
     return cost.morale > game.sides[game.player.id].morale ? 'Morale is too low.' : null;
   }
 
+  /** Call off a bribe not yet paid over, and return its Wealth. Returns lines of news. */
+  function withdrawBribe(tribe) {
+    const news = [];
+    for (const c of game.characters.filter((o) => o.power === game.player)) {
+      const order = c.orders.find((o) => o.kind === 'bribe' && o.tribe === tribe.id);
+      if (!order) continue;
+      c.orders = c.orders.filter((o) => o !== order);
+      game.treasury[game.player.id] += order.cost;
+      news.push('The bribe meant for the ' + tribe.name + ' is called off, and its ' + order.cost + ' Wealth returned.');
+    }
+    return news;
+  }
+
   function sendEnvoy(tribe, errand) {
     if (game.battle || envoyProblem(tribe, errand)) return;
     const { cost, act } = ENVOYS[errand];
     game.treasury[game.player.id] -= cost.wealth || 0;
     game.sides[game.player.id].morale -= cost.morale || 0;
-    changed({ notice: act(tribe) });
+    const news = act(tribe);
+    // Nobody is bribed who is no longer raiding, or has just had war declared on them
+    if (errand === 'war' || levelOf(tribe, game.player) > RAIDS) news.push(...withdrawBribe(tribe));
+    changed({ notice: news });
   }
 
   // --- Bribes -------------------------------------------------------------------

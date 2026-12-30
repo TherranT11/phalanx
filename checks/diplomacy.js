@@ -84,6 +84,15 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     while (n < 6 && !(await ev('Boolean(game.battle)'))) { await turn(); n++; }
     ok('a host at war enters Roman land and attacks', await ev(`game.battle?.armies.attacker.id === 'marcomanni-1' && game.battle.armies.defender.power === game.player && provinceAt(game.battle.armies.defender)?.power === game.player`), n);
     await shot('m-war');
+    // The two empires fight only when ordered to
+    await go('#campaign/west');
+    await calm();
+    await ev(`EMPIRE_BATTLE.RULES.meet = 25; (() => { const w = ${army('west-III')}, e = ${army('east-III')}; Object.assign(w, { x: e.x - 15, y: e.y, route: [], stops: [], target: null }); for (const c of charactersWith(w)) Object.assign(c, { x: w.x, y: w.y }); })()`);
+    await turn();
+    ok('the empires pass each other by', await ev(`!game.battle && Boolean(${army('west-III')}) && Boolean(${army('east-III')})`));
+    await ev(`select({ army: ${army('west-III')} }); orderMarch(${army('east-III')}, ${army('east-III')})`);
+    await turn();
+    ok('unless ordered to attack', await ev(`game.battle?.armies.defender.id === 'east-III'`));
     // The computer's empire defends itself against one
     await go('#campaign/west');
     await calm();
@@ -240,6 +249,29 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     while (n < 5 && !(await ev('Boolean(game.battle)'))) { await turn(); n++; told += await txt('#diplomacyLog'); }
     ok('they march, and say so', told.includes('Alamanni march to attack the Army of'), told.slice(0, 400));
     ok('and attack', await ev(`game.battle?.armies.attacker.id === 'alamanni-1'`), n);
+    // A bribe still waiting is called off once an envoy makes it pointless
+    await go('#campaign/west');
+    await calm();
+    const queueBribe = (id) => ev(`(() => { const t = ${tribe(id)}; game.characters.forEach((c) => { c.orders = []; }); setLevel(t, game.player, 1); ${people(id)}.bribe = null; game.treasury.west = 100; return giveOrder(rulerOf(game.player), { kind: 'bribe', cost: 10, tribe: t.id }); })()`);
+    const queued = () => ev(`rulerOf(game.player).orders.length`);
+    await queueBribe('saxones');
+    await ev(`sendEnvoy(${tribe('saxones')}, 'truce')`);
+    ok('a truce calls off a bribe and returns it', await queued() === 0 && await ev('game.treasury.west') === 75 && (await txt('#notice')).includes('its 10 Wealth returned'), await txt('#notice'));
+    await queueBribe('saxones');
+    await ev(`sendEnvoy(${tribe('saxones')}, 'gift')`);
+    ok('so does a gift that ends the raids', await queued() === 0 && await ev('game.treasury.west') === 85);
+    await queueBribe('saxones');
+    await ev(`setLevel(${tribe('saxones')}, game.player, 0); sendEnvoy(${tribe('saxones')}, 'gift')`);
+    ok('but not one that leaves them raiding', await queued() === 1 && await ev('game.treasury.west') === 75);
+    await queueBribe('saxones');
+    await ev(`sendEnvoy(${tribe('saxones')}, 'war')`);
+    ok('and so does war', await queued() === 0 && await ev('game.treasury.west') === 100);
+    // Leaving the game with the window open
+    await pg.click('#topBar nav >> text=Diplomacy');
+    await open('Franks');
+    await ev(`window.location.hash = ''`);
+    await wait(400);
+    ok('the window closes on leaving the game', !(await vis('#envoyWindow')) && await ev(`game.screen === 'home'`));
     // Declaring war on those settled inside the empire
     await go('#campaign/west');
     await calm();
