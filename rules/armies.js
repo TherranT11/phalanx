@@ -1,7 +1,7 @@
 /*
  * Armies: how they look, and how they find their way across the map.
  *
- * Armies stand at a point on the map, in the same world units as empire.js.
+ * Armies stand at a point on the map, in the same world units as game/world.js.
  * They may stand anywhere on land except on a mountain. Mountains and narrow
  * straits can be crossed slowly, but not stopped on; open sea cannot be crossed.
  */

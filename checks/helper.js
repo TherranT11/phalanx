@@ -1,0 +1,75 @@
+/*
+ * Shared by every check: opens the game in a real browser and reports results.
+ *
+ * ev('...') runs code inside the game. Everything on window.PHALANX is in reach
+ * by name, plus the shorthands listed in SHORTHANDS below.
+ */
+const os = require('os');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const PAGE = 'file://' + path.join(__dirname, '..', 'index.html');
+const SHOTS = process.env.SHOTS || os.tmpdir(); // where screenshots go
+
+function installEval() {
+  const SHORTHANDS = {
+    game: ['armies', 'characters', 'marching', 'carting', 'turn', 'player', 'needsDraw'],
+    picked: ['army', 'character'],
+    hovered: []
+  };
+  let scope = null;
+  const build = () => {
+    scope = Object.create(window.PHALANX);
+    for (const [holder, names] of Object.entries(SHORTHANDS)) {
+      for (const name of names) {
+        Object.defineProperty(scope, name, {
+          get: () => window.PHALANX[holder][name],
+          set: (v) => { window.PHALANX[holder][name] = v; }
+        });
+      }
+    }
+    scope.hitTest = document.createElement('canvas').getContext('2d');
+  };
+  window.runInGame = (code) => {
+    if (!scope) build();
+    return new Function('scope', 'code', 'with (scope) { return eval(code); }')(scope, code);
+  };
+}
+
+/** Runs the part of a check named on the command line, such as `node checks/armies.js ui`. */
+module.exports = async function check(steps) {
+  const part = process.argv[2];
+  const browser = await chromium.launch();
+  let failed = false;
+  try {
+    const pg = await browser.newPage({ viewport: { width: 1500, height: 900 } });
+    pg.setDefaultTimeout(6000);
+    pg.on('pageerror', (e) => { failed = true; console.log('FAIL page error', e.stack); });
+    await pg.addInitScript(installEval);
+    const wait = (ms) => pg.waitForTimeout(ms);
+    await steps({
+      part,
+      pg,
+      wait,
+      ok(name, passed, detail) {
+        if (!passed) failed = true;
+        console.log(passed ? 'PASS' : 'FAIL', name, detail === undefined ? '' : JSON.stringify(detail));
+      },
+      ev: (code) => pg.evaluate((c) => window.runInGame(c), code),
+      vis: (selector) => pg.isVisible(selector),
+      txt: async (selector) => (await pg.innerText(selector)).replace(/\s*\n+\s*/g, ' | '),
+      shot: (name) => pg.screenshot({ path: path.join(SHOTS, name + '.png') }),
+      async go(hash) {
+        await pg.goto('about:blank');
+        await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
+        await wait(800);
+      }
+    });
+  } catch (e) {
+    failed = true;
+    console.log('FAIL', e.stack);
+  } finally {
+    await browser.close();
+  }
+  process.exitCode = failed ? 1 : 0;
+};

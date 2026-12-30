@@ -1,7 +1,7 @@
 /*
  * The Roman world as data: cities, frontiers, peoples and place names.
  * Everything is positioned by [longitude, latitude], so it can be edited
- * without touching the drawing code in empire.js.
+ * without touching the drawing code in the map folder.
  */
 (() => {
   // name, modern name, longitude, latitude, tier (1 = always labelled), port

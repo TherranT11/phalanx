@@ -1,0 +1,151 @@
+/*
+ * The world: coastlines, provinces, farms and mountains, placed on the map.
+ *
+ * Longitude/latitude run through a conic projection once, at load, giving
+ * "world" units. The camera then turns world into screen.
+ */
+(() => {
+  const { DATA, ARMIES, CAMPAIGN } = window.PHALANX;
+
+  const GEO = window.EMPIRE_GEO;
+  const PROVINCES = window.EMPIRE_PROVINCES;
+
+  // Lambert conformal conic; one degree of latitude is about 40 world units.
+  const RAD = Math.PI / 180;
+  const project = (() => {
+    const p1 = 32 * RAD;
+    const p2 = 50 * RAD;
+    const lon0 = 19;
+    const lat0 = 41;
+    const t = (lat) => Math.tan(Math.PI / 4 + lat / 2);
+    const n = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(t(p2) / t(p1));
+    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n);
+    const r0 = radius(lat0);
+    return (lon, lat) => {
+      const r = radius(lat);
+      const a = n * (lon - lon0) * RAD;
+      return { x: r * Math.sin(a), y: r * Math.cos(a) - r0 };
+    };
+  })();
+
+  function shapePath(shapes, close) {
+    const path = new Path2D();
+    for (const s of shapes) {
+      for (let i = 0; i < s.length; i += 2) {
+        const p = project(s[i] / 100, s[i + 1] / 100);
+        if (i === 0) path.moveTo(p.x, p.y);
+        else path.lineTo(p.x, p.y);
+      }
+      if (close) path.closePath();
+    }
+    return path;
+  }
+
+  const landPath = shapePath(GEO.land, true);
+  const lakePath = shapePath(GEO.lakes, true);
+  const riverPath = shapePath(GEO.rivers, false);
+
+  /** Part of a river between the vertices nearest to `from` and `to`. */
+  function riverSection({ along, from, to }) {
+    const flat = GEO.courses[along];
+    const pts = [];
+    for (let i = 0; i < flat.length; i += 2) pts.push([flat[i] / 100, flat[i + 1] / 100]);
+    const nearest = (q) => {
+      let best = 0;
+      pts.forEach((p, i) => {
+        const d = (k) => Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]);
+        if (d(i) < d(best)) best = i;
+      });
+      return best;
+    };
+    const a = nearest(from);
+    const b = nearest(to);
+    return a <= b ? pts.slice(a, b + 1) : pts.slice(b, a + 1).reverse();
+  }
+
+  const empirePath = new Path2D();
+  for (const power of CAMPAIGN.powers) {
+    power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
+    power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
+    power.borders = shapePath(PROVINCES.borders[power.id].map((line) => line.flat().map((v) => v * 100)), false);
+    empirePath.addPath(power.path);
+  }
+
+  function inside(ring, lon, lat) {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[j];
+      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
+    }
+    return hit;
+  }
+
+  for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
+
+  const powerAt = (lon, lat) => CAMPAIGN.powers.find((p) => inside(p.ring, lon, lat)) || null;
+
+  const flatten = (line) => line.flat().map((v) => v * 100);
+  const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
+    name,
+    power: powerAt(lon, lat),
+    capital: DATA.cities.find((c) => c.name === CAMPAIGN.provincialCapitals[name]),
+    store: 0, // grain held in the provincial capital
+    path: shapePath([flatten(PROVINCES.outlines[name])], true)
+  }));
+  const governs = new Map(provinces.map((v) => [v.capital, v])); // capital city -> province
+  const farms = provinces.flatMap((v) => (CAMPAIGN.farms[v.name] || []).map(([lon, lat], i) => (
+    { id: v.name + '-' + i, province: v, stripped: false, ...project(lon, lat) }
+  )));
+  const farmsOf = (v) => farms.filter((f) => f.province === v);
+
+  // Hit tests run on their own untransformed canvas, in world units.
+  const hitTest = document.createElement('canvas').getContext('2d');
+  function provinceAt(p) {
+    const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
+    if (!hit(empirePath) || !hit(landPath)) return null;
+    return provinces.find((v) => hit(v.path) && hit(v.power.path)) || null;
+  }
+
+  // Peaks are scattered along each ridge once, so they never move.
+  const peaks = [];
+  {
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (const { size, line } of DATA.mountains) {
+      const pts = line.map((p) => project(p[0], p[1]));
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const steps = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 11));
+        for (let s = 0; s < steps; s++) {
+          const k = (s + 0.5) / steps;
+          peaks.push({
+            x: a.x + (b.x - a.x) * k + (rand() - 0.5) * 11,
+            y: a.y + (b.y - a.y) * k + (rand() - 0.5) * 11,
+            r: size * (5.2 + rand() * 3.4)
+          });
+        }
+      }
+    }
+    peaks.sort((a, b) => a.y - b.y);
+  }
+
+  // The area the camera may show: Atlantic to eastern Persia, Caledonia to Nubia.
+  const WORLD = {
+    x0: project(-11.5, 38).x,
+    x1: project(60, 29).x,
+    y0: project(19, 57.5).y,
+    y1: project(33, 22.4).y
+  };
+
+  const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
+
+  Object.assign(window.PHALANX, {
+    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, governs, farms,
+    farmsOf, provinceAt, peaks, WORLD, ground
+  });
+})();
