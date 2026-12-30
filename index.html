@@ -29,7 +29,7 @@
       touch-action: none;
     }
     #map.dragging { cursor: grabbing; }
-    #map.over-city { cursor: pointer; }
+    #map.over-target { cursor: pointer; }
 
     .display { font-family: 'Cinzel', Georgia, serif; }
 
@@ -144,6 +144,9 @@
     }
     .faction:hover, .faction:focus-visible { border-color: #f0c95c; transform: translateY(-4px); }
     .faction .name {
+      display: flex;
+      align-items: center;
+      gap: 12px;
       padding: 15px 20px;
       font-size: 20px;
       font-weight: 700;
@@ -159,20 +162,95 @@
 
     /* Empire view */
 
-    #empire > .parchment { position: fixed; }
-    #titleCard { top: 12px; left: 12px; padding: 10px 16px; }
-    #titleCard .display { font-size: 21px; font-weight: 700; line-height: 1.2; }
-    #titleCard small { font-size: 13px; color: #58422a; }
+    #mapUI > .parchment { position: fixed; }
+    /* Faction and tabs on the left, date in the middle, turn button on the right */
+    #topBar {
+      position: fixed;
+      inset: 0 0 auto;
+      height: 56px; /* TOP_BAR in empire.js */
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: stretch;
+      gap: 16px;
+      padding-right: 10px;
+      color: #f6ead0;
+      background: linear-gradient(180deg, #45301c, #2c1d10);
+      border-bottom: 2px solid #c79a4b;
+      box-shadow: 0 4px 16px rgba(24, 16, 8, 0.5);
+    }
+    #topBar .left { display: flex; }
+    #faction {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      background: var(--tone);
+    }
+    .symbol { flex: none; width: 36px; height: 36px; color: #f4cf5e; }
+    #factionSymbol { display: flex; }
+    #topBar nav { display: flex; }
+    #topBar nav button {
+      padding: 2px 13px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #dcc79c;
+      background: none;
+      border: 0;
+      border-bottom: 3px solid transparent;
+    }
+    #topBar nav button:hover { color: #fff3d8; background: rgba(255, 236, 178, 0.09); }
+    #topBar nav button[aria-current] { color: #fff3d8; border-bottom-color: #f4cf5e; }
+    #topBar nav button:focus-visible { outline-offset: -4px; }
+    #date { align-self: center; font-size: 19px; font-weight: 700; white-space: nowrap; }
+    #btnTurn {
+      justify-self: end;
+      align-self: center;
+      padding: 9px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #fff3d8;
+      background: linear-gradient(180deg, #b03a2e, #741c16);
+      border: 1px solid #d9b259;
+      border-radius: 8px;
+    }
+    #btnTurn:hover { filter: brightness(1.14); }
+    #btnTurn:active { transform: translateY(1px); }
+    /* Tighter on laptops, so the date can stay centred */
+    @media (max-width: 1480px) {
+      #topBar { gap: 10px; }
+      #faction { gap: 8px; padding: 0 11px 0 8px; font-size: 14px; }
+      #topBar nav button { padding: 2px 8px 0; font-size: 13.5px; }
+    }
+    @media (max-width: 1080px) {
+      #factionName { display: none; }
+      #faction { padding: 0 12px; }
+    }
 
-    #tools { top: 12px; right: 12px; padding: 7px; display: flex; gap: 6px; }
+    /* Tabs that have no content yet */
+    #page {
+      position: fixed;
+      inset: 56px 0 0;
+      padding: 40px 48px;
+      background: linear-gradient(155deg, #efe1bd, #d3bd8f);
+    }
+    #page h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; }
+    #page p { margin: 0; font-size: 16px; color: #58422a; }
+
+    #tools { top: 68px; left: 12px; padding: 7px; display: flex; gap: 6px; }
     #tools .gap { width: 1px; margin: 3px; background: rgba(89, 62, 34, 0.4); }
 
-    #cityCard { left: 12px; bottom: 12px; width: 280px; padding: 14px 16px; }
-    #cityCard h2 { margin: 0 30px 8px 0; font-size: 20px; line-height: 1.2; }
-    #cityCard dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
-    #cityCard dt { color: #6a5236; }
-    #cityCard dd { margin: 0; font-weight: 600; }
-    #btnCloseCity {
+    #cityCard { left: 12px; bottom: 12px; }
+    #provinceCard { right: 12px; top: 68px; }
+    .card { width: 280px; padding: 14px 16px; }
+    .card h2 { margin: 0 30px 8px 0; font-size: 20px; line-height: 1.2; }
+    .card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+    .card dt { color: #6a5236; }
+    .card dd { margin: 0; font-weight: 600; }
+    .card .close {
       position: absolute;
       top: 8px;
       right: 8px;
@@ -185,7 +263,7 @@
       border: 0;
       border-radius: 6px;
     }
-    #btnCloseCity:hover { background: rgba(89, 62, 34, 0.15); }
+    .card .close:hover { background: rgba(89, 62, 34, 0.15); }
 
     #legend {
       right: 12px;
@@ -215,6 +293,23 @@
   </style>
 </head>
 <body data-screen="home">
+  <!-- Faction symbols: the legionary eagle for the West, the Chi-Rho for the East -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <symbol id="symbol-west" viewBox="0 0 48 48">
+      <g fill="currentColor">
+        <path d="M24 19C20 19 17 16 14 11 11 7 7 6 3 6c1 4 3 6 5 7-2 0-3 0-4-.4C5 16 7 18 10 19c-1 .4-2 .4-3 .2C9 24 14 27 20 27l1 5-4 5 7-2 7 2-4-5 1-5c6 0 11-3 13-7.800-1 .2-2 .2-3-.2 3-1 5-3 6-6.400-1 .4-2 .4-4 .4 2-1 4-3 5-7-4 0-8 1-11 5-3 5-6 8-10 8z"/>
+        <path d="M24 18.500c-2.200 0-3.200-1.800-3.200-3.700 0-2.300 1.500-3.800 3.500-3.800 1.900 0 3 1 3.300 2.500l2.400 1.600-2.600.5c-.2 1.700-1.400 2.900-3.400 2.900z"/>
+        <path d="M14 39h20v2.500H14zM22.700 41h2.600v6h-2.600z"/>
+      </g>
+    </symbol>
+    <symbol id="symbol-east" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round">
+        <circle cx="24" cy="24" r="21.500" stroke-width="2"/>
+        <path d="M24 39V9.500h3.500a5.500 5.500 0 0 1 0 11H24M14 18l20 17M34 18 14 35"/>
+      </g>
+    </symbol>
+  </svg>
+
   <canvas id="map" aria-label="Map of the Roman Empire"></canvas>
 
   <main id="home" class="screen menu">
@@ -231,34 +326,63 @@
   </main>
 
   <div id="empire" class="screen">
-    <div id="titleCard" class="parchment">
-      <div class="display" id="factionName"></div>
-      <small id="factionNote"></small>
+    <header id="topBar">
+      <div class="left">
+        <div id="faction" class="display">
+          <span id="factionSymbol"></span>
+          <span id="factionName"></span>
+        </div>
+        <nav aria-label="Campaign">
+          <button type="button" data-tab="map">Map</button>
+          <button type="button" data-tab="characters">Characters</button>
+          <button type="button" data-tab="court">Court</button>
+          <button type="button" data-tab="treasury">Treasury</button>
+          <button type="button" data-tab="conflicts">Conflicts</button>
+        </nav>
+      </div>
+      <div id="date" class="display" aria-live="polite"><span id="season"></span>, <span id="year"></span></div>
+      <button id="btnTurn" type="button">Advance Turn</button>
+    </header>
+
+    <main id="page" hidden>
+      <h1 id="pageTitle" class="display"></h1>
+      <p>Nothing here yet.</p>
+    </main>
+
+    <div id="mapUI">
+      <div id="tools" class="parchment">
+        <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
+        <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
+        <button class="btn" type="button" id="btnWhole">Whole Empire</button>
+        <span class="gap"></span>
+        <button class="btn" type="button" id="btnHome">Home</button>
+      </div>
+
+      <section id="cityCard" class="parchment card" aria-live="polite" hidden>
+        <button id="btnCloseCity" class="close" type="button" aria-label="Close">×</button>
+        <h2 class="display" id="cityName"></h2>
+        <dl>
+          <dt>Today</dt><dd id="cityModern"></dd>
+          <dt>Held by</dt><dd id="cityHolder"></dd>
+          <dt>Supply by</dt><dd id="cityAccess"></dd>
+        </dl>
+      </section>
+
+      <section id="provinceCard" class="parchment card" aria-live="polite" hidden>
+        <button id="btnCloseProvince" class="close" type="button" aria-label="Close">×</button>
+        <h2 class="display" id="provinceName"></h2>
+        <dl>
+          <dt>Held by</dt><dd id="provinceHolder"></dd>
+        </dl>
+      </section>
+
+      <div id="legend" class="parchment"></div>
     </div>
-
-    <div id="tools" class="parchment">
-      <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
-      <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
-      <button class="btn" type="button" id="btnWhole">Whole Empire</button>
-      <span class="gap"></span>
-      <button class="btn" type="button" id="btnHome">Home</button>
-    </div>
-
-    <section id="cityCard" class="parchment" aria-live="polite" hidden>
-      <button id="btnCloseCity" type="button" aria-label="Close">×</button>
-      <h2 class="display" id="cityName"></h2>
-      <dl>
-        <dt>Today</dt><dd id="cityModern"></dd>
-        <dt>Held by</dt><dd id="cityHolder"></dd>
-        <dt>Supply by</dt><dd id="cityAccess"></dd>
-      </dl>
-    </section>
-
-    <div id="legend" class="parchment"></div>
   </div>
 
   <script src="empire-geo.js"></script>
   <script src="empire-data.js"></script>
+  <script src="empire-provinces.js"></script>
   <script src="empire.js"></script>
 </body>
 </html>

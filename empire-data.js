@@ -170,7 +170,7 @@
   ];
 
   const campaign = {
-    year: 395,
+    year: 395, // the campaign opens in spring
     /*
      * The two playable factions. Provinces are not listed here: they are the
      * `regions` below that fall inside each outline. Legion counts are modern

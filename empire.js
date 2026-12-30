@@ -7,6 +7,7 @@
 (() => {
   const GEO = window.EMPIRE_GEO;
   const DATA = window.EMPIRE_DATA;
+  const PROVINCES = window.EMPIRE_PROVINCES;
   const CAMPAIGN = DATA.campaign;
 
   const $ = (id) => document.getElementById(id);
@@ -95,6 +96,24 @@
 
   for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
 
+  const powerAt = (lon, lat) => CAMPAIGN.powers.find((p) => inside(p.ring, lon, lat)) || null;
+
+  const flatten = (line) => line.flat().map((v) => v * 100);
+  const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
+    name,
+    power: powerAt(lon, lat),
+    path: shapePath([flatten(PROVINCES.outlines[name])], true)
+  }));
+  const provinceBorders = shapePath(PROVINCES.borders.map(flatten), false);
+
+  // Hit tests run on their own untransformed canvas, in world units.
+  const hitTest = document.createElement('canvas').getContext('2d');
+  function provinceAt(p) {
+    const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
+    if (!hit(empirePath) || !hit(landPath)) return null;
+    return provinces.find((v) => hit(v.path) && hit(v.power.path)) || null;
+  }
+
   // Peaks are scattered along each ridge once, so they never move.
   const peaks = [];
   {
@@ -130,6 +149,9 @@
     y1: project(33, 22.4).y
   };
 
+  // Height of the campaign's top bar, which covers part of the map.
+  const TOP_BAR = 56;
+
   // How much wider than WORLD the map data safely reaches.
   const MARGIN = 1.6;
 
@@ -139,17 +161,18 @@
   let viewW = 0;
   let viewH = 0;
   let dpr = 1;
-  let selected = null;
+  let selected = null; // city
   let hovered = null;
+  let province = null; // selected province
+  let hoveredProvince = null;
   let screen = 'home'; // 'home', 'factions' or 'campaign'
   let player = null; // the power being played, once chosen
+  let turn = 0; // seasons since the campaign began
+  let tab = 'map';
   let flight = null; // camera animation
   let needsDraw = true;
 
-  const powerAt = (lon, lat) => CAMPAIGN.powers.find((p) => inside(p.ring, lon, lat)) || null;
-
-  function holderOf(city) {
-    const power = powerAt(city.lon, city.lat);
+  function holderName(power) {
     if (!power) return 'Outside the Empire';
     return power.name + (power === player ? ' (you)' : '');
   }
@@ -157,13 +180,14 @@
   // --- Camera ---------------------------------------------------------------
 
   const fitScale = () =>
-    Math.min(viewW / (WORLD.x1 - WORLD.x0), viewH / (WORLD.y1 - WORLD.y0));
+    Math.min(viewW / (WORLD.x1 - WORLD.x0), (viewH - TOP_BAR) / (WORLD.y1 - WORLD.y0));
   // On extremely wide windows, crop rather than run past the edge of the map data.
   const minScale = () => Math.max(fitScale(), viewW / ((WORLD.x1 - WORLD.x0) * MARGIN));
   const maxScale = () => minScale() * 9;
 
   function wholeEmpire() {
-    return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2, scale: minScale() };
+    const scale = minScale();
+    return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2 - TOP_BAR / 2 / scale, scale };
   }
 
   /** The closest view that holds every city of a power. */
@@ -175,8 +199,8 @@
     const x1 = Math.max(...xs);
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys);
-    const scale = Math.min((viewW - 160) / (x1 - x0), (viewH - 190) / (y1 - y0));
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale };
+    const scale = Math.min((viewW - 160) / (x1 - x0), (viewH - TOP_BAR - 160) / (y1 - y0));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - TOP_BAR / 2 / scale, scale };
   }
 
   function clampCamera() {
@@ -184,7 +208,7 @@
     const clampAxis = (v, lo, hi, half) =>
       (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
     cam.x = clampAxis(cam.x, WORLD.x0, WORLD.x1, viewW / 2 / cam.scale);
-    cam.y = clampAxis(cam.y, WORLD.y0, WORLD.y1, viewH / 2 / cam.scale);
+    cam.y = clampAxis(cam.y, WORLD.y0 - TOP_BAR / cam.scale, WORLD.y1, viewH / 2 / cam.scale);
     needsDraw = true;
   }
 
@@ -270,6 +294,13 @@
     c.strokeStyle = '#4f7f8e';
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
     c.stroke(riverPath);
+
+    c.strokeStyle = 'rgba(38, 14, 12, 0.92)';
+    c.lineWidth = 2.2 * px;
+    c.save();
+    c.clip(empirePath);
+    c.stroke(provinceBorders);
+    c.restore();
 
     // The player's frontier is edged in gold, and drawn last to stay on top.
     for (const power of [...CAMPAIGN.powers].sort((a, b) => (a === player) - (b === player))) {
@@ -362,6 +393,27 @@
 
   const isSharp = () => sharp.view && sharp.view.x === cam.x && sharp.view.y === cam.y &&
     sharp.view.scale === cam.scale;
+
+  // --- Province highlight ---------------------------------------------------
+
+  function drawProvince(v, fill, edge) {
+    ctx.save();
+    ctx.translate(viewW / 2, viewH / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.x, -cam.y);
+    ctx.clip(landPath);
+    ctx.clip(v.power.path);
+    ctx.fillStyle = fill;
+    ctx.fill(v.path);
+    if (edge) {
+      ctx.clip(v.path);
+      ctx.strokeStyle = edge;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 7 / cam.scale; // half falls outside the clip
+      for (const path of [v.path, v.power.path, landPath]) ctx.stroke(path);
+    }
+    ctx.restore();
+  }
 
   // --- Labels and cities ----------------------------------------------------
 
@@ -561,7 +613,12 @@
     ctx.fillRect(0, 0, viewW, viewH);
     if (!isSharp()) blit(overview);
     if (sharp.view) blit(sharp);
-    if (screen === 'campaign') drawLabels();
+    if (screen !== 'campaign') return;
+    if (hoveredProvince && hoveredProvince !== province) {
+      drawProvince(hoveredProvince, 'rgba(255, 236, 178, 0.16)');
+    }
+    if (province) drawProvince(province, 'rgba(255, 236, 178, 0.26)', '#ffe89a');
+    drawLabels();
   }
 
   function frame(now) {
@@ -588,18 +645,26 @@
     return el;
   }
 
+  function symbolOf(power) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    svg.setAttribute('class', 'symbol');
+    svg.setAttribute('aria-hidden', 'true');
+    use.setAttribute('href', '#symbol-' + power.id);
+    svg.append(use);
+    return svg;
+  }
+
   function buildFactionCards() {
     $('factionList').replaceChildren(...CAMPAIGN.powers.map((power) => {
-      const provinces = CAMPAIGN.regions
-        .filter(([, lon, lat]) => powerAt(lon, lat) === power)
-        .map(([name]) => name);
+      const names = provinces.filter((v) => v.power === power).map((v) => v.name);
       const card = make('button', 'faction parchment');
       card.type = 'button';
       card.style.setProperty('--tone', TONES[power.tone].banner);
       const facts = make('span', 'facts');
       for (const [label, value, note] of [
         ['Ruler', power.ruler, power.rulerNote],
-        ['Provinces', provinces.length, provinces.join(', ')],
+        ['Provinces', names.length, names.join(', ')],
         ['Legions available', power.legions],
         ['Difficulty', power.difficulty, power.difficultyNote]
       ]) {
@@ -608,7 +673,9 @@
         if (note) fact.append(make('span', 'note', note));
         facts.append(fact);
       }
-      card.append(make('span', 'name display', power.name), facts);
+      const banner = make('span', 'name display');
+      banner.append(symbolOf(power), power.name);
+      card.append(banner, facts);
       card.addEventListener('click', () => { window.location.hash = 'campaign/' + power.id; });
       return card;
     }));
@@ -619,7 +686,8 @@
     player = power;
     if (power) {
       $('factionName').textContent = power.name;
-      $('factionNote').textContent = CAMPAIGN.year + ' AD, ruled by ' + power.ruler;
+      $('factionSymbol').replaceChildren(symbolOf(power));
+      $('topBar').style.setProperty('--tone', TONES[power.tone].banner);
       $('legend').replaceChildren(...CAMPAIGN.powers.map((p) => {
         const item = make('span', '', p.name + (p === power ? ' (you)' : ''));
         item.style.setProperty('--swatch', TONES[p.tone].swatch);
@@ -629,22 +697,64 @@
     refreshOverview();
   }
 
+  // One thing is selected at a time: a city or a province.
+  function selectProvince(v) {
+    if (v) selectCity(null);
+    province = v;
+    $('provinceCard').hidden = !v;
+    if (v) {
+      $('provinceName').textContent = v.name;
+      $('provinceHolder').textContent = holderName(v.power);
+    }
+    needsDraw = true;
+  }
+
   function selectCity(city) {
+    if (city) selectProvince(null);
     selected = city;
     $('cityCard').hidden = !city;
     if (city) {
       $('cityName').textContent = city.name;
       $('cityModern').textContent = city.modern;
-      $('cityHolder').textContent = holderOf(city);
+      $('cityHolder').textContent = holderName(powerAt(city.lon, city.lat));
       $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
     }
     needsDraw = true;
   }
 
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+
+  function showDate() {
+    $('season').textContent = SEASONS[turn % 4];
+    $('year').textContent = CAMPAIGN.year + Math.floor(turn / 4) + ' AD';
+  }
+
+  function advanceTurn() {
+    turn += 1;
+    showDate();
+    // Kept in the address so Refresh resumes here, without filling up Back.
+    window.history.replaceState(null, '', '#campaign/' + player.id + '/' + turn);
+  }
+
+  function showTab(name) {
+    tab = name;
+    keys.clear();
+    for (const b of document.querySelectorAll('[data-tab]')) {
+      if (b.dataset.tab === name) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    }
+    $('mapUI').hidden = name !== 'map';
+    $('page').hidden = name === 'map';
+    if (name !== 'map') {
+      $('pageTitle').textContent = document.querySelector('[data-tab="' + name + '"]').textContent;
+    }
+  }
+
   // The address decides the screen, so Back and Refresh both work:
-  // nothing = home, #factions = faction choice, #campaign/west = playing the West.
+  // nothing = home, #factions = faction choice, #campaign/west = playing the West
+  // (with the number of turns played after it, once there are any).
   function syncScreen(first) {
-    const [name, id] = window.location.hash.slice(1).split('/');
+    const [name, id, turns] = window.location.hash.slice(1).split('/');
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.id === id) : null;
     screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = screen;
@@ -652,8 +762,12 @@
     keys.clear();
     setHovered(null);
     selectCity(null);
+    selectProvince(null);
     setPlayer(power);
+    showTab('map');
     if (power) {
+      turn = Math.max(0, parseInt(turns, 10) || 0);
+      showDate();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {
@@ -664,10 +778,11 @@
     if (!first && screen === 'factions') $('factionList').firstChild.focus();
   }
 
-  function setHovered(city) {
-    if (city === hovered) return;
+  function setHovered(city, v = null) {
+    if (city === hovered && v === hoveredProvince) return;
     hovered = city;
-    canvas.classList.toggle('over-city', Boolean(city));
+    hoveredProvince = v;
+    canvas.classList.toggle('over-target', Boolean(city || v));
     needsDraw = true;
   }
 
@@ -677,6 +792,11 @@
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.4));
   $('btnCloseCity').addEventListener('click', () => selectCity(null));
+  $('btnCloseProvince').addEventListener('click', () => selectProvince(null));
+  $('btnTurn').addEventListener('click', advanceTurn);
+  for (const b of document.querySelectorAll('[data-tab]')) {
+    b.addEventListener('click', () => showTab(b.dataset.tab));
+  }
 
   // --- Mouse and keyboard ---------------------------------------------------
 
@@ -695,6 +815,11 @@
     return best;
   }
 
+  const toWorld = (sx, sy) => ({
+    x: (sx - viewW / 2) / cam.scale + cam.x,
+    y: (sy - viewH / 2) / cam.scale + cam.y
+  });
+
   let drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -709,7 +834,8 @@
   canvas.addEventListener('pointermove', (e) => {
     if (screen !== 'campaign') return;
     if (!drag) {
-      setHovered(cityAt(e.clientX, e.clientY));
+      const city = cityAt(e.clientX, e.clientY);
+      setHovered(city, city ? null : provinceAt(toWorld(e.clientX, e.clientY)));
       return;
     }
     const dx = e.clientX - drag.x;
@@ -727,7 +853,13 @@
     const wasClick = e.type === 'pointerup' && drag.moved < 5 && drag.button === 0;
     drag = null;
     canvas.classList.remove('dragging');
-    if (wasClick) selectCity(cityAt(e.clientX, e.clientY));
+    if (!wasClick) return;
+    const city = cityAt(e.clientX, e.clientY);
+    if (city) selectCity(city);
+    else {
+      selectCity(null);
+      selectProvince(provinceAt(toWorld(e.clientX, e.clientY)));
+    }
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
@@ -741,12 +873,15 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (screen !== 'campaign' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (screen !== 'campaign' || tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (PAN_KEYS[key]) keys.add(key);
     else if (key === '+' || key === '=') zoomAt(viewW / 2, viewH / 2, 1.25);
     else if (key === '-') zoomAt(viewW / 2, viewH / 2, 1 / 1.25);
-    else if (key === 'escape') selectCity(null);
+    else if (key === 'escape') {
+      selectCity(null);
+      selectProvince(null);
+    }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
