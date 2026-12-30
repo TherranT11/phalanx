@@ -60,6 +60,7 @@
       </div>
       <div id="date" class="display" aria-live="polite"></div>
       <div class="right">
+        <span id="treasuryBox" class="display" title="Wealth in the treasury">Treasury: <b id="treasury"></b></span>
         <span id="moraleBox" class="display" title="Each battle card you play costs 1 Morale">Morale: <b id="morale"></b></span>
         <button id="btnTurn" type="button">Advance Turn</button>
         <div id="gear">
@@ -84,6 +85,7 @@
       <h1 id="pageTitle" class="display"></h1>
       <p id="pageEmpty">Nothing here yet.</p>
       <div id="sheets" hidden></div>
+      <div id="treasuryPage" hidden></div>
     </main>
 
     <div id="mapUI">
@@ -185,6 +187,18 @@
       <div id="legend" class="parchment"></div>
     </div>
 
+    <dialog id="actionWindow" class="parchment window" aria-labelledby="actionTitle">
+      <form method="dialog">
+        <h2 id="actionTitle" class="display"></h2>
+        <div id="actionForm"></div>
+        <p id="actionProblem" role="alert"></p>
+        <div class="choices">
+          <button id="btnGiveOrder" class="btn" type="submit"></button>
+          <button id="btnCancelAction" class="btn" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
       <h2 id="quitTitle" class="display">Quit this game?</h2>
       <p>You have changes since your last save.</p>
@@ -229,6 +243,7 @@
   <script src="rules/supply.js"></script>
   <script src="rules/unrest.js"></script>
   <script src="rules/battle.js"></script>
+  <script src="rules/court.js"></script>
   <script src="rules/characters.js"></script>
 
   <!-- The game itself: state, orders and turns -->
@@ -237,6 +252,7 @@
   <script src="game/unrest.js"></script>
   <script src="game/journeys.js"></script>
   <script src="game/succession.js"></script>
+  <script src="game/actions.js"></script>
   <script src="game/battles.js"></script>
   <script src="game/foraging.js"></script>
   <script src="game/turns.js"></script>
@@ -251,6 +267,7 @@
   <script src="map/draw-labels.js"></script>
 
   <!-- Boxes, pages, mouse and screens -->
+  <script src="ui/actions.js"></script>
   <script src="ui/page-characters.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>

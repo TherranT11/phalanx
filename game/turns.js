@@ -6,7 +6,7 @@
   const {
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
-    supplyGoal, foragers
+    supplyGoal, foragers, carryOutOrders, moveCouriers, musterLegions, collectIncome
   } = window.PHALANX;
 
   const canRequisition = (a, f) =>
@@ -94,6 +94,7 @@
   /** Everyone marches; opposing armies that meet fight; then the season ends. */
   function advanceTurn() {
     if (game.battle) return;
+    const tidings = carryOutOrders();
     for (const a of game.armies) Object.assign(a, { trail: null, resume: null });
     moveRebels();
     for (const a of foragers()) {
@@ -111,12 +112,13 @@
     }
     const meetings = findMeetings();
     moveCharacters();
-    if (!reducedMotion && [...game.armies, ...game.characters].some((a) => a.trail)) game.marching = { t: 0 };
-    fightAll(meetings, endTurn);
+    tidings.push(...moveCouriers());
+    if (!reducedMotion && [...game.armies, ...game.characters, ...game.couriers].some((a) => a.trail)) game.marching = { t: 0 };
+    fightAll(meetings, (battleNews) => endTurn([...battleNews, ...tidings]));
   }
 
   /** Once every battle is over: feed everyone, bring in the harvest, roll for revolts. */
-  function endTurn(battleNews) {
+  function endTurn(news) {
     for (const a of game.armies) {
       const goal = a.resume || a.target;
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
@@ -128,8 +130,10 @@
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
     const revolts = stirProvinces(hungry);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
+    collectIncome();
     game.turn += 1;
-    changed({ notice: [...battleNews, ...reportTurn(loads, losses, hungry, revolts)] });
+    news.push(...musterLegions());
+    changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 
   Object.assign(window.PHALANX, {

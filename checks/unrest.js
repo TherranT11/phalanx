@@ -100,7 +100,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('no joining from the city, 90 km away', (await pg.locator('#characterJoins button').count()) === 0);
     await ev(`orderTravel(null, { army: ${armyId('east-I')} })`);
     ok('must travel there', await ev('!characters[0].army && characters[0].stops.length > 0'), await txt('#characterAction'));
-    await ev(`Object.assign(${armyId('east-I')}, { x: characters[0].x - 5, y: characters[0].y }); cancelTravel()`);
+    await ev(`Object.assign(${armyId('east-I')}, { x: characters[0].x - 5, y: characters[0].y }); cancelTravel(characters[0])`);
     ok('offers an army right beside him', (await txt('#characterJoins')) === 'Join Imperial Army', await txt('#characterCard'));
     await pg.click('#characterJoins button');
     ok('off the map, with the army', await ev('!onRoad(characters[0]) && characters[0].army.id === "east-I"') && (await txt('#characterPlace')) === 'With the Imperial Army', await txt('#characterCard'));

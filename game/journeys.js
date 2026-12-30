@@ -21,16 +21,18 @@
     return v ? 'On the road in ' + v.name : 'On the road, beyond the frontier';
   }
 
-  /** What fills each action slot. Travel is the only action so far. */
-  function actionsOf(c) {
+  /** Travel, in words, if a character is on a journey. It takes up an action slot. */
+  function journeyOf(c) {
     const turns = c.stops.length;
-    const travel = turns
-      ? [(c.joining ? 'Travel to join ' + the(c.joining)
-        : 'Travel to ' + (c.bound ? c.bound.name : 'the marked place')) +
-        ', arriving ' + dateOf(game.turn + turns)]
-      : [];
-    return Array.from({ length: PEOPLE.ACTION_SLOTS }, (_, i) => travel[i] || null);
+    if (!turns) return null;
+    return (c.joining ? 'Travel to join ' + the(c.joining)
+      : 'Travel to ' + (c.bound ? c.bound.name : 'the marked place')) + ', arriving ' + dateOf(game.turn + turns);
   }
+
+  const freeSlots = (c) => PEOPLE.ACTION_SLOTS - c.orders.length - (c.stops.length ? 1 : 0);
+
+  /** A way there for one traveller: by land, or straight across the sea if need be. */
+  const voyage = (from, to) => ground.findRoute(from, to) || [{ x: to.x, y: to.y }];
 
   /** `end` is what waits there, if anything: { city } to enter or { army } to join. */
   function setJourney(c, route, { city = null, army = null } = {}) {
@@ -39,6 +41,9 @@
     c.joining = army;
     c.stops = ground.plan(c, route, PEOPLE.TRAVEL_SPEED, Boolean(city));
   }
+
+  /** Set out for a { city } or an { army }. */
+  const travelTo = (c, end) => setJourney(c, voyage(c, end.city || end.army), end);
 
   /** Armies of a character's own side close enough to join at once. */
   const armiesToJoin = (c) => game.armies.filter((a) =>
@@ -76,21 +81,22 @@
       joinArmy(c, army);
       return;
     }
+    if (!c.stops.length && !freeSlots(c)) {
+      changed({ problem: 'Both action slots are taken this turn.' });
+      return;
+    }
     const goal = city || army || p;
     let problem = city || army ? null : ground.problemAt(p);
     if (problem) problem = problem.replace('Armies', 'Travellers');
     else {
-      const route = ground.findRoute(c, goal);
-      if (route) {
-        c.army = null;
-        setJourney(c, route, { city, army });
-      } else problem = 'No way there by land. That would take ships.';
+      c.army = null;
+      setJourney(c, voyage(c, goal), { city, army });
     }
     changed({ problem });
   }
 
-  function cancelTravel() {
-    setJourney(picked.character, []);
+  function cancelTravel(c) {
+    setJourney(c, []);
     changed();
   }
 
@@ -102,7 +108,7 @@
         Object.assign(c, { x: c.army.x, y: c.army.y });
         continue;
       }
-      if (c.joining) setJourney(c, ground.findRoute(c, c.joining) || [], { army: c.joining });
+      if (c.joining) setJourney(c, voyage(c, c.joining), { army: c.joining });
       if (c.stops.length) {
         const { bound, joining } = c;
         const { at, rest, covered } = c.stops[0];
@@ -115,7 +121,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    isOwn, whereIs, actionsOf, setJourney, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
+    isOwn, isBeside, whereIs, journeyOf, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();

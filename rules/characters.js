@@ -9,11 +9,13 @@
   const TURNS_PER_AGE = 40;
   const TURNS_PER_YEAR = 4;
 
+  const MOST_INFLUENCE = 20;
+
   // name, colour and highest value
   const STATS = [
     ['wealth', 'Wealth', '#cf9430', 4],
     ['command', 'Command', '#a3302a', 10],
-    ['influence', 'Influence', '#65397a', 20]
+    ['influence', 'Influence', '#65397a', MOST_INFLUENCE]
   ];
   const ACTION_SLOTS = 2;
   const TRAVEL_SPEED = 1; // times the pace of a marching army
@@ -25,18 +27,19 @@
   /**
    * Titles, highest first. `count` is how many an empire hands out when a game
    * starts; those without one must be won in play. `by` is what suits someone to it.
+   * `gain` is the Influence it brings when an emperor grants it.
    */
   const OFFICES = [
     { id: 'emperor', title: () => 'Emperor' },
-    { id: 'heir', title: ({ power }) => 'Heir to the ' + power.name },
+    { id: 'heir', gain: 3, title: ({ power }) => 'Heir to the ' + power.name },
     { id: 'pretender', title: () => 'Pretender' },
-    { id: 'magister', title: () => 'Magister Militum', count: ({ power }) => (power.playable ? 1 : 0), by: 'command' },
-    { id: 'prefect', title: () => 'Praetorian Prefect', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
-    { id: 'aerarii', title: () => 'Praefectus Aerarii', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
-    { id: 'domina', title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
+    { id: 'magister', gain: 3, title: () => 'Magister Militum', count: ({ power }) => (power.playable ? 1 : 0), by: 'command' },
+    { id: 'prefect', gain: 2, title: () => 'Praetorian Prefect', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
+    { id: 'aerarii', gain: 2, title: () => 'Praefectus Aerarii', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
+    { id: 'domina', gain: 2, title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
     // Parthia has generals instead, one for every army
-    { id: 'legate', title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
-    { id: 'governor', title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
+    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
+    { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
     { id: 'rebel', title: () => 'Rebel Leader' }
   ];
   const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
@@ -153,6 +156,12 @@
   const WOMAN = RIDER.replaceAll('#5a2a7d', '#2f6a68').replaceAll('#7a3fa3', '#7fb0a2')
     .replace('<path d="M26 13Q27 5', '<path d="M36 7Q45 8 43 24Q38 26 37 14Z" fill="#6b3f1e" stroke-width="1.600"/><path d="M26 13Q27 5');
 
+  // Couriers wear plain green and carry a white scroll
+  const COURIER = RIDER.replaceAll('#5a2a7d', '#4d6b2c').replaceAll('#7a3fa3', '#8aa35a')
+    .replace('</g>', '<path d="M9 18L20 12L23 18L12 24Z" fill="#fffaf0" stroke-width="1.700"/><path d="M14 18.500L18 16.500" stroke="#a3302a"/></g>');
+  const BOAT = `<g stroke="#261911" stroke-width="2" stroke-linejoin="round">
+      <path d="M3 54H61L53 68H13Z" fill="#8a5a2e"/><path d="M5 59H59" stroke="#d9b259"/></g>`;
+
   function paint(art, onReady) {
     const picture = document.createElement('canvas');
     picture.width = ART_W * 3;
@@ -168,14 +177,15 @@
     return picture;
   }
 
-  /** Draws the riders once each. Returns a function giving a character's picture. */
+  /** Draws the riders, and the boat they cross water in, once each. */
   function paintRiders(onReady) {
-    const [emperor, man, woman] = [EMPEROR, MAN, WOMAN].map((art) => paint(art, onReady));
-    return (c) => (c.office === 'emperor' ? emperor : c.sex === 'f' ? woman : man);
+    const [emperor, man, woman, courier, boat] = [EMPEROR, MAN, WOMAN, COURIER, BOAT].map((art) => paint(art, onReady));
+    const riderOf = (c) => (c.office === 'emperor' ? emperor : c.sex === 'f' ? woman : man);
+    return { riderOf, courier, boat };
   }
 
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf,
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();
