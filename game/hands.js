@@ -16,8 +16,20 @@
 
   const roomFor = (c) => Math.max(0, cardLimit(c) - cardsOf(c).hand.length);
 
-  /** Draw a card, unless their hand is full. */
-  const drawFor = (c) => (roomFor(c) ? BATTLE.draw(cardsOf(c)) : null);
+  /**
+   * Draw a card, unless their hand is full. Cards brought by peoples settled in the
+   * empire are shuffled in with the deck. One drawn is that commander's from then on.
+   */
+  function drawFor(c) {
+    if (!roomFor(c)) return null;
+    const cards = cardsOf(c);
+    const settlers = game.sides[c.power.id]?.settlers || [];
+    const own = cards.deck.length || cards.discard.length;
+    if (Math.random() * (settlers.length + own) >= settlers.length) return BATTLE.draw(cards);
+    const [card] = settlers.splice(Math.floor(Math.random() * settlers.length), 1);
+    cards.hand = [...cards.hand, card].sort((a, b) => a - b);
+    return card;
+  }
 
   /** What an army fights with: its commander's cards, and its empire's Morale or its own. */
   function sideOf(a) {

@@ -3,13 +3,13 @@
  * The odds are in rules/unrest.js.
  */
 (() => {
-  const { UNREST, COURT, PEOPLE, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
+  const { UNREST, COURT, DIPLOMACY, PEOPLE, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
 
   // Rebels stand on the map like armies, but `rising` names their province.
   const REBELS = { id: 'rebels', name: 'Rebels', tone: 'rebels', playable: false };
 
   const rebelsIn = (v) => game.armies.find((a) => a.rising === v) || null;
-  const isGuarded = (v) => game.armies.some((a) => !a.rising && provinceAt(a) === v);
+  const isGuarded = (v) => game.armies.some((a) => a.power === v.power && provinceAt(a) === v);
 
   /** A rebel force. Its leader is a character, new unless one from a save is given. */
   function makeRebels(v, legions, at, person = null) {
@@ -69,11 +69,12 @@
    * After the season's meals: change each province's Unrest, then roll for revolts.
    * A province already in revolt does not raise a second force.
    */
-  function stirProvinces(hungry) {
+  function stirProvinces(hungry, raids = []) {
     const revolts = [];
     for (const v of provinces) {
       UNREST.settle(v, hungry.includes(v), v.taxed ? COURT.RULES.taxUnrest : 0);
       v.taxed = false;
+      v.unrest += raids.filter((r) => r.province === v).length * DIPLOMACY.RULES.raidUnrest;
       if (rebelsIn(v)) continue;
       const legions = UNREST.rollForRevolt(v, isGuarded(v));
       if (!legions) continue;

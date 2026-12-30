@@ -13,6 +13,7 @@
   const UNREST = window.EMPIRE_UNREST;
   const BATTLE = window.EMPIRE_BATTLE;
   const COURT = window.EMPIRE_COURT;
+  const DIPLOMACY = window.EMPIRE_DIPLOMACY;
   const PEOPLE = window.EMPIRE_CHARACTERS;
   const CAMPAIGN = DATA.campaign;
   const TRIBES = window.EMPIRE_TRIBES;
@@ -48,7 +49,9 @@
     musters: [], // legions being raised
     skims: [], // taxes governors have kept for themselves; the player is never told
     requests: [], // for the player's governors to answer
-    sides: null, // each faction's morale
+    relations: {}, // see game/diplomacy.js, for this and petitions
+    petitions: [],
+    sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1
     carting: null, // animation of the harvest going to store
@@ -92,7 +95,7 @@
   }
 
   window.PHALANX = {
-    DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
+    DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, DIPLOMACY, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
     TONES, TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
     dateOf, isSummer
   };

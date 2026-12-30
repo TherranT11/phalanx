@@ -99,6 +99,7 @@
     const facts = make('dl', 'facts');
     facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
     facts.append(make('dt', '', 'Sex'), make('dd', '', c.sex === 'f' ? 'Female' : 'Male'));
+    if (c.heritage) facts.append(make('dt', '', 'Descent'), make('dd', '', c.heritage));
     if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
 
     const age = PEOPLE.ageOf(c, game.turn);

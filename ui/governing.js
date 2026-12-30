@@ -92,26 +92,54 @@
     ['Develop', develop, 0, 'develop'],
     ['Remit', remit, 0, 'remit']);
 
-  // --- A governor answers the Praefectus Aerarii -------------------------------
+  // --- Questions that must be answered -------------------------------------------
 
-  let asked = null; // the request now showing
-  let waiting = 0;
+  /**
+   * A dialog that asks one question at a time, once any marching is over, and cannot
+   * be dismissed. `next` gives the question or null, `fill` shows it, and `answer` is
+   * told the question and the button pressed.
+   */
+  function mustAnswer(id, next, fill, answer) {
+    const dialog = $(id);
+    let asked = null; // the question now showing
+    let waiting = 0;
 
-  function showRequest() {
-    window.clearTimeout(waiting);
-    const dialog = $('requestWindow');
-    const request = game.screen === 'campaign' && !game.battle ? nextRequest() : null;
-    if (!request) {
+    function show() {
+      window.clearTimeout(waiting);
+      const question = game.screen === 'campaign' && !game.battle ? next() : null;
+      if (!question) {
+        asked = null;
+        if (dialog.open) dialog.close();
+        return;
+      }
+      if (game.marching) {
+        waiting = window.setTimeout(show, 60);
+        return;
+      }
+      if (question === asked && dialog.open) return;
+      asked = question;
+      fill(question);
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function clear() {
       asked = null;
+      window.clearTimeout(waiting);
       if (dialog.open) dialog.close();
-      return;
     }
-    if (game.marching) {
-      waiting = window.setTimeout(showRequest, 60);
-      return;
-    }
-    if (request === asked && dialog.open) return;
-    asked = request;
+
+    dialog.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (asked) answer(asked, e.submitter);
+    });
+    // Escape does not dismiss it. If the browser closes it anyway, reopen it.
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && dialog.open) e.preventDefault(); });
+    dialog.addEventListener('close', () => { if (asked) show(); });
+    return { show, clear };
+  }
+
+  // A governor answers the Praefectus Aerarii
+  const { show: showRequest, clear: clearRequest } = mustAnswer('requestWindow', nextRequest, (request) => {
     const v = provinceNamed(request.province);
     const from = game.characters.find((c) => c.id === request.from);
     $('requestText').textContent = governorOf(v).name + ', ' + (from ? from.name : 'the Praefectus Aerarii') +
@@ -119,22 +147,7 @@
     const amounts = choice(Array.from({ length: v.treasury + 1 }, (_, n) => [n, n ? n + ' Wealth' : 'Nothing']), v.treasury);
     amounts.id = 'requestAmount';
     $('requestForm').replaceChildren(field('Send', amounts));
-    if (!dialog.open) dialog.showModal();
-  }
-
-  $('requestWindow').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (asked) answerRequest(asked, Number($('requestAmount').value));
-  });
-  // It must be answered, so Escape does not dismiss it. If the browser closes it anyway, reopen it.
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('requestWindow').open) e.preventDefault(); });
-  $('requestWindow').addEventListener('close', () => { if (asked) showRequest(); });
-
-  function clearRequest() {
-    asked = null;
-    window.clearTimeout(waiting);
-    if ($('requestWindow').open) $('requestWindow').close();
-  }
+  }, (request) => answerRequest(request, Number($('requestAmount').value)));
 
   onChange(showRequest);
 
@@ -159,5 +172,5 @@
       table);
   }
 
-  Object.assign(window.PHALANX, { fillTreasuryPage, showRequest, clearRequest });
+  Object.assign(window.PHALANX, { fillTreasuryPage, mustAnswer, showRequest, clearRequest });
 })();

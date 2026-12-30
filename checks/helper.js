@@ -65,6 +65,10 @@ module.exports = async function check(steps) {
         await wait(800);
         // Most checks want armies to set out at once
         if (!couriers) await pg.evaluate(() => { window.EMPIRE_COURT.RULES.ordersByCourier = false; });
+        // and a frontier where nobody raids, invades or asks for anything
+        if (!/(diplomacy|frontier)\.js$/.test(process.argv[1])) {
+          await pg.evaluate(() => window.runInGame('if (game.player) for (const t of TRIBES) for (const p of CAMPAIGN.powers) if (p.playable) setLevel(t, p, 3)'));
+        }
         // Only the battle checks want battles; elsewhere a chance one would hold up the turn
         if (!process.argv[1].endsWith('battles.js')) {
           await pg.evaluate(() => { window.EMPIRE_BATTLE.RULES.meet = -1; });

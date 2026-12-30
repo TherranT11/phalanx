@@ -8,7 +8,8 @@
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
     journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
-    courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach
+    courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
+    fillDiplomacyPage, relationBadge, levelOf
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -29,6 +30,7 @@
     if (picked.character) fillCharacterCard(problem);
     if (game.tab === 'characters') fillCharactersPage();
     if (game.tab === 'treasury') fillTreasuryPage();
+    if (game.tab === 'diplomacy') fillDiplomacyPage();
   }
 
   /** A character's name, which selects them when clicked. */
@@ -73,6 +75,7 @@
     if (province.power.tribal) {
       const ruler = game.characters.find((c) => c.power === province.power);
       $('provinceRuler').replaceChildren(ruler ? linkTo(ruler) : 'None');
+      $('provinceRelations').replaceChildren(relationBadge(levelOf(province.power, game.player)));
       return;
     }
     $('provinceTreasury').textContent = province.treasury + ' Wealth';

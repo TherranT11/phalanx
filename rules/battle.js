@@ -2,6 +2,7 @@
  * Battles: the deck, morale, the computer's choices and who wins.
  *
  * A commander has `cards`: { hand, deck, discard }, plain numbers from 1 to 5.
+ * Peoples who settle in an empire bring a few of 6 and 7.
  * A `side` in a battle has { morale, hand }. The rules know nothing about the map or the page.
  */
 (() => {
@@ -18,7 +19,7 @@
     meet: 25            // how close opposing armies come before they fight (about 70 km)
   };
 
-  const CARD_NAMES = { 1: 'Skirmish', 2: 'Shield Wall', 3: 'Volley', 4: 'Flank Attack', 5: 'Cavalry Charge' };
+  const CARD_NAMES = { 1: 'Skirmish', 2: 'Shield Wall', 3: 'Volley', 4: 'Flank Attack', 5: 'Cavalry Charge', 6: 'Warband', 7: 'Wild Charge' };
   const AVERAGE_CARD = Object.entries(RULES.deck).reduce((sum, [value, n]) => sum + value * n, 0) / 50;
 
   const sum = (cards) => cards.reduce((total, c) => total + c, 0);

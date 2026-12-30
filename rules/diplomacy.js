@@ -1,0 +1,71 @@
+/*
+ * Relations between the peoples beyond the frontiers and each Roman empire: what
+ * the seven levels mean, and what comes of a people settling inside an empire.
+ * Where each people starts is in data/empire-tribes.js.
+ */
+(() => {
+  // Worst to best. Their place in this list is the number the game keeps.
+  const LEVELS = [
+    { name: 'War', colour: '#8f1d14', effect: 'Their host marches into Roman lands to destroy Roman armies.' },
+    { name: 'Open Raids', colour: '#b5482a', effect: 'Each turn they roll 1D6 against one Roman province: a 5 or 6 adds 1 Unrest.' },
+    { name: 'Aggressive', colour: '#b5762a', effect: 'They attack Roman armies that enter their land.' },
+    { name: 'Neutral', colour: '#7a7263', effect: 'They leave Roman armies alone, even in their land.' },
+    { name: 'Warm', colour: '#7d8a3a', effect: 'As Neutral, but well disposed.' },
+    { name: 'Conciliatory', colour: '#4d8a4a', effect: 'Every 1D20 turns they ask to settle in a Roman province.' },
+    { name: 'Allied', colour: '#2c6a5a', effect: 'Settled among the Romans, and at peace with them.' }
+  ];
+  const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
+
+  const RULES = {
+    raidDice: 6,
+    raidOn: 5,       // this or higher adds Unrest
+    raidUnrest: 1,
+    askDice: 20,     // turns before a conciliatory people asks to settle
+    settlers: 6,     // 1D6 notable children of both peoples appear
+    settlerAge: 20,
+    cards: [5, 5, 5, 5, 5, 6, 6, 6, 7, 7], // added to that empire's battle cards
+    welcome: 0.75    // how often the computer's governors agree
+  };
+
+  const roll = (sides) => 1 + Math.floor(Math.random() * sides);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+  const raidSucceeds = () => roll(RULES.raidDice) >= RULES.raidOn;
+  const turnsToAsk = () => roll(RULES.askDice);
+
+  const FAMILIES = [['Flavius', 'Flavia'], ['Aurelius', 'Aurelia'], ['Julius', 'Julia'],
+    ['Valerius', 'Valeria'], ['Claudius', 'Claudia'], ['Aelius', 'Aelia']];
+  // Men's names, then women's
+  const NAMES = {
+    germanic: [['Ricimer', 'Arbogast', 'Fravitta', 'Hariulf', 'Sigeric', 'Theudebald', 'Gundobad', 'Merobaudes'],
+      ['Amalasuntha', 'Fritigil', 'Bissula', 'Theudelinda', 'Radegund', 'Galswintha', 'Ermengard', 'Hildico']],
+    celtic: [['Drustan', 'Talorc', 'Conall', 'Fergus', 'Brude', 'Lugaid'], ['Eithne', 'Derile', 'Mugain', 'Ness', 'Brigid', 'Tuathflaith']],
+    steppe: [['Goar', 'Sangiban', 'Mundzuk', 'Ardabur', 'Aspar', 'Saphrax'], ['Kreka', 'Erekan', 'Sati', 'Zarina', 'Satenik', 'Irbis']],
+    eastern: [['Mirian', 'Bacur', 'Aspebetus', 'Amorkesos', 'Harith', 'Zenobius'], ['Salome', 'Nana', 'Zaynab', 'Mawiyya', 'Hind', 'Salma']],
+    african: [['Masuna', 'Firmus', 'Mascezel', 'Igmazen', 'Iaudas', 'Kharamadoye'], ['Dihya', 'Lilla', 'Tin Hinan', 'Monnica', 'Amessan', 'Tanit']]
+  };
+
+  /** 1D6 young people, half of them women, or as near as the number allows. */
+  function settlers({ people, taken }) {
+    const first = roll(2);
+    return Array.from({ length: roll(RULES.settlers) }, (_, i) => {
+      const woman = (first + i) % 2;
+      let name;
+      for (let tries = 0; tries < 60 && (!name || taken.includes(name)); tries++) {
+        name = pick(FAMILIES)[woman] + ' ' + pick(NAMES[people][woman]);
+      }
+      taken.push(name);
+      return {
+        name,
+        sex: woman ? 'f' : 'm',
+        command: woman ? roll(3) - 1 : roll(6) + 1,
+        influence: roll(4) + 1,
+        wealth: roll(2)
+      };
+    });
+  }
+
+  window.EMPIRE_DIPLOMACY = {
+    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, turnsToAsk, settlers, pick
+  };
+})();

@@ -142,7 +142,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     );
     p = await at(12, 44);
     await pg.mouse.click(p.x, p.y, { button: 'right' });
-    ok('cannot order them', await ev('armies.every(a=>a.power===player||!a.stops.length)'));
+    ok('cannot order them', await ev('armies.every(a=>a.power===player||a.power.tribal||!a.stops.length)'));
     await pg.keyboard.press('Escape');
     ok('esc', !(await vis('#armyCard')));
     const c = await ev('cam.x');
