@@ -302,17 +302,13 @@
       Carmania: [[59.2, 31.5], [57.6, 31.0], [58.6, 30.2]]
     },
     /*
-     * Starting armies: owner, number, name, commander (null where history gives
-     * no name), longitude, latitude, legions. Each side's legions add up to the
-     * total on its faction card. Parthian strengths are guesses, and stay hidden
-     * from the player until a battle reveals them.
+     * Starting armies: owner, number, name, longitude, latitude, legions.
+     * Each side's legions add up to the total on its faction card. Parthian
+     * strengths are guesses, and stay hidden from the player until a battle reveals
+     * them. Commanders are characters: see handOutTitles in rules/characters.js.
      * A legion of this period is about 1,000 men.
      */
     menPerLegion: 1000,
-    // Command levels, 0 to 10, of Parthia's generals. Roman armies are led by
-    // characters (data/empire-characters.js), given their commands as a game starts.
-    generals: { Surena: 8, Vologases: 6, Tiridates: 5, Pacorus: 5, Ardashir: 4, Gondophares: 6 },
-    rebelCommand: 1,
     // Names for rebel leaders, by who rules the province
     rebelLeaders: {
       west: ['Tibatto', 'Amandus', 'Maternus', 'Firmus', 'Vindex', 'Sacrovir', 'Florus', 'Calpurnius'],
@@ -320,24 +316,24 @@
       parthia: ['Mazdak', 'Bahram', 'Gushnasp', 'Farrukh', 'Artaban', 'Mihran', 'Rostam', 'Kaveh']
     },
     armies: [
-      ['west', 'I', 'Army of Italy', null, 10.6, 45.1, 24],
-      ['west', 'II', 'Army of Gaul', null, 5.0, 49.2, 22],
-      ['west', 'III', 'Army of Pannonia', null, 17.7, 47.0, 14],
-      ['west', 'IV', 'Army of Britain', null, -1.5, 52.6, 7],
-      ['west', 'V', 'Army of Hispania', null, -3.9, 41.4, 8],
-      ['west', 'VI', 'Army of Africa', null, 8.8, 36.1, 13],
-      ['east', 'I', 'Imperial Army', null, 27.9, 41.4, 24],
-      ['east', 'II', 'Army of Thrace', null, 26.8, 43.0, 19],
-      ['east', 'III', 'Army of Dacia', null, 21.6, 43.7, 15],
-      ['east', 'IV', 'Army of the East', null, 37.25, 35.9, 20],
-      ['east', 'V', 'Army of Armenia', null, 38.6, 39.7, 6],
-      ['east', 'VI', 'Army of Egypt', null, 30.9, 30.4, 8],
-      ['parthia', '1', 'Royal Army', 'Surena', 45.5, 33.2, 22],
-      ['parthia', '2', 'Army of Mesopotamia', 'Vologases', 42.4, 36.7, 14],
-      ['parthia', '3', 'Army of the Araxes', 'Tiridates', 45.8, 39.6, 10],
-      ['parthia', '4', 'Army of Media', 'Pacorus', 49.6, 34.7, 12],
-      ['parthia', '5', 'Army of Persis', 'Ardashir', 53.4, 29.2, 9],
-      ['parthia', '6', 'Army of the Eastern March', 'Gondophares', 56.6, 36.4, 15]
+      ['west', 'I', 'Army of Italy', 10.6, 45.1, 24],
+      ['west', 'II', 'Army of Gaul', 5.0, 49.2, 22],
+      ['west', 'III', 'Army of Pannonia', 17.7, 47.0, 14],
+      ['west', 'IV', 'Army of Britain', -1.5, 52.6, 7],
+      ['west', 'V', 'Army of Hispania', -3.9, 41.4, 8],
+      ['west', 'VI', 'Army of Africa', 8.8, 36.1, 13],
+      ['east', 'I', 'Imperial Army', 27.9, 41.4, 24],
+      ['east', 'II', 'Army of Thrace', 26.8, 43.0, 19],
+      ['east', 'III', 'Army of Dacia', 21.6, 43.7, 15],
+      ['east', 'IV', 'Army of the East', 37.25, 35.9, 20],
+      ['east', 'V', 'Army of Armenia', 38.6, 39.7, 6],
+      ['east', 'VI', 'Army of Egypt', 30.9, 30.4, 8],
+      ['parthia', '1', 'Royal Army', 45.5, 33.2, 22],
+      ['parthia', '2', 'Army of Mesopotamia', 42.4, 36.7, 14],
+      ['parthia', '3', 'Army of the Araxes', 45.8, 39.6, 10],
+      ['parthia', '4', 'Army of Media', 49.6, 34.7, 12],
+      ['parthia', '5', 'Army of Persis', 53.4, 29.2, 9],
+      ['parthia', '6', 'Army of the Eastern March', 56.6, 36.4, 15]
     ],
     regions: [
       ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],

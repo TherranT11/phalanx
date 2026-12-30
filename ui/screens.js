@@ -6,7 +6,7 @@
     CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, picked, openSheet
+    clearBattle, picked, openSheet, closeMenus
   } = window.PHALANX;
 
   function symbolOf(power) {
@@ -78,6 +78,7 @@
     game.screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = game.screen;
     clearBattle();
+    closeMenus();
     stopFlight();
     keys.clear();
     setHovered();

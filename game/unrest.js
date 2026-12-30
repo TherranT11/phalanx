@@ -3,7 +3,7 @@
  * The odds are in rules/unrest.js.
  */
 (() => {
-  const { UNREST, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
+  const { UNREST, PEOPLE, CAMPAIGN, game, provinces, farmsOf, provinceAt, ground } = window.PHALANX;
 
   // Rebels stand on the map like armies, but `rising` names their province.
   const REBELS = { id: 'rebels', name: 'Rebels', tone: 'rebels', playable: false };
@@ -12,12 +12,11 @@
   const rebelsIn = (v) => game.armies.find((a) => a.rising === v) || null;
   const isGuarded = (v) => game.armies.some((a) => !a.rising && provinceAt(a) === v);
 
-  function makeRebels(v, legions, at) {
-    const names = CAMPAIGN.rebelLeaders[v.power.id];
-    return {
+  /** A rebel force. Its leader is a character, new unless one from a save is given. */
+  function makeRebels(v, legions, at, person = null) {
+    const rebels = {
       id: 'rebels-' + v.name,
       name: 'Rebels of ' + v.name,
-      commander: names[Math.floor(Math.random() * names.length)],
       power: REBELS,
       rising: v,
       side: null, // its battle cards and morale
@@ -26,6 +25,14 @@
       x: at.x, y: at.y,
       food: 0, hungry: 0, route: [], stops: []
     };
+    const leader = {
+      ...(person || PEOPLE.rebelLeader('leader-' + v.name, CAMPAIGN.rebelLeaders[v.power.id], game.turn)),
+      power: REBELS,
+      x: at.x, y: at.y, city: null, bound: null, army: rebels, joining: null, route: [], stops: []
+    };
+    PEOPLE.appoint(leader, 'rebel');
+    game.characters.push(leader);
+    return rebels;
   }
 
   /** Somewhere rebels may stand in a province, near `from` if given. */

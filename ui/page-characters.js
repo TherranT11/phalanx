@@ -3,7 +3,7 @@
  * chosen from it.
  */
 (() => {
-  const { PEOPLE, $, game, make, isOwn, whereIs, actionsOf } = window.PHALANX;
+  const { PEOPLE, $, game, make, isOwn, whereIs, actionsOf, canBeHeir, nameHeir } = window.PHALANX;
 
   /** A row of boxes, `value` of them filled. */
   function pips(value, max, colour) {
@@ -71,6 +71,14 @@
       slots.append(slot);
     }
     queue.append(slots);
+
+    if (canBeHeir(c)) {
+      const heir = make('button', 'btn', 'Name as Heir');
+      heir.type = 'button';
+      heir.addEventListener('click', () => nameHeir(c));
+      facts.append(make('dt', '', 'Succession'), make('dd', ''));
+      facts.lastChild.append(heir);
+    }
 
     sheet.append(head, facts, stats, kin, queue);
     return sheet;

@@ -4,18 +4,18 @@
 (() => {
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
-    setJourney, makeRebels, newSides
+    setJourney, makeRebels, REBELS, characterWith, newSides
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
   // resumes it. Storage can be switched off in the browser; play goes on without.
-  const saveKey = (power) => 'phalanx-campaign-3-' + power.id;
+  const saveKey = (power) => 'phalanx-campaign-4-' + power.id;
 
-  function save() {
-    if (game.battle) return; // a turn is saved once its battles are over
-    const state = {
+  /** Everything needed to carry on from here, as plain data. */
+  function snapshot() {
+    return {
       turn: game.turn,
-      characters: game.characters.map(({ id, x, y, route, city, bound, army, joining, office, province }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province }) => (
         {
           id, x, y, route, office, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
@@ -28,19 +28,39 @@
         )
       ),
       sides: game.sides,
-      rebels: game.armies.filter((a) => a.rising).map(({ rising, x, y, legions, side, commander }) => (
-        { province: rising.name, x, y, legions, side, commander }
+      rebels: game.armies.filter((a) => a.rising).map((a) => (
+        { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
       )),
       unrest: provinces.map((v) => v.unrest),
       stores: provinces.map((v) => v.store),
       stripped: farms.filter((f) => f.stripped).map((f) => f.id)
     };
+  }
+
+  /** What makes a rebel leader who they are; everyone else is in data/empire-characters.js. */
+  const personal = (c) => c && {
+    id: c.id, name: c.name, sex: c.sex, years: c.years,
+    wealth: c.wealth, command: c.command, influence: c.influence, relationships: c.relationships
+  };
+
+  let unsaved = false; // changed since the player last chose Save Game
+  const isUnsaved = () => unsaved;
+  const markSaved = () => { unsaved = false; };
+
+  function save() {
+    if (game.battle) return; // a turn is saved once its battles are over
     try {
-      window.sessionStorage.setItem(saveKey(game.player), JSON.stringify(state));
+      window.sessionStorage.setItem(saveKey(game.player), JSON.stringify(snapshot()));
     } catch { /* not saved */ }
   }
 
-  onChange(save);
+  onChange(() => {
+    unsaved = true;
+    save();
+  });
+
+  let waiting = null; // a saved game about to be opened
+  const resumeFrom = (state) => { waiting = state; };
 
   function clearSave(power) {
     try {
@@ -78,13 +98,14 @@
   /** A new game: hand out the titles, and send their holders to their posts. */
   function castCharacters() {
     for (const c of game.characters) PEOPLE.appoint(c, c.office);
-    for (const power of CAMPAIGN.powers.filter((p) => p.playable)) {
+    for (const power of CAMPAIGN.powers) {
       const people = game.characters.filter((c) => c.power === power);
       PEOPLE.handOutTitles(people, {
+        power,
         provinces: provinces.filter((v) => v.power === power),
         armies: game.armies.filter((a) => a.power === power)
       });
-      const court = people.find((c) => c.office === 'emperor').city;
+      const court = people.find((c) => c.office === 'emperor')?.city;
       for (const c of people) {
         if (!c.office) continue;
         const post = c.army || c.province?.capital || court;
@@ -94,10 +115,13 @@
   }
 
   function loadCampaign() {
-    let state = null;
+    let state = waiting;
+    waiting = null;
+    const opened = Boolean(state);
     try {
-      state = JSON.parse(window.sessionStorage.getItem(saveKey(game.player)));
+      state ||= JSON.parse(window.sessionStorage.getItem(saveKey(game.player)));
     } catch { /* start afresh */ }
+    unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
     game.sides = state?.sides || newSides();
     game.marching = null;
@@ -107,10 +131,10 @@
       v.unrest = state?.unrest?.[i] ?? 0;
     });
     for (const f of farms) f.stripped = Boolean(state && state.stripped.includes(f.id));
-    game.armies = CAMPAIGN.armies.map(([owner, number, name, commander, lon, lat, legions]) => {
+    game.armies = CAMPAIGN.armies.map(([owner, number, name, lon, lat, legions]) => {
       const id = owner + '-' + number;
       const a = {
-        id, number, name, commander, legions,
+        id, number, name, legions,
         power: CAMPAIGN.powers.find((p) => p.id === owner),
         ...project(lon, lat),
         men: legions * CAMPAIGN.menPerLegion,
@@ -122,24 +146,25 @@
       a.food = SUPPLY.need(a) * SUPPLY.RULES.startSeasons;
       const saved = state && state.armies.find((o) => o.id === id);
       if (saved) {
-        const { x, y, legions: left = legions, men, food, hungry } = saved;
-        Object.assign(a, { x, y, legions: left });
-        if (men) Object.assign(a, { men, food, hungry }); // older saves have no Parthian strengths
+        const { x, y, legions: left, men, food, hungry } = saved;
+        Object.assign(a, { x, y, legions: left, men, food, hungry });
         setRoute(a, saved.route);
       }
       return a;
     }).filter((a) => !state || state.armies.some((o) => o.id === a.id)); // the rest were destroyed
+    loadCharacters(state?.characters);
     for (const r of state?.rebels || []) {
-      game.armies.push(makeRebels(provinces.find((v) => v.name === r.province), r.legions, r));
-      const rebels = game.armies.at(-1);
-      rebels.side = r.side || null;
-      rebels.commander = r.commander || rebels.commander;
+      const rebels = makeRebels(provinces.find((v) => v.name === r.province), r.legions, r, r.leader);
+      rebels.side = r.side;
+      game.armies.push(rebels);
     }
     for (const { id, target } of state?.armies || []) {
       if (target) game.armies.find((a) => a.id === id).target = game.armies.find((a) => a.id === target) || null;
     }
-    loadCharacters(state?.characters);
+    if (opened) save(); // so that Refresh resumes it
   }
 
-  Object.assign(window.PHALANX, { clearSave, loadCampaign });
+  Object.assign(window.PHALANX, {
+    snapshot, isUnsaved, markSaved, resumeFrom, clearSave, loadCampaign
+  });
 })();

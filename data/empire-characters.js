@@ -66,6 +66,29 @@
     ['hypatia', 'Hypatia', 'f', 38, 0, 9, 2, 'Alexandria', []]
   ];
 
+  // Names used by Parthians and Persians, not all of them from this century
+  const parthia = [
+    ['surena', 'Surena', 'm', 48, 8, 13, 4, 'Ctesiphon', []],
+    ['vologases', 'Vologases', 'm', 44, 6, 8, 3, 'Nisibis', []],
+    ['gondophares', 'Gondophares', 'm', 51, 6, 7, 3, 'Hecatompylos', []],
+    ['tiridates', 'Tiridates', 'm', 39, 5, 6, 2, 'Artaxata', []],
+    ['pacorus', 'Pacorus', 'm', 33, 5, 5, 2, 'Ecbatana', []],
+    ['ardashir', 'Ardashir', 'm', 29, 5, 4, 2, 'Istakhr', []],
+    ['hormizd', 'Hormizd', 'm', 55, 3, 14, 4, 'Ctesiphon', [['boran', 'Spouse']]],
+    ['phraates', 'Phraates', 'm', 62, 3, 11, 4, 'Ecbatana', []],
+    ['narseh', 'Narseh', 'm', 41, 2, 11, 3, 'Istakhr', []],
+    ['orodes', 'Orodes', 'm', 57, 2, 10, 3, 'Susa', []],
+    ['osroes', 'Osroes', 'm', 46, 3, 9, 3, 'Arbela', []],
+    ['sanatruces', 'Sanatruces', 'm', 36, 2, 9, 2, 'Nisibis', []],
+    ['vonones', 'Vonones', 'm', 68, 1, 9, 3, 'Ganzaca', []],
+    ['zamasp', 'Zamasp', 'm', 31, 2, 8, 2, 'Carmana', []],
+    ['varaz', 'Varaz', 'm', 27, 4, 7, 2, 'Artaxata', []],
+    ['yazdin', 'Yazdin', 'm', 43, 1, 8, 2, 'Hecatompylos', []],
+    ['shapur', 'Shapur', 'm', 24, 3, 6, 3, 'Ctesiphon', []],
+    ['boran', 'Boran', 'f', 47, 1, 10, 4, 'Ctesiphon', [['hormizd', 'Spouse']]],
+    ['denag', 'Denag', 'f', 26, 0, 7, 2, 'Ecbatana', []]
+  ];
+
   const emperors = [
     {
       id: 'arcadius', name: 'Arcadius', sex: 'm', office: 'emperor', power: 'east',
@@ -91,5 +114,5 @@
     )
   );
 
-  window.EMPIRE_PEOPLE = [...emperors, ...from('west', west), ...from('east', east)];
+  window.EMPIRE_PEOPLE = [...emperors, ...from('west', west), ...from('east', east), ...from('parthia', parthia)];
 })();

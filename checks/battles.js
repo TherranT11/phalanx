@@ -101,12 +101,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(1500);
     ok('emperor commands', (await txt('#combatants')).includes('Emperor Arcadius | Command | 2'));
     await pg.click('#btnPass');
-    ok('defeat', (await txt('#battleStatus')).startsWith('Defeat.') && (await txt('#battleStatus')).includes('Fallen: Emperor Arcadius; '), await txt('#battleStatus'));
+    ok('defeat', (await txt('#battleStatus')).startsWith('Defeat.') && (await txt('#battleStatus')).includes('Fallen: Emperor Arcadius; ') && (await txt('#battleStatus')).includes('Succession Crisis'), await txt('#battleStatus'));
     await pg.click('#btnLeaveBattle');
-    ok('whole army lost; emperor and legate dead', !(await ev(`Boolean(${army('east-V')})`)) && (await ev(`characters.length === 52 && !characters.some((c) => c.id === 'arcadius')`)) && (await txt('#notice')).includes('Emperor Arcadius has fallen in battle. The throne of the Eastern Roman Empire is empty.'), await txt('#notice'));
+    ok('whole army lost; emperor and legate dead', !(await ev(`Boolean(${army('east-V')})`)) && (await ev(`!characters.some((c) => c.id === 'arcadius' || c.army?.id === 'east-V') && !PEOPLE.PEOPLE.every((p) => characters.includes(p))`)) && (await txt('#notice')).includes('Emperor Arcadius has fallen in battle. With no Heir, the Eastern Roman Empire is in a Succession Crisis.'), await txt('#notice'));
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
-    ok('lost armies and people stay lost after refresh', !(await ev(`Boolean(${army('east-V')})`)) && (await ev('characters.length')) === 52);
+    ok('lost armies and people stay lost after refresh', !(await ev(`Boolean(${army('east-V')})`)) && (await ev(`!characters.some((c) => c.id === 'arcadius')`)));
+    ok('crisis banner, after refresh too', (await txt('#crisis')).startsWith('Succession Crisis'));
+    await shot('s-crisis');
     await pg.click('#topBar nav >> text=Characters');
     ok('page works without an emperor', (await pg.locator('.sheet').count()) === 1 && !(await txt('.roster')).includes('Arcadius'));
   }
@@ -166,7 +168,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('rebels: 3 cards, 5 Morale', await ev(`(() => { const s = sideOf(${army('rebels-Asiana')}); return s.hand.length === 3 && s.morale === 5; })()`));
 
     // Two enemies in one march
-    await ev(`(() => { const a = ${army('east-I')}; a.men = 60000; a.legions = 60; const T = provinces.find((v) => v.name === 'Pontica'); armies.push(makeRebels(T, 1, project(31.0, 40.4)), { ...makeRebels(T, 1, project(32.0, 40.3)), id: 'second' }); UNREST.growth = () => 0; select({ army: a }); Object.assign(a, project(30.0, 40.4)); orderMarch(project(33.2, 40.3)); })()`);
+    await ev(`(() => { const a = ${army('east-I')}; a.men = 60000; a.legions = 60; const T = provinces.find((v) => v.name === 'Pontica'); armies.push(makeRebels(T, 1, project(31.0, 40.4)), Object.assign(makeRebels(T, 1, project(32.0, 40.3)), { id: 'second' })); UNREST.growth = () => 0; select({ army: a }); Object.assign(a, project(30.0, 40.4)); orderMarch(project(33.2, 40.3)); })()`);
     await ev(`(() => { const real = Math.random; Math.random = () => 0.999; for (const r of armies.filter((a) => a.rising)) r.rising = { ...r.rising }; Math.random = real; })()`);
     await ev('advanceTurn()');
     let fought = 0;

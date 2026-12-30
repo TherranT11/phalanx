@@ -9,6 +9,7 @@ const path = require('path');
 const PARTS = {
   'armies': ['nav', 'ui', 'look'],
   'battles': ['rules', 'fight', 'chase', 'others'],
+  'saves': ['heir', 'saves'],
   'characters': ['titles', 'people', 'west', 'farms'],
   'parthia': ['geo', 'ui'],
   'provinces-and-tabs': ['geo', 'bar', 'prov'],
