@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    DATA, COURT, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
+    DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
     makeArmy
   } = window.PHALANX;
@@ -30,7 +30,7 @@
       ),
       sides: game.sides,
       treasury: game.treasury,
-      couriers: game.couriers.filter((k) => !k.arrived).map(({ x, y, name, order }) => ({ x, y, name, order })),
+      couriers: game.couriers.filter((k) => !k.arrived).map(({ power, x, y, name, order }) => ({ power, x, y, name, order })),
       musters: game.musters,
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
@@ -129,10 +129,9 @@
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
     game.sides = state?.sides || newSides();
-    // Saves made before there was a treasury start with a full one
     game.treasury = state?.treasury ||
-      Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, COURT.RULES.startTreasury]));
-    game.couriers = (state?.couriers || []).map((k) => ({ ...k, trail: null }));
+      Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, p.treasury]));
+    game.couriers = (state?.couriers || []).map((k) => ({ power: game.player.id, ...k, trail: null }));
     game.musters = state?.musters || [];
     game.marching = null;
     game.carting = null;

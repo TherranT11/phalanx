@@ -22,26 +22,28 @@
   const JOIN_RANGE = 10; // how near an army must be to join it at once (about 28 km)
 
   const PEOPLE = window.EMPIRE_PEOPLE;
-  const ADULT = 16;
+  const ADULT = 18; // the age for holding a title, and for any action at all
 
   /**
    * Titles, highest first. `count` is how many an empire hands out when a game
    * starts; those without one must be won in play. `by` is what suits someone to it.
+   * `age` is the youngest who may hold it, if not ADULT.
    * `gain` is the Influence it brings when an emperor grants it.
    */
   const OFFICES = [
     { id: 'emperor', title: () => 'Emperor' },
-    { id: 'heir', gain: 3, title: ({ power }) => 'Heir to the ' + power.name },
+    { id: 'heir', gain: 3, age: 0, title: ({ power }) => 'Heir to the ' + power.name },
     { id: 'pretender', title: () => 'Pretender' },
     { id: 'magister', gain: 3, title: () => 'Magister Militum', count: ({ power }) => (power.playable ? 1 : 0), by: 'command' },
     { id: 'prefect', gain: 2, title: () => 'Praetorian Prefect', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
     { id: 'aerarii', gain: 2, title: () => 'Praefectus Aerarii', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
-    { id: 'domina', gain: 2, title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
+    { id: 'domina', gain: 2, age: 16, title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
     // Parthia has generals instead, one for every army
     { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
     { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
     { id: 'rebel', title: () => 'Rebel Leader' }
   ];
+  const oldEnough = (office, years) => years >= (office.age ?? ADULT);
   const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
   const LUCK = 6; // how far chance can outweigh a character's command or influence
@@ -59,13 +61,13 @@
    * the Magister Militum. Returns nothing; the characters are changed.
    */
   function handOutTitles(people, realm) {
-    const free = people.filter((c) => !c.office && c.years >= ADULT);
+    const free = people.filter((c) => !c.office);
     for (const office of OFFICES.filter((o) => o.count)) {
       const emperor = people.find((c) => c.office === 'emperor');
       const worth = (c) => c[office.by] + Math.random() * LUCK +
         (office.id === 'domina' && c.relationships.some(([id, r]) => id === emperor?.id && r === 'Spouse') ? 100 : 0);
       const chosen = free
-        .filter((c) => c.sex === (office.sex || 'm'))
+        .filter((c) => c.sex === (office.sex || 'm') && oldEnough(office, c.years))
         .map((c) => ({ c, worth: worth(c) }))
         .sort((a, b) => b.worth - a.worth)
         .slice(0, office.count(realm))
@@ -185,7 +187,7 @@
   }
 
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf, ADULT, MOST_INFLUENCE,
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf, oldEnough, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

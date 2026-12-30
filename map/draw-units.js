@@ -241,13 +241,13 @@
     if (afloat) ctx.drawImage(boat, b.x, b.y, b.w, b.h);
   }
 
-  /** Couriers, with a dotted line to whoever they are looking for. */
+  /** Couriers, with a dotted line from the player's own to whoever they seek. */
   function drawCouriers() {
     for (const k of game.couriers) {
       if (k.arrived && !(game.marching && k.trail)) continue;
       const b = characterBox(k);
       const to = game.characters.find((c) => c.id === k.order.to);
-      if (to && !k.arrived) {
+      if (to && !k.arrived && k.power === game.player.id) {
         const q = toScreen(armyPoint(to));
         ctx.save();
         ctx.beginPath();

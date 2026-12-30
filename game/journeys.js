@@ -29,6 +29,11 @@
       : 'Travel to ' + (c.bound ? c.bound.name : 'the marked place')) + ', arriving ' + dateOf(game.turn + turns);
   }
 
+  /** Children do nothing for themselves: no travel, no joining armies, no orders. */
+  const canAct = (c) => PEOPLE.ageOf(c, game.turn).years >= PEOPLE.ADULT;
+  const tooYoung = (c) => c.name + ' is too young to act before the age of ' + PEOPLE.ADULT + ', in ' +
+    dateOf((PEOPLE.ADULT - c.years) * 4) + '.';
+
   const freeSlots = (c) => PEOPLE.ACTION_SLOTS - c.orders.length - (c.stops.length ? 1 : 0);
 
   /** A way there for one traveller: by land, or straight across the sea if need be. */
@@ -47,7 +52,7 @@
 
   /** Armies of a character's own side close enough to join at once. */
   const armiesToJoin = (c) => game.armies.filter((a) =>
-    a.power === c.power && a !== c.army && isBeside(c, a));
+    canAct(c) && a.power === c.power && a !== c.army && isBeside(c, a));
 
   /** A character with an army is off the map, commands it, and goes where it goes. */
   function join(c, a) {
@@ -71,11 +76,19 @@
   /** The character commanding an army, or null if it has none. */
   const characterWith = (a) => charactersWith(a)[0] || null;
 
+  /** Armies obey only a Legate or Magister Militum who is with them. */
+  const hasCommand = (a) => Boolean(a.rising) || game.characters.some((c) =>
+    c.army === a && ['legate', 'magister'].includes(c.office));
+
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
     const c = picked.character;
     if (game.battle) return;
     if (!isOwn(c) || (city && city === c.city) || (army && army === c.army)) return;
+    if (!canAct(c)) {
+      changed({ problem: tooYoung(c) });
+      return;
+    }
     game.marching = null;
     if (army && isBeside(c, army)) {
       joinArmy(c, army);
@@ -121,7 +134,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    isOwn, isBeside, whereIs, journeyOf, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
+    isOwn, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();

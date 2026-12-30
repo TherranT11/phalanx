@@ -1,5 +1,5 @@
 /* The emperor's actions, action slots, couriers and the treasury.
- * Parts: money, patronage, legions */
+ * Parts: limits, rival, money, patronage, legions */
 const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
@@ -23,8 +23,88 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('#btnGiveOrder');
   };
 
+  if (part === 'limits') {
+    // Under 18
+    await sheet();
+    await pg.click('.roster button:has-text("Syagrius")');
+    ok('a child has no actions', (await pg.isDisabled('.actions >> text=Move')) && (await txt('.sheet')).includes('Syagrius is too young to act before the age of 18, in Spring, 398 AD.'), await txt('.sheet .panel:last-child'));
+    await ev(`select({ character: ${who('syagrius')} }); orderTravel(null, { city: DATA.cities.find((c) => c.name === 'Antiochia') })`);
+    ok('and cannot travel', await ev(`${who('syagrius')}.stops.length`) === 0 && (await txt('#characterHint')).includes('too young'));
+    ok('nor join an army', await ev(`(() => { const c = ${who('syagrius')}; const a = armies.find((o) => o.id === 'east-I'); const was = [c.x, c.y]; Object.assign(c, { x: a.x, y: a.y }); const n = armiesToJoin(c).length; [c.x, c.y] = was; return n; })()`) === 0);
+    ok('can at 18', await ev(`(() => { const t = turn; turn = 11; const a = canAct(${who('syagrius')}); turn = 12; const b = canAct(${who('syagrius')}); turn = t; return !a && b; })()`));
+    ok('titles need 18, but for Heir and Domina', await ev(`(() => { const c = ${who('syagrius')}; return !canHold(c, { office: 'governor' }) && canHold(c, { office: 'heir' }) && characters.filter((o) => o.office && !['emperor', 'domina'].includes(o.office)).every((o) => o.years >= 18); })()`));
+
+    // An army without a legate
+    const legate = await ev(`characterWith(armies.find((a) => a.id === 'east-IV')).id`);
+    const march = `select({ army: armies.find((a) => a.id === 'east-IV') }); orderMarch(project(38.9, 35.9))`;
+    await ev(march);
+    ok('marches under its legate', await ev('army.stops.length') > 0);
+    await ev(`leaveArmy(${who(legate)})`);
+    await turn();
+    ok('halts without him', await ev(`army.stops.length === 0 && Math.hypot(army.x - project(37.25, 35.9).x, army.y - project(37.25, 35.9).y) < 1`));
+    await ev(march);
+    ok('and refuses orders', await ev('army.stops.length') === 0 && (await txt('#armyHint')).startsWith('This army has no Legate or Magister Militum'), await txt('#armyCard'));
+    ok('cannot requisition either', !(await vis('#btnRequisition')));
+    await pg.click('#topBar nav >> text=Map');
+    await shot('e1');
+    await ev(`(() => { const c = characters.find((o) => o.office === 'governor' && o.power === game.player); joinArmy(c, army); })()`);
+    await ev(march);
+    ok('a governor cannot lead it', await ev('army.stops.length') === 0);
+    await ev(`joinArmy(${who('arcadius')}, army)`);
+    await ev(march);
+    ok('nor the Emperor alone', await ev('army.stops.length') === 0);
+    await ev(`joinArmy(${who(legate)}, army)`);
+    await ev(march);
+    ok('obeys once he is back', await ev('army.stops.length') > 0);
+
+    await go('#campaign/west');
+    await ev(`(() => { const a = armies.find((o) => o.id === 'west-I'); characters.filter((c) => c.army === a).forEach((c) => { c.army = null; }); select({ army: a }); })()`);
+    ok('no hint he cannot follow', (await txt('#armyHint')).endsWith('takes no orders.'), await txt('#armyHint'));
+    ok('West: Honorius is too young', (await txt('#treasuryBox')) === 'Treasury: 30' && await ev(`!canAct(${who('honorius')}) && giveOrder(${who('honorius')}, { kind: 'donative', cost: 3 }).includes('too young')`));
+    await sheet();
+    ok('his buttons are off', await pg.evaluate(() => [...document.querySelectorAll('.actions button')].every((b) => b.disabled)));
+    await shot('e2');
+  }
+
+  if (part === 'rival') {
+    // Play the West; Arcadius, 18, is run by the game
+    await go('#campaign/west');
+    await ev('UNREST.rollForRevolt = () => 0');
+    const east = `CAMPAIGN.powers[1]`;
+    const free = await ev(`vacancies(${east}).map((r) => r.office).join()`);
+    await turn();
+    ok('names an Heir at once', free === 'heir' && await ev(`game.couriers.some((k) => k.order.office === 'heir') || Boolean(holderOf('heir', ${east}))`), await ev(`holderOf('heir', ${east})?.id || 'on the way'`));
+    ok('without telling the player', !/Heir|courier|legion has/.test(await txt('#notice')), await txt('#notice'));
+    // Lose a legate: he is replaced, by courier
+    await ev(`(() => { const c = characterWith(armies.find((a) => a.id === 'east-IV')); characters = characters.filter((o) => o !== c); })()`);
+    let n = 0;
+    while (n < 15 && !(await ev(`hasCommand(armies.find((a) => a.id === 'east-IV'))`))) { await turn(); n++; }
+    ok('replaces a dead legate', n > 0 && n < 15, n);
+    // Unrest in an empty province
+    await ev(`(() => { provinces.find((v) => v.name === 'Macedonia').unrest = 6; UNREST.settle = () => {}; })()`);
+    const paid = await ev('game.treasury.east');
+    for (let i = 0; i < 4; i++) await turn();
+    ok('garrisons a restless province', await ev(`armies.some((a) => a.power.id === 'east' && provinceAt(a)?.name === 'Macedonia')`) && await ev('game.treasury.east') < paid + 8, await ev('[game.treasury.east, armies.filter((a) => a.power.id === "east").map((a) => a.name)]'));
+    await ev('game.sides.east.morale = 6; provinces.forEach((v) => { v.unrest = 0; })');
+    for (let i = 0; i < 3; i++) await turn();
+    ok('restores low Morale', await ev('game.sides.east.morale') === 15);
+    const rich = await ev('game.treasury.east');
+    for (let i = 0; i < 4; i++) await turn();
+    ok('saves when all is well', await ev('game.treasury.east') >= rich, [rich, await ev('game.treasury.east')]);
+    ok('never touches your side', await ev(`game.treasury.west >= 30 && !vacancies(game.player).some((r) => r.office !== 'heir')`));
+    // The boy emperor of the West does nothing when you are the East
+    await go('#campaign/east');
+    await ev('UNREST.rollForRevolt = () => 0');
+    for (let i = 0; i < 3; i++) await turn();
+    ok('Honorius waits until he is 18', await ev(`!holderOf('heir', CAMPAIGN.powers[0]) && game.couriers.length === 0`));
+    await ev('turn = 32; advanceTurn()');
+    ok('and then begins', await ev(`game.couriers.length > 0 || Boolean(holderOf('heir', CAMPAIGN.powers[0]))`));
+  }
+
   if (part === 'money') {
-    ok('treasury in the bar', (await txt('#treasuryBox')) === 'Treasury: 12', await txt('#treasuryBox'));
+    ok('treasury in the bar', (await txt('#treasuryBox')) === 'Treasury: 125', await txt('#treasuryBox'));
+    ok('West has 30', await ev('game.treasury.west') === 30);
+    await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
     ok('emperor has four buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions', await txt('.actions'));
     await pg.click('.roster tr:nth-child(3) button');
@@ -143,6 +223,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   }
 
   if (part === 'legions') {
+    await ev('game.treasury.east = 12; changed()');
     const raise = async (region) => {
       await sheet();
       await pg.click('.roster tr:nth-child(2) button');
@@ -192,6 +273,6 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('a legion with no army stands alone', await ev(`armies.some((a) => a.name === 'Levy of Libya' && a.id === 'east-VIII')`), await txt('#notice'));
     // Saves from before this version
     await ev(`(() => { const s = snapshot(); delete s.treasury; delete s.couriers; delete s.musters; for (const c of s.characters) { delete c.influence; delete c.orders; } for (const a of s.armies) { delete a.name; delete a.number; delete a.power; } s.armies = s.armies.slice(0, 18); for (const c of s.characters) if (c.army === 'east-VII') c.army = null; resumeFrom(s); loadCampaign(); changed(); })()`);
-    ok('older saved games still open', await ev('armies.length === 18 && game.treasury.east === 12 && characters.every((c) => c.influence >= 0 && c.orders)'));
+    ok('older saved games still open', await ev('armies.length === 18 && game.treasury.east === 125 && characters.every((c) => c.influence >= 0 && c.orders)'));
   }
 });

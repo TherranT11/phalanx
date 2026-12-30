@@ -1,10 +1,10 @@
 /*
- * The treasury, and what an emperor's actions cost and give.
+ * What fills the treasury, and what an emperor's actions cost and give.
+ * Starting treasuries are with each empire in data/empire-data.js.
  * What each title is worth in Influence is in OFFICES, in rules/characters.js.
  */
 (() => {
   const RULES = {
-    startTreasury: 12,
     provincesPerWealth: 3,  // each season brings 1 Wealth for this many provinces at peace
     wealthPerMorale: 3,     // donative: Wealth paid for each point of Morale
     legionCost: 6,
