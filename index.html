@@ -58,7 +58,10 @@
         </nav>
       </div>
       <div id="date" class="display" aria-live="polite"></div>
-      <button id="btnTurn" type="button">Advance Turn</button>
+      <div class="right">
+        <span id="moraleBox" class="display" title="Each battle card you play costs 1 Morale">Morale: <b id="morale"></b></span>
+        <button id="btnTurn" type="button">Advance Turn</button>
+      </div>
     </header>
 
     <main id="page" hidden>
@@ -110,7 +113,7 @@
         <dl>
           <dt>Side</dt><dd id="armyHolder"></dd>
           <dt class="unknown">Strength</dt><dd class="unknown">Unknown Strength</dd>
-          <dt class="known loyal">Commander</dt><dd class="known loyal" id="armyCommander"></dd>
+          <dt>Commander</dt><dd id="armyCommander"></dd>
           <dt class="known">Legions</dt><dd class="known"><span id="armyLegions"></span><small id="armyMen"></small></dd>
           <dt class="known loyal">Food</dt><dd class="known loyal"><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
           <dt class="known loyal">In reach</dt><dd class="known loyal" id="armySources"></dd>
@@ -154,8 +157,24 @@
         <div id="noticeLines"></div>
       </section>
 
+      <section id="hand" tabindex="0" aria-label="Your battle cards">
+        <div id="handCards" class="cards"></div>
+      </section>
+
       <div id="legend" class="parchment"></div>
     </div>
+
+    <dialog id="battle" class="parchment" aria-labelledby="battleTitle">
+      <h2 id="battleTitle" class="display"></h2>
+      <div id="combatants"></div>
+      <p id="battleStatus" role="status"></p>
+      <div id="battleHand" class="cards" aria-label="Your hand"></div>
+      <div class="choices">
+        <button id="btnPlayCard" class="btn" type="button">Play Battle Card</button>
+        <button id="btnPass" class="btn" type="button">Pass</button>
+        <button id="btnLeaveBattle" class="btn" type="button">Continue</button>
+      </div>
+    </dialog>
   </div>
 
   <!-- Order matters: each file may use only the ones above it -->
@@ -164,11 +183,13 @@
   <script src="data/empire-population.js"></script>
   <script src="data/empire-data.js"></script>
   <script src="data/empire-provinces.js"></script>
+  <script src="data/empire-characters.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
   <script src="rules/armies.js"></script>
   <script src="rules/supply.js"></script>
   <script src="rules/unrest.js"></script>
+  <script src="rules/battle.js"></script>
   <script src="rules/characters.js"></script>
 
   <!-- The game itself: state, orders and turns -->
@@ -176,6 +197,8 @@
   <script src="game/world.js"></script>
   <script src="game/unrest.js"></script>
   <script src="game/journeys.js"></script>
+  <script src="game/battles.js"></script>
+  <script src="game/foraging.js"></script>
   <script src="game/turns.js"></script>
   <script src="game/save.js"></script>
 
@@ -190,6 +213,8 @@
   <script src="ui/page-characters.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>
+  <script src="ui/tabs.js"></script>
+  <script src="ui/battle.js"></script>
   <script src="ui/screens.js"></script>
 
   <!-- Starts it all -->

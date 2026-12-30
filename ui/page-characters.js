@@ -1,5 +1,6 @@
 /*
- * The Characters page: one box for each of the player's characters.
+ * The Characters page: a list of the player's characters, and the box of the one
+ * chosen from it.
  */
 (() => {
   const { PEOPLE, $, game, make, isOwn, whereIs, actionsOf } = window.PHALANX;
@@ -19,6 +20,13 @@
     return row;
   }
 
+  /** A relative's name: they are listed by id if they are characters themselves. */
+  function nameOf(relative) {
+    const person = PEOPLE.PEOPLE.find((p) => p.id === relative);
+    if (!person) return relative;
+    return person.name + (game.characters.some((c) => c.id === relative) ? '' : ' (deceased)');
+  }
+
   function characterSheet(c) {
     const sheet = make('article', 'sheet');
 
@@ -26,10 +34,13 @@
     const go = make('button', 'btn', 'Go to on Map');
     go.type = 'button';
     go.dataset.goTo = c.id; // screens.js listens for this
-    head.append(make('h2', 'display', c.name), make('span', 'title', c.title), go);
+    head.append(make('h2', 'display', c.name));
+    if (c.title) head.append(make('span', 'title', c.title));
+    head.append(go);
 
     const facts = make('dl', 'facts');
     facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
+    facts.append(make('dt', '', 'Sex'), make('dd', '', c.sex === 'f' ? 'Female' : 'Male'));
     if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
 
     const age = PEOPLE.ageOf(c, game.turn);
@@ -47,7 +58,7 @@
     kin.append(make('h3', 'display', 'Relationships'));
     const list = make('dl', 'facts');
     for (const [name, relation] of c.relationships) {
-      list.append(make('dt', '', relation), make('dd', '', name));
+      list.append(make('dt', '', relation), make('dd', '', nameOf(name)));
     }
     kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
 
@@ -65,9 +76,49 @@
     return sheet;
   }
 
-  function fillCharactersPage() {
-    $('sheets').replaceChildren(...game.characters.filter(isOwn).map(characterSheet));
+  let openId = null; // whose box is showing
+
+  function roster(people, open) {
+    const table = make('table', 'roster');
+    const head = make('tr', '');
+    for (const label of ['Name', 'Location', 'Age', 'Command', 'Influence', 'Wealth']) {
+      const th = make('th', '', label);
+      th.scope = 'col';
+      head.append(th);
+    }
+    table.append(head);
+    for (const c of people) {
+      const row = make('tr', c === open ? 'open' : '');
+      const name = make('button', '', c.name);
+      name.type = 'button';
+      name.setAttribute('aria-pressed', String(c === open));
+      if (c.title) name.append(make('small', '', c.title));
+      const cell = make('td', '');
+      cell.append(name);
+      row.append(cell);
+      for (const value of [whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
+        row.append(make('td', '', value));
+      }
+      row.addEventListener('click', () => {
+        openSheet(c);
+        fillCharactersPage();
+        $('sheets').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+      });
+      table.append(row);
+    }
+    return table;
   }
 
-  Object.assign(window.PHALANX, { fillCharactersPage });
+  function openSheet(c) {
+    openId = c.id;
+  }
+
+  function fillCharactersPage() {
+    const people = game.characters.filter(isOwn).sort((a, b) =>
+      PEOPLE.rankOf(a) - PEOPLE.rankOf(b) || b.influence - a.influence);
+    const open = people.find((c) => c.id === openId) || people[0];
+    $('sheets').replaceChildren(...(open ? [roster(people, open), characterSheet(open)] : []));
+  }
+
+  Object.assign(window.PHALANX, { fillCharactersPage, openSheet });
 })();

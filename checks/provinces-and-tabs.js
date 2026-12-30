@@ -85,7 +85,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
           nav: q('#topBar nav').right,
           d0: q('#date').left,
           d1: q('#date').right,
-          b0: q('#btnTurn').left,
+          b0: q('#moraleBox').left,
           b1: q('#btnTurn').right,
           off: Math.round((q('#date').left + q('#date').right) / 2 - innerWidth / 2)
         };

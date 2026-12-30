@@ -5,7 +5,8 @@
 (() => {
   const {
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
-    moveRebels, stirProvinces, moveCharacters
+    moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
+    supplyGoal, foragers
   } = window.PHALANX;
 
   const canRequisition = (a, f) =>
@@ -17,26 +18,31 @@
   }
 
   function requisition(a, f) {
+    if (game.battle) return;
     const { rolled, taken } = SUPPLY.requisition(a, f);
     setRoute(a, a.route); // a fed army marches faster
     changed({ notice: [a.name + ' requisitioned ' + taken + ' grain in ' + f.province.name + '.' +
       (taken < rolled ? ' It could not carry the other ' + (rolled - taken) + '.' : '')] });
   }
 
-  function orderMarch(p) {
-    if (!picked.army || picked.army.power !== game.player) return;
+  /** March the selected army to a point, or after an enemy `target` until they meet. */
+  function orderMarch(p, target = null) {
+    if (game.battle || !picked.army || picked.army.power !== game.player) return;
     game.marching = null;
     let problem = ground.problemAt(p);
     if (!problem) {
       const route = ground.findRoute(picked.army, p);
-      if (route) setRoute(picked.army, route);
-      else problem = 'No way there by land. That would take ships.';
+      if (route) {
+        setRoute(picked.army, route);
+        picked.army.target = target;
+      } else problem = 'No way there by land. That would take ships.';
     }
     changed({ problem });
   }
 
   function cancelMarch() {
     setRoute(picked.army, []);
+    picked.army.target = null;
     changed();
   }
 
@@ -85,9 +91,17 @@
     return lines;
   }
 
+  /** Everyone marches; opposing armies that meet fight; then the season ends. */
   function advanceTurn() {
+    if (game.battle) return;
+    for (const a of game.armies) Object.assign(a, { trail: null, resume: null });
+    moveRebels();
+    for (const a of foragers()) {
+      const goal = supplyGoal(a);
+      setRoute(a, (goal && ground.findRoute(a, goal)) || []);
+    }
     for (const a of game.armies) {
-      a.trail = null;
+      if (a.target) setRoute(a, ground.findRoute(a, a.target) || []); // it may have moved
       if (!a.stops.length) continue;
       const { at, rest, covered } = a.stops[0];
       a.trail = covered;
@@ -95,18 +109,27 @@
       a.y = at.y;
       a.route = rest;
     }
-    moveRebels();
+    const meetings = findMeetings();
     moveCharacters();
-    const fed = game.armies.filter((a) => a.power.playable); // Parthia looks after its own
+    if (!reducedMotion && [...game.armies, ...game.characters].some((a) => a.trail)) game.marching = { t: 0 };
+    fightAll(meetings, endTurn);
+  }
+
+  /** Once every battle is over: feed everyone, bring in the harvest, roll for revolts. */
+  function endTurn(battleNews) {
+    for (const a of game.armies) {
+      const goal = a.resume || a.target;
+      if (goal) setRoute(a, ground.findRoute(a, goal) || []);
+    }
+    const fed = game.armies.filter((a) => !a.rising); // rebels live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
     });
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
     const revolts = stirProvinces(hungry);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
-    if (!reducedMotion && [...game.armies, ...game.characters].some((a) => a.trail)) game.marching = { t: 0 };
     game.turn += 1;
-    changed({ notice: reportTurn(loads, losses, hungry, revolts) });
+    changed({ notice: [...battleNews, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 
   Object.assign(window.PHALANX, {

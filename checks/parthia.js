@@ -67,14 +67,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       'unknown strength only',
       t.includes('Unknown Strength') &&
         t.includes('Parthian Empire') &&
-        !/Legions|Food|men|Orders|march/i.test(t),
+        t.includes('Surena') &&
+        !/Legions|Food|men\b|Orders|march/i.test(t),
       t
     );
     await shot('p3');
     await ev(`(()=>{Object.assign(cam,{x:army.x,y:army.y,scale:minScale()*7});clampCamera()})()`);
     await wait(500);
     await shot('p4');
-    const x0 = await ev('JSON.stringify([army.x,army.y])');
     await pg.mouse.click(900, 600, { button: 'right' });
     ok('cannot order them', (await ev('army.stops.length')) === 0);
     await ev('select({province:provinces.find(v=>v.name==="Persis")})');
@@ -83,14 +83,24 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       (await txt('#provinceCard')).split('Unknown').length === 2,
       await txt('#provinceCard')
     );
+    await ev('UNREST.rollForRevolt = () => 0'); // a battle would hold up the turns
     for (let i = 0; i < 9; i++) await ev('advanceTurn()');
-    ok(
-      'they hold and never starve',
-      (await ev(`armies.filter(a=>!a.power.playable).every(a=>!a.hungry)`)) &&
-        (await ev(
-          `JSON.stringify([armies.find(a=>a.id==='parthia-1').x,armies.find(a=>a.id==='parthia-1').y])`
-        )) === x0
-    );
+    ok('Parthian armies eat, and stay fed', await ev(`foragers().length === 6 && foragers().every((a) => !a.hungry && a.food <= SUPPLY.capacity(a))`),
+      await ev('foragers().map((a) => [a.food, SUPPLY.need(a)])'));
+    const goals = await ev(`(() => {
+      const a = armies.find((o) => o.id === 'parthia-1'), own = provinces.filter((v) => v.power === a.power);
+      const what = (g) => !g ? 'stay' : g === a.post ? 'post' : own.some((v) => v.capital === g) ? 'store' : farms.includes(g) ? 'farm' : '?';
+      const out = [], was = own.map((v) => v.store), at = { x: a.x, y: a.y };
+      a.food = 0; Object.assign(a, project(49.0, 37.6)); for (const v of own) v.store = 90;
+      out.push(what(supplyGoal(a)));
+      for (const v of own) v.store = 0;
+      const [x, y] = [a.x, a.y]; Object.assign(a, project(60.5, 30.5)); out.push(what(supplyGoal(a)));
+      Object.assign(a, { x, y, food: SUPPLY.capacity(a) }); out.push(what(supplyGoal(a)));
+      Object.assign(a, a.post); out.push(what(supplyGoal(a)));
+      own.forEach((v, i) => { v.store = was[i]; });
+      return out;
+    })()`);
+    ok('they seek stores, then farms, then go back to their posts', goals.join() === 'store,farm,post,stay', goals);
     await ev(`select({army:armies.find(a=>a.id==='east-IV')});orderMarch(project(44.0,33.6))`);
     ok('can march into Parthia', (await ev('army.stops.length')) > 0, await txt('#armyOrders'));
     await go('#campaign/parthia');

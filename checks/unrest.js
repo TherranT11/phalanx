@@ -77,7 +77,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`(() => { const r = ${rebels}; Object.assign(cam, { x: r.x, y: r.y, scale: minScale() * 3 }); clampCamera(); select(); })()`);
     const q = await onArmy('rebels-Asiana');
     await pg.mouse.click(q.x, q.y);
-    ok('rebel box', /Rebels of Asiana .*Side \| Rebels \| Legions \| \d+/.test(await txt('#armyCard')) && !/Food|Commander|march/i.test(await txt('#armyCard')), await txt('#armyCard'));
+    ok('rebel box', /Rebels of Asiana .*Side \| Rebels \| Commander \| \w+ \| Legions \| \d+/.test(await txt('#armyCard')) && !/Food|march/i.test(await txt('#armyCard')), await txt('#armyCard'));
     await wait(400);
     await shot('u1');
     await pg.mouse.click(q.x + 60, q.y + 30, { button: 'right' });
@@ -89,7 +89,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.goBack().catch(() => {});
     // Saves made before these rules existed still open
     await go('#campaign/east');
-    await ev(`(() => { const k = 'phalanx-campaign-2-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
+    await ev(`(() => { const k = 'phalanx-campaign-3-east', s = JSON.parse(sessionStorage.getItem(k)) || null; if (s) { delete s.unrest; delete s.rebels; for (const c of s.characters) { delete c.army; delete c.joining; } sessionStorage.setItem(k, JSON.stringify(s)); } })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(500);
     ok('older saves still open', await ev('provinces.every((v) => v.unrest === 0) && armies.length === 18 && turn > 0'), await ev('turn'));
@@ -97,7 +97,11 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
 
   if (part === 'join') {
     await ev('select({ character: characters[0] })');
-    ok('offers the army nearby', (await txt('#characterJoins')) === 'Join Imperial Army', await txt('#characterCard'));
+    ok('no joining from the city, 90 km away', (await pg.locator('#characterJoins button').count()) === 0);
+    await ev(`orderTravel(null, { army: ${armyId('east-I')} })`);
+    ok('must travel there', await ev('!characters[0].army && characters[0].stops.length > 0'), await txt('#characterAction'));
+    await ev(`Object.assign(${armyId('east-I')}, { x: characters[0].x - 5, y: characters[0].y }); cancelTravel()`);
+    ok('offers an army right beside him', (await txt('#characterJoins')) === 'Join Imperial Army', await txt('#characterCard'));
     await pg.click('#characterJoins button');
     ok('off the map, with the army', await ev('!onRoad(characters[0]) && characters[0].army.id === "east-I"') && (await txt('#characterPlace')) === 'With the Imperial Army', await txt('#characterCard'));
     let q = await onArmy('east-I');
@@ -115,7 +119,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('#btnLeave');
     ok('leaves; back on the map', await ev('onRoad(characters[0]) && !characters[0].army'), await txt('#characterPlace'));
     await ev(`select({ army: ${armyId('east-I')} })`);
-    ok('general takes over again', (await txt('#armyCommander')) === 'Timasius');
+    ok('general takes over again', (await txt('#armyCommander')).endsWith(', Magister Militum'));
 
     // Travel to a distant army, which itself marches off meanwhile
     await wait(1300);

@@ -95,7 +95,10 @@
     if (picked.character) {
       const army = armiesAt(e.clientX, e.clientY).find((a) => a.power === game.player);
       orderTravel(p, army ? { army } : { city: cityAt(e.clientX, e.clientY) });
-    } else orderMarch(p);
+    } else {
+      const enemy = armiesAt(e.clientX, e.clientY).find((a) => a.power !== game.player);
+      orderMarch(enemy || p, enemy);
+    }
   });
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
@@ -109,7 +112,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (e) => {
-    if (game.screen !== 'campaign' || game.tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (game.screen !== 'campaign' || game.battle || game.tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
     if (PAN_KEYS[key]) keys.add(key);
     else if (key === '+' || key === '=') zoomAt(viewport.w / 2, viewport.h / 2, 1.25);

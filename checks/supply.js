@@ -68,7 +68,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('stripped farm gave none', await ev(`!carting||!carting.loads.some(l=>l.road[0].id==='${st.id}')`));
     ok(
       'armies fed at harvest',
-      await ev(`armies.filter(a=>SUPPLY.farmsNear(a,farms).length>=2).every(a=>a.food>=SUPPLY.need(a))`),
+      await ev(`armies.filter(a=>a.power.playable&&SUPPLY.farmsNear(a,farms).length>=2).every(a=>a.food>=SUPPLY.need(a))`),
       { sum, st, st2 }
     );
     console.log(await txt('#notice'));

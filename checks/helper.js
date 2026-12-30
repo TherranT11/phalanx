@@ -63,6 +63,10 @@ module.exports = async function check(steps) {
         await pg.goto('about:blank');
         await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
         await wait(800);
+        // Only the battle checks want battles; elsewhere a chance one would hold up the turn
+        if (!process.argv[1].endsWith('battles.js')) {
+          await pg.evaluate(() => { window.EMPIRE_BATTLE.RULES.meet = -1; });
+        }
       }
     });
   } catch (e) {

@@ -5,7 +5,8 @@
   const {
     CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
-    homeView, refreshOverview, fillCharactersPage, select, notify, showDate, setHovered
+    homeView, refreshOverview, select, notify, showDate, setHovered, showTab, showHand,
+    clearBattle, picked, openSheet
   } = window.PHALANX;
 
   function symbolOf(power) {
@@ -63,23 +64,6 @@
     refreshOverview();
   }
 
-  function showTab(name) {
-    game.tab = name;
-    keys.clear();
-    for (const b of document.querySelectorAll('[data-tab]')) {
-      if (b.dataset.tab === name) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
-    }
-    $('mapUI').hidden = name !== 'map';
-    $('page').hidden = name === 'map';
-    $('sheets').hidden = name !== 'characters';
-    $('pageEmpty').hidden = name === 'characters';
-    if (name === 'characters') fillCharactersPage();
-    if (name !== 'map') {
-      $('pageTitle').textContent = document.querySelector('[data-tab="' + name + '"]').textContent;
-    }
-  }
-
   function goToOnMap(c) {
     showTab('map');
     select({ character: c });
@@ -93,6 +77,7 @@
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
     game.screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = game.screen;
+    clearBattle();
     stopFlight();
     keys.clear();
     setHovered();
@@ -103,6 +88,7 @@
       loadCampaign();
       notify([]);
       showDate();
+      showHand();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {
@@ -118,15 +104,15 @@
   $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1 / 1.4));
-  $('btnDetails').addEventListener('click', () => showTab('characters'));
+  $('btnDetails').addEventListener('click', () => {
+    openSheet(picked.character);
+    showTab('characters');
+  });
   $('sheets').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go-to]');
     if (go) goToOnMap(game.characters.find((c) => c.id === go.dataset.goTo));
   });
   $('btnTurn').addEventListener('click', advanceTurn);
-  for (const b of document.querySelectorAll('[data-tab]')) {
-    b.addEventListener('click', () => showTab(b.dataset.tab));
-  }
 
   window.addEventListener('hashchange', () => syncScreen(false));
 
