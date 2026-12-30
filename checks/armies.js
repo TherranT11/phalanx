@@ -75,6 +75,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await go('#factions');
     await pg.locator('.faction').nth(1).click();
     await wait(2300);
+    await ev('for (const t of TRIBES) for (const p of CAMPAIGN.powers) if (p.playable) setLevel(t, p, 3)');
     await shot('a1');
     let q = await box('east-IV');
     await pg.mouse.click(q.x, q.y);
@@ -142,7 +143,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     );
     p = await at(12, 44);
     await pg.mouse.click(p.x, p.y, { button: 'right' });
-    ok('cannot order them', await ev('armies.every(a=>a.power===player||a.power.tribal||!a.stops.length)'));
+    ok('cannot order them', await ev('armies.every(a=>a.power===player||!a.stops.length)'));
     await pg.keyboard.press('Escape');
     ok('esc', !(await vis('#armyCard')));
     const c = await ev('cam.x');

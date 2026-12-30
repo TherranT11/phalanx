@@ -6,7 +6,7 @@
  * empire's go back to their posts. Its orders go by courier, as the player's do.
  */
 (() => {
-  const { game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders, senderFor, isHostile, isAtWar } = window.PHALANX;
+  const { DIPLOMACY, game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders, senderFor, isHostile, isAtWar } = window.PHALANX;
 
   const homeward = (a) => (Math.hypot(a.x - a.post.x, a.y - a.post.y) > 1 ? a.post : null);
 
@@ -16,7 +16,8 @@
     .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))[0] || null;
 
   /** The nearest army, that can be reached by land, of an empire a people is at war with. */
-  const prey = (a) => game.armies
+  const prey = (a) => (game.turn < DIPLOMACY.RULES.firstMarch ? null : nearestFoe(a));
+  const nearestFoe = (a) => game.armies
     .filter((o) => isAtWar(a.power, o.power))
     .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))
     .find((o) => ground.findRoute(a, o)) || null;

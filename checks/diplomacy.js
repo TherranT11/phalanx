@@ -70,6 +70,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     // The computer's empire defends itself against one
     await go('#campaign/west');
     await calm();
+    ok('hosts wait two turns before marching to war', await ev(`(() => { const h = ${army('gothi-1')}; setLevel(${tribe('gothi')}, CAMPAIGN.powers[1], 0); game.turn = 0; directArmies(); const early = h.route.length; game.turn = 2; directArmies(); return !early && h.route.length > 0; })()`));
     await ev(`(() => { const a = ${army('east-II')}, h = ${army('gothi-1')}; setLevel(${tribe('gothi')}, a.power, 0); const f = farmsOf(provinceAt(a)).find((o) => ground.findRoute(a, o) && Math.hypot(o.x - a.x, o.y - a.y) > 26); Object.assign(h, { x: f.x, y: f.y }); directArmies(); })()`);
     ok('the other empire attacks invaders', await ev(`${army('east-II')}.target === ${army('gothi-1')} && ${army('gothi-1')}.target?.power.id === 'east'`));
   }
