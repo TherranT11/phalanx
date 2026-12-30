@@ -4,7 +4,7 @@
 (() => {
   const {
     ARMIES, SUPPLY, PEOPLE, CAMPAIGN, TRIBES, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
-    viewport, minScale, toScreen
+    viewport, minScale, toScreen, soughtBy
   } = window.PHALANX;
 
   const armyArt = {};
@@ -255,12 +255,28 @@
     if (afloat) ctx.drawImage(boat, b.x, b.y, b.w, b.h);
   }
 
+  /** Where a courier's orders will send an army: a faint line, and a ring at its end. */
+  function drawGoal(from, to) {
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.setLineDash([7, 8]);
+    ctx.strokeStyle = '#ffd45e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(to.x, to.y, 8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   /** Couriers, with a dotted line from the player's own to whoever they seek. */
   function drawCouriers() {
     for (const k of game.couriers) {
       if (k.arrived && !(game.marching && k.trail)) continue;
       const b = characterBox(k);
-      const to = game.characters.find((c) => c.id === k.order.to);
+      const to = soughtBy(k);
       if (to && !k.arrived && k.power === game.player.id) {
         const q = toScreen(armyPoint(to));
         ctx.save();
@@ -272,6 +288,7 @@
         ctx.strokeStyle = '#fffaf0';
         ctx.lineWidth = 3;
         ctx.stroke();
+        if (k.order.goal && !game.marching) drawGoal(q, toScreen(k.order.goal));
         ctx.restore();
       }
       drawRider(courier, k, b);

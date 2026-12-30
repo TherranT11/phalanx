@@ -15,7 +15,7 @@
 (() => {
   const {
     COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
-    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, rulerOf, succeed,
+    travelTo, join, isBeside, freeSlots, canAct, tooYoung, inCrisis, holderOf, rulerOf, succeed,
     provinceNamed, roomForWork, roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit
   } = window.PHALANX;
 
@@ -25,7 +25,6 @@
   const armyById = (id) => game.armies.find((a) => a.id === id) || null;
   const officeNamed = (id) => PEOPLE.OFFICES.find((o) => o.id === id);
   const provincesOf = (power) => provinces.filter((v) => v.power === power);
-  const incomeOf = (power) => COURT.income(provincesOf(power).filter((v) => !rebelsIn(v)).length);
 
   /** Every order given or under way: queued, with a courier, or being mustered. */
   const pending = () => [
@@ -185,22 +184,29 @@
   /** Turns for a courier to reach someone, where they stand now. */
   const courierTurns = (from, c) => (isBeside(from, c) ? 1 : courierRoute(from, c).length);
 
-  /** One season's ride. Call once characters have moved. Returns lines of news. */
+  /** Who a courier seeks: a character, or an army with orders to march. */
+  const soughtBy = ({ order }) => (order.kind === 'march' ? armyById(order.army) : person(order.to));
+
+  /**
+   * One season's ride. Call once armies and characters have moved. Returns lines of
+   * news. Orders to march are taken up later, by takeOrders in game/dispatches.js.
+   */
   function moveCouriers() {
     const news = [];
     const still = [];
     for (const k of game.couriers) {
-      const c = person(k.order.to);
+      const c = soughtBy(k);
+      k.sent = true;
       if (!c) {
-        if (k.power === game.player.id) news.push('A courier turned back: ' + k.name + ' is dead.');
+        if (k.power === game.player.id) news.push('A courier turned back: ' + k.name + (k.order.kind === 'march' ? ' is no more.' : ' is dead.'));
         continue;
       }
       const [season] = isBeside(k, c) ? [] : courierRoute(k, c);
       k.trail = season ? season.covered : null;
       if (season) Object.assign(k, season.at);
       if (isBeside(k, c)) {
-        const line = deliver(k);
-        if (k.power === game.player.id) news.push(line);
+        const line = k.order.kind === 'march' ? null : deliver(k);
+        if (line && k.power === game.player.id) news.push(line);
         k.arrived = true; // it stays only while its last ride is drawn
       }
       still.push(k);
@@ -326,10 +332,6 @@
     return news;
   }
 
-  function collectIncome() {
-    for (const power of CAMPAIGN.powers.filter((p) => p.playable)) game.treasury[power.id] += incomeOf(power);
-  }
-
   /** An order in a few words, for its action slot. */
   function describeOrder(o) {
     if (o.kind === 'donative') return 'Donative of ' + o.cost + ' Wealth';
@@ -345,7 +347,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf, incomeOf,
-    courierTurns, moveCouriers, armiesIn, makeArmy, newArmyId, musterLegions, carryOutOrders, collectIncome, pending
+    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf,
+    courierTurns, soughtBy, moveCouriers, armiesIn, makeArmy, newArmyId, musterLegions, carryOutOrders, pending
   });
 })();

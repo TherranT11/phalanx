@@ -59,10 +59,12 @@ module.exports = async function check(steps) {
       vis: (selector) => pg.isVisible(selector),
       txt: async (selector) => (await pg.innerText(selector)).replace(/\s*\n+\s*/g, ' | '),
       shot: (name) => pg.screenshot({ path: path.join(SHOTS, name + '.png') }),
-      async go(hash) {
+      async go(hash, { couriers = false } = {}) {
         await pg.goto('about:blank');
         await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
         await wait(800);
+        // Most checks want armies to set out at once
+        if (!couriers) await pg.evaluate(() => { window.EMPIRE_COURT.RULES.ordersByCourier = false; });
         // Only the battle checks want battles; elsewhere a chance one would hold up the turn
         if (!process.argv[1].endsWith('battles.js')) {
           await pg.evaluate(() => { window.EMPIRE_BATTLE.RULES.meet = -1; });

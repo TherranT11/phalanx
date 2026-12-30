@@ -99,7 +99,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await pg.selectOption('#requestAmount', '0');
     await pg.click('#btnAnswer');
     await pg.click('#btnAnswer');
-    ok('each sends what was chosen', !(await vis('#requestWindow')) && await ev('game.treasury.west') === was + 3 + 25 && (await ev(`['Italia', 'Galliae', 'Africa'].map((n) => provinceNamed(n).treasury).sort((a, b) => a - b).join()`)) === '0,15,20', await ev('game.treasury.west'));
+    ok('each sends what was chosen', !(await vis('#requestWindow')) && await ev('game.treasury.west') === was + 25 && (await ev(`['Italia', 'Galliae', 'Africa'].map((n) => provinceNamed(n).treasury).sort((a, b) => a - b).join()`)) === '0,15,20', await ev('game.treasury.west'));
     await pg.click('#topBar nav >> text=Treasury');
     ok('Treasury page lists provinces', (await pg.locator('#treasuryPage tr').count()) === 10);
     // The other empire does it by itself

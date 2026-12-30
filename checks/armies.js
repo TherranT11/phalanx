@@ -100,6 +100,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const s1 = await ev(`armies.map(a=>[a.x,a.y,a.stops.length])`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(600);
+    await ev('COURT.RULES.ordersByCourier = false');
     ok(
       'refresh keeps armies, orders, date',
       JSON.stringify(await ev(`armies.map(a=>[a.x,a.y,a.stops.length])`)) === JSON.stringify(s1) &&

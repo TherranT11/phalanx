@@ -31,7 +31,7 @@
       ),
       sides: game.sides,
       treasury: game.treasury,
-      couriers: game.couriers.filter((k) => !k.arrived).map(({ power, x, y, name, order }) => ({ power, x, y, name, order })),
+      couriers: game.couriers.filter((k) => !k.arrived).map(({ power, x, y, name, sent, order }) => ({ power, x, y, name, sent, order })),
       musters: game.musters,
       works: saveWorks(),
       skims: game.skims,

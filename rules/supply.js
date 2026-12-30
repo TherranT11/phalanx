@@ -14,7 +14,7 @@
     startSeasons: 2,     // how many it carries when the campaign opens
     startStorePerFarm: 4,
     menPerGrain: 5000,   // one grain feeds this many men for a season
-    peoplePerGrain: 60000, // and this many townspeople, who also have local food
+    peoplePerGrain: 120000, // and this many townspeople, who also have local food
     hungrySpeed: 0.5,    // how fast a hungry army marches
     starvation: 0.1      // share of its men lost each season after the first
   };

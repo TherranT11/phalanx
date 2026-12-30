@@ -79,6 +79,7 @@
       if (!legions) continue;
       const rebels = makeRebels(v, legions, somewhereIn(v) || farmsOf(v)[0]);
       game.armies.push(rebels);
+      v.unrest = 0; // the angry have gone to fight
       revolts.push(rebels);
     }
     return revolts;
