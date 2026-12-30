@@ -67,6 +67,22 @@
   ];
   const aegyptusLibya = [[28.6, 33], [28.6, 30.9], [28.3, 29.5], [27.6, 28.2]];
 
+  // Parthia
+  const armeniaMesopotamia = [[40.5, 38.3], [42.4, 38.15], [44.2, 38.2]];
+  const armeniaAtropatene = [[44.2, 38.2], [45.2, 38.9], [46.4, 38.9], [47.6, 39.5], [48.6, 39.2], [50.5, 39.0]];
+  const mesopotamiaAtropatene = [[44.2, 38.2], [44.6, 37.2], [45.2, 36.2], [45.6, 35.3]];
+  const mesopotamiaMedia = [[45.6, 35.3], [45.5, 34.6]];
+  const mesopotamiaBabylonia = [[40, 34.35], [42.5, 34.4], [44.2, 34.6], [45.5, 34.6]];
+  const atropateneMedia = [[45.6, 35.3], [46.8, 36.1], [48.2, 36.4], [49.3, 36.9], [50.5, 37.6]];
+  const babyloniaMedia = [[45.5, 34.6], [46.0, 33.9], [46.9, 33.0]];
+  const babyloniaSusiana = [[46.9, 33.0], [47.3, 32.0], [47.7, 31.3], [48.1, 30.6], [48.5, 29.7], [49, 29]];
+  const mediaSusiana = [[46.9, 33.0], [48.0, 33.1], [49.4, 32.7], [50.4, 31.9]];
+  const susianaPersis = [[50.4, 31.9], [50.2, 31.0], [50.0, 30.2], [49.6, 29.4], [49, 29]];
+  const mediaPersis = [[50.4, 31.9], [52.0, 31.6], [53.2, 31.7], [54.3, 32.2]];
+  const mediaParthia = [[50.5, 37.6], [51.6, 36.9], [52.4, 36.2], [52.9, 35.3], [53.6, 33.6], [54.3, 32.2]];
+  const parthiaCarmania = [[54.3, 32.2], [56.5, 32.6], [59, 32.6], [66, 32.4]];
+  const persisCarmania = [[54.3, 32.2], [54.9, 30.6], [55.1, 29.0], [54.7, 27.6], [54.6, 25]];
+
   const outlines = {
     Britanniae: [...channel, [3.4, 56], [-8, 56]],
     Galliae: [...channel, [9.2, 52.6], ...galliaeItalia, ...back(galliaeViennensis), [-8, 46.8]],
@@ -91,15 +107,36 @@
     Pontica: [...asianaPontica, ...ponticaOriens, [43, 38.4], [43, 43.6], ...back(thraciaPontica)],
     Oriens: [...asianaOriens, ...oriensAegyptus, [45, 26.4], [45, 38.4], ...back(ponticaOriens)],
     Aegyptus: [...back(oriensAegyptus), [28.6, 33.8], ...aegyptusLibya, [24, 26], [24, 20], [38, 20], [38, 26.4]],
-    Libya: [...back(aegyptusLibya), [28.6, 34.2], [18, 34.2], [18, 28]]
+    Libya: [...back(aegyptusLibya), [28.6, 34.2], [18, 34.2], [18, 28]],
+    Armenia: [...armeniaMesopotamia, ...armeniaAtropatene, [50.5, 42], [40.5, 42]],
+    Atropatene: [...armeniaAtropatene, ...back(atropateneMedia), ...back(mesopotamiaAtropatene)],
+    Mesopotamia: [
+      ...armeniaMesopotamia, ...mesopotamiaAtropatene, ...mesopotamiaMedia, ...back(mesopotamiaBabylonia)
+    ],
+    Babylonia: [...mesopotamiaBabylonia, ...babyloniaMedia, ...babyloniaSusiana, [49, 27], [40, 27]],
+    Media: [
+      ...atropateneMedia, ...mediaParthia, ...back(mediaPersis), ...back(mediaSusiana),
+      ...back(babyloniaMedia), ...back(mesopotamiaMedia)
+    ],
+    Susiana: [...mediaSusiana, ...susianaPersis, ...back(babyloniaSusiana)],
+    Persis: [...mediaPersis, ...persisCarmania, [49, 25], ...back(susianaPersis)],
+    Parthia: [...back(mediaParthia), [50.5, 42], [66, 42], ...back(parthiaCarmania)],
+    Carmania: [...parthiaCarmania, [66, 24], [54.6, 24], ...back(persisCarmania)]
   };
 
-  const borders = [
+  const roman = [
     channel, galliaeViennensis, galliaeItalia, viennensisItalia, viennensisHispaniae,
     hispaniaeMauretania, mauretaniaAfrica, africaItalia, africaTripolitania, italiaPannonia,
     daciaMacedonia, daciaThracia, thraciaMacedonia, thraciaAsiana, thraciaPontica,
     macedoniaAsiana, asianaPontica, asianaOriens, ponticaOriens, oriensAegyptus, aegyptusLibya
   ];
+  const parthian = [
+    armeniaMesopotamia, armeniaAtropatene, mesopotamiaAtropatene, mesopotamiaMedia,
+    mesopotamiaBabylonia, atropateneMedia, babyloniaMedia, babyloniaSusiana, mediaSusiana,
+    susianaPersis, mediaPersis, mediaParthia, parthiaCarmania, persisCarmania
+  ];
+  // Drawn only inside their own power, so lines may overrun its frontier.
+  const borders = { west: roman, east: roman, parthia: parthian };
 
   window.EMPIRE_PROVINCES = { outlines, borders };
 })();

@@ -49,18 +49,78 @@
     [144, 52, '#c99b3b', '#355c8a']
   ];
 
-  /** Draws a power's soldiers once and returns the picture as a canvas. */
-  function paintArmy(powerId, onReady) {
-    const tunics = TUNICS[powerId];
+  /** Nine legionaries and an officer, in a side's tunics. */
+  function romans(tunics) {
     const soldier = (x, y, tunic, shield, inner) =>
       `<use href="#soldier" x="${x}" y="${y}" style="--tunic:${tunic};--shield:${shield};--inner:${inner}"/>`;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART_W} ${ART_H}"
-      width="${ART_W * 3}" height="${ART_H * 3}"><defs>${SOLDIER}</defs>
+    return `<defs>${SOLDIER}</defs>
       ${RANKS.map(([x, y, s, i], n) => soldier(x, y, tunics[n % tunics.length], s, i)).join('')}
       <g transform="translate(18, 47)">
         ${soldier(0, 0, tunics[3], '#e6dec8', tunics[0])}
         <ellipse cx="0" cy="-16.5" rx="9.5" ry="3.4" fill="#c92a2a" stroke="#261911" stroke-width="1.6"/>
-      </g></svg>`;
+      </g>`;
+  }
+
+  // Eastern foot: pointed helmet with mail at the neck, beard, long belted robe
+  // over trousers, and either a spear with a tall wicker shield or a bow.
+  const EASTERN_BODY = `
+      <ellipse cx="0" cy="24" rx="11" ry="4.5" fill="rgba(20, 14, 10, 0.35)" stroke="none"/>
+      <path d="M-6 14H-1V22H-7ZM1 14H6L7 22H1Z" fill="var(--trousers)"/>
+      <path d="M-7 -1H7L10 16H-10Z" fill="var(--robe)"/>
+      <path d="M-8.500 7H8.500" stroke="#f0c95a" stroke-width="2.200"/>
+      <path d="M-8 -8L-9 0Q0 4 9 0L8 -8Z" fill="#8f979e"/>
+      <circle cx="0" cy="-7" r="5.600" fill="#c08a5e"/>
+      <path d="M-5.500 -5Q-5 3 0 5Q5 3 5.500 -5Q0 -2 -5.500 -5Z" fill="#2b1d14" stroke-width="1"/>
+      <path d="M-7 -11Q-6 -18 0 -26Q6 -18 7 -11Z" fill="#c4cad0"/>
+      <path d="M-7 -11.500H7" stroke="#c99b3b" stroke-width="2.600"/>`;
+  const EASTERN_LINE = 'stroke="#261911" stroke-width="1.600" stroke-linejoin="round" stroke-linecap="round"';
+  const EASTERNERS = `
+    <g id="spearman" ${EASTERN_LINE}>
+      <path d="M12 22V-26" stroke="#4a311d" stroke-width="2.400"/>
+      <path d="M12 -34L8.500 -24H15.500Z" fill="#cfd5dc"/>
+      ${EASTERN_BODY}
+      <path d="M-14 -3Q-7 -7 0 -3V17Q-7 21 -14 17Z" fill="var(--shield)" stroke-width="1.900"/>
+      <path d="M-14 2.500H0M-14 7H0M-14 11.500H0" stroke="var(--weave)" stroke-width="1.700"/>
+      <path d="M-7 -5V19" stroke="var(--weave)" stroke-width="1.500"/>
+    </g>
+    <g id="archer" ${EASTERN_LINE}>
+      <path d="M6 -4L13 -11L16 -8L10 2Z" fill="#8a5a2e"/>
+      <path d="M12 -10L15 -16M14 -9L18 -14" stroke="#e9dcc0" stroke-width="1.800"/>
+      ${EASTERN_BODY}
+      <path d="M-9 -14Q-21 -9 -13 3Q-21 13 -9 18" fill="none" stroke="#261911" stroke-width="4.200"/>
+      <path d="M-9 -14Q-21 -9 -13 3Q-21 13 -9 18" fill="none" stroke="#b4762f" stroke-width="2.200"/>
+      <path d="M-9 -14V18" stroke="#efe6d0" stroke-width="1"/>
+      <path d="M-8 3H-14" stroke="#c08a5e" stroke-width="3"/>
+    </g>`;
+
+  // kind, x, y, robe, trousers, shield, weave: back rank first
+  const EASTERN_RANKS = [
+    ['archer', 48, 38, '#b23a66', '#3f6d74'], ['archer', 74, 37, '#c95a86', '#e2cf9f'],
+    ['archer', 100, 37, '#9c2f58', '#3f6d74'], ['archer', 126, 38, '#c95a86', '#7a4a86'],
+    ['spearman', 34, 52, '#c2406f', '#e2cf9f', '#d9b36a', '#8a5f28'],
+    ['spearman', 62, 53, '#9c2f58', '#3f6d74', '#2f7f86', '#f0d27a'],
+    ['spearman', 90, 53, '#d2628b', '#7a4a86', '#d9b36a', '#8a5f28'],
+    ['spearman', 118, 53, '#b23a66', '#e2cf9f', '#2f7f86', '#f0d27a'],
+    ['spearman', 146, 52, '#c2406f', '#3f6d74', '#d9b36a', '#8a5f28']
+  ];
+
+  function parthians() {
+    const soldier = ([kind, x, y, robe, trousers, shield = '', weave = '']) =>
+      `<use href="#${kind}" x="${x}" y="${y}"
+        style="--robe:${robe};--trousers:${trousers};--shield:${shield};--weave:${weave}"/>`;
+    return `<defs>${EASTERNERS}</defs>${EASTERN_RANKS.map(soldier).join('')}`;
+  }
+
+  const TROOPS = {
+    west: () => romans(TUNICS.west),
+    east: () => romans(TUNICS.east),
+    parthia: parthians
+  };
+
+  /** Draws a power's troops once and returns the picture as a canvas. */
+  function paintArmy(powerId, onReady) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART_W} ${ART_H}"
+      width="${ART_W * 3}" height="${ART_H * 3}">${TROOPS[powerId]()}</svg>`;
     const picture = document.createElement('canvas');
     picture.width = ART_W * 3;
     picture.height = ART_H * 3;

@@ -248,6 +248,7 @@
     #armyCard { width: 310px; }
     .card small { display: block; font-size: 13px; font-weight: 500; color: #4a3823; }
     #armyCard.other .orders { display: none; }
+    #armyCard.unknown .known, #armyCard:not(.unknown) .unknown { display: none; }
     #cityCard:not(.governs) .governor { display: none; }
     .card .hint { margin: 12px 0 0; font-size: 13px; color: #58422a; }
     .card .problem { font-weight: 600; color: #8f2a20; }
@@ -406,16 +407,17 @@
         <h2 class="display" id="armyName"></h2>
         <dl>
           <dt>Side</dt><dd id="armyHolder"></dd>
-          <dt>Commander</dt><dd id="armyCommander"></dd>
-          <dt>Legions</dt><dd><span id="armyLegions"></span><small id="armyMen"></small></dd>
-          <dt>Food</dt><dd><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
-          <dt>In reach</dt><dd id="armySources"></dd>
+          <dt class="unknown">Strength</dt><dd class="unknown">Unknown Strength</dd>
+          <dt class="known">Commander</dt><dd class="known" id="armyCommander"></dd>
+          <dt class="known">Legions</dt><dd class="known"><span id="armyLegions"></span><small id="armyMen"></small></dd>
+          <dt class="known">Food</dt><dd class="known"><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
+          <dt class="known">In reach</dt><dd class="known" id="armySources"></dd>
           <dt class="orders">Orders</dt><dd class="orders" id="armyOrders"></dd>
         </dl>
-        <p id="armyHunger" class="hint problem"></p>
-        <button id="btnRequisition" class="btn" type="button">Requisition nearest farm</button>
-        <button id="btnHalt" class="btn" type="button">Cancel march</button>
-        <p id="armyHint" class="hint"></p>
+        <p id="armyHunger" class="hint problem known"></p>
+        <button id="btnRequisition" class="btn known" type="button">Requisition nearest farm</button>
+        <button id="btnHalt" class="btn known" type="button">Cancel march</button>
+        <p id="armyHint" class="hint known"></p>
       </section>
 
       <section id="farmCard" class="parchment card" aria-live="polite" hidden>

@@ -21,7 +21,8 @@
   const SEA = '#3a6472';
   const TONES = {
     west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538', banner: '#8f2a20' },
-    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682', banner: '#65397a' }
+    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682', banner: '#65397a' },
+    parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' }
   };
 
   // --- Geography ------------------------------------------------------------
@@ -83,6 +84,7 @@
   for (const power of CAMPAIGN.powers) {
     power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
     power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
+    power.borders = shapePath(PROVINCES.borders[power.id].map((line) => line.flat().map((v) => v * 100)), false);
     empirePath.addPath(power.path);
   }
 
@@ -109,11 +111,10 @@
     path: shapePath([flatten(PROVINCES.outlines[name])], true)
   }));
   const governs = new Map(provinces.map((v) => [v.capital, v])); // capital city -> province
-  const farms = provinces.flatMap((v) => CAMPAIGN.farms[v.name].map(([lon, lat], i) => (
+  const farms = provinces.flatMap((v) => (CAMPAIGN.farms[v.name] || []).map(([lon, lat], i) => (
     { id: v.name + '-' + i, province: v, stripped: false, ...project(lon, lat) }
   )));
   const farmsOf = (v) => farms.filter((f) => f.province === v);
-  const provinceBorders = shapePath(PROVINCES.borders.map(flatten), false);
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
@@ -150,10 +151,10 @@
     peaks.sort((a, b) => a.y - b.y);
   }
 
-  // The area the camera may show: Atlantic to Caspian, Caledonia to Nubia.
+  // The area the camera may show: Atlantic to eastern Persia, Caledonia to Nubia.
   const WORLD = {
     x0: project(-11.5, 38).x,
-    x1: project(51, 31).x,
+    x1: project(60, 29).x,
     y0: project(19, 57.5).y,
     y1: project(33, 22.4).y
   };
@@ -164,7 +165,7 @@
   const TOP_BAR = 56;
 
   // How much wider than WORLD the map data safely reaches.
-  const MARGIN = 1.6;
+  const MARGIN = 1.18;
 
   // --- State ----------------------------------------------------------------
 
@@ -315,10 +316,12 @@
 
     c.strokeStyle = 'rgba(38, 14, 12, 0.92)';
     c.lineWidth = 2.2 * px;
-    c.save();
-    c.clip(empirePath);
-    c.stroke(provinceBorders);
-    c.restore();
+    for (const power of CAMPAIGN.powers) {
+      c.save();
+      c.clip(power.path);
+      c.stroke(power.borders);
+      c.restore();
+    }
 
     // The player's frontier is edged in gold, and drawn last to stay on top.
     for (const power of [...CAMPAIGN.powers].sort((a, b) => (a === player) - (b === player))) {
@@ -487,16 +490,18 @@
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(armyArt[a.power.id], b.x, b.y, b.w, b.h);
 
-    // Banner: a swallow-tailed flag in the faction's colour
+    // Banner in the faction's colour: swallow-tailed and numbered for Rome,
+    // square with a star and crescent for Parthia
     const s = b.flag;
     const w = s * 1.16;
     const x = b.p.x - w / 2;
     const y = b.y - s + 3 * b.k;
+    const roman = a.power.playable;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + w, y);
     ctx.lineTo(x + w, y + s);
-    ctx.lineTo(x + w / 2, y + s * 0.8);
+    if (roman) ctx.lineTo(x + w / 2, y + s * 0.8);
     ctx.lineTo(x, y + s);
     ctx.closePath();
     ctx.fillStyle = TONES[a.power.tone].banner;
@@ -508,11 +513,30 @@
     ctx.strokeStyle = '#f4cf5e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    if (!roman) {
+      drawStarAndCrescent(b.p.x, y + s / 2, s * 0.34);
+      return;
+    }
     ctx.font = '700 ' + s * 0.6 + "px 'Cinzel', Georgia, serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff3d8';
     ctx.fillText(a.number, b.p.x, y + s * 0.44);
+  }
+
+  function drawStarAndCrescent(x, y, r) {
+    ctx.fillStyle = '#ffe07a';
+    ctx.beginPath();
+    ctx.arc(x, y + r * 0.1, r, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.quadraticCurveTo(x, y + r * 0.95, x + r * Math.cos(0.12 * Math.PI), y + r * (0.1 + Math.sin(0.12 * Math.PI)));
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const d = i % 2 ? r * 0.27 : r * 0.62;
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      ctx.lineTo(x + Math.cos(angle) * d, y - r * 0.28 + Math.sin(angle) * d);
+    }
+    ctx.fill();
   }
 
   /** The ordered march: a dashed line, with a numbered stop for each season. */
@@ -560,7 +584,7 @@
     if (army) drawMarch(army);
     for (const a of [...armies].sort((m, n) => armyPoint(m).y - armyPoint(n).y)) {
       drawArmy(a);
-      drawFood(a);
+      if (a.power.playable) drawFood(a);
     }
   }
 
@@ -586,8 +610,9 @@
 
   function drawFarms() {
     const season = ['spring', 'summer', 'autumn', 'winter'][turn % 4];
-    const inReach = army ? SUPPLY.farmsNear(army, farms) : [];
-    if (army) {
+    const fed = army && army.power.playable;
+    const inReach = fed ? SUPPLY.farmsNear(army, farms) : [];
+    if (fed) {
       const p = toScreen(armyPoint(army));
       ctx.beginPath();
       ctx.arc(p.x, p.y, SUPPLY.RULES.reach * cam.scale, 0, Math.PI * 2);
@@ -628,7 +653,7 @@
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = "700 12px 'Inter', system-ui, sans-serif";
-    for (const v of provinces) {
+    for (const v of provinces.filter((v) => v.power.playable)) {
       const t = storeTag(v);
       ctx.beginPath();
       ctx.roundRect(t.x, t.y, t.w, t.h, 5);
@@ -811,7 +836,7 @@
     ctx.lineJoin = 'round';
     // Labels keep clear of armies.
     taken = armies.map(armyBox).map((b) => ({ x: b.x, y: b.y - b.flag, w: b.w, h: b.h + b.flag + 7 }));
-    taken.push(...provinces.map(storeTag));
+    taken.push(...provinces.filter((v) => v.power.playable).map(storeTag));
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -981,7 +1006,7 @@
   }
 
   function buildFactionCards() {
-    $('factionList').replaceChildren(...CAMPAIGN.powers.map((power) => {
+    $('factionList').replaceChildren(...CAMPAIGN.powers.filter((p) => p.playable).map((power) => {
       const names = provinces.filter((v) => v.power === power).map((v) => v.name);
       const card = make('button', 'faction parchment');
       card.type = 'button';
@@ -1057,9 +1082,11 @@
     if (v) {
       $('cityHolder').textContent = holderName(v.power);
       $('cityCapital').textContent = v.name;
-      $('cityStore').textContent = v.store + ' grain';
+      $('cityStore').textContent = storeText(v);
     }
   }
+
+  const storeText = (v) => (v.power.playable ? v.store + ' grain' : 'Unknown');
 
   function fillProvinceCard() {
     const all = farmsOf(province);
@@ -1067,8 +1094,8 @@
     $('provinceName').textContent = province.name;
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
-    $('provinceStore').textContent = province.store + ' grain';
-    $('provinceFarms').textContent = all.length + (stripped ? ' (' + stripped + ' stripped)' : '');
+    $('provinceStore').textContent = storeText(province);
+    $('provinceFarms').textContent = !province.power.playable ? 'Unknown' : all.length + (stripped ? ' (' + stripped + ' stripped)' : '');
   }
 
   const isSummer = () => turn % 4 === 1;
@@ -1080,6 +1107,9 @@
     const { need, capacity, seasonsLeft, isSlow, farmsNear, storesNear } = SUPPLY;
     $('armyName').textContent = army.name;
     $('armyHolder').textContent = holderName(army.power);
+    $('armyCard').classList.toggle('unknown', !army.power.playable);
+    $('armyCard').classList.toggle('other', !own);
+    if (!army.power.playable) return; // the rest is hidden from the player
     $('armyCommander').textContent = army.commander || 'Not recorded';
     $('armyLegions').textContent = army.legions;
     $('armyMen').textContent = 'About ' + army.men.toLocaleString('en-US') + ' men';
@@ -1103,7 +1133,6 @@
     $('armyOrders').textContent = turns
       ? 'Arrives ' + dateOf(turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
       : 'Holding position';
-    $('armyCard').classList.toggle('other', !own);
     $('btnHalt').hidden = !own || !turns;
     $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
@@ -1203,7 +1232,7 @@
     carting = null;
     notify([]);
     provinces.forEach((v, i) => {
-      v.store = state ? state.stores[i] : farmsOf(v).length * SUPPLY.RULES.startStorePerFarm;
+      v.store = state?.stores[i] ?? farmsOf(v).length * SUPPLY.RULES.startStorePerFarm;
     });
     for (const f of farms) f.stripped = Boolean(state && state.stripped.includes(f.id));
     armies = CAMPAIGN.armies.map(([owner, number, name, commander, lon, lat, legions]) => {
@@ -1218,7 +1247,7 @@
         route: [],
         stops: []
       };
-      a.food = SUPPLY.need(a) * SUPPLY.RULES.startSeasons;
+      if (a.power.playable) a.food = SUPPLY.need(a) * SUPPLY.RULES.startSeasons;
       const saved = state && state.armies.find((o) => o.id === id);
       if (saved) {
         const { x, y, men, food, hungry } = saved;
@@ -1248,7 +1277,8 @@
       a.y = at.y;
       a.route = rest;
     }
-    const { loads, losses } = SUPPLY.endSeason({ season: turn % 4, armies, provinces, farms, player });
+    const fed = armies.filter((a) => a.power.playable); // Parthia looks after its own
+    const { loads, losses } = SUPPLY.endSeason({ season: turn % 4, armies: fed, provinces, farms, player });
     for (const a of armies) setRoute(a, a.route); // hunger changes how fast they march
     carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
     if (!reducedMotion && armies.some((a) => a.trail)) marching = { t: 0 };
@@ -1303,7 +1333,7 @@
   // nothing = home, #factions = faction choice, #campaign/west = playing the West.
   function syncScreen(first) {
     const [name, id] = window.location.hash.slice(1).split('/');
-    const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.id === id) : null;
+    const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
     screen = power ? 'campaign' : name ? 'factions' : 'home';
     document.body.dataset.screen = screen;
     flight = null;

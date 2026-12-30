@@ -133,6 +133,22 @@
     ['Ctesiphon', 'Salman Pak', 44.58, 33.09, 1],
     ['Charax', 'near Basra', 47.58, 30.89, 3, 1],
 
+    // Parthia
+    ['Singara', 'Sinjar', 41.86, 36.32, 3],
+    ['Arbela', 'Erbil', 44.01, 36.19, 2],
+    ['Ganzaca', 'near Miandoab', 46.10, 36.97, 3],
+    ['Ecbatana', 'Hamadan', 48.52, 34.80, 1],
+    ['Rhagae', 'Rey', 51.44, 35.59, 2],
+    ['Aspadana', 'Isfahan', 51.67, 32.65, 2],
+    ['Susa', 'Shush', 48.25, 32.19, 2],
+    ['Istakhr', 'near Persepolis', 52.91, 29.98, 2],
+    ['Siraf', 'near Taheri', 52.34, 27.67, 3, 1],
+    ['Zadracarta', 'Gorgan', 54.43, 36.84, 3],
+    ['Hecatompylos', 'near Damghan', 54.04, 35.96, 2],
+    ['Susia', 'near Mashhad', 59.50, 36.50, 3],
+    ['Carmana', 'Kerman', 57.08, 30.28, 2],
+    ['Harmozia', 'near Minab', 57.05, 27.15, 3, 1],
+
     // Aegyptus
     ['Alexandria', 'Alexandria', 29.90, 31.20, 1, 1],
     ['Pelusium', 'Tell el-Farama', 32.55, 31.04, 3, 1],
@@ -169,10 +185,15 @@
     [18.9, 40], [19.2, 37], [19.2, 30.25]
   ];
 
+  const ROME_PARTHIA = [
+    [41.9, 40.4], [41.7, 39.6], [41.1, 38.6], [41.2, 37.9], [41.0, 37.3], [40.9, 36.5], [40.6, 35.1]
+  ];
+
   const campaign = {
     year: 395, // the campaign opens in spring
     /*
-     * The two playable factions. Provinces are not listed here: they are the
+     * Rome's two halves can be played; Parthia cannot, and its strength is hidden.
+     * Provinces are not listed here: they are the
      * `regions` below that fall inside each outline. Legion counts are modern
      * estimates from the Notitia Dignitatum: about 180 in all, about 92 eastern.
      */
@@ -186,6 +207,7 @@
         difficulty: 'Hard',
         difficultyNote: 'A long Rhine and Danube frontier, fed by African grain.',
         tone: 'west',
+        playable: true,
         outline: [
           ...BRITAIN_TO_RHINE,
           alongRhine([4.0, 51.9], [7.6, 47.6]),
@@ -201,29 +223,51 @@
         rulerNote: 'Aged about 18. The prefect Rufinus holds real power.',
         legions: 92,
         difficulty: 'Medium',
-        difficultyNote: 'Rich Egyptian grain, but Goths, Huns and Sasanians to face.',
+        difficultyNote: 'Rich Egyptian grain, but Goths, Huns and Parthians to face.',
         tone: 'east',
+        playable: true,
         outline: [
           alongDanube([20.2, 45.1], [28.7, 45.2]),
           [29.9, 45.25], [31, 44], [33.5, 43.4], [38, 43], [41, 42], [41.6, 41.5],
-          [41.9, 40.4], [41.7, 39.6], [41.1, 38.6], [41.2, 37.9], [41.0, 37.3], [40.9, 36.5],
-          [40.6, 35.1], [39.2, 34.2], [38.6, 33.2], [37.2, 32.2], [36.9, 31.2], [36.2, 30.0],
+          ...ROME_PARTHIA, [39.2, 34.2], [38.6, 33.2], [37.2, 32.2], [36.9, 31.2], [36.2, 30.0],
           [35.6, 29.2], [34.6, 28.0], [34.8, 26.6], [36, 24.3], [33.4, 23.9], [32.4, 23.9],
           [31.6, 24.7], [29.8, 25.0], [28.3, 26.8], [27.8, 28.6], [25, 29.0], [22, 30.0],
           ...[...EAST_WEST_SPLIT].reverse()
         ]
+      },
+      {
+        id: 'parthia',
+        name: 'Parthian Empire',
+        tone: 'parthia',
+        playable: false,
+        outline: [
+          ...[...ROME_PARTHIA].reverse(),
+          // The Caucasus and the Caspian
+          [43.0, 41.0], [44.6, 41.1], [45.8, 40.9], [47.0, 40.3], [48.2, 39.9], [49.8, 39.3],
+          [51.5, 38.0], [53.4, 37.6], [54.4, 37.6], [55.6, 38.1], [57.5, 38.3], [59.6, 37.8],
+          // The eastern marches
+          [61.5, 38.3], [63.0, 37.2], [62.6, 35.0], [61.6, 33.0], [61.4, 30.4], [62.2, 27.6], [61.8, 24.4],
+          // The Gulf, then up the desert side of the Euphrates
+          [58.5, 25.0], [57.2, 25.9], [56.7, 26.6], [56.0, 26.5], [54.6, 26.0], [53.2, 26.4],
+          [52.0, 27.2], [50.8, 28.4], [49.6, 29.3], [48.7, 29.6], [48.0, 29.9], [47.2, 30.3],
+          [46.0, 30.9], [44.6, 31.5], [43.5, 32.6], [42.4, 33.4], [41.4, 34.2]
+        ]
       }
     ],
-    capitals: ['Mediolanum', 'Constantinopolis'],
+    capitals: ['Mediolanum', 'Constantinopolis', 'Ctesiphon'],
     provincialCapitals: {
       Britanniae: 'Londinium', Galliae: 'Augusta Treverorum', Viennensis: 'Arelate',
       Hispaniae: 'Emerita Augusta', Italia: 'Mediolanum', Africa: 'Carthago',
       Mauretania: 'Caesarea', Tripolitania: 'Lepcis Magna', Pannonia: 'Sirmium',
       Dacia: 'Serdica', Macedonia: 'Thessalonica', Thracia: 'Constantinopolis',
       Asiana: 'Ephesus', Pontica: 'Ancyra', Oriens: 'Antiochia',
-      Aegyptus: 'Alexandria', Libya: 'Cyrene'
+      Aegyptus: 'Alexandria', Libya: 'Cyrene',
+      Armenia: 'Artaxata', Atropatene: 'Ganzaca', Mesopotamia: 'Nisibis', Babylonia: 'Ctesiphon',
+      Media: 'Ecbatana', Susiana: 'Susa', Persis: 'Istakhr', Parthia: 'Hecatompylos',
+      Carmania: 'Carmana'
     },
     // Farms by province, as [longitude, latitude]. Richer provinces have more.
+    // Parthia's are not listed: how it feeds its armies is hidden from the player.
     farms: {
       Britanniae: [[-0.2, 52.6], [-1.9, 51.5], [-1.9, 53.4]],
       Galliae: [[3.2, 49.7], [1.3, 48.2], [-1.6, 48.1], [4.3, 48.3], [6.3, 48.4]],
@@ -246,7 +290,8 @@
     /*
      * Starting armies: owner, number, name, commander (null where history gives
      * no name), longitude, latitude, legions. Each side's legions add up to the
-     * total on its faction card. A legion of this period is about 1,000 men.
+     * total on its faction card. Parthian armies have no number or strength.
+     * A legion of this period is about 1,000 men.
      */
     menPerLegion: 1000,
     armies: [
@@ -261,7 +306,13 @@
       ['east', 'III', 'Army of Dacia', null, 21.6, 43.7, 15],
       ['east', 'IV', 'Army of the East', 'Addaeus', 37.25, 35.9, 20],
       ['east', 'V', 'Army of Armenia', null, 38.6, 39.7, 6],
-      ['east', 'VI', 'Army of Egypt', null, 30.9, 30.4, 8]
+      ['east', 'VI', 'Army of Egypt', null, 30.9, 30.4, 8],
+      ['parthia', '1', 'Royal Army', null, 45.5, 33.2, null],
+      ['parthia', '2', 'Army of Mesopotamia', null, 42.4, 36.7, null],
+      ['parthia', '3', 'Army of the Araxes', null, 45.8, 39.6, null],
+      ['parthia', '4', 'Army of Media', null, 49.6, 34.7, null],
+      ['parthia', '5', 'Army of Persis', null, 53.4, 29.2, null],
+      ['parthia', '6', 'Army of the Eastern March', null, 56.6, 36.4, null]
     ],
     regions: [
       ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
@@ -269,7 +320,10 @@
       ['Mauretania', 0.4, 35.5], ['Pannonia', 17.3, 46.4], ['Dacia', 22.4, 43.9],
       ['Macedonia', 21.4, 41.5], ['Thracia', 26.1, 42.4], ['Asiana', 29.4, 38.5],
       ['Pontica', 36.6, 40.0], ['Oriens', 38.7, 35.4], ['Aegyptus', 30.3, 27.9],
-      ['Tripolitania', 13.2, 32.0], ['Libya', 23.2, 31.4]
+      ['Tripolitania', 13.2, 32.0], ['Libya', 23.2, 31.4],
+      ['Armenia', 43.4, 40.3], ['Atropatene', 47.2, 37.8], ['Mesopotamia', 42.9, 35.4],
+      ['Babylonia', 45.2, 32.0], ['Media', 50.3, 33.9], ['Susiana', 49.0, 31.4],
+      ['Persis', 52.6, 30.9], ['Parthia', 58.0, 34.4], ['Carmania', 57.4, 31.5]
     ],
     peoples: [
       ['Picti', -4.0, 57.0], ['Scotti', -7.8, 53.3], ['Saxones', 9.2, 53.3],
@@ -277,7 +331,7 @@
       ['Thuringi', 11.7, 51.4], ['Langobardi', 15.4, 51.6], ['Marcomanni', 15.0, 49.7],
       ['Vandali', 20.6, 48.4], ['Gepidae', 22.8, 47.4], ['Ostrogothi', 29.6, 47.4],
       ['Hunni', 33.5, 47.6], ['Alani', 41.5, 45.4], ['Iberia', 44.4, 41.9],
-      ['Albania', 47.6, 41.0], ['Armenia', 43.8, 40.6], ['Sasanian Empire', 47.0, 34.6],
+      ['Albania', 47.6, 41.0], ['Chionitae', 58.5, 40.6],
       ['Saraceni', 40.6, 31.6], ['Mauri', -3.4, 33.2], ['Gaetuli', 3.6, 33.6],
       ['Garamantes', 14.2, 28.2], ['Blemmyes', 34.0, 22.9]
     ]
@@ -288,7 +342,8 @@
     ['Mare Internum', 18.6, 34.9], ['Mare Tyrrhenum', 12.0, 40.0],
     ['Mare Adriaticum', 15.5, 42.9], ['Pontus Euxinus', 34.2, 43.2],
     ['Mare Caspium', 50.6, 42.6], ['Mare Suebicum', 18.6, 56.2],
-    ['Sinus Arabicus', 36.6, 24.3], ['Mare Aegaeum', 25.0, 38.7]
+    ['Sinus Arabicus', 36.6, 24.3], ['Mare Aegaeum', 25.0, 38.7],
+    ['Sinus Persicus', 51.2, 27.6]
   ];
 
   const rivers = [
@@ -315,7 +370,11 @@
     { size: 0.8, line: [[36.2, 40.6], [38.4, 40.5], [40.6, 40.7]] },
     { size: 1.4, line: [[40.4, 43.5], [42.6, 43.0], [44.6, 42.7], [46.6, 42.1], [48.0, 41.4]] },
     { size: 1.2, line: [[45.0, 36.6], [46.4, 35.2], [48.0, 33.6], [50.2, 32.0], [51.8, 30.6]] },
-    { size: 0.6, line: [[35.9, 33.6], [36.2, 34.4]] }
+    { size: 0.6, line: [[35.9, 33.6], [36.2, 34.4]] },
+    { size: 1.1, line: [[52.2, 30.5], [53.9, 28.9], [55.6, 28.0]] },
+    { size: 1.2, line: [[48.9, 36.9], [50.4, 36.4], [52.2, 36.0], [53.7, 36.4]] },
+    { size: 0.9, line: [[56.0, 38.0], [57.8, 37.5], [59.2, 37.0]] },
+    { size: 0.8, line: [[55.4, 31.4], [56.6, 30.0], [58.0, 28.9]] }
   ];
 
   window.EMPIRE_DATA = { campaign, cities, seas, rivers, mountains };
