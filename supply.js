@@ -35,9 +35,13 @@
   /** Hungry armies march slowly until they have a season's food again. */
   const isSlow = (army) => army.hungry > 0 && army.food < need(army);
 
-  /** This power's farms within reach, nearest first. */
+  /** Armies may strip their own power's farms, and any in enemy Parthia. */
+  const mayStrip = (army, farm) =>
+    farm.province.power === army.power || !farm.province.power.playable;
+
+  /** Farms within reach that an army may requisition, nearest first. */
   const farmsNear = (army, farms) => farms
-    .filter((f) => f.province.power === army.power && near(army, f))
+    .filter((f) => mayStrip(army, f) && near(army, f))
     .sort(byDistance(army));
 
   /** This power's provinces whose capital is within reach, nearest first. */
