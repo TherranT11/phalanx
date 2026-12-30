@@ -62,6 +62,12 @@
       filter: brightness(1.12);
     }
 
+    .hud-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
     .hud-btn:active {
       transform: translateY(1px);
       filter: brightness(0.95);
@@ -129,7 +135,7 @@
       <div><span class="kbd">LMB</span> Squad / Drag</div>
       <div><span class="kbd">Shift</span> Add Squad</div>
       <div><span class="kbd">RMB</span> Move / Attack</div>
-      <div><span class="kbd">A</span> All · <span class="kbd">Esc</span> Clear</div>
+      <div><span class="kbd">Q</span> All · <span class="kbd">Esc</span> Clear</div>
       <div><span class="kbd">WASD</span> / <span class="kbd">MMB</span> Pan</div>
       <div><span class="kbd">Wheel</span> Zoom</div>
     </div>
@@ -177,7 +183,7 @@
       <button id="btnSelectRomans" class="hud-btn faction-roman text-[11px] font-semibold px-2.5 py-1 rounded-lg whitespace-nowrap">
         Romans
       </button>
-      <button id="btnSelectGoths" class="hud-btn faction-goth text-[11px] font-semibold px-2.5 py-1 rounded-lg whitespace-nowrap">
+      <button id="btnSelectGoths" disabled class="hud-btn faction-goth text-[11px] font-semibold px-2.5 py-1 rounded-lg whitespace-nowrap">
         Ostrogoths
       </button>
       <button id="btnReinforce" class="hud-btn text-[11px] font-semibold px-2.5 py-1 rounded-lg whitespace-nowrap">
@@ -271,6 +277,11 @@
       let units = [];
       let squads = [];
       let orderQueue = { roman: [], ostrogoth: [] };
+      // With no couriers left, orders are passed by signal, one at a time: { squadId, timer }
+      let activeSignal = { roman: null, ostrogoth: null };
+      const COURIER_SPEED = 195;
+      const SIGNAL_BASE_DELAY = 3;
+      const NO_COMMANDER_DELAY = 6;
       let nextSquadId = 1;
       let nextUnitId = 1;
 
@@ -659,7 +670,7 @@
           speed: 0,
           maxSpeed: isCavalry
             ? (isGoth ? 185 : 175) + (Math.random() - 0.5) * 10
-            : (isCourier ? 195 : (isGoth ? 102 : 94) + (Math.random() - 0.5) * 8),
+            : (isCourier ? COURIER_SPEED : (isGoth ? 102 : 94) + (Math.random() - 0.5) * 8),
           chargeTimer: 0,
           facing: isGoth ? -1 : 1,
           selected: false,
@@ -699,7 +710,8 @@
         };
       }
 
-      function computeFormationOffsets(count, mode, unitType = 'infantry') {
+      // Shapes are laid out facing +x (front = larger x), then turned to `heading`.
+      function computeFormationOffsets(count, mode, unitType, heading) {
         const offsets = [];
         const stepX = unitType === 'cavalry' ? 40 : 26;
         const stepY = unitType === 'cavalry' ? 32 : 24;
@@ -729,8 +741,8 @@
             const c = i % cols;
             const r = Math.floor(i / cols);
             offsets.push({
-              x: (c - halfC) * stepX + (r % 2 === 1 ? 8 : 0),
-              y: (r - halfR) * stepY
+              x: (halfR - r) * stepY,
+              y: (c - halfC) * stepX + (r % 2 === 1 ? 8 : 0)
             });
           }
         } else {
@@ -749,7 +761,13 @@
             row++;
           }
         }
-        return offsets;
+
+        const cos = Math.cos(heading);
+        const sin = Math.sin(heading);
+        return offsets.map((o) => ({
+          x: o.x * cos - o.y * sin,
+          y: o.x * sin + o.y * cos
+        }));
       }
 
       function createSquad(name, faction, cx, cy, count, mode, isLeader, unitType = 'infantry') {
@@ -761,13 +779,14 @@
           isLeader,
           selected: false,
           formation: mode,
+          heading: faction === 'ostrogoth' ? Math.PI : 0,
           targetX: cx,
           targetY: cy,
           memberIds: [],
           pendingOrder: null
         };
 
-        const offsets = computeFormationOffsets(count, mode, unitType);
+        const offsets = computeFormationOffsets(count, mode, unitType, sq.heading);
         for (let i = 0; i < count; i++) {
           let role = 'soldier';
           if (isLeader) {
@@ -791,6 +810,9 @@
         units = [];
         squads = [];
         orderQueue = { roman: [], ostrogoth: [] };
+        activeSignal = { roman: null, ostrogoth: null };
+        cCtx.clearRect(0, 0, WORLD_W, WORLD_H);
+        bakedCorpsesCount = 0;
         nextSquadId = 1;
         nextUnitId = 1;
         dustParticles = [];
@@ -862,9 +884,14 @@
         }
       }
 
+      // The player may only command the Ostrogoths while their AI is off.
+      function canCommand(sq) {
+        return !enemyAIEnabled || sq.faction !== 'ostrogoth';
+      }
+
       function selectFaction(faction) {
         for (const sq of squads) {
-          sq.selected = sq.faction === faction && getAliveSquadMembers(sq).length > 0;
+          sq.selected = sq.faction === faction && canCommand(sq) && getAliveSquadMembers(sq).length > 0;
         }
         syncSquadSelectionToUnits();
         updateHUD();
@@ -874,9 +901,17 @@
         const members = getAliveSquadMembers(sq).filter((u) => u.courierState === 'ready');
         if (members.length === 0) return;
 
+        // Face the enemy being attacked, otherwise the direction of march.
+        const from = getSquadCenter(sq);
+        const enemyTarget = order.enemySquadId ? getSquadById(order.enemySquadId) : null;
+        const toward = enemyTarget ? getSquadCenter(enemyTarget) : order;
+        if (Math.hypot(toward.x - from.x, toward.y - from.y) > 30) {
+          sq.heading = Math.atan2(toward.y - from.y, toward.x - from.x);
+        }
+
         sq.targetX = order.x;
         sq.targetY = order.y;
-        const offsets = computeFormationOffsets(members.length, sq.formation || formationMode, sq.unitType || 'infantry');
+        const offsets = computeFormationOffsets(members.length, sq.formation || formationMode, sq.unitType || 'infantry', sq.heading);
 
         members.forEach((u, i) => {
           if (order.enemySquadId) {
@@ -902,10 +937,90 @@
         });
       }
 
+      function hasLivingCourier(faction) {
+        const leaderSq = getLeaderSquad(faction);
+        return Boolean(leaderSq) && units.some(
+          (u) => u.squadId === leaderSq.id && u.role === 'courier' && isAliveUnit(u)
+        );
+      }
+
+      // Slower than even a single courier: each signal takes at least as long as a
+      // courier's round trip, and only one can be under way at a time.
+      function startNextSignal(faction, leaderSq) {
+        const q = orderQueue[faction];
+        while (!activeSignal[faction] && q.length > 0) {
+          const sq = getSquadById(q.shift());
+          if (!sq || !sq.pendingOrder || getAliveSquadMembers(sq).length === 0) continue;
+          const from = getSquadCenter(leaderSq);
+          const to = getSquadCenter(sq);
+          let timer = SIGNAL_BASE_DELAY + (2 * Math.hypot(to.x - from.x, to.y - from.y)) / COURIER_SPEED;
+          if (getAliveSquadMembers(leaderSq).length === 0) timer += NO_COMMANDER_DELAY;
+          sq.pendingOrder.queued = false;
+          activeSignal[faction] = { squadId: sq.id, timer };
+        }
+      }
+
+      function deliverPendingOrder(sq) {
+        if (!sq.pendingOrder) return;
+        const sc = getSquadCenter(sq);
+        applySquadOrder(sq, sq.pendingOrder);
+        sq.pendingOrder = null;
+        spawnCombatEffect('rally', sc.x, sc.y, 0, 'rgba(245, 214, 118, 0.9)');
+        spawnCombatEffect('text', sc.x, sc.y - 34, 0, '#ffe078', 'ORDERS!');
+      }
+
+      function updateOrderDelivery(dt) {
+        for (const faction of ['roman', 'ostrogoth']) {
+          const signal = activeSignal[faction];
+          if (signal) {
+            signal.timer -= dt;
+            if (signal.timer <= 0) {
+              activeSignal[faction] = null;
+              const sq = getSquadById(signal.squadId);
+              if (sq && getAliveSquadMembers(sq).length > 0) deliverPendingOrder(sq);
+            }
+          }
+
+          // An order whose courier died or fled goes back to the front of the queue.
+          const q = orderQueue[faction];
+          for (const sq of squads) {
+            const order = sq.pendingOrder;
+            if (sq.faction !== faction || !order || order.queued || order.courierId === null) continue;
+            const courier = units.find((u) => u.id === order.courierId);
+            if (courier && isAliveUnit(courier)) continue;
+            order.courierId = null;
+            order.queued = true;
+            if (!q.includes(sq.id)) q.unshift(sq.id);
+          }
+
+          dispatchPendingOrders(faction);
+        }
+      }
+
+      function sendSquadOrder(sq, orderObj) {
+        if (sq.isLeader) {
+          applySquadOrder(sq, orderObj);
+          return;
+        }
+        const signal = activeSignal[sq.faction];
+        if (signal && signal.squadId === sq.id) activeSignal[sq.faction] = null;
+        orderObj.queued = true;
+        sq.pendingOrder = orderObj;
+        if (!orderQueue[sq.faction].includes(sq.id)) {
+          orderQueue[sq.faction].push(sq.id);
+        }
+        dispatchPendingOrders(sq.faction);
+      }
+
       function dispatchPendingOrders(faction) {
         const leaderSq = getLeaderSquad(faction);
         if (!leaderSq) return;
         const q = orderQueue[faction];
+
+        if (!hasLivingCourier(faction)) {
+          startNextSignal(faction, leaderSq);
+          return;
+        }
 
         while (q.length > 0) {
           const readyCourier = units.find(
@@ -929,7 +1044,7 @@
       }
 
       function issueSquadOrder(wx, wy) {
-        const selectedSquads = squads.filter((sq) => sq.selected && getAliveSquadMembers(sq).length > 0);
+        let selectedSquads = squads.filter((sq) => sq.selected && canCommand(sq) && getAliveSquadMembers(sq).length > 0);
         if (selectedSquads.length === 0) return;
 
         const cx = Math.max(60, Math.min(WORLD_W - 60, wx));
@@ -938,7 +1053,7 @@
         let targetEnemySq = null;
         let bestD = 75;
         for (const sq of squads) {
-          if (sq.faction === selectedSquads[0].faction) continue;
+          if (!selectedSquads.some((s) => s.faction !== sq.faction)) continue;
           const alive = getAliveSquadMembers(sq);
           if (alive.length === 0) continue;
           const sc = getSquadCenter(sq);
@@ -947,6 +1062,11 @@
             bestD = d;
             targetEnemySq = sq;
           }
+        }
+
+        // With both armies selected, only the target's enemies join the attack.
+        if (targetEnemySq) {
+          selectedSquads = selectedSquads.filter((sq) => sq.faction !== targetEnemySq.faction);
         }
 
         spawnMoveIndicator(cx, cy, Boolean(targetEnemySq));
@@ -965,46 +1085,10 @@
             queued: true
           };
 
-          if (sq.isLeader) {
-            applySquadOrder(sq, orderObj);
-          } else {
-            const leaderSq = getLeaderSquad(sq.faction);
-            const hasLivingCourier = leaderSq && units.some(
-              (u) => u.squadId === leaderSq.id && u.role === 'courier' && isAliveUnit(u)
-            );
-            if (!hasLivingCourier) {
-              applySquadOrder(sq, orderObj);
-            } else {
-              sq.pendingOrder = orderObj;
-              if (!orderQueue[sq.faction].includes(sq.id)) {
-                orderQueue[sq.faction].push(sq.id);
-              }
-              dispatchPendingOrders(sq.faction);
-            }
-          }
+          sendSquadOrder(sq, orderObj);
         });
 
         updateHUD();
-      }
-
-      function aiDispatchSquadOrder(sq, orderObj) {
-        if (sq.isLeader) {
-          applySquadOrder(sq, orderObj);
-          return;
-        }
-        const leaderSq = getLeaderSquad(sq.faction);
-        const hasLivingCourier = leaderSq && units.some(
-          (u) => u.squadId === leaderSq.id && u.role === 'courier' && isAliveUnit(u)
-        );
-        if (!hasLivingCourier) {
-          applySquadOrder(sq, orderObj);
-        } else {
-          sq.pendingOrder = orderObj;
-          if (!orderQueue[sq.faction].includes(sq.id)) {
-            orderQueue[sq.faction].push(sq.id);
-          }
-          dispatchPendingOrders(sq.faction);
-        }
       }
 
       function updateEnemyAI(dt) {
@@ -1054,7 +1138,7 @@
 
             if (nonLeaderAi.length === 0 && nearestThreat) {
               sq.formation = 'wedge';
-              aiDispatchSquadOrder(sq, {
+              sendSquadOrder(sq, {
                 x: nearestThreat.center.x,
                 y: nearestThreat.center.y,
                 enemySquadId: nearestThreat.sq.id,
@@ -1070,7 +1154,7 @@
               const len = Math.hypot(dx, dy) || 1;
               const retreatX = Math.max(120, Math.min(WORLD_W - 120, center.x + (dx / len) * 210));
               const retreatY = Math.max(120, Math.min(WORLD_H - 120, center.y + (dy / len) * 210));
-              aiDispatchSquadOrder(sq, {
+              sendSquadOrder(sq, {
                 x: retreatX,
                 y: retreatY,
                 enemySquadId: null,
@@ -1093,7 +1177,7 @@
               const supportX = Math.max(120, Math.min(WORLD_W - 120, avgX + 165));
               const supportY = Math.max(120, Math.min(WORLD_H - 120, avgY));
               if (Math.hypot(supportX - sq.targetX, supportY - sq.targetY) > 65) {
-                aiDispatchSquadOrder(sq, {
+                sendSquadOrder(sq, {
                   x: supportX,
                   y: supportY,
                   enemySquadId: null,
@@ -1134,7 +1218,7 @@
               const wx = Math.max(120, Math.min(WORLD_W - 120, bestTarget.center.x + 80));
               const wy = Math.max(120, Math.min(WORLD_H - 120, bestTarget.center.y + flankDir * 230));
               sq.formation = 'wedge';
-              aiDispatchSquadOrder(sq, {
+              sendSquadOrder(sq, {
                 x: wx,
                 y: wy,
                 enemySquadId: null,
@@ -1143,7 +1227,7 @@
               });
             } else {
               sq.formation = 'wedge';
-              aiDispatchSquadOrder(sq, {
+              sendSquadOrder(sq, {
                 x: bestTarget.center.x,
                 y: bestTarget.center.y,
                 enemySquadId: bestTarget.sq.id,
@@ -1169,7 +1253,7 @@
           }
           if (nearestEnemy) {
             sq.formation = alive.length >= 12 ? 'wall' : 'wedge';
-            aiDispatchSquadOrder(sq, {
+            sendSquadOrder(sq, {
               x: nearestEnemy.center.x,
               y: nearestEnemy.center.y,
               enemySquadId: nearestEnemy.sq.id,
@@ -1496,12 +1580,7 @@
               const dy = sc.y - u.y;
               const dist = Math.hypot(dx, dy);
               if (dist < 28) {
-                if (targetSq.pendingOrder) {
-                  applySquadOrder(targetSq, targetSq.pendingOrder);
-                  targetSq.pendingOrder = null;
-                  spawnCombatEffect('rally', sc.x, sc.y, 0, 'rgba(245, 214, 118, 0.9)');
-                  spawnCombatEffect('text', sc.x, sc.y - 34, 0, '#ffe078', 'ORDERS!');
-                }
+                deliverPendingOrder(targetSq);
                 u.courierState = 'returning';
                 u.courierTargetSquadId = null;
               } else {
@@ -1721,6 +1800,7 @@
           }
         }
 
+        updateOrderDelivery(dt);
         updateEnemyAI(dt);
         updateHUD();
       }
@@ -2501,7 +2581,9 @@
             ctx.fillStyle = '#ffe078';
             ctx.strokeStyle = 'rgba(30, 18, 8, 0.9)';
             ctx.lineWidth = 2.6;
-            const statusText = sq.pendingOrder.queued ? 'QUEUED' : 'AWAITING ORDERS';
+            const statusText = sq.pendingOrder.queued
+              ? 'QUEUED'
+              : sq.pendingOrder.courierId === null ? 'SIGNALLING' : 'AWAITING ORDERS';
             ctx.strokeText(statusText, sc.x, tagY + 13);
             ctx.fillText(statusText, sc.x, tagY + 13);
           }
@@ -2708,7 +2790,7 @@
                 break;
               }
             }
-            if (hitSq) {
+            if (hitSq && canCommand(hitSq)) {
               hitSq.selected = boxShift ? !hitSq.selected : true;
             }
           } else {
@@ -2718,7 +2800,7 @@
               if (!isAliveUnit(u)) continue;
               if (u.x >= w0.x && u.x <= w1.x && u.y >= w0.y && u.y <= w1.y) {
                 const sq = getSquadById(u.squadId);
-                if (sq) sq.selected = true;
+                if (sq && canCommand(sq)) sq.selected = true;
               }
             }
           }
@@ -2742,9 +2824,9 @@
 
       window.addEventListener('keydown', (e) => {
         keys[e.key.toLowerCase()] = true;
-        if (e.key === 'a' || e.key === 'A') {
+        if (e.key === 'q' || e.key === 'Q') {
           for (const sq of squads) {
-            sq.selected = getAliveSquadMembers(sq).length > 0;
+            sq.selected = canCommand(sq) && getAliveSquadMembers(sq).length > 0;
           }
           syncSquadSelectionToUnits();
           updateHUD();
@@ -2781,7 +2863,15 @@
         enemyAIEnabled = !enemyAIEnabled;
         btnEnemyAI.textContent = 'Enemy AI: ' + (enemyAIEnabled ? 'ON' : 'OFF');
         btnEnemyAI.classList.toggle('active', enemyAIEnabled);
-        if (enemyAIEnabled) aiDecisionTimer = 0.25;
+        btnSelectGoths.disabled = enemyAIEnabled;
+        if (enemyAIEnabled) {
+          aiDecisionTimer = 0.25;
+          for (const sq of squads) {
+            if (!canCommand(sq)) sq.selected = false;
+          }
+          syncSquadSelectionToUnits();
+          updateHUD();
+        }
       });
 
       btnAutoEngage.addEventListener('click', () => {
