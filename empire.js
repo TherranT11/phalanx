@@ -1,0 +1,736 @@
+/*
+ * Home screen and Empire view.
+ *
+ * Longitude/latitude run through a conic projection once, at load, giving
+ * "world" units. The camera (x, y, scale) then turns world into screen.
+ */
+(() => {
+  const GEO = window.EMPIRE_GEO;
+  const DATA = window.EMPIRE_DATA;
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('map');
+  const ctx = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const INK = '#2a2118';
+  const SEA = '#3a6472';
+  const TONES = {
+    west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538' },
+    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682' },
+    client: { fill: 'rgba(226, 134, 124, 0.68)', line: '#9c4a3b', swatch: '#cc8a78' }
+  };
+
+  // --- Geography ------------------------------------------------------------
+
+  // Lambert conformal conic; one degree of latitude is about 40 world units.
+  const RAD = Math.PI / 180;
+  const project = (() => {
+    const p1 = 32 * RAD;
+    const p2 = 50 * RAD;
+    const lon0 = 19;
+    const lat0 = 41;
+    const t = (lat) => Math.tan(Math.PI / 4 + lat / 2);
+    const n = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(t(p2) / t(p1));
+    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n);
+    const r0 = radius(lat0);
+    return (lon, lat) => {
+      const r = radius(lat);
+      const a = n * (lon - lon0) * RAD;
+      return { x: r * Math.sin(a), y: r * Math.cos(a) - r0 };
+    };
+  })();
+
+  function shapePath(shapes, close) {
+    const path = new Path2D();
+    for (const s of shapes) {
+      for (let i = 0; i < s.length; i += 2) {
+        const p = project(s[i] / 100, s[i + 1] / 100);
+        if (i === 0) path.moveTo(p.x, p.y);
+        else path.lineTo(p.x, p.y);
+      }
+      if (close) path.closePath();
+    }
+    return path;
+  }
+
+  const landPath = shapePath(GEO.land, true);
+  const lakePath = shapePath(GEO.lakes, true);
+  const riverPath = shapePath(GEO.rivers, false);
+
+  /** Part of a river between the vertices nearest to `from` and `to`. */
+  function riverSection({ along, from, to }) {
+    const flat = GEO.courses[along];
+    const pts = [];
+    for (let i = 0; i < flat.length; i += 2) pts.push([flat[i] / 100, flat[i + 1] / 100]);
+    const nearest = (q) => {
+      let best = 0;
+      pts.forEach((p, i) => {
+        const d = (k) => Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]);
+        if (d(i) < d(best)) best = i;
+      });
+      return best;
+    };
+    const a = nearest(from);
+    const b = nearest(to);
+    return a <= b ? pts.slice(a, b + 1) : pts.slice(b, a + 1).reverse();
+  }
+
+  for (const era of Object.values(DATA.eras)) {
+    era.empirePath = new Path2D();
+    for (const power of era.powers) {
+      power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
+      power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
+      era.empirePath.addPath(power.path);
+    }
+  }
+
+  function inside(ring, lon, lat) {
+    let hit = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [x1, y1] = ring[i];
+      const [x2, y2] = ring[j];
+      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
+    }
+    return hit;
+  }
+
+  for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
+
+  // Peaks are scattered along each ridge once, so they never move.
+  const peaks = [];
+  {
+    let seed = 7;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (const { size, line } of DATA.mountains) {
+      const pts = line.map((p) => project(p[0], p[1]));
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i];
+        const steps = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 11));
+        for (let s = 0; s < steps; s++) {
+          const k = (s + 0.5) / steps;
+          peaks.push({
+            x: a.x + (b.x - a.x) * k + (rand() - 0.5) * 11,
+            y: a.y + (b.y - a.y) * k + (rand() - 0.5) * 11,
+            r: size * (5.2 + rand() * 3.4)
+          });
+        }
+      }
+    }
+    peaks.sort((a, b) => a.y - b.y);
+  }
+
+  // The area the camera may show: Atlantic to Caspian, Caledonia to Nubia.
+  const WORLD = {
+    x0: project(-11.5, 38).x,
+    x1: project(51, 31).x,
+    y0: project(19, 57.5).y,
+    y1: project(33, 22.4).y
+  };
+
+  // How much wider than WORLD the map data safely reaches.
+  const MARGIN = 1.6;
+
+  // --- State ----------------------------------------------------------------
+
+  const cam = { x: 0, y: 0, scale: 1 };
+  let viewW = 0;
+  let viewH = 0;
+  let dpr = 1;
+  let eraKey = DATA.defaultEra;
+  let selected = null;
+  let hovered = null;
+  let screen = 'home';
+  let flight = null; // camera animation
+  let needsDraw = true;
+
+  const era = () => DATA.eras[eraKey];
+  const cityName = (city) => city.names[eraKey] || city.name;
+
+  function holderOf(city) {
+    const power = era().powers.find((p) => inside(p.ring, city.lon, city.lat));
+    return power ? power.name : 'Outside the Empire';
+  }
+
+  // --- Camera ---------------------------------------------------------------
+
+  const fitScale = () =>
+    Math.min(viewW / (WORLD.x1 - WORLD.x0), viewH / (WORLD.y1 - WORLD.y0));
+  // On extremely wide windows, crop rather than run past the edge of the map data.
+  const minScale = () => Math.max(fitScale(), viewW / ((WORLD.x1 - WORLD.x0) * MARGIN));
+  const maxScale = () => minScale() * 9;
+
+  function wholeEmpire() {
+    return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2, scale: minScale() };
+  }
+
+  function clampCamera() {
+    cam.scale = Math.max(minScale(), Math.min(maxScale(), cam.scale));
+    const clampAxis = (v, lo, hi, half) =>
+      (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
+    cam.x = clampAxis(cam.x, WORLD.x0, WORLD.x1, viewW / 2 / cam.scale);
+    cam.y = clampAxis(cam.y, WORLD.y0, WORLD.y1, viewH / 2 / cam.scale);
+    needsDraw = true;
+  }
+
+  const toScreen = (p) => ({
+    x: (p.x - cam.x) * cam.scale + viewW / 2,
+    y: (p.y - cam.y) * cam.scale + viewH / 2
+  });
+
+  function zoomAt(sx, sy, factor) {
+    flight = null;
+    const wx = (sx - viewW / 2) / cam.scale + cam.x;
+    const wy = (sy - viewH / 2) / cam.scale + cam.y;
+    cam.scale = Math.max(minScale(), Math.min(maxScale(), cam.scale * factor));
+    cam.x = wx - (sx - viewW / 2) / cam.scale;
+    cam.y = wy - (sy - viewH / 2) / cam.scale;
+    clampCamera();
+  }
+
+  function flyTo(target, seconds) {
+    if (reducedMotion) {
+      Object.assign(cam, target);
+      clampCamera();
+      return;
+    }
+    flight = { from: { ...cam }, to: target, t: 0, seconds };
+  }
+
+  // --- Terrain --------------------------------------------------------------
+
+  const landFill = (() => {
+    let gradient = null;
+    return () => {
+      if (gradient) return gradient;
+      gradient = ctx.createLinearGradient(0, project(19, 56).y, 0, project(19, 26).y);
+      gradient.addColorStop(0, '#7b8b58');
+      gradient.addColorStop(0.42, '#909a60');
+      gradient.addColorStop(0.62, '#a9a468');
+      gradient.addColorStop(0.76, '#c9b27c');
+      gradient.addColorStop(1, '#d6bd88');
+      return gradient;
+    };
+  })();
+
+  function drawTerrain(c, view, w, h, ratio) {
+    const px = 1 / view.scale; // one screen pixel, in world units
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.fillStyle = SEA;
+    c.fillRect(0, 0, w, h);
+    c.translate(w / 2, h / 2);
+    c.scale(view.scale, view.scale);
+    c.translate(-view.x, -view.y);
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+
+    // Shallows
+    for (const [width, alpha] of [[17, 0.1], [9, 0.13], [4, 0.2]]) {
+      c.strokeStyle = 'rgba(168, 208, 204, ' + alpha + ')';
+      c.lineWidth = width * px;
+      c.stroke(landPath);
+    }
+
+    c.fillStyle = landFill();
+    c.fill(landPath);
+
+    c.save();
+    c.clip(landPath);
+
+    // Lands beyond the frontier are dimmed.
+    c.save();
+    const beyond = new Path2D();
+    beyond.rect(-4000, -4000, 8000, 8000);
+    beyond.addPath(era().empirePath);
+    c.clip(beyond, 'evenodd');
+    c.fillStyle = 'rgba(52, 50, 40, 0.4)';
+    c.fillRect(-4000, -4000, 8000, 8000);
+    c.restore();
+
+    for (const power of era().powers) {
+      c.fillStyle = TONES[power.tone].fill;
+      c.fill(power.path);
+    }
+
+    c.strokeStyle = '#4f7f8e';
+    c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
+    c.stroke(riverPath);
+
+    // Client borders go first so the imperial frontier sits on top.
+    for (const client of [true, false]) {
+      for (const power of era().powers) {
+        if ((power.tone === 'client') !== client) continue;
+        if (!client) {
+          c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
+          c.lineWidth = 5 * px;
+          c.stroke(power.path);
+        }
+        c.strokeStyle = TONES[power.tone].line;
+        c.lineWidth = (client ? 1.4 : 2.6) * px;
+        c.stroke(power.path);
+      }
+    }
+    c.restore();
+
+    c.fillStyle = SEA;
+    c.fill(lakePath);
+    c.strokeStyle = INK;
+    c.lineWidth = 1 * px;
+    c.stroke(lakePath);
+    c.lineWidth = 1.2 * px;
+    c.stroke(landPath);
+
+    // Peaks grow more slowly than the map, so they don't swamp it close up.
+    const shrink = Math.sqrt(Math.min(1, minScale() / view.scale));
+    for (const p of peaks) {
+      const s = p.r * shrink;
+      c.beginPath();
+      c.moveTo(p.x - s, p.y + s * 0.6);
+      c.lineTo(p.x - s * 0.1, p.y - s);
+      c.lineTo(p.x + s, p.y + s * 0.6);
+      c.closePath();
+      c.fillStyle = '#a59a83';
+      c.fill();
+      c.beginPath();
+      c.moveTo(p.x - s * 0.1, p.y - s);
+      c.lineTo(p.x + s, p.y + s * 0.6);
+      c.lineTo(p.x + s * 0.12, p.y + s * 0.6);
+      c.closePath();
+      c.fillStyle = '#7a705c';
+      c.fill();
+      c.beginPath();
+      c.moveTo(p.x - s, p.y + s * 0.6);
+      c.lineTo(p.x - s * 0.1, p.y - s);
+      c.lineTo(p.x + s, p.y + s * 0.6);
+      c.strokeStyle = 'rgba(42, 33, 24, 0.75)';
+      c.lineWidth = Math.min(1.2 * px, s * 0.16);
+      c.stroke();
+    }
+  }
+
+  /*
+   * Terrain is costly to draw, so it is kept as two pictures: a sharp one of
+   * the current view, redrawn whenever the camera rests, and a picture of the
+   * whole map that fills the edges while the camera moves.
+   */
+  function makeLayer() {
+    const c = document.createElement('canvas');
+    return { canvas: c, ctx: c.getContext('2d'), view: null, w: 0, h: 0 };
+  }
+  const sharp = makeLayer();
+  const overview = makeLayer();
+
+  function renderLayer(layer, view, w, h, ratio) {
+    layer.canvas.width = Math.round(w * ratio);
+    layer.canvas.height = Math.round(h * ratio);
+    layer.view = { ...view };
+    layer.w = w;
+    layer.h = h;
+    drawTerrain(layer.ctx, view, w, h, ratio);
+  }
+
+  function refreshOverview() {
+    // Rendered larger than the camera limits, since wide windows see past them.
+    const whole = wholeEmpire();
+    const w = Math.max(viewW, (WORLD.x1 - WORLD.x0) * MARGIN * whole.scale);
+    const h = Math.max(viewH, (WORLD.y1 - WORLD.y0) * whole.scale);
+    renderLayer(overview, whole, w, h, dpr);
+    sharp.view = null;
+    needsDraw = true;
+  }
+
+  function blit(layer) {
+    const k = cam.scale / layer.view.scale;
+    ctx.drawImage(
+      layer.canvas,
+      (layer.view.x - cam.x) * cam.scale + viewW / 2 - (layer.w * k) / 2,
+      (layer.view.y - cam.y) * cam.scale + viewH / 2 - (layer.h * k) / 2,
+      layer.w * k,
+      layer.h * k
+    );
+  }
+
+  const isSharp = () => sharp.view && sharp.view.x === cam.x && sharp.view.y === cam.y &&
+    sharp.view.scale === cam.scale;
+
+  // --- Labels and cities ----------------------------------------------------
+
+  let taken = [];
+
+  /** Reserve a box for a label. Returns false if something is already there. */
+  function claim(x, y, w, h) {
+    for (const b of taken) {
+      if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y) return false;
+    }
+    taken.push({ x, y, w, h });
+    return true;
+  }
+
+  function placeLabel(text, p, style) {
+    if (p.x < -120 || p.x > viewW + 120 || p.y < -40 || p.y > viewH + 40) return;
+    ctx.font = style.font;
+    ctx.letterSpacing = (style.spacing || 0) + 'px';
+    const w = ctx.measureText(text).width;
+    if (claim(p.x - w / 2 - 3, p.y - style.size * 0.7, w + 6, style.size * 1.3)) {
+      ctx.textAlign = 'center';
+      if (style.halo) {
+        ctx.strokeStyle = style.halo;
+        ctx.lineWidth = 3;
+        ctx.strokeText(text, p.x, p.y);
+      }
+      ctx.fillStyle = style.color;
+      ctx.fillText(text, p.x, p.y);
+    }
+    ctx.letterSpacing = '0px';
+  }
+
+  function visibleTier() {
+    const zoom = cam.scale / minScale();
+    return zoom >= 2.4 ? 3 : zoom >= 1.35 ? 2 : 1;
+  }
+
+  // Second-rank cities always show a dot, so the full map is not empty.
+  const cityShown = (city) => city.tier <= Math.max(2, visibleTier()) || city === selected;
+
+  function drawCityDot(city, p) {
+    const active = city === selected || city === hovered;
+    const isCapital = era().capitals.includes(city.name);
+    const r = (city.tier === 1 ? 4.6 : city.tier === 2 ? 3.7 : 3) + (active ? 1.6 : 0);
+    if (city === selected) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffe89a';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    if (isCapital) ctx.rect(p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
+    else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isCapital ? '#f4cf5e' : active ? '#ffe89a' : '#f6ead0';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function drawCityLabel(city, p) {
+    const size = city.tier === 1 ? 14 : 12.5;
+    const text = cityName(city);
+    ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
+    const w = ctx.measureText(text).width;
+    const forced = city === selected || city === hovered;
+    // Try right, left, above, then below the dot.
+    const spots = [
+      [p.x + 9, p.y], [p.x - 9 - w, p.y], [p.x - w / 2, p.y - 15], [p.x - w / 2, p.y + 15]
+    ];
+    const spot = spots.find(([x, y]) => claim(x - 2, y - size * 0.65, w + 4, size * 1.3)) ||
+      (forced ? spots[0] : null);
+    if (!spot) return;
+    ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(30, 20, 12, 0.88)';
+    ctx.lineWidth = 3.4;
+    ctx.strokeText(text, spot[0], spot[1]);
+    ctx.fillStyle = forced ? '#ffe89a' : '#fdf4de';
+    ctx.fillText(text, spot[0], spot[1]);
+  }
+
+  function drawLabels() {
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    taken = [];
+
+    const zoom = cam.scale / minScale();
+    const tier = visibleTier();
+    const shown = DATA.cities
+      .filter(cityShown)
+      .map((city) => ({ city, p: toScreen(city) }))
+      .filter(({ p }) => p.x > -150 && p.x < viewW + 150 && p.y > -30 && p.y < viewH + 30);
+    const priority = (c) => (c === selected || c === hovered ? 0 : era().capitals.includes(c.name) ? 1 : c.tier + 1);
+    shown.sort((a, b) => priority(a.city) - priority(b.city));
+
+    for (const { p } of shown) taken.push({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 });
+    const cityLabels = shown.filter(({ city }) =>
+      city.tier <= tier || priority(city) <= 1);
+    // Great cities outrank region names; everything else gives way to them.
+    for (const { city, p } of cityLabels) if (priority(city) <= 2) drawCityLabel(city, p);
+
+    const regionSize = Math.min(22, 12.5 + zoom * 1.8);
+    const at = ([, lon, lat]) => toScreen(project(lon, lat));
+    for (const r of era().regions) {
+      placeLabel(r[0], at(r), {
+        font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
+        size: regionSize,
+        spacing: 1,
+        color: '#35120d',
+        halo: 'rgba(240, 214, 176, 0.5)'
+      });
+    }
+    for (const s of DATA.seas) {
+      placeLabel(s[0], at(s), {
+        font: "italic 600 " + (regionSize + 1) + "px Georgia, serif",
+        size: regionSize,
+        color: '#c4e0e0'
+      });
+    }
+    for (const n of era().peoples) {
+      placeLabel(n[0], at(n), {
+        font: "italic 600 " + (regionSize - 0.5) + "px Georgia, serif",
+        size: regionSize,
+        color: '#f1e6cb',
+        halo: 'rgba(40, 34, 24, 0.6)'
+      });
+    }
+    for (const { city, p } of cityLabels) if (priority(city) > 2) drawCityLabel(city, p);
+    if (tier >= 2) {
+      for (const r of DATA.rivers) {
+        placeLabel(r[0], at(r), {
+          font: 'italic 600 12.5px Georgia, serif',
+          size: 12.5,
+          color: '#1f4a5a',
+          halo: 'rgba(226, 232, 214, 0.65)'
+        });
+      }
+    }
+    for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
+  }
+
+  // --- Frame loop -----------------------------------------------------------
+
+  let lastTime = 0;
+  let lastMove = 0;
+  const keys = new Set();
+  let homeTime = 0;
+
+  const PAN_KEYS = {
+    w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1],
+    a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0]
+  };
+
+  // The home screen looks down on the Mediterranean and drifts slowly.
+  function homeView() {
+    const a = homeTime * 0.05;
+    const p = project(15 + Math.sin(a) * 9, 41 + Math.sin(a * 0.7) * 2.5);
+    return { x: p.x, y: p.y, scale: minScale() * 1.9 };
+  }
+
+  function step(dt) {
+    if (screen === 'home') {
+      if (reducedMotion) return;
+      homeTime += dt;
+      Object.assign(cam, homeView());
+      clampCamera();
+      return;
+    }
+    if (flight) {
+      flight.t = Math.min(1, flight.t + dt / flight.seconds);
+      const e = flight.t * flight.t * (3 - 2 * flight.t);
+      const { from, to } = flight;
+      cam.scale = from.scale * Math.pow(to.scale / from.scale, e);
+      cam.x = from.x + (to.x - from.x) * e;
+      cam.y = from.y + (to.y - from.y) * e;
+      if (flight.t >= 1) flight = null;
+      clampCamera();
+    }
+    let dx = 0;
+    let dy = 0;
+    for (const k of keys) {
+      dx += PAN_KEYS[k][0];
+      dy += PAN_KEYS[k][1];
+    }
+    if (dx || dy) {
+      flight = null;
+      cam.x += (dx * 700 * dt) / cam.scale;
+      cam.y += (dy * 700 * dt) / cam.scale;
+      clampCamera();
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = SEA;
+    ctx.fillRect(0, 0, viewW, viewH);
+    if (!isSharp()) blit(overview);
+    if (sharp.view) blit(sharp);
+    if (screen === 'empire') drawLabels();
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
+    lastTime = now;
+    step(dt);
+    if (needsDraw) {
+      needsDraw = false;
+      if (!isSharp()) lastMove = now;
+      draw();
+    } else if (!isSharp() && now - lastMove > 120) {
+      renderLayer(sharp, cam, viewW, viewH, dpr);
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // --- Screens and panels ---------------------------------------------------
+
+  function setEra(key) {
+    eraKey = Number(key);
+    $('eraTitle').textContent = eraKey + ' AD';
+    $('eraNote').textContent = era().note;
+    for (const b of document.querySelectorAll('[data-era]')) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.era) === eraKey));
+    }
+    const entries = era().powers.filter((p) => p.tone !== 'client').map((p) => [p.name, p.tone]);
+    if (era().powers.some((p) => p.tone === 'client')) entries.push(['Client peoples', 'client']);
+    $('legend').replaceChildren(...entries.map(([name, tone]) => {
+      const item = document.createElement('span');
+      item.textContent = name;
+      item.style.setProperty('--swatch', TONES[tone].swatch);
+      return item;
+    }));
+    refreshOverview();
+    selectCity(selected);
+  }
+
+  function selectCity(city) {
+    selected = city;
+    $('cityCard').hidden = !city;
+    if (city) {
+      $('cityName').textContent = cityName(city);
+      $('cityModern').textContent = city.modern;
+      $('cityHolder').textContent = holderOf(city);
+      $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
+    }
+    needsDraw = true;
+  }
+
+  // The address (#empire) decides the screen, so Back and Refresh both work.
+  function syncScreen(first) {
+    screen = window.location.hash === '#empire' ? 'empire' : 'home';
+    document.body.dataset.screen = screen;
+    flight = null;
+    keys.clear();
+    setHovered(null);
+    if (screen === 'empire') {
+      if (first) Object.assign(cam, wholeEmpire());
+      else flyTo(wholeEmpire(), 1.4);
+    } else {
+      selectCity(null);
+      Object.assign(cam, homeView());
+    }
+    clampCamera();
+  }
+
+  function setHovered(city) {
+    if (city === hovered) return;
+    hovered = city;
+    canvas.classList.toggle('over-city', Boolean(city));
+    needsDraw = true;
+  }
+
+  $('btnStart').addEventListener('click', () => { window.location.hash = 'empire'; });
+  $('btnHome').addEventListener('click', () => { window.location.hash = ''; });
+  $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
+  $('btnZoomIn').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1.4));
+  $('btnZoomOut').addEventListener('click', () => zoomAt(viewW / 2, viewH / 2, 1 / 1.4));
+  $('btnCloseCity').addEventListener('click', () => selectCity(null));
+  for (const b of document.querySelectorAll('[data-era]')) {
+    b.addEventListener('click', () => setEra(b.dataset.era));
+  }
+
+  // --- Mouse and keyboard ---------------------------------------------------
+
+  function cityAt(sx, sy) {
+    let best = null;
+    let bestD = 14;
+    for (const city of DATA.cities) {
+      if (!cityShown(city)) continue;
+      const p = toScreen(city);
+      const d = Math.hypot(p.x - sx, p.y - sy);
+      if (d < bestD) {
+        bestD = d;
+        best = city;
+      }
+    }
+    return best;
+  }
+
+  let drag = null;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (screen !== 'empire' || e.button > 1) return;
+    e.preventDefault();
+    flight = null;
+    drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('dragging');
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (screen !== 'empire') return;
+    if (!drag) {
+      setHovered(cityAt(e.clientX, e.clientY));
+      return;
+    }
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    cam.x -= dx / cam.scale;
+    cam.y -= dy / cam.scale;
+    clampCamera();
+  });
+
+  const endDrag = (e) => {
+    if (!drag) return;
+    const wasClick = e.type === 'pointerup' && drag.moved < 5 && drag.button === 0;
+    drag = null;
+    canvas.classList.remove('dragging');
+    if (wasClick) selectCity(cityAt(e.clientX, e.clientY));
+  };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', () => { if (!drag) setHovered(null); });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (screen !== 'empire') return;
+    const pixels = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-150, Math.min(150, pixels)) * 0.0016));
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (screen !== 'empire' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (PAN_KEYS[key]) keys.add(key);
+    else if (key === '+' || key === '=') zoomAt(viewW / 2, viewH / 2, 1.25);
+    else if (key === '-') zoomAt(viewW / 2, viewH / 2, 1 / 1.25);
+    else if (key === 'escape') selectCity(null);
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('hashchange', () => syncScreen(false));
+
+  function resize() {
+    const zoom = viewW ? cam.scale / minScale() : 1;
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    cam.scale = minScale() * zoom;
+    flight = null;
+    clampCamera();
+    refreshOverview();
+  }
+  window.addEventListener('resize', resize);
+
+  resize();
+  setEra(eraKey);
+  syncScreen(true);
+  document.fonts.ready.then(() => { needsDraw = true; });
+  requestAnimationFrame(frame);
+})();
