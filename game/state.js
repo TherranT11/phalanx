@@ -51,6 +51,7 @@
     requests: [], // for the player's governors to answer
     relations: {}, // see game/diplomacy.js, for this and petitions
     petitions: [],
+    diplomacyLog: [],
     sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1

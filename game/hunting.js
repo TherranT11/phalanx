@@ -7,7 +7,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
+    game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
     senderFor, isHostile, isAtWar, alliedFoe, invaderIn
   } = window.PHALANX;
 
@@ -19,14 +19,17 @@
     .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))[0] || null;
 
   /** The nearest army, that can be reached by land, of an empire a people is at war with. */
-  const prey = (a) => (game.turn < DIPLOMACY.RULES.firstMarch ? null : nearestFoe(a));
-  const nearestFoe = (a) => game.armies
+  const prey = (a) => game.armies
     .filter((o) => isAtWar(a.power, o.power))
     .sort((m, n) => Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(n.x - a.x, n.y - a.y))
     .find((o) => ground.findRoute(a, o)) || null;
 
-  /** Choose this turn's march for each of them. Call once rebels have moved. */
+  /**
+   * Choose this turn's march for each of them. Call once rebels have moved. Returns
+   * news of peoples setting out against the player.
+   */
   function directArmies() {
+    const news = [];
     for (const a of game.armies.filter((o) => o.power !== game.player && !o.rising && hasCommand(o))) {
       const here = provinceAt(a);
       const foe = a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
@@ -41,9 +44,13 @@
         continue;
       }
       const goal = chase ? null : a.power.playable || a.power.tribal ? homeward(a) : supplyGoal(a);
+      if (chase && a.power.tribal && foe.power === game.player && a.target !== foe) {
+        news.push('The ' + a.power.name + ' march to attack the ' + foe.name + '!');
+      }
       a.target = chase ? foe : null;
       a.route = chase || (goal && ground.findRoute(a, goal)) || [];
     }
+    return news;
   }
 
   Object.assign(window.PHALANX, { directArmies });

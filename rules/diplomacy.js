@@ -6,18 +6,17 @@
 (() => {
   // Worst to best. Their place in this list is the number the game keeps.
   const LEVELS = [
-    { name: 'War', colour: '#8f1d14', effect: 'Their host marches into Roman lands to destroy Roman armies.' },
-    { name: 'Open Raids', colour: '#b5482a', effect: 'Each turn they roll 1D6 against one Roman province: a 5 or 6 adds 1 Unrest.' },
-    { name: 'Aggressive', colour: '#b5762a', effect: 'They attack Roman armies that enter their land.' },
-    { name: 'Neutral', colour: '#7a7263', effect: 'They leave Roman armies alone, even in their land.' },
-    { name: 'Warm', colour: '#7d8a3a', effect: 'As Neutral, but well disposed.' },
-    { name: 'Conciliatory', colour: '#4d8a4a', effect: 'Every 1D20 turns they ask to settle in a Roman province.' },
-    { name: 'Allied', colour: '#2c6a5a', effect: 'Their host attacks rebels and invaders in the provinces near them, and can be called to fight elsewhere.' }
+    { name: 'War', colour: '#8b2424', effect: 'Their host marches into Roman lands to destroy Roman armies.' },
+    { name: 'Open Raids', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one Roman province: a 5 or 6 adds 1 Unrest.' },
+    { name: 'Aggressive', colour: '#b87333', effect: 'They attack Roman armies that enter their land.' },
+    { name: 'Neutral', colour: '#7a7368', effect: 'They leave Roman armies alone, even in their land.' },
+    { name: 'Warm', colour: '#7b8e42', effect: 'As Neutral, but well disposed.' },
+    { name: 'Conciliatory', colour: '#3d7a52', effect: 'Every 1D20 turns they ask to settle in a Roman province.' },
+    { name: 'Allied', colour: '#2f5d73', effect: 'Their host attacks rebels and invaders in the provinces near them, and can be called to fight elsewhere.' }
   ];
   const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
 
   const RULES = {
-    firstMarch: 2,   // turns into the campaign before hosts at war set out
     raidDice: 6,
     raidOn: 5,       // this or higher adds Unrest
     raidUnrest: 1,
@@ -29,6 +28,11 @@
     bribeLasts: 30,  // and 1D30 turns before relations fall back
     legionsPerPay: 1, // allies cost 1 Wealth a year for each legion in their host
     payEvery: 4,     // turns
+    gift: 15,        // Wealth, to improve relations by 1
+    truce: 25,       // Wealth, to end War or Open Raids
+    foederatiMorale: 1, // Morale lost by inviting a people to settle
+    warMorale: 1,    // and by declaring war
+    logged: 60,      // entries kept in the diplomatic log
     welcome: 0.75    // how often the computer's governors agree
   };
 
