@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, TRIBES, EVERYONE, COMMANDERS, cardsOf
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -17,11 +17,12 @@
     for (const c of game.characters) if (COMMANDERS.includes(c.office)) cardsOf(c); // dealt now, so a refresh cannot deal afresh
     return {
       turn: game.turn,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, ...rest }) => (
         {
           id, x, y, route, office, influence, wealth, cards, orders, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
-          army: army && army.id, joining: joining && joining.id
+          army: army && army.id, joining: joining && joining.id,
+          settler: rest.heritage && settlerFrom({ id, ...rest })
         }
       )),
       armies: game.armies.filter((a) => !a.rising).map(
@@ -36,6 +37,8 @@
       works: saveWorks(),
       skims: game.skims,
       requests: game.requests,
+      relations: game.relations,
+      petitions: game.petitions,
       tribes: true, // older saves have none, and are given them
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
@@ -46,11 +49,15 @@
     };
   }
 
-  /** What makes a rebel leader who they are; everyone else is in data/empire-characters.js. */
+  /** What makes a rebel leader who they are; most others are in data/empire-characters.js. */
   const personal = (c) => c && {
     id: c.id, name: c.name, sex: c.sex, years: c.years,
     wealth: c.wealth, command: c.command, influence: c.influence, relationships: c.relationships, cards: c.cards
   };
+
+  /** Those born of a people's settling are in no data file either. */
+  const settlerFrom = ({ id, name, sex, years, command, heritage, home, power }) => (
+    { id, name, sex, years, command, heritage, home, relationships: [], power: power.id });
 
   let unsaved = false; // changed since the player last chose Save Game
   const isUnsaved = () => unsaved;
@@ -83,7 +90,8 @@
 
   /** Put people where they were when saved. Anyone missing from the save has died. */
   function loadCharacters(saved, hadTribes) {
-    game.characters = [...PEOPLE.PEOPLE, ...TRIBES.map((t) => t.ruler)].map((person) => {
+    game.characters = [...PEOPLE.PEOPLE, ...TRIBES.map((t) => t.ruler),
+      ...(saved || []).flatMap((o) => o.settler || [])].map((person) => {
       const home = cityNamed(person.home);
       return {
         ...person,
@@ -148,13 +156,15 @@
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
     game.sides = newSides();
-    for (const [id, was] of Object.entries(state?.sides || {})) game.sides[id].morale = was.morale;
+    for (const [id, was] of Object.entries(state?.sides || {})) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
     game.treasury = state?.treasury ||
       Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, p.treasury]));
     game.couriers = (state?.couriers || []).map((k) => ({ power: game.player.id, ...k, trail: null }));
     game.musters = state?.musters || [];
     game.skims = state?.skims || [];
     game.requests = state?.requests || [];
+    game.petitions = state?.petitions || [];
+    loadRelations(state?.relations);
     loadWorks(state?.works);
     game.marching = null;
     game.carting = null;

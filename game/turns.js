@@ -7,7 +7,8 @@
     SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
-    hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders
+    hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
+    rollRaids, hearPetitions
   } = window.PHALANX;
 
   const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
@@ -154,10 +155,15 @@
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
     });
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
-    const revolts = stirProvinces(hungry);
+    const raids = rollRaids();
+    const revolts = stirProvinces(hungry, raids);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
     game.turn += 1;
     news.push(...musterLegions());
+    for (const { tribe, province: v } of raids.filter((r) => r.province.power === game.player)) {
+      news.push('The ' + tribe.name + ' raid ' + v.name + '. Unrest there is now ' + v.unrest + '.');
+    }
+    hearPetitions();
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 

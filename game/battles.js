@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE
+    charactersWith, characterWith, succeed, PEOPLE, willPass, takeOffence, sueForPeace
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -17,9 +17,9 @@
     return BATTLE.cardsLeft(b.side[who], b.commander[who].command, b.played[who].length);
   };
 
-  /** Every faction's Morale, for a new game. */
+  /** Every faction's Morale, and any cards settlers have brought it, for a new game. */
   function newSides() {
-    return Object.fromEntries(EVERYONE.map((p) => [p.id, { morale: BATTLE.RULES.morale }]));
+    return Object.fromEntries(EVERYONE.map((p) => [p.id, { morale: BATTLE.RULES.morale, settlers: [] }]));
   }
 
   function commanderOf(a) {
@@ -44,7 +44,7 @@
     for (let s = 0; s <= STEPS; s++) {
       game.armies.forEach((a, i) => {
         for (const b of game.armies.slice(i + 1)) {
-          if (a.power === b.power || met.has(a.id + b.id)) continue;
+          if (a.power === b.power || met.has(a.id + b.id) || willPass(a, b)) continue;
           const p = placeAt(a, s);
           const q = placeAt(b, s);
           if (Math.hypot(p.x - q.x, p.y - q.y) > BATTLE.RULES.meet) continue;
@@ -89,6 +89,8 @@
     while (queue.length) {
       const { attacker, defender } = queue.shift();
       if (![attacker, defender].every((a) => game.armies.includes(a))) continue;
+      const offence = takeOffence(attacker, defender);
+      if (offence) news.push(offence);
       begin(attacker, defender);
       if (game.battle.player) {
         changed();
@@ -201,6 +203,8 @@
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
       (b.player ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
+    const peace = beaten.power.tribal && sueForPeace(beaten.power);
+    if (peace) news.push(peace);
     for (const c of fallen) {
       if (c.office === 'emperor') {
         news.push(PEOPLE.styled(c) + ' has fallen in battle. ' + (successor

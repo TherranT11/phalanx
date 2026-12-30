@@ -60,7 +60,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(400);
     ok('refresh keeps date', (await txt('#date')) === 'Summer, 396 AD');
-    for (const n of ['Characters', 'Court', 'Treasury', 'Conflicts']) {
+    for (const n of ['Characters', 'Court', 'Treasury', 'Diplomacy']) {
       await pg.click(`#topBar nav >> text=${n}`);
       ok('tab ' + n, (await txt('#pageTitle')) === n && !(await vis('#tools')) && (await vis('#btnTurn')));
     }

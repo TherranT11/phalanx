@@ -26,6 +26,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
   }
 
   if (part === 'defend') {
+    await ev(`setLevel(TRIBES.find((t) => t.id === 'gothi'), CAMPAIGN.powers[1], 3)`);
     const posts = () => ev(`JSON.stringify(armies.filter((a) => a.power.tribal).map((a) => [a.id, a.x, a.y, a.legions, a.food]))`);
     const start = await posts();
     for (let i = 0; i < 4; i++) { await ev('advanceTurn()'); await wait(700); }

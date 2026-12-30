@@ -80,11 +80,41 @@
       [...mauriGaetuli, [2, 29], ...back(gaetuliGaramantes), [6, 35], [2, 35.8]]]
   ];
 
+  /*
+   * Where relations stand in the spring of 395, on the scale in rules/diplomacy.js:
+   * 0 War, 1 Open Raids, 2 Aggressive, 3 Neutral, 4 Warm, 5 Conciliatory, 6 Allied.
+   * id: kin (whose names their children bear), then for the West and the East the
+   * level, and the provinces they raid or ask to settle in.
+   */
+  const relations = {
+    picti: ['celtic', [1, 'Britanniae'], [3]],
+    scotti: ['celtic', [1, 'Britanniae'], [3]],
+    saxones: ['germanic', [1, 'Britanniae', 'Galliae'], [3]],
+    franci: ['germanic', [2, 'Galliae'], [3]],
+    alamanni: ['germanic', [2, 'Galliae', 'Italia'], [3]],
+    marcomanni: ['germanic', [5, 'Pannonia'], [3]], // their queen turned to Rome soon after
+    vandali: ['germanic', [3, 'Pannonia'], [3, 'Dacia']],
+    gepidae: ['germanic', [3, 'Pannonia'], [2, 'Dacia']],
+    gothi: ['germanic', [2, 'Pannonia'], [0, 'Thracia', 'Dacia']], // Alaric's revolt
+    hunni: ['steppe', [3], [1, 'Pontica', 'Oriens', 'Thracia']], // over the Caucasus, in 395
+    alani: ['steppe', [3], [2, 'Pontica']],
+    iberia: ['eastern', [3], [4, 'Pontica']],
+    saraceni: ['eastern', [3], [5, 'Oriens']], // Mavia had made her peace
+    blemmyes: ['african', [3], [1, 'Aegyptus']],
+    garamantes: ['african', [3, 'Tripolitania'], [3, 'Libya']],
+    mauri: ['african', [2, 'Mauretania', 'Hispaniae'], [3]],
+    gaetuli: ['african', [4, 'Africa', 'Mauretania'], [3]]
+  };
+  const standing = ([level, ...near]) => ({ level, near });
+
   window.EMPIRE_TRIBES = rows.map(([id, name, region, colour, seat, ruler, army, outline]) => ({
     id, name, region, colour, seat, army, outline,
     tone: id,
     playable: false,
     tribal: true,
+    kin: relations[id][0],
+    relations: { west: standing(relations[id][1]), east: standing(relations[id][2]) },
+    overseas: id === 'scotti', // no road to the empires
     letter: region[0][0],
     rulerTitle: ruler[1] + ' of the ' + name,
     ruler: {

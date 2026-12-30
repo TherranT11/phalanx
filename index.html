@@ -55,7 +55,7 @@
           <button type="button" data-tab="characters">Characters</button>
           <button type="button" data-tab="court">Court</button>
           <button type="button" data-tab="treasury">Treasury</button>
-          <button type="button" data-tab="conflicts">Conflicts</button>
+          <button type="button" data-tab="diplomacy">Diplomacy</button>
         </nav>
       </div>
       <div id="date" class="display" aria-live="polite"></div>
@@ -86,6 +86,7 @@
       <p id="pageEmpty">Nothing here yet.</p>
       <div id="sheets" hidden></div>
       <div id="treasuryPage" hidden></div>
+      <div id="diplomacyPage" hidden></div>
     </main>
 
     <div id="mapUI">
@@ -127,6 +128,7 @@
           <dt class="roman own">Tax yields</dt><dd class="roman own" id="provinceTax"></dd>
           <dt class="roman own">Built</dt><dd class="roman own" id="provinceWorks"></dd>
           <dt class="tribe">Ruler</dt><dd class="tribe" id="provinceRuler"></dd>
+          <dt class="tribe">Relations</dt><dd class="tribe" id="provinceRelations"></dd>
         </dl>
       </section>
 
@@ -214,6 +216,18 @@
       </form>
     </dialog>
 
+    <dialog id="petitionWindow" class="parchment window" aria-labelledby="petitionTitle">
+      <form method="dialog">
+        <h2 id="petitionTitle" class="display"></h2>
+        <p id="petitionText"></p>
+        <p id="petitionNote" class="note"></p>
+        <div class="choices">
+          <button class="btn" type="submit" value="yes">Welcome them</button>
+          <button class="btn" type="submit" value="no">Turn them away</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
       <h2 id="quitTitle" class="display">Quit this game?</h2>
       <p>You have changes since your last save.</p>
@@ -261,6 +275,7 @@
   <script src="rules/battle.js"></script>
   <script src="rules/court.js"></script>
   <script src="rules/characters.js"></script>
+  <script src="rules/diplomacy.js"></script>
 
   <!-- The game itself: state, orders and turns -->
   <script src="game/state.js"></script>
@@ -270,6 +285,7 @@
   <script src="game/succession.js"></script>
   <script src="game/hands.js"></script>
   <script src="game/governing.js"></script>
+  <script src="game/diplomacy.js"></script>
   <script src="game/actions.js"></script>
   <script src="game/dispatches.js"></script>
   <script src="game/merging.js"></script>
@@ -292,6 +308,7 @@
   <script src="ui/hand.js"></script>
   <script src="ui/actions.js"></script>
   <script src="ui/governing.js"></script>
+  <script src="ui/diplomacy.js"></script>
   <script src="ui/page-characters.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>
