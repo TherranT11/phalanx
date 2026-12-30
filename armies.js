@@ -242,11 +242,12 @@
     /**
      * One season's march along a route. The army always ends somewhere it may
      * stand, so it halts short of a mountain or strait it cannot get across.
+     * `speed` is a fraction of the normal pace.
      * Returns where it ends, the rest of the route, and the ground it covered.
      */
-    function march(from, route) {
+    function march(from, route, speed = 1) {
       const STRIDE = 1;
-      let left = RULES.marchPerTurn;
+      let left = RULES.marchPerTurn * speed;
       let at = { x: from.x, y: from.y };
       const rest = route.slice();
       const covered = [at];
@@ -267,10 +268,10 @@
     }
 
     /** Where each season of a route would end. */
-    function plan(from, route) {
+    function plan(from, route, speed) {
       const stops = [];
       for (let at = from, rest = route; rest.length && stops.length < 60;) {
-        const season = march(at, rest);
+        const season = march(at, rest, speed);
         ({ at, rest } = season);
         stops.push(season);
       }
