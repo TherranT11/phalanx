@@ -215,6 +215,34 @@
       }
     ],
     capitals: ['Mediolanum', 'Constantinopolis'],
+    provincialCapitals: {
+      Britanniae: 'Londinium', Galliae: 'Augusta Treverorum', Viennensis: 'Arelate',
+      Hispaniae: 'Emerita Augusta', Italia: 'Mediolanum', Africa: 'Carthago',
+      Mauretania: 'Caesarea', Tripolitania: 'Lepcis Magna', Pannonia: 'Sirmium',
+      Dacia: 'Serdica', Macedonia: 'Thessalonica', Thracia: 'Constantinopolis',
+      Asiana: 'Ephesus', Pontica: 'Ancyra', Oriens: 'Antiochia',
+      Aegyptus: 'Alexandria', Libya: 'Cyrene'
+    },
+    // Farms by province, as [longitude, latitude]. Richer provinces have more.
+    farms: {
+      Britanniae: [[-0.2, 52.6], [-1.9, 51.5], [-1.9, 53.4]],
+      Galliae: [[3.2, 49.7], [1.3, 48.2], [-1.6, 48.1], [4.3, 48.3], [6.3, 48.4]],
+      Viennensis: [[0.6, 43.9], [0.4, 46.3], [2.0, 43.4], [4.9, 44.5]],
+      Hispaniae: [[-5.2, 37.4], [-4.7, 41.9], [-2.9, 41.0], [-1.5, 41.2], [-8.1, 39.3]],
+      Italia: [[8.3, 45.2], [11.6, 45.2], [11.0, 44.5], [15.5, 41.4], [14.1, 37.4]],
+      Africa: [[9.3, 36.5], [9.8, 35.8], [8.0, 36.3], [9.0, 35.4], [10.3, 34.9], [6.9, 36.2]],
+      Mauretania: [[3.3, 36.3], [-0.4, 35.5]],
+      Tripolitania: [[13.3, 32.6], [11.4, 33.1]],
+      Pannonia: [[18.6, 46.6], [16.8, 46.5], [18.9, 45.4], [16.6, 47.5]],
+      Dacia: [[21.2, 44.2], [22.6, 43.7], [21.2, 43.0]],
+      Macedonia: [[22.4, 39.5], [22.0, 40.9], [22.3, 37.2], [20.0, 40.6]],
+      Thracia: [[25.2, 42.2], [26.6, 42.3], [27.4, 43.6], [25.8, 43.1], [27.0, 41.2]],
+      Asiana: [[28.2, 38.5], [30.0, 38.2], [31.7, 38.5], [28.1, 39.6]],
+      Pontica: [[31.7, 40.2], [34.2, 39.4], [37.2, 40.2], [37.8, 39.4]],
+      Oriens: [[37.2, 36.5], [38.8, 36.6], [36.8, 34.9], [35.7, 32.7], [35.5, 37.0]],
+      Aegyptus: [[30.6, 31.0], [31.6, 30.8], [31.8, 30.3], [30.8, 29.2], [30.8, 28.2], [31.1, 27.2], [32.9, 25.1]],
+      Libya: [[21.0, 32.3], [22.6, 32.5]]
+    },
     /*
      * Starting armies: owner, number, name, commander (null where history gives
      * no name), longitude, latitude, legions. Each side's legions add up to the
@@ -223,17 +251,17 @@
     menPerLegion: 1000,
     armies: [
       ['west', 'I', 'Army of Italy', 'Stilicho', 10.6, 45.1, 24],
-      ['west', 'II', 'Army of Gaul', null, 4.6, 48.9, 22],
-      ['west', 'III', 'Army of Pannonia', null, 17.6, 47.1, 14],
+      ['west', 'II', 'Army of Gaul', null, 5.0, 49.2, 22],
+      ['west', 'III', 'Army of Pannonia', null, 17.7, 47.0, 14],
       ['west', 'IV', 'Army of Britain', null, -1.5, 52.6, 7],
       ['west', 'V', 'Army of Hispania', null, -3.9, 41.4, 8],
       ['west', 'VI', 'Army of Africa', 'Gildo', 8.8, 36.1, 13],
-      ['east', 'I', 'Imperial Army', 'Timasius', 27.4, 41.5, 24],
-      ['east', 'II', 'Army of Thrace', 'Gainas', 26.6, 43.4, 19],
+      ['east', 'I', 'Imperial Army', 'Timasius', 27.9, 41.4, 24],
+      ['east', 'II', 'Army of Thrace', 'Gainas', 26.8, 43.0, 19],
       ['east', 'III', 'Army of Dacia', null, 21.6, 43.7, 15],
-      ['east', 'IV', 'Army of the East', 'Addaeus', 37.6, 35.7, 20],
+      ['east', 'IV', 'Army of the East', 'Addaeus', 37.25, 35.9, 20],
       ['east', 'V', 'Army of Armenia', null, 38.6, 39.7, 6],
-      ['east', 'VI', 'Army of Egypt', null, 30.6, 29.6, 8]
+      ['east', 'VI', 'Army of Egypt', null, 30.9, 30.4, 8]
     ],
     regions: [
       ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
