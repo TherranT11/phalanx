@@ -1,7 +1,7 @@
 /*
  * Armies: how they look, and how they find their way across the map.
  *
- * Armies stand at a point on the map, in the same world units as empire.js.
+ * Armies stand at a point on the map, in the same world units as game/world.js.
  * They may stand anywhere on land except on a mountain. Mountains and narrow
  * straits can be crossed slowly, but not stopped on; open sea cannot be crossed.
  */
@@ -111,10 +111,49 @@
     return `<defs>${EASTERNERS}</defs>${EASTERN_RANKS.map(soldier).join('')}`;
   }
 
+  // A mob, not an army: bare heads and straw hats, ragged tunics, and whatever
+  // came to hand - pitchforks, clubs and torches.
+  const REBEL_BODY = `
+      <ellipse cx="0" cy="24" rx="11" ry="4.500" fill="rgba(20, 14, 10, 0.35)" stroke="none"/>
+      <path d="M-5 13H-1V22H-5ZM1 13H5V22H1Z" fill="#c69a72"/>
+      <path d="M-7 -1H7L8 15L5 12L2 16L-1 12L-4 16L-8 13Z" fill="var(--tunic)"/>
+      <path d="M-7.500 7H7.500" stroke="#3b2a1a" stroke-width="2"/>
+      <circle cx="0" cy="-7" r="6" fill="#dcae86"/>`;
+  const REBEL_HAIR = '<path d="M-6.500 -6Q-8 -15 0 -15Q8 -15 6.500 -6Q3 -10 -6.500 -6Z" fill="#4a3120"/>';
+  const REBEL_HAT = '<path d="M-11 -9Q0 -13 11 -9L5 -11Q4 -18 0 -18Q-4 -18 -5 -11Z" fill="#e0bd62"/>';
+  const REBEL_KIT = `
+    <g id="fork" ${EASTERN_LINE}>
+      <path d="M11 22V-20" stroke="#6b4a2a" stroke-width="2.600"/>
+      <path d="M6 -31V-23Q6 -19 11 -19Q16 -19 16 -23V-31M11 -19V-32" fill="none" stroke="#261911" stroke-width="3.400"/>
+      <path d="M6 -31V-23Q6 -19 11 -19Q16 -19 16 -23V-31M11 -19V-32" fill="none" stroke="#aeb4ba" stroke-width="1.500"/>
+      ${REBEL_BODY}${REBEL_HAT}
+    </g>
+    <g id="club" ${EASTERN_LINE}>
+      <path d="M8 6L14 -14Q19 -17 19 -10L11 8Z" fill="#8a5f35"/>
+      ${REBEL_BODY}${REBEL_HAIR}
+    </g>
+    <g id="torch" ${EASTERN_LINE}>
+      <path d="M10 8V-13" stroke="#6b4a2a" stroke-width="3"/>
+      <path d="M10 -12Q3 -17 8 -23Q9 -28 12 -31Q12 -25 16 -21Q18 -15 10 -12Z" fill="#f08a24"/>
+      <path d="M10 -13Q7 -17 10.500 -22Q14 -17 10 -13Z" fill="#ffe07a" stroke="none"/>
+      ${REBEL_BODY}${REBEL_HAIR}
+    </g>`;
+
+  // kind, x, y, tunic: back rank first
+  const REBEL_RANKS = [
+    ['torch', 44, 38, '#7a6a45'], ['fork', 72, 36, '#5f6b4a'], ['club', 101, 38, '#8a6242'],
+    ['fork', 128, 37, '#6d5a3c'], ['club', 28, 53, '#5f6b4a'], ['fork', 57, 52, '#8a6242'],
+    ['torch', 88, 54, '#7a6a45'], ['club', 117, 52, '#6d5a3c'], ['fork', 146, 54, '#5f6b4a']
+  ];
+
+  const rebels = () => `<defs>${REBEL_KIT}</defs>` + REBEL_RANKS.map(([kind, x, y, tunic]) =>
+    `<use href="#${kind}" x="${x}" y="${y}" style="--tunic:${tunic}"/>`).join('');
+
   const TROOPS = {
     west: () => romans(TUNICS.west),
     east: () => romans(TUNICS.east),
-    parthia: parthians
+    parthia: parthians,
+    rebels
   };
 
   /** Draws a power's troops once and returns the picture as a canvas. */

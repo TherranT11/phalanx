@@ -1,0 +1,87 @@
+/*
+ * What every other file shares: the page's canvas, the colours, and the state
+ * of the game. Loads first.
+ *
+ * Each file adds its functions to window.PHALANX and may use only files loaded
+ * before it (see the list at the bottom of index.html). When the player gives
+ * an order, the game calls changed(), and whoever needs to know listens.
+ */
+(() => {
+  const DATA = window.EMPIRE_DATA;
+  const ARMIES = window.EMPIRE_ARMIES;
+  const SUPPLY = window.EMPIRE_SUPPLY;
+  const UNREST = window.EMPIRE_UNREST;
+  const PEOPLE = window.EMPIRE_CHARACTERS;
+  const CAMPAIGN = DATA.campaign;
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('map');
+  const ctx = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const INK = '#2a2118';
+  const SEA = '#3a6472';
+  const TONES = {
+    west: { fill: 'rgba(172, 34, 32, 0.58)', line: '#6e120d', swatch: '#a24538', banner: '#8f2a20' },
+    east: { fill: 'rgba(106, 48, 140, 0.5)', line: '#431b5a', swatch: '#7d5682', banner: '#65397a' },
+    parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' },
+    rebels: { banner: '#2f3a2c' }
+  };
+
+  // Height of the campaign's top bar, which covers part of the map.
+  const TOP_BAR = 56;
+
+  const game = {
+    screen: 'home', // 'home', 'factions' or 'campaign'
+    tab: 'map',
+    player: null, // the power being played, once chosen
+    turn: 0, // seasons since the campaign began
+    armies: [],
+    characters: [],
+    marching: null, // animation of the last turn's marches, 0 to 1
+    carting: null, // animation of the harvest going to store
+    needsDraw: true
+  };
+
+  // What is selected, and what is under the pointer: at most one thing each.
+  // To make a new kind of thing clickable, start by adding it here.
+  const NOTHING = { city: null, province: null, army: null, farm: null, character: null };
+  const picked = { ...NOTHING };
+  const hovered = { ...NOTHING };
+
+  const redraw = () => { game.needsDraw = true; };
+
+  const listeners = [];
+  const onChange = (listener) => listeners.push(listener);
+
+  /**
+   * Call after anything in the campaign changes. `problem` says why an order was
+   * refused; `notice` is a list of lines to show over the map.
+   */
+  function changed({ problem, notice } = {}) {
+    for (const listener of listeners) listener({ problem, notice });
+    redraw();
+  }
+
+  function holderName(power) {
+    if (!power) return 'Outside the Empire';
+    return power.name + (power === game.player ? ' (you)' : '');
+  }
+
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const dateOf = (t) => SEASONS[t % 4] + ', ' + (CAMPAIGN.year + Math.floor(t / 4)) + ' AD';
+  const isSummer = () => game.turn % 4 === 1;
+
+  function make(tag, className, text) {
+    const el = document.createElement(tag);
+    el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  window.PHALANX = {
+    DATA, ARMIES, SUPPLY, UNREST, PEOPLE, CAMPAIGN, $, canvas, ctx, reducedMotion, INK, SEA, TONES,
+    TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
+    dateOf, isSummer
+  };
+})();

@@ -3,7 +3,7 @@
  *
  * The rules work on plain objects and know nothing about the screen:
  *   army     { power, x, y, men, food, hungry }
- *   province { power, store, capital: { x, y } }
+ *   province { power, store, population, capital: { x, y } }
  *   farm     { province, x, y, stripped }
  * Distances are in the map's world units; 40 units is about 111 km.
  */
@@ -14,6 +14,7 @@
     startSeasons: 2,     // how many it carries when the campaign opens
     startStorePerFarm: 4,
     menPerGrain: 5000,   // one grain feeds this many men for a season
+    peoplePerGrain: 60000, // and this many townspeople, who also have local food
     hungrySpeed: 0.5,    // how fast a hungry army marches
     starvation: 0.1      // share of its men lost each season after the first
   };
@@ -28,6 +29,8 @@
 
   /** Grain an army eats in a season. */
   const need = (army) => Math.ceil(army.men / RULES.menPerGrain);
+  /** Grain a province's people eat in a season. */
+  const provinceNeed = (v) => Math.ceil(v.population / RULES.peoplePerGrain);
   const capacity = (army) => need(army) * RULES.carrySeasons;
   const room = (army) => Math.max(0, capacity(army) - army.food);
   /** Whole seasons an army can last on what it carries. */
@@ -108,10 +111,21 @@
     return lost;
   }
 
+  /** Townspeople eat from their province's store. Returns the provinces that ran short. */
+  function feedPeople(provinces) {
+    return provinces.filter((v) => {
+      const meal = provinceNeed(v);
+      const short = v.store < meal;
+      v.store = Math.max(0, v.store - meal);
+      return short;
+    });
+  }
+
   /**
    * Close one season and open the next, once armies have marched.
    * `season` is the one closing: 0 spring, 1 summer, 2 autumn, 3 winter.
-   * Returns the grain carted from farms and the men lost to hunger.
+   * Armies draw on the stores before the townspeople do. Returns the grain carted
+   * from farms, the men lost to hunger, and the provinces not fully fed.
    */
   function endSeason({ season, armies, provinces, farms, player }) {
     restock(armies, provinces);
@@ -126,11 +140,12 @@
       }
     }
     const losses = armies.map((army) => ({ army, lost: eat(army) })).filter((l) => l.lost);
+    const hungry = feedPeople(provinces);
     let loads = [];
     if (season === 1) loads = harvest(armies, farms);
     if (season === 2) for (const farm of farms) farm.stripped = false; // sown again
     restock(armies, provinces);
-    return { loads, losses };
+    return { loads, losses, hungry };
   }
 
   // --- Artwork --------------------------------------------------------------
@@ -210,6 +225,7 @@
   }
 
   window.EMPIRE_SUPPLY = {
+    near, provinceNeed,
     RULES, HARVEST_RANGE, need, capacity, room, seasonsLeft, isSlow,
     farmsNear, storesNear, requisition, endSeason,
     FARM_W, FARM_H, WAGON_W, WAGON_H, paintSupply
