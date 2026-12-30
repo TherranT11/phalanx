@@ -1,18 +1,20 @@
 /*
  * Actions: what fills a character's action slots besides travel, and what comes of
- * them. For now only emperors have any: Donative, Patronage and Raise Legions.
+ * them. An emperor, or his regent, has Donative, Patronage, Raise Legions and Train
+ * Army. A Legate or Magister Militum has Train Army alone.
  *
  * An order is plain data in `c.orders`, paid for when given and refunded if
  * cancelled. It is carried out as the turn advances:
  *   { kind: 'donative', cost }
+ *   { kind: 'train', cost }
  *   { kind: 'patronage', cost, to, office, place }   office null takes the title away
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
  * `place` is a province's name for a governor, or an army's id for a legate.
  */
 (() => {
   const {
-    COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
-    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, succeed
+    BATTLE, COURT, PEOPLE, SUPPLY, CAMPAIGN, game, changed, provinces, provinceAt, ground, voyage, setJourney,
+    travelTo, join, isBeside, freeSlots, canAct, tooYoung, rebelsIn, inCrisis, holderOf, rulerOf, succeed
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -32,10 +34,16 @@
 
   // --- Giving orders ----------------------------------------------------------
 
-  /** Queue an order for an emperor. Returns why it was refused, or null. */
+  /** Whether a character's position, and age, let them give a kind of order. */
+  const mayOrder = (c, kind) => canAct(c) &&
+    (rulerOf(c.power) === c || (kind === 'train' && FIELD_ROLES.includes(c.office)));
+
+  /** Queue an order for a character. Returns why it was refused, or null. */
   function placeOrder(c, order) {
-    if (game.battle || c.office !== 'emperor') return 'Only an emperor can do that.';
+    if (game.battle) return 'Not during a battle.';
     if (!canAct(c)) return tooYoung(c);
+    if (!mayOrder(c, order.kind)) return c.name + ' has no authority to do that.';
+    if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c.power)) return 'There are not that many cards left to draw.';
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
     if (order.cost > game.treasury[c.power.id]) return 'The treasury does not have enough Wealth.';
     game.treasury[c.power.id] -= order.cost;
@@ -55,6 +63,14 @@
     c.orders = c.orders.filter((o) => o !== order);
     game.treasury[c.power.id] += order.cost;
     changed();
+  }
+
+  /** Battle cards an empire could still draw, beyond any it is already training for. */
+  function cardsToDraw(power) {
+    const { deck, discard } = game.sides[power.id];
+    const training = game.characters.filter((c) => c.power === power).flatMap((c) => c.orders)
+      .filter((o) => o.kind === 'train').reduce((n, o) => n + o.cost, 0);
+    return deck.length + discard.length - training / RULES.wealthPerCard;
   }
 
   // --- Titles ----------------------------------------------------------------
@@ -268,6 +284,10 @@
           const gain = order.cost / RULES.wealthPerMorale;
           game.sides[c.power.id].morale += gain;
           if (c.power === game.player) news.push('A donative of ' + order.cost + ' Wealth raises Morale by ' + gain + '.');
+        } else if (order.kind === 'train') {
+          const drawn = Array.from({ length: order.cost / RULES.wealthPerCard }, () => BATTLE.draw(game.sides[c.power.id]))
+            .filter(Boolean);
+          if (c.power === game.player) news.push(c.name + ' trains the army and draws ' + (drawn.length === 1 ? 'a card: ' : drawn.length + ' cards: ') + drawn.join(', ') + '.');
         } else if (order.kind === 'patronage') {
           game.couriers.push({ power: c.power.id, x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
         } else {
@@ -292,6 +312,7 @@
   /** An order in a few words, for its action slot. */
   function describeOrder(o) {
     if (o.kind === 'donative') return 'Donative of ' + o.cost + ' Wealth';
+    if (o.kind === 'train') return 'Train Army for ' + o.cost + ' Wealth';
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
     const c = person(o.to);
     return o.office
@@ -300,7 +321,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    placeOrder, giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf, incomeOf,
+    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, describeOrder, vacancies, canHold, roleName, newLegates, provincesOf, incomeOf,
     courierTurns, moveCouriers, armiesIn, makeArmy, newArmyId, musterLegions, carryOutOrders, collectIncome, pending
   });
 })();

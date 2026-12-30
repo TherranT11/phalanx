@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    EMPEROR_ACTIONS
+    ACTIONS, mayOrder, regentOf, roleOf
   } = window.PHALANX;
 
   /** A row of boxes, `value` of them filled. */
@@ -61,16 +61,24 @@
     move.dataset.goTo = c.id; // screens.js listens for this
     move.disabled = young || (full && !c.stops.length);
     row.append(move);
-    if (c.office === 'emperor') {
-      const treasury = game.treasury[c.power.id];
-      for (const [name, open, cost] of EMPEROR_ACTIONS) {
-        const b = button(name, () => open(c));
-        b.disabled = young || full || treasury < cost;
-        if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
-        row.append(b);
-      }
+    const treasury = game.treasury[c.power.id];
+    for (const [name, open, cost, kind] of ACTIONS) {
+      // A child emperor's are shown, but greyed out
+      if (!mayOrder(c, kind) && c.office !== 'emperor') continue;
+      const b = button(name, () => open(c));
+      b.disabled = young || full || treasury < cost;
+      if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
+      row.append(b);
     }
-    queue.append(row, make('p', 'note', young ? tooYoung(c) : full ? 'Both slots are taken this turn.'
+    const regent = c.office === 'emperor' ? regentOf(c.power) : null;
+    if (regent) {
+      row.append(button('Open ' + regent.name + ', Regent', () => {
+        openSheet(regent);
+        fillCharactersPage();
+      }));
+    }
+    queue.append(row, make('p', 'note', young
+      ? tooYoung(c) + (regent ? ' Until then ' + regent.name + ' acts for ' + c.name + ' as Regent.' : '') : full ? 'Both slots are taken this turn.'
       : 'Move opens the map: right-click where to go. Travel keeps its slot until they arrive.'));
     return queue;
   }
@@ -83,7 +91,7 @@
     go.type = 'button';
     go.dataset.goTo = c.id; // screens.js listens for this
     head.append(make('h2', 'display', c.name));
-    if (c.title) head.append(make('span', 'title', c.title));
+    if (roleOf(c)) head.append(make('span', 'title', roleOf(c)));
     head.append(go);
 
     const facts = make('dl', 'facts');
@@ -131,7 +139,7 @@
       const name = make('button', '', c.name);
       name.type = 'button';
       name.setAttribute('aria-pressed', String(c === open));
-      if (c.title) name.append(make('small', '', c.title));
+      if (roleOf(c)) name.append(make('small', '', roleOf(c)));
       const cell = make('td', '');
       cell.append(name);
       row.append(cell);

@@ -7,7 +7,6 @@
 
   // Rebels stand on the map like armies, but `rising` names their province.
   const REBELS = { id: 'rebels', name: 'Rebels', tone: 'rebels', playable: false };
-  const WANDER = 110; // furthest they aim for in one turn, in world units
 
   const rebelsIn = (v) => game.armies.find((a) => a.rising === v) || null;
   const isGuarded = (v) => game.armies.some((a) => !a.rising && provinceAt(a) === v);
@@ -41,7 +40,7 @@
     for (let i = 0; i < 40; i++) {
       const start = from || landmarks[Math.floor(Math.random() * landmarks.length)];
       const angle = Math.random() * Math.PI * 2;
-      const d = Math.random() * (from ? WANDER : 40);
+      const d = Math.random() * (from ? UNREST.RULES.wander : 40);
       const p = { x: start.x + Math.cos(angle) * d, y: start.y + Math.sin(angle) * d };
       if (provinceAt(p) === v && !ground.problemAt(p)) return p;
     }
@@ -57,7 +56,7 @@
         const goal = somewhereIn(a.rising, a);
         const route = goal && ground.findRoute(a, goal);
         if (!route) continue;
-        const { at, covered } = ground.march(a, route);
+        const { at, covered } = ground.march(a, route, UNREST.RULES.speed);
         const strays = covered.some((p, n) => n % 6 === 0 && provinceAt(p) !== a.rising);
         if (strays || provinceAt(at) !== a.rising) continue;
         Object.assign(a, { x: at.x, y: at.y, trail: covered });

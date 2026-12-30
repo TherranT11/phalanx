@@ -7,6 +7,7 @@
   const RULES = {
     provincesPerWealth: 3,  // each season brings 1 Wealth for this many provinces at peace
     wealthPerMorale: 3,     // donative: Wealth paid for each point of Morale
+    wealthPerCard: 2,       // train army: Wealth paid for each battle card
     legionCost: 6,
     musterTurns: 2,         // turns until a legion raised is ready
     influenceLost: 2,       // by anyone whose title is taken away

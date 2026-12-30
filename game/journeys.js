@@ -70,11 +70,13 @@
     changed();
   }
 
+  const COMMANDERS = ['emperor', 'magister', 'legate', 'rebel'];
+
   /** Everyone with an army, the one in command first: by title, then by Command. */
   const charactersWith = (a) => game.characters.filter((c) => c.army === a)
     .sort((c, d) => PEOPLE.rankOf(c) - PEOPLE.rankOf(d) || d.command - c.command);
   /** The character commanding an army, or null if it has none. */
-  const characterWith = (a) => charactersWith(a)[0] || null;
+  const characterWith = (a) => charactersWith(a).find((c) => COMMANDERS.includes(c.office)) || null;
 
   /** Armies obey only a Legate or Magister Militum who is with them. */
   const hasCommand = (a) => Boolean(a.rising) || game.characters.some((c) =>

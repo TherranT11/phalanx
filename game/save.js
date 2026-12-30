@@ -24,8 +24,8 @@
         }
       )),
       armies: game.armies.filter((a) => !a.rising).map(
-        ({ id, name, number, power, x, y, route, legions, men, food, hungry, target }) => (
-          { id, name, number, power: power.id, x, y, route, legions, men, food, hungry, target: target ? target.id : null }
+        ({ id, name, number, power, post, x, y, route, legions, men, food, hungry, target }) => (
+          { id, name, number, power: power.id, post, x, y, route, legions, men, food, hungry, target: target ? target.id : null }
         )
       ),
       sides: game.sides,
@@ -150,6 +150,7 @@
         const a = first.find((o) => o.id === was.id) || makeArmy({ ...was, power: powerWith(was.power) });
         const { x, y, legions, men, food, hungry } = was;
         Object.assign(a, { x, y, legions, men, food, hungry });
+        a.post = was.post || a.post;
         setRoute(a, was.route);
         return a;
       });

@@ -85,8 +85,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     );
     await ev('UNREST.rollForRevolt = () => 0'); // a battle would hold up the turns
     for (let i = 0; i < 9; i++) await ev('advanceTurn()');
-    ok('Parthian armies eat, and stay fed', await ev(`foragers().length === 6 && foragers().every((a) => !a.hungry && a.food <= SUPPLY.capacity(a))`),
-      await ev('foragers().map((a) => [a.food, SUPPLY.need(a)])'));
+    ok('Parthian armies eat, and stay fed', await ev(`armies.filter((a) => a.power.id === "parthia").length === 6 && armies.filter((a) => a.power.id === "parthia").every((a) => !a.hungry && a.food <= SUPPLY.capacity(a))`),
+      await ev('armies.filter((a) => a.power.id === "parthia").map((a) => [a.food, SUPPLY.need(a)])'));
     const goals = await ev(`(() => {
       const a = armies.find((o) => o.id === 'parthia-1'), own = provinces.filter((v) => v.power === a.power);
       const what = (g) => !g ? 'stay' : g === a.post ? 'post' : own.some((v) => v.capital === g) ? 'store' : farms.includes(g) ? 'farm' : '?';

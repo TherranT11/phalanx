@@ -208,6 +208,7 @@
         ruler: 'Honorius',
         rulerNote: 'Aged 10. The general Stilicho holds real power.',
         legions: 88,
+        regent: 'stilicho', // acts for an emperor under 18
         treasury: 30, // Wealth when the campaign opens
         difficulty: 'Hard',
         difficultyNote: 'A long Rhine and Danube frontier, fed by African grain.',

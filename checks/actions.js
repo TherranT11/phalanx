@@ -1,5 +1,5 @@
 /* The emperor's actions, action slots, couriers and the treasury.
- * Parts: limits, rival, money, patronage, legions */
+ * Parts: limits, regent, train, rival, money, patronage, legions */
 const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
@@ -59,11 +59,61 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
 
     await go('#campaign/west');
     await ev(`(() => { const a = armies.find((o) => o.id === 'west-I'); characters.filter((c) => c.army === a).forEach((c) => { c.army = null; }); select({ army: a }); })()`);
-    ok('no hint he cannot follow', (await txt('#armyHint')).endsWith('takes no orders.'), await txt('#armyHint'));
+    ok('hint names the regent', (await txt('#armyHint')).endsWith('Stilicho can appoint a Legate through Patronage.'), await txt('#armyHint'));
     ok('West: Honorius is too young', (await txt('#treasuryBox')) === 'Treasury: 30' && await ev(`!canAct(${who('honorius')}) && giveOrder(${who('honorius')}, { kind: 'donative', cost: 3 }).includes('too young')`));
     await sheet();
-    ok('his buttons are off', await pg.evaluate(() => [...document.querySelectorAll('.actions button')].every((b) => b.disabled)));
+    ok('his buttons are off', await pg.evaluate(() => [...document.querySelectorAll('.actions button')].filter((b) => !b.textContent.startsWith('Open')).every((b) => b.disabled)));
     await shot('e2');
+  }
+
+  if (part === 'regent') {
+    await go('#campaign/west');
+    await ev('UNREST.rollForRevolt = () => 0');
+    await sheet();
+    ok('says who acts for him', (await txt('.sheet')).includes('Until then Stilicho acts for Honorius as Regent.'), await txt('.sheet .panel:last-child'));
+    await pg.click('.actions >> text=Open Stilicho');
+    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')) === 'Move | Donative | Patronage | Raise Legions | Train Army', await txt('.sheet header'));
+    await shot('f1');
+    await pg.click('.actions >> text=Patronage');
+    const names = await pg.locator('#actionForm option').allInnerTexts();
+    ok('cannot depose the emperor, or himself', !names.some((n) => /Honorius|Stilicho/.test(n)) && names.length > 20);
+    await pg.selectOption('#actionForm select', await ev(`characters.find((c) => c.office === 'governor' && c.province.name === 'Britanniae').id`));
+    await pg.click('.role:has-text("Remove as Governor")');
+    await pg.click('#btnGiveOrder');
+    await pg.click('.actions >> text=Raise Legions');
+    await pg.click('#btnGiveOrder');
+    ok('two orders, one treasury', (await txt('#treasuryBox')) === 'Treasury: 24' && await ev(`${who('stilicho')}.orders.length`) === 2);
+    const before = await snap();
+    await refresh();
+    ok('refresh keeps them', (await snap()) === before);
+    await turn();
+    ok('courier leaves from Stilicho', await ev('game.musters.length === 1 && game.couriers.filter((k) => k.power === "west").length === 1'));
+    ok('others take over if he dies', await ev(`(() => { const all = characters; characters = all.filter((c) => c.id !== 'stilicho'); const c = rulerOf(game.player); characters = all; return ['magister', 'prefect'].includes(c.office); })()`));
+    ok('until Honorius is 18', await ev(`(() => { const t = turn; turn = 31; const a = rulerOf(game.player).id; turn = 32; const b = rulerOf(game.player).id; turn = t; return a + b; })()`) === 'stilichohonorius');
+    ok('Arcadius needs none', await ev(`regentOf(CAMPAIGN.powers[1]) === null && rulerOf(CAMPAIGN.powers[1]).id === 'arcadius'`));
+  }
+
+  if (part === 'train') {
+    await sheet();
+    await pg.click('.roster small:text-is("Legate")');
+    await pg.click('.actions >> text=Train Army');
+    await pg.selectOption('#actionForm select', '6');
+    await shot('f2');
+    await pg.click('#btnGiveOrder');
+    ok('a Legate pays from the treasury', (await txt('#treasuryBox')) === 'Treasury: 119' && (await txt('.slots')).includes('Train Army for 6 Wealth'), await txt('.slots'));
+    ok('no cards until the turn', await ev('game.sides.east.hand.length') === 5);
+    await turn();
+    ok('three cards for 6 Wealth', await ev('game.sides.east.hand.length') === 8 && /trains the army and draws 3 cards: \d, \d, \d\./.test(await txt('#notice')), await txt('#notice'));
+    ok('a governor may not', await ev(`giveOrder(${holder('governor')}, { kind: 'train', cost: 2 })`).then((t) => t.includes('no authority')));
+    ok('a Legate may do nothing else', await ev(`giveOrder(${holder('legate')}, { kind: 'donative', cost: 3 })`).then((t) => t.includes('no authority')));
+    await ev(`giveOrder(${who('arcadius')}, { kind: 'train', cost: 80 })`);
+    ok('never more than the deck holds', await ev(`cardsToDraw(game.player) === 2 && giveOrder(${holder('legate')}, { kind: 'train', cost: 6 }).includes('not that many')`));
+    await turn();
+    ok('all but two drawn', await ev('game.sides.east.hand.length === 48 && game.sides.east.deck.length === 2'));
+    await pg.click('#topBar nav >> text=Map');
+    await shot('f3');
+    const w = await pg.evaluate(() => { const b = document.querySelector('#handCards').getBoundingClientRect(); return [b.left, b.right]; });
+    ok('a huge hand still fits', w[0] > 240 && w[1] < 1260, w);
   }
 
   if (part === 'rival') {
@@ -92,13 +142,14 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     for (let i = 0; i < 4; i++) await turn();
     ok('saves when all is well', await ev('game.treasury.east') >= rich, [rich, await ev('game.treasury.east')]);
     ok('never touches your side', await ev(`game.treasury.west >= 30 && !vacancies(game.player).some((r) => r.office !== 'heir')`));
-    // The boy emperor of the West does nothing when you are the East
+    // When you are the East, Stilicho acts for the boy emperor of the West
     await go('#campaign/east');
     await ev('UNREST.rollForRevolt = () => 0');
-    for (let i = 0; i < 3; i++) await turn();
-    ok('Honorius waits until he is 18', await ev(`!holderOf('heir', CAMPAIGN.powers[0]) && game.couriers.length === 0`));
-    await ev('turn = 32; advanceTurn()');
-    ok('and then begins', await ev(`game.couriers.length > 0 || Boolean(holderOf('heir', CAMPAIGN.powers[0]))`));
+    await turn();
+    ok('Stilicho acts for Honorius', await ev(`game.couriers.some((k) => k.order.office === 'heir') || Boolean(holderOf('heir', CAMPAIGN.powers[0]))`));
+    await ev('game.sides.west.hand = [1]; game.sides.west.deck.push(1, 1, 1, 1)');
+    await turn();
+    ok('and trains when short of cards', await ev('game.sides.west.hand.length') === 5);
   }
 
   if (part === 'money') {
@@ -106,9 +157,11 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('West has 30', await ev('game.treasury.west') === 30);
     await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
-    ok('emperor has four buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions', await txt('.actions'));
+    ok('emperor has five buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army', await txt('.actions'));
     await pg.click('.roster tr:nth-child(3) button');
-    ok('others only Move', (await txt('.actions')) === 'Move');
+    const magister = await txt('.actions');
+    await pg.click('.roster button:has-text("Governor of")');
+    ok('generals can train, others only move', magister === 'Move | Train Army' && (await txt('.actions')) === 'Move', magister);
     await pg.click('.roster tr:nth-child(2) button');
     await pg.click('text=Donative');
     await shot('d1');
@@ -197,7 +250,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('only women can be Domina, only men the rest', await ev(`!canHold(${who('hypatia')}, { office: 'governor' }) && canHold(${who('hypatia')}, { office: 'domina' }) && !canHold(${who('leo')}, { office: 'domina' }) && !canHold(${who('isidorus')}, { office: 'governor' }) && canHold(${who('isidorus')}, { office: 'heir' })`));
 
     // A death on either side
-    await ev(`(() => { game.characters.find((c) => c.office === 'heir').office = null; const c = ${who('arcadius')}; c.orders = []; giveOrder(c, { kind: 'patronage', cost: 0, to: 'hypatius', office: 'heir', place: null }); })()`);
+    await ev(`(() => { holderOf('heir', game.player).office = null; const c = ${who('arcadius')}; c.orders = []; giveOrder(c, { kind: 'patronage', cost: 0, to: 'hypatius', office: 'heir', place: null }); })()`);
     await ev(`(() => { const h = ${who('hypatius')}; PEOPLE.appoint(h, null); h.army = null; h.city = null; Object.assign(h, project(31, 27)); })()`);
     await turn();
     await ev(`characters = characters.filter((c) => c.id !== 'arcadius'); changed()`);
