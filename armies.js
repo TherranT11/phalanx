@@ -1,0 +1,284 @@
+/*
+ * Armies: how they look, and how they find their way across the map.
+ *
+ * Armies stand at a point on the map, in the same world units as empire.js.
+ * They may stand anywhere on land except on a mountain. Mountains and narrow
+ * straits can be crossed slowly, but not stopped on; open sea cannot be crossed.
+ */
+(() => {
+  const RULES = {
+    marchPerTurn: 220,  // world units per season; 40 units is about 111 km
+    slowGround: 3,      // mountains and straits cost this many times more
+    straitReach: 6.5,   // how far from shore an army can be ferried (18 km, so 36 km between shores)
+    cell: 4             // size of a path-finding square
+  };
+
+  // --- Artwork --------------------------------------------------------------
+
+  const ART_W = 180;
+  const ART_H = 82;
+  // Feet of the front rank, as a fraction of the picture's height.
+  const ART_FEET = 0.88;
+
+  const TUNICS = {
+    west: ['#8f2d24', '#a5372b', '#7a241d', '#9e2a22'],
+    east: ['#6b3a86', '#7f4a9c', '#56306f', '#743f92']
+  };
+
+  const SOLDIER = `
+    <g id="soldier">
+      <ellipse cx="0" cy="24" rx="11" ry="4.5" fill="rgba(20, 14, 10, 0.35)"/>
+      <line x1="11" y1="22" x2="11" y2="-26" stroke="#4a311d" stroke-width="2.4" stroke-linecap="round"/>
+      <polygon points="11,-33 7.5,-23 14.5,-23" fill="#cfd5dc" stroke="#261911" stroke-width="1.5" stroke-linejoin="round"/>
+      <rect x="-6" y="12" width="4" height="10" rx="1.5" fill="#2b211b" stroke="#261911" stroke-width="1.4"/>
+      <rect x="2" y="12" width="4" height="10" rx="1.5" fill="#2b211b" stroke="#261911" stroke-width="1.4"/>
+      <rect x="-8" y="0" width="16" height="14" rx="3" fill="var(--tunic)" stroke="#261911" stroke-width="1.8"/>
+      <circle cx="0" cy="-7" r="6.2" fill="#e6be9a" stroke="#261911" stroke-width="1.8"/>
+      <path d="M-7.5 -8 A7.5 7.5 0 0 1 7.5 -8 Z" fill="#c99b3b" stroke="#261911" stroke-width="1.8"/>
+      <circle cx="-7" cy="8" r="9.5" fill="var(--shield)" stroke="#261911" stroke-width="2"/>
+      <circle cx="-7" cy="8" r="6.5" fill="var(--inner)" stroke="#261911" stroke-width="1.4"/>
+      <circle cx="-7" cy="8" r="2.6" fill="#e5be57" stroke="#261911" stroke-width="1.2"/>
+    </g>`;
+
+  // x, y, shield, shield centre: back rank first
+  const RANKS = [
+    [48, 38, '#355c8a', '#e6dec8'], [74, 37, '#3d6b47', '#e6dec8'],
+    [100, 37, '#8f2d24', '#e5be57'], [126, 38, '#c99b3b', '#7c241d'],
+    [34, 52, '#e6dec8', '#8f2d24'], [62, 53, '#8f2d24', '#e5be57'],
+    [90, 53, '#3d6b47', '#e5be57'], [118, 53, '#355c8a', '#e5be57'],
+    [144, 52, '#c99b3b', '#355c8a']
+  ];
+
+  /** Draws a power's soldiers once and returns the picture as a canvas. */
+  function paintArmy(powerId, onReady) {
+    const tunics = TUNICS[powerId];
+    const soldier = (x, y, tunic, shield, inner) =>
+      `<use href="#soldier" x="${x}" y="${y}" style="--tunic:${tunic};--shield:${shield};--inner:${inner}"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART_W} ${ART_H}"
+      width="${ART_W * 3}" height="${ART_H * 3}"><defs>${SOLDIER}</defs>
+      ${RANKS.map(([x, y, s, i], n) => soldier(x, y, tunics[n % tunics.length], s, i)).join('')}
+      <g transform="translate(18, 47)">
+        ${soldier(0, 0, tunics[3], '#e6dec8', tunics[0])}
+        <ellipse cx="0" cy="-16.5" rx="9.5" ry="3.4" fill="#c92a2a" stroke="#261911" stroke-width="1.6"/>
+      </g></svg>`;
+    const picture = document.createElement('canvas');
+    picture.width = ART_W * 3;
+    picture.height = ART_H * 3;
+    const image = new Image();
+    image.onload = () => {
+      picture.getContext('2d').drawImage(image, 0, 0);
+      onReady();
+    };
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    return picture;
+  }
+
+  // --- Ground ---------------------------------------------------------------
+
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function createGround({ landPath, lakePath, peaks, bounds }) {
+    const { cell } = RULES;
+    const cols = Math.ceil((bounds.x1 - bounds.x0) / cell);
+    const rows = Math.ceil((bounds.y1 - bounds.y0) / cell);
+    const probe = document.createElement('canvas').getContext('2d');
+
+    const onPeak = (p) => peaks.some((m) =>
+      Math.hypot(p.x - m.x, p.y - (m.y - m.r * 0.2)) < m.r * 0.8);
+
+    /** Why an army cannot stand at `p`, or null when it can. */
+    function problemAt(p) {
+      if (p.x < bounds.x0 || p.x > bounds.x1 || p.y < bounds.y0 || p.y > bounds.y1) {
+        return 'That is beyond the edge of the known world.';
+      }
+      if (!probe.isPointInPath(landPath, p.x, p.y) || probe.isPointInPath(lakePath, p.x, p.y)) {
+        return 'Armies cannot stand on water.';
+      }
+      if (onPeak(p)) return 'Armies cannot stand on mountains.';
+      return null;
+    }
+
+    // One number per square: 1 open ground, slowGround for hard going, 0 impassable.
+    const cost = (() => {
+      const c = document.createElement('canvas');
+      c.width = cols;
+      c.height = rows;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.scale(1 / cell, 1 / cell);
+      g.translate(-bounds.x0, -bounds.y0);
+      g.lineJoin = 'round';
+      // Red marks land, blue marks land plus the ferry distance around it.
+      g.fillStyle = '#00f';
+      g.strokeStyle = '#00f';
+      g.lineWidth = RULES.straitReach * 2;
+      g.fill(landPath);
+      g.stroke(landPath);
+      g.fillStyle = '#f0f';
+      g.fill(landPath);
+      g.fillStyle = '#000';
+      g.fill(lakePath);
+      const px = g.getImageData(0, 0, cols, rows).data;
+      const out = new Uint8Array(cols * rows);
+      for (let i = 0; i < out.length; i++) {
+        if (px[i * 4] > 127) {
+          const p = {
+            x: bounds.x0 + ((i % cols) + 0.5) * cell,
+            y: bounds.y0 + (Math.floor(i / cols) + 0.5) * cell
+          };
+          out[i] = onPeak(p) ? RULES.slowGround : 1;
+        } else if (px[i * 4 + 2] > 127) out[i] = RULES.slowGround;
+      }
+      return out;
+    })();
+
+    const colOf = (x) => Math.max(0, Math.min(cols - 1, Math.floor((x - bounds.x0) / cell)));
+    const rowOf = (y) => Math.max(0, Math.min(rows - 1, Math.floor((y - bounds.y0) / cell)));
+    const cellOf = (p) => rowOf(p.y) * cols + colOf(p.x);
+    const centre = (i) => ({
+      x: bounds.x0 + ((i % cols) + 0.5) * cell,
+      y: bounds.y0 + (Math.floor(i / cols) + 0.5) * cell
+    });
+
+    /** True when the straight line between two points is open ground all the way. */
+    function openLine(a, b) {
+      const steps = Math.ceil(dist(a, b) / (cell / 2));
+      for (let s = 0; s <= steps; s++) {
+        const k = steps ? s / steps : 0;
+        if (cost[cellOf({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k })] !== 1) return false;
+      }
+      return true;
+    }
+
+    /** Quickest route from one point to another (A*), or null if there is none. */
+    function findRoute(from, to) {
+      const start = cellOf(from);
+      const goal = cellOf(to);
+      const goalX = goal % cols;
+      const goalY = Math.floor(goal / cols);
+      const best = new Float32Array(cols * rows).fill(Infinity);
+      const cameFrom = new Int32Array(cols * rows).fill(-1);
+      const heap = [];
+      const push = (i, f) => {
+        let n = heap.push({ i, f }) - 1;
+        while (n > 0) {
+          const up = (n - 1) >> 1;
+          if (heap[up].f <= heap[n].f) break;
+          [heap[up], heap[n]] = [heap[n], heap[up]];
+          n = up;
+        }
+      };
+      const pop = () => {
+        const top = heap[0];
+        const last = heap.pop();
+        if (heap.length) {
+          heap[0] = last;
+          for (let n = 0; ;) {
+            let low = n;
+            for (const kid of [n * 2 + 1, n * 2 + 2]) {
+              if (kid < heap.length && heap[kid].f < heap[low].f) low = kid;
+            }
+            if (low === n) break;
+            [heap[low], heap[n]] = [heap[n], heap[low]];
+            n = low;
+          }
+        }
+        return top;
+      };
+      const guess = (x, y) => {
+        const dx = Math.abs(x - goalX);
+        const dy = Math.abs(y - goalY);
+        return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+      };
+
+      best[start] = 0;
+      push(start, 0);
+      while (heap.length) {
+        const { i, f } = pop();
+        if (i === goal) break;
+        const x = i % cols;
+        const y = Math.floor(i / cols);
+        if (f > best[i] + guess(x, y) + 1e-3) continue; // an outdated entry
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+            const n = ny * cols + nx;
+            // The goal itself may be a sliver of coast the squares miss.
+            const ground = cost[n] || (n === goal ? RULES.slowGround : 0);
+            if (!ground) continue;
+            const c = best[i] + ground * (dx && dy ? Math.SQRT2 : 1);
+            if (c < best[n] - 1e-3) {
+              best[n] = c;
+              cameFrom[n] = i;
+              push(n, c + guess(nx, ny));
+            }
+          }
+        }
+      }
+      if (goal !== start && cameFrom[goal] < 0) return null;
+
+      const squares = [{ x: to.x, y: to.y }];
+      for (let i = cameFrom[goal]; i >= 0 && i !== start; i = cameFrom[i]) squares.unshift(centre(i));
+
+      // Straighten the staircase of squares wherever the ground is open.
+      const route = [];
+      let at = { x: from.x, y: from.y };
+      for (let i = 0; i < squares.length;) {
+        let next = i;
+        for (let j = Math.min(squares.length - 1, i + 120); j > i; j--) {
+          if (openLine(at, squares[j])) {
+            next = j;
+            break;
+          }
+        }
+        at = squares[next];
+        route.push(at);
+        i = next + 1;
+      }
+      return route;
+    }
+
+    /**
+     * One season's march along a route. The army always ends somewhere it may
+     * stand, so it halts short of a mountain or strait it cannot get across.
+     * Returns where it ends, the rest of the route, and the ground it covered.
+     */
+    function march(from, route) {
+      const STRIDE = 1;
+      let left = RULES.marchPerTurn;
+      let at = { x: from.x, y: from.y };
+      const rest = route.slice();
+      const covered = [at];
+      let halt = null;
+      while (rest.length) {
+        const d = dist(at, rest[0]);
+        const stride = Math.min(STRIDE, d);
+        left -= stride * (cost[cellOf(at)] || RULES.slowGround);
+        // Out of time: stop, unless there has been nowhere to stand yet.
+        if (left < 0 && halt) break;
+        if (stride === d) at = rest.shift();
+        else at = { x: at.x + ((rest[0].x - at.x) / d) * stride, y: at.y + ((rest[0].y - at.y) / d) * stride };
+        covered.push(at);
+        if (!problemAt(at)) halt = { at, rest: rest.slice(), covered: covered.length };
+      }
+      if (!halt) return { at: covered[0], rest: [], covered: [covered[0]] };
+      return { at: halt.at, rest: halt.rest, covered: covered.slice(0, halt.covered) };
+    }
+
+    /** Where each season of a route would end. */
+    function plan(from, route) {
+      const stops = [];
+      for (let at = from, rest = route; rest.length && stops.length < 60;) {
+        const season = march(at, rest);
+        ({ at, rest } = season);
+        stops.push(season);
+      }
+      return stops;
+    }
+
+    return { problemAt, findRoute, march, plan };
+  }
+
+  window.EMPIRE_ARMIES = { ART_W, ART_H, ART_FEET, paintArmy, createGround };
+})();
