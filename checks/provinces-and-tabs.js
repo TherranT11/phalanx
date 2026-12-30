@@ -44,6 +44,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('t0');
     await pg.locator('.faction').nth(1).click();
     await wait(2300);
+    await ev('for (const t of TRIBES) for (const p of CAMPAIGN.powers) if (p.playable) setLevel(t, p, 3)'); // so nobody asks to settle
     ok('starts Spring 395', (await txt('#date')) === 'Spring, 395 AD', await txt('#date'));
     await shot('t1');
     const seen = [];

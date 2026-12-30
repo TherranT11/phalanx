@@ -11,6 +11,7 @@
  *     home     the province they have settled in; from then on they are paid yearly
  *     due      the turn of the next payment
  *     call     the id of an army the empire has called on them to fight
+ *   game.diplomacyLog  [{ turn, text, tone }], newest first; tone is good, bad or plain
  *   game.petitions   [{ tribe, province }], waiting for a governor of the player's
  */
 (() => {
@@ -19,7 +20,7 @@
     provinceAt
   } = window.PHALANX;
 
-  const { RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, CONCILIATORY, ALLIED } = DIPLOMACY;
+  const { RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED } = DIPLOMACY;
   const EMPIRES = CAMPAIGN.powers.filter((p) => p.playable);
 
   const relation = (tribe, power) => game.relations[tribe.id][power.id];
@@ -30,6 +31,11 @@
     const r = relation(tribe, power);
     r.level = Math.max(WAR, Math.min(ALLIED, level));
     r.ask = r.level === CONCILIATORY ? game.turn + DIPLOMACY.turnsToAsk() : null;
+  }
+
+  /** Write a line in the player's diplomatic log. */
+  function record(text, tone = 'plain') {
+    game.diplomacyLog = [{ turn: game.turn, text, tone }, ...game.diplomacyLog].slice(0, RULES.logged);
   }
 
   const hostOf = (tribe) => game.armies.find((a) => a.power === tribe) || null;
@@ -52,7 +58,8 @@
   const levelName = (tribe, power) => DIPLOMACY.LEVELS[levelOf(tribe, power)].name;
 
   /** Where relations stand in 395, or as they were saved. */
-  function loadRelations(saved) {
+  function loadRelations(saved, log) {
+    game.diplomacyLog = log || [];
     game.relations = {};
     for (const tribe of TRIBES) {
       game.relations[tribe.id] = {};
@@ -65,6 +72,9 @@
         if (r.level === ALLIED && !r.home) Object.assign(r, { home: tribe.relations[power.id].near[0], due: game.turn + RULES.payEvery });
       }
     }
+    if (log) return;
+    const those = (level) => TRIBES.filter((t) => levelOf(t, game.player) === level).map((t) => t.name).join(', ') || 'nobody';
+    record('At war with you: ' + those(WAR) + '. Raiding your provinces: ' + those(RAIDS) + '.');
   }
 
   // --- War and peace on the map -------------------------------------------------
@@ -94,7 +104,10 @@
     const { bribe } = relation(s.tribe.power, s.empire.power);
     if (bribe) bribe.falls = false; // it has bought nothing
     const news = shift(s.tribe.power, s.empire.power, WAR);
-    return s.empire.power === game.player ? ['The ' + s.tribe.power.name + ' are now at war with you.', ...news].join(' ') : null;
+    if (s.empire.power !== game.player) return null;
+    const line = ['The ' + s.tribe.power.name + ' are now at war with you.', ...news].join(' ');
+    record(line, 'bad');
+    return line;
   }
 
   /** A people whose host is destroyed can fight no longer. Returns news, or null. */
@@ -105,7 +118,9 @@
       setLevel(tribe, power, NEUTRAL);
       const { bribe } = relation(tribe, power);
       if (bribe) bribe.falls = false;
-      if (power === game.player) news = 'With their host destroyed, the ' + tribe.name + ' sue for peace.';
+      if (power !== game.player) continue;
+      news = 'With their host destroyed, the ' + tribe.name + ' sue for peace.';
+      record(news, 'good');
     }
     return news;
   }
@@ -163,11 +178,11 @@
     return game.petitions[0] || null;
   }
 
-  /** A people settles in a province. Returns the characters who come of it. */
+  /** A people settles in a province and becomes an ally. Returns the characters who come of it. */
   function settle(petition) {
     const { people, v } = parties(petition);
     const { power, capital } = v;
-    setLevel(people, power, levelOf(people, power) + 1);
+    setLevel(people, power, ALLIED);
     Object.assign(relation(people, power), { home: v.name, due: game.turn + RULES.payEvery });
     game.sides[power.id].settlers.push(...RULES.cards);
     const young = DIPLOMACY.settlers({ people: people.kin, taken: game.characters.map((c) => c.name) })
@@ -188,16 +203,117 @@
     const { people, v } = parties(petition);
     game.petitions = game.petitions.filter((p) => p !== petition);
     if (!welcome) {
+      record('The ' + people.name + ' were turned away from ' + v.name + '.');
       changed({ notice: ['The ' + people.name + ' are turned away from ' + v.name + '. They may ask again.'] });
       return;
     }
+    changed({ notice: welcomeIn(petition) });
+  }
+
+  /** Settle a people and return what the player is told of it. */
+  function welcomeIn(petition) {
+    const { people, v } = parties(petition);
     const young = settle(petition);
-    changed({ notice: [
-      'The ' + people.name + ' settle in ' + v.name + '. Relations are now ' + DIPLOMACY.LEVELS[levelOf(people, v.power)].name + '.',
+    const line = 'The ' + people.name + ' settle in ' + v.name + '. Relations are now ' + levelName(people, v.power) + '.';
+    record(line, 'good');
+    return [
+      line,
       RULES.cards.length + ' new battle cards, worth 5 to 7, are shuffled among those your commanders draw.',
       'Each year they will be paid ' + payFor(people) + ' Wealth from the treasury.',
       'New in ' + v.capital.name + ': ' + young.map((c) => c.name).join(', ') + '.'
-    ] });
+    ];
+  }
+
+  // --- Envoys ---------------------------------------------------------------------
+  // Sent from the Diplomacy page, by the player only. They act at once.
+
+  /** Where a people could settle in the player's empire, or null. */
+  const placeFor = (tribe) => tribe.relations[game.player.id].near.map(provinceNamed).filter(governorOf)[0] || null;
+
+  /** Bring a people into the empire. If they have settled already, they are allies again. */
+  function ally(tribe) {
+    if (!relation(tribe, game.player).home) return welcomeIn({ tribe: tribe.id, province: placeFor(tribe).name });
+    setLevel(tribe, game.player, ALLIED);
+    const line = 'The ' + tribe.name + ' are your allies once more.';
+    record(line, 'good');
+    return [line];
+  }
+
+  /** What an envoy can do. `problem` says why not, or is null; `act` returns lines of news. */
+  const ENVOYS = {
+    gift: {
+      cost: { wealth: RULES.gift },
+      problem(tribe) {
+        const level = levelOf(tribe, game.player);
+        if (level === ALLIED) return 'They are your allies already.';
+        return level === CONCILIATORY ? homeProblem(tribe) : null;
+      },
+      act(tribe) {
+        const level = levelOf(tribe, game.player) + 1;
+        record('A gift of ' + RULES.gift + ' Wealth goes to the ' + tribe.name + '.', 'good');
+        if (level === ALLIED) return ally(tribe);
+        setLevel(tribe, game.player, level);
+        const line = 'The ' + tribe.name + ' accept your gift. Relations are now ' + levelName(tribe, game.player) + '.';
+        record(line, 'good');
+        return [line];
+      }
+    },
+    truce: {
+      cost: { wealth: RULES.truce },
+      problem: (tribe) => (levelOf(tribe, game.player) <= RAIDS ? null : 'Only for those at War or raiding.'),
+      act(tribe) {
+        endBribe(tribe);
+        setLevel(tribe, game.player, NEUTRAL);
+        const line = 'A truce is signed with the ' + tribe.name + ' for ' + RULES.truce + ' Wealth. Relations are now Neutral.';
+        record(line, 'good');
+        return [line];
+      }
+    },
+    foederati: {
+      cost: { morale: RULES.foederatiMorale },
+      problem(tribe) {
+        const level = levelOf(tribe, game.player);
+        if (level === ALLIED) return 'They are your allies already.';
+        return level < WARM ? 'Only for peoples who are Warm or Conciliatory.' : homeProblem(tribe);
+      },
+      act: ally
+    },
+    war: {
+      cost: { morale: RULES.warMorale },
+      problem: (tribe) => (levelOf(tribe, game.player) === WAR ? 'You are at war already.' : null),
+      act(tribe) {
+        endBribe(tribe);
+        const lines = ['You declare war on the ' + tribe.name + '.', ...shift(tribe, game.player, WAR)];
+        for (const line of lines) record(line, 'bad');
+        return lines;
+      }
+    }
+  };
+
+  const homeProblem = (tribe) => (relation(tribe, game.player).home || placeFor(tribe) ? null
+    : 'You have no governor in a province near them to take them in.');
+
+  function endBribe(tribe) {
+    const { bribe } = relation(tribe, game.player);
+    if (bribe) bribe.falls = false; // relations no longer hang on it
+  }
+
+  /** Why an envoy cannot be sent on this errand, or null. */
+  function envoyProblem(tribe, errand) {
+    if (!rulerOfTribe(tribe)) return 'They have no ruler to receive an envoy.';
+    const { cost, problem } = ENVOYS[errand];
+    const why = problem(tribe);
+    if (why) return why;
+    if (cost.wealth > game.treasury[game.player.id]) return 'The treasury cannot afford it.';
+    return cost.morale > game.sides[game.player.id].morale ? 'Morale is too low.' : null;
+  }
+
+  function sendEnvoy(tribe, errand) {
+    if (game.battle || envoyProblem(tribe, errand)) return;
+    const { cost, act } = ENVOYS[errand];
+    game.treasury[game.player.id] -= cost.wealth || 0;
+    game.sides[game.player.id].morale -= cost.morale || 0;
+    changed({ notice: act(tribe) });
   }
 
   // --- Bribes -------------------------------------------------------------------
@@ -221,8 +337,10 @@
     const r = relation(people, c.power);
     r.bribe = { until: game.turn + DIPLOMACY.bribeTurns(), falls: true };
     setLevel(people, c.power, r.level + 1);
-    return 'The ' + people.name + ' take ' + cost + ' Wealth. Relations are now ' + levelName(people, c.power) +
+    const line = 'The ' + people.name + ' take ' + cost + ' Wealth. Relations are now ' + levelName(people, c.power) +
       ', until ' + dateOf(r.bribe.until) + '.';
+    if (c.power === game.player) record(line, 'good');
+    return line;
   }
 
   // --- Allies --------------------------------------------------------------------
@@ -239,7 +357,9 @@
     const enemy = game.armies.find((a) => a.id === foe);
     if (levelOf(people, c.power) !== ALLIED || !enemy) return 'The call to the ' + people.name + ' came to nothing.';
     relation(people, c.power).call = foe;
-    return 'The ' + people.name + ' march against ' + enemy.name + '.';
+    const line = 'The ' + people.name + ' march against ' + enemy.name + '.';
+    if (c.power === game.player) record(line, 'good');
+    return line;
   }
 
   /** The army an allied host should fight: one it was called against, then any near its land. */
@@ -265,14 +385,18 @@
     for (const tribe of TRIBES) {
       for (const power of EMPIRES) {
         const r = relation(tribe, power);
-        const tell = (...lines) => { if (power === game.player) news.push(...lines); };
+        const tell = (tone, ...lines) => {
+          if (power !== game.player) return;
+          news.push(...lines);
+          for (const line of lines) record(line, tone);
+        };
         if (r.call && !game.armies.some((a) => a.id === r.call)) r.call = null; // the work is done
         if (r.bribe && r.bribe.until <= game.turn) {
           const { falls } = r.bribe;
           r.bribe = null;
           if (falls && rulerOfTribe(tribe)) {
             const lines = shift(tribe, power, r.level - 1);
-            tell('The bribe paid to the ' + tribe.name + ' is spent. Relations fall to ' + levelName(tribe, power) + '.', ...lines);
+            tell('bad', 'The bribe paid to the ' + tribe.name + ' is spent. Relations fall to ' + levelName(tribe, power) + '.', ...lines);
           }
         }
         if (!r.home || r.due > game.turn) continue;
@@ -283,11 +407,11 @@
           game.treasury[power.id] -= owed;
           const before = r.level;
           if (before < ALLIED) shift(tribe, power, before + 1);
-          tell('The ' + tribe.name + ' are paid their ' + owed + ' Wealth for the year.' +
+          tell('good', 'The ' + tribe.name + ' are paid their ' + owed + ' Wealth for the year.' +
             (r.level > before ? ' Relations rise to ' + levelName(tribe, power) + '.' : ''));
         } else {
           const lines = shift(tribe, power, r.level - 1);
-          tell('The treasury cannot pay the ' + tribe.name + ' their ' + owed + ' Wealth. Relations fall to ' +
+          tell('bad', 'The treasury cannot pay the ' + tribe.name + ' their ' + owed + ' Wealth. Relations fall to ' +
             levelName(tribe, power) + '.', ...lines);
         }
       }
@@ -296,7 +420,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    relation, bribable, askPrice, carryOutBribe, payFor, enemiesOf, alliesOf, carryOutCall, alliedFoe, invaderIn, keepAgreements,
+    record, ENVOYS, envoyProblem, sendEnvoy, relation, bribable, askPrice, carryOutBribe, payFor, enemiesOf, alliesOf, carryOutCall, alliedFoe, invaderIn, keepAgreements,
     levelOf, setLevel, loadRelations, isHostile, isAtWar, willPass, takeOffence, sueForPeace, rollRaids, hearPetitions,
     nextPetition, answerPetition, petitioners: parties, rulerOfTribe
   });

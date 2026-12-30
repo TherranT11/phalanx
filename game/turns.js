@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    rollRaids, hearPetitions, keepAgreements
+    rollRaids, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
   const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
@@ -125,7 +125,9 @@
       if (!hasCommand(a)) Object.assign(a, { target: null, route: [], stops: [] }); // it halts
     }
     moveRebels();
-    directArmies();
+    const marches = directArmies();
+    for (const line of marches) record(line, 'bad');
+    tidings.unshift(...marches);
     for (const a of game.armies) {
       if (a.target) a.route = ground.findRoute(a, a.target) || []; // it may have moved
       setRoute(a, a.route);
@@ -161,7 +163,9 @@
     game.turn += 1;
     news.push(...musterLegions());
     for (const { tribe, province: v } of raids.filter((r) => r.province.power === game.player)) {
-      news.push('The ' + tribe.name + ' raid ' + v.name + '. Unrest there is now ' + v.unrest + '.');
+      const line = 'The ' + tribe.name + ' raid ' + v.name + '. Unrest there is now ' + v.unrest + '.';
+      record(line, 'bad');
+      news.push(line);
     }
     news.push(...keepAgreements());
     hearPetitions();

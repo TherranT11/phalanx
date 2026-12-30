@@ -39,6 +39,7 @@
       requests: game.requests,
       relations: game.relations,
       petitions: game.petitions,
+      diplomacyLog: game.diplomacyLog,
       tribes: true, // older saves have none, and are given them
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
@@ -164,7 +165,7 @@
     game.skims = state?.skims || [];
     game.requests = state?.requests || [];
     game.petitions = state?.petitions || [];
-    loadRelations(state?.relations);
+    loadRelations(state?.relations, state?.diplomacyLog);
     loadWorks(state?.works);
     game.marching = null;
     game.carting = null;

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PHALANX</title>
+  <title>FOEDERATI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="styles.css" rel="stylesheet" />
 </head>
 <body data-screen="home">
@@ -30,8 +30,8 @@
   <canvas id="map" aria-label="Map of the Roman Empire"></canvas>
 
   <main id="home" class="screen menu">
-    <h1 class="display">PHALANX</h1>
-    <p>An army marches on its grain. Hold the frontiers, feed the legions, keep the roads open.</p>
+    <h1 class="display">FOEDERATI</h1>
+    <p>Rome no longer stands alone. Feed the legions, hold the frontiers, and choose which peoples to fight, to pay and to settle.</p>
     <button id="btnStart" type="button">Start Campaign</button>
     <button id="btnLoad" type="button">Load Game</button>
     <a href="battle.html">Skirmish battle</a>
@@ -86,7 +86,34 @@
       <p id="pageEmpty">Nothing here yet.</p>
       <div id="sheets" hidden></div>
       <div id="treasuryPage" hidden></div>
-      <div id="diplomacyPage" hidden></div>
+      <div id="diplomacyPage" hidden>
+        <p id="diplomacySubtitle">External peoples, frontier posture and foederati relations</p>
+        <section id="diplomacyCounts" aria-label="Summary"></section>
+        <section class="toolbar" aria-label="Filter and search">
+          <div id="peopleFilters"></div>
+          <input id="peopleSearch" type="search" placeholder="Search people, ruler, province…" aria-label="Search peoples" />
+        </section>
+        <div class="columns">
+          <section class="ledger" aria-label="Peoples">
+            <header><h2 id="peopleShown"></h2><i>Click a row to send an envoy</i></header>
+            <div class="scroll"><table>
+              <thead><tr><th>People</th><th>Ruler</th><th>Your provinces nearby</th><th>With you</th><th id="withRival"></th><th>Action</th></tr></thead>
+              <tbody id="peopleRows"></tbody>
+            </table></div>
+          </section>
+          <aside>
+            <section class="ledger">
+              <header><h2>Relations</h2><button id="btnClearLevel" class="small" type="button">Clear</button></header>
+              <div id="levelKey"></div>
+              <p class="aside">Attacking a people means war. A people whose host is destroyed sues for peace. Those who settle are paid 1 Wealth a year for each legion in their host. Miss a payment and relations fall by 1; each one made restores 1. If it comes to war, they revolt where they settled.</p>
+            </section>
+            <section class="ledger">
+              <header><h2>Diplomatic Log</h2><button id="btnClearLog" class="small" type="button">Clear</button></header>
+              <ol id="diplomacyLog"></ol>
+            </section>
+          </aside>
+        </div>
+      </div>
     </main>
 
     <div id="mapUI">
@@ -214,6 +241,15 @@
         <div id="requestForm"></div>
         <div class="choices"><button id="btnAnswer" class="btn" type="submit">Answer</button></div>
       </form>
+    </dialog>
+
+    <dialog id="envoyWindow" class="parchment window" aria-labelledby="envoyPeople">
+      <header>
+        <div><p id="envoyFrom"></p><h2 id="envoyPeople" class="display"></h2></div>
+        <button id="btnCloseEnvoy" type="button" aria-label="Close">×</button>
+      </header>
+      <dl id="envoyFacts"></dl>
+      <div id="envoyActions"></div>
     </dialog>
 
     <dialog id="petitionWindow" class="parchment window" aria-labelledby="petitionTitle">
