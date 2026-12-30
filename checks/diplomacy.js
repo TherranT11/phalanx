@@ -61,7 +61,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('adds 1 Unrest', await ev(`provinceNamed('Britanniae').unrest`) === before + 1 && (await txt('#notice')).includes('The Picts raid Britanniae. Unrest there is now ' + (before + 1)), await txt('#notice'));
     ok('the other empire suffers as well, unreported', await ev(`provinceNamed('Aegyptus').unrest`) >= 1 && !(await txt('#notice')).includes('Aegyptus'));
     await ev(`setLevel(${tribe('picti')}, game.player, 3); setLevel(${tribe('scotti')}, game.player, 0)`);
-    ok('at war across the sea, they raid', await ev(`rollRaids().some((r) => r.tribe.id === 'scotti')`));
+    ok('those at war march, and do not raid', await ev(`!rollRaids().some((r) => r.tribe.id === 'scotti') && Boolean(ground.findRoute(${army('scotti-1')}, ${army('west-IV')}))`));
   }
 
   if (part === 'war') {
@@ -213,59 +213,81 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await open('Franks');
     ok('a window for each people', (await txt('#envoyWindow')).includes('Marcomer') && await errand('Propose Truce').isDisabled() && await errand('Offer Foederati').isDisabled() && await errand('Send Gift').isEnabled(), await txt('#envoyWindow'));
     await shot('n-envoy');
+    const left = async () => (await txt('#envoyMission')).match(/has (\d) left/)?.[1];
+    const slots = () => ev('rulerOf(game.player).orders.length');
+    ok('says what it takes', await left() === '2', await txt('#envoyMission'));
     await errand('Send Gift').click();
-    ok('a gift: 15 Wealth, up by 1', await level('franci') === 4 && await ev('game.treasury.west') === 85 && (await txt('#envoyActions')).includes('Warm → Conciliatory'), await txt('#envoyActions'));
-    await errand('Offer Foederati').click();
-    ok('foederati: allied and settled for 1 Morale', await level('franci') === 6 && await ev(`${people('franci')}.home === 'Galliae' && ${people('franci')}.due === 4 && game.sides.west.morale === 14 && game.sides.west.settlers.length === 10`), await txt('#envoyWindow'));
+    ok('a gift takes an action and 15 Wealth, and waits for the turn', await slots() === 1 && await level('franci') === 3 && await ev('game.treasury.west') === 85 && (await txt('#envoyMission')).includes('Gift to the Franks'), await txt('#envoyMission'));
+    ok('one envoy to a people each turn', await errand('Send Gift').isDisabled() && await errand('Declare War').isDisabled() && (await txt('#envoyActions')).includes('already being sent'));
+    await shot('n-envoy-sent');
+    await pg.click('#envoyMission button');
+    ok('cancelled, it is refunded', await slots() === 0 && await ev('game.treasury.west') === 100 && await left() === '2');
+    await errand('Send Gift').click();
+    await pg.click('#btnCloseEnvoy');
+    await open('Alamanni');
+    await errand('Declare War').click();
+    ok('war costs an action and 1 Morale', await slots() === 2 && await ev('game.sides.west.morale') === 14 && await level('alamanni') === 3);
+    await pg.click('#envoyMission button');
+    ok('its Morale is refunded too', await ev('game.sides.west.morale') === 15);
+    await errand('Declare War').click();
+    await pg.click('#btnCloseEnvoy');
+    await open('Moors');
+    ok('no third action', await errand('Send Gift').isDisabled() && (await txt('#envoyActions')).includes('no action left'), await txt('#envoyActions'));
+    await pg.click('#btnCloseEnvoy');
+    await pg.click('#topBar nav >> text=Characters');
+    await pg.click('.roster button:has-text("Regent")');
+    ok('listed in the action slots', (await txt('.slots')).includes('Envoy: Gift to the Franks') && (await txt('.slots')).includes('Envoy: Declare war on the Alamanni'), await txt('.slots'));
+    await turn();
+    ok('they arrive as the turn begins', await level('franci') === 4 && await level('alamanni') === 0);
+    ok('and it is told', /Franks accept your gift/.test(await txt('#notice')) && /You declare war on the Alamanni/.test(await txt('#notice')) && /Alamanni march to attack/.test(await txt('#notice')), await txt('#notice'));
+    const send = async (id, what) => { await ev(`giveOrder(rulerOf(game.player), envoyOrder(${tribe(id)}, '${what}'))`); await turn(); };
+    await ev(`setLevel(${tribe('alamanni')}, game.player, 3); game.sides.west.morale = 15`);
+    const due = await ev('turn');
+    await send('franci', 'foederati');
+    ok('foederati: allied and settled for 1 Morale', await level('franci') === 6 && await ev(`${people('franci')}.home === 'Galliae' && ${people('franci')}.due === ${due + 4} && game.sides.west.morale === 14 && game.sides.west.settlers.length === 10`), await txt('#notice'));
+    await ev(`setLevel(${tribe('hunni')}, game.player, 5); changed()`);
+    await pg.click('#topBar nav >> text=Diplomacy');
+    await open('Franks');
     ok('no more to give an ally', await errand('Send Gift').isDisabled() && await errand('Offer Foederati').isDisabled());
     await pg.click('#btnCloseEnvoy');
-    await ev(`setLevel(${tribe('hunni')}, game.player, 5); changed()`);
     await open('Huns');
     ok('nowhere to settle the far away', await errand('Send Gift').isDisabled() && (await txt('#envoyActions')).includes('no governor in a province near them'));
     await pg.keyboard.press('Escape');
     ok('Escape closes it', !(await vis('#envoyWindow')));
-    await ev(`setLevel(${tribe('alamanni')}, game.player, 0); ${people('alamanni')}.bribe = { until: 9, falls: true }; changed()`);
-    await open('Alamanni');
-    await errand('Propose Truce').click();
-    ok('truce: 25 Wealth, Neutral, and a bribe no longer matters', await level('alamanni') === 3 && await ev(`game.treasury.west === 60 && ${people('alamanni')}.bribe.falls === false`));
+    await ev(`setLevel(${tribe('alamanni')}, game.player, 0); ${people('alamanni')}.bribe = { until: 99, falls: true }; game.treasury.west = 60`);
+    await send('alamanni', 'truce');
+    ok('truce: 25 Wealth, Neutral, and a bribe no longer matters', await level('alamanni') === 3 && await ev(`game.treasury.west === 35 && ${people('alamanni')}.bribe.falls === false`), await txt('#notice'));
+    // Things can change before an envoy sets out
+    await ev(`giveOrder(rulerOf(game.player), envoyOrder(${tribe('franci')}, 'war')); setLevel(${tribe('franci')}, game.player, 0)`);
+    await turn();
+    ok('one no longer needed is refunded', await ev('game.sides.west.morale') === 14 && (await txt('#notice')).includes('turned back'), await txt('#notice'));
     await ev('game.treasury.west = 14; changed()');
+    await open('Saxons');
     ok('no gift without the money', await errand('Send Gift').isDisabled() && (await txt('#envoyActions')).includes('cannot afford'));
     await pg.click('#btnCloseEnvoy');
     const log = (await txt('#diplomacyLog'));
     ok('all in the log, newest first', log.indexOf('truce is signed') < log.indexOf('Franks settle in Galliae') && log.indexOf('Franks settle') < log.indexOf('A gift of 15 Wealth goes to the Franks'), log);
+    await ev(`game.treasury.west = 50; giveOrder(rulerOf(game.player), envoyOrder(${tribe('saxones')}, 'gift'))`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(700);
-    await ev('UNREST.rollForRevolt = () => 0; DIPLOMACY.raidSucceeds = () => false');
+    await ev('UNREST.rollForRevolt = () => 0; DIPLOMACY.raidSucceeds = () => false; COURT.RULES.ordersByCourier = false; EMPIRE_BATTLE.RULES.meet = -1');
     await pg.click('#topBar nav >> text=Diplomacy');
-    ok('the log is kept', (await txt('#diplomacyLog')).includes('Franks settle in Galliae'));
-    // War: they come at once, and it is announced
-    await open('Alamanni');
-    await errand('Declare War').click();
-    ok('war for 1 Morale', await level('alamanni') === 0 && await ev('game.sides.west.morale') === 13);
+    ok('the log and the envoy are kept', (await txt('#diplomacyLog')).includes('Franks settle in Galliae') && await slots() === 1);
+    // A bribe and an envoy never go to the same people in one turn
+    await ev(`rulerOf(game.player).orders = []; setLevel(${tribe('saxones')}, game.player, 1); ${people('saxones')}.bribe = null; giveOrder(rulerOf(game.player), { kind: 'bribe', cost: 10, tribe: 'saxones' })`);
+    await open('Saxons');
+    ok('no truce while a bribe is on its way', await errand('Propose Truce').isDisabled() && (await txt('#envoyMission')).includes('Bribe the Saxons'));
+    await pg.click('#envoyMission button');
+    await errand('Propose Truce').click();
+    ok('and no bribe while a truce is', await ev(`giveOrder(rulerOf(game.player), { kind: 'bribe', cost: 1, tribe: 'saxones' })`) === 'They cannot be bribed now.');
     await pg.click('#btnCloseEnvoy');
-    await ev(`EMPIRE_BATTLE.RULES.meet = 25`);
+    // War: they come at once
+    await ev(`for (const t of TRIBES) setLevel(t, game.player, 3); rulerOf(game.player).orders = []; EMPIRE_BATTLE.RULES.meet = 25; giveOrder(rulerOf(game.player), envoyOrder(${tribe('alamanni')}, 'war'))`);
     let n = 0;
-    let told = '';
-    while (n < 5 && !(await ev('Boolean(game.battle)'))) { await turn(); n++; told += await txt('#diplomacyLog'); }
-    ok('they march, and say so', told.includes('Alamanni march to attack the Army of'), told.slice(0, 400));
-    ok('and attack', await ev(`game.battle?.armies.attacker.id === 'alamanni-1'`), n);
-    // A bribe still waiting is called off once an envoy makes it pointless
+    while (n < 5 && !(await ev('Boolean(game.battle)'))) { await turn(); n++; }
+    ok('and those at war attack', await ev(`game.battle?.armies.attacker.id === 'alamanni-1'`), n);
     await go('#campaign/west');
     await calm();
-    const queueBribe = (id) => ev(`(() => { const t = ${tribe(id)}; game.characters.forEach((c) => { c.orders = []; }); setLevel(t, game.player, 1); ${people(id)}.bribe = null; game.treasury.west = 100; return giveOrder(rulerOf(game.player), { kind: 'bribe', cost: 10, tribe: t.id }); })()`);
-    const queued = () => ev(`rulerOf(game.player).orders.length`);
-    await queueBribe('saxones');
-    await ev(`sendEnvoy(${tribe('saxones')}, 'truce')`);
-    ok('a truce calls off a bribe and returns it', await queued() === 0 && await ev('game.treasury.west') === 75 && (await txt('#notice')).includes('its 10 Wealth returned'), await txt('#notice'));
-    await queueBribe('saxones');
-    await ev(`sendEnvoy(${tribe('saxones')}, 'gift')`);
-    ok('so does a gift that ends the raids', await queued() === 0 && await ev('game.treasury.west') === 85);
-    await queueBribe('saxones');
-    await ev(`setLevel(${tribe('saxones')}, game.player, 0); sendEnvoy(${tribe('saxones')}, 'gift')`);
-    ok('but not one that leaves them raiding', await queued() === 1 && await ev('game.treasury.west') === 75);
-    await queueBribe('saxones');
-    await ev(`sendEnvoy(${tribe('saxones')}, 'war')`);
-    ok('and so does war', await queued() === 0 && await ev('game.treasury.west') === 100);
     // Leaving the game with the window open
     await pg.click('#topBar nav >> text=Diplomacy');
     await open('Franks');
@@ -275,7 +297,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     // Declaring war on those settled inside the empire
     await go('#campaign/west');
     await calm();
-    await ev(`Object.assign(${people('franci')}, { home: 'Galliae', due: 9 }); sendEnvoy(${tribe('franci')}, 'war')`);
+    await ev(`Object.assign(${people('franci')}, { home: 'Galliae', due: 9 }); EMPIRE_BATTLE.RULES.meet = -1; giveOrder(rulerOf(game.player), envoyOrder(${tribe('franci')}, 'war')); advanceTurn()`);
     ok('settled peoples revolt', await ev(`Boolean(rebelsIn(provinceNamed('Galliae')))`));
     // An ordinary game as the East: the Goths attack on the first turn
     await go('#campaign/east');

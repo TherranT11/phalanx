@@ -166,10 +166,12 @@
     y1: project(33, 22.4).y
   };
 
+  const provincesOf = (power) => provinces.filter((v) => v.power === power);
+
   const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
 
   Object.assign(window.PHALANX, {
-    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, territories, governs, farms,
+    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, provincesOf, governs, farms,
     farmsOf, provinceAt, peaks, WORLD, ground
   });
 })();
