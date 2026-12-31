@@ -73,11 +73,11 @@
   }
 
   /** Every farm not stripped feeds the armies in reach, then its provincial capital. */
-  function harvest(armies, farms) {
+  function harvest(armies, farms, blightOn) {
     const loads = [];
     for (const farm of farms) {
       if (farm.stripped) continue;
-      let grain = harvestRoll();
+      let grain = Math.max(0, harvestRoll() - blightOn(farm));
       const hungriest = armies
         .filter((a) => a.power === farm.province.power && near(a, farm) && room(a) > 0)
         .sort((a, b) => a.food / need(a) - b.food / need(b));
@@ -124,10 +124,11 @@
   /**
    * Close one season and open the next, once armies have marched.
    * `season` is the one closing: 0 spring, 1 summer, 2 autumn, 3 winter.
+   * `blightOn` says how much less than usual a farm yields.
    * Armies draw on the stores before the townspeople do. Returns the grain carted
    * from farms, the men lost to hunger, and the provinces not fully fed.
    */
-  function endSeason({ season, armies, provinces, farms, player }) {
+  function endSeason({ season, armies, provinces, farms, player, blightOn = () => 0 }) {
     restock(armies, provinces);
     if (season === 1) {
       // The other side requisitions only when it would otherwise go hungry.
@@ -142,7 +143,7 @@
     const losses = armies.map((army) => ({ army, lost: eat(army) })).filter((l) => l.lost);
     const hungry = feedPeople(provinces);
     let loads = [];
-    if (season === 1) loads = harvest(armies, farms);
+    if (season === 1) loads = harvest(armies, farms, blightOn);
     if (season === 2) for (const farm of farms) farm.stripped = false; // sown again
     restock(armies, provinces);
     return { loads, losses, hungry };

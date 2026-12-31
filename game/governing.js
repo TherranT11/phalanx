@@ -8,14 +8,14 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf, remember, canBeTaxed
+    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf, remember, canBeTaxed, finesDue, finesPaid
   } = window.PHALANX;
 
   const { RULES } = COURT;
   const provinceNamed = (name) => provinces.find((v) => v.name === name) || null;
 
   /** Wealth a province would yield if taxed now. */
-  const taxOf = (v) => (rebelsIn(v) || !canBeTaxed(v) ? 0 : COURT.tax({ farms: farmsOf(v).length, unrest: v.unrest, estates: v.estates }));
+  const taxOf = (v) => (rebelsIn(v) || !canBeTaxed(v) ? 0 : COURT.tax({ farms: farmsOf(v).length, unrest: v.unrest, estates: v.estates }) + finesDue(v));
 
   // --- Building -----------------------------------------------------------------
 
@@ -55,6 +55,7 @@
   /** Returns a line of news. Skimming is recorded, and never reported. */
   function carryOutTax(c, { province, amount, skim }) {
     const v = provinceNamed(province);
+    if (finesDue(v) && amount >= taxOf(v)) finesPaid(v); // not if it was ordered before they were owed
     v.treasury += amount - skim;
     v.taxed = true; // its people hold it against you when the season ends
     if (skim) {

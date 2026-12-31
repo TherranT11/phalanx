@@ -8,7 +8,7 @@
   const {
     CAMPAIGN, DATA, DIPLOMACY, PEOPLE, UNREST, game, picked, hovered, changed, dateOf, isOwn, rulersOf, freeSlots, project, provincesOf, provinceNamed,
     provinceAt, atCapital, ground, farmsOf, tribeNamed, relation, levelOf, setLevel, shift, record, hostOf, rulerOfTribe, makeArmy, standingRoomNear,
-    setJourney, characterWith, hasAnnals, missionOf, remember, enthroneHeir, billNamed, introduceLaw
+    setJourney, characterWith, hasAnnals, missionOf, remember, enthroneHeir, billNamed, introduceLaw, moveSeat, inGreatWar, BATTLE
   } = window.PHALANX;
   const { RULES, d, dice, turnOf, events } = window.EMPIRE_ANNALS;
   const { WAR, RAIDS, AGGRESSIVE, NEUTRAL } = DIPLOMACY;
@@ -18,6 +18,8 @@
   const heard = (news) => (isPlayers() ? news : []);
   const cityNamed = (name) => DATA.cities.find((c) => c.name === name);
   const eventNamed = (id) => events.find((e) => e.id === id);
+  /** What it says, with each people's ruler named as he is now. */
+  const describe = ({ description }) => description.replace(/\{(\w+)\}/g, (_, id) => rulerOfTribe(tribeNamed(id))?.name || 'the leader of the ' + tribeNamed(id).name);
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   // --- Small changes ----------------------------------------------------------------
@@ -44,10 +46,12 @@
     setLevel(tribe, rome, level);
   }
 
+  const isFighting = (id) => inGreatWar(tribeNamed(id), rome);
+  const isHostileTo = (id) => levelOf(tribeNamed(id), rome) <= AGGRESSIVE;
   /** Whether a people can still fight. The Samnites are not done for until the great war has been won. */
   function exists(id) {
     const t = tribeNamed(id);
-    return Boolean(hostOf(t) || rulerOfTribe(t)) || (id === 'samnites' && (Boolean(game.annals.war) || game.turn <= turnOf(eventNamed('samnite_war').trigger, CAMPAIGN.year)));
+    return Boolean(hostOf(t) || rulerOfTribe(t)) || (id === 'samnites' && (isFighting(id) || game.turn <= turnOf(eventNamed('samnite_war').trigger, CAMPAIGN.year)));
   }
   const mainHost = (tribe) => game.armies.find((a) => a.power === tribe && !missionOf(a)) || null;
   const legionsIn = (v) => game.armies.filter((a) => a.power === rome && provinceAt(a) === v).reduce((n, a) => n + a.legions, 0);
@@ -96,15 +100,49 @@
     }
   }
 
-  const armyOn = (kind) => {
-    const m = game.annals.missions.find((o) => o.kind === kind);
-    return m && game.armies.some((a) => a.id === m.army) ? m : null;
-  };
+  const armiesOn = (kind) => game.annals.missions.filter((m) => m.kind === kind && game.armies.some((a) => a.id === m.army));
+  const armyOn = (kind) => armiesOn(kind)[0] || null;
+
+  /** Send a people's host to plunder the closest Roman city. Returns a line about it. */
+  function sendRaid(tribe, light) {
+    const host = mainHost(tribe);
+    const towns = provincesOf(rome).flatMap((v) => v.cities.map((city) => ({ v, city, goal: standingRoomNear(city) })));
+    const near = towns.sort((p, q) => far(p.city, host) - far(q.city, host)).find(({ goal }) => ground.findRoute(host, goal));
+    if (!near) return 'They find no road to any Roman city, and turn back.';
+    worsenTo(tribe, RAIDS);
+    game.annals.missions.push({ army: host.id, kind: 'raid', city: near.city.name, province: near.v.name, goal: near.goal, ...(light && { light }) });
+    return log('The ' + tribe.name + ' are marching on ' + near.city.name + ', in ' + near.v.name + ', with ' + host.legions + ' legions.', 'bad');
+  }
+
+  /** Peoples gather one army, to seek out the nearest of Rome's. Returns a line about it. */
+  function gather({ id, name, title, leader, allies, at, place }) {
+    const legions = RULES.ally * allies.length;
+    raiseForce({ id, tribe: leader, name: title, number: 'C', legions, at, mission: { kind: 'hunt', name, until: game.turn + RULES.year } });
+    return log('The ' + allies.map((t) => t.name).join(', ') + ' gather ' + legions + ' legions at ' + place + '.', 'bad');
+  }
+
+  /** War that no envoy can end. */
+  function startWar(tribe, more) {
+    const r = relation(tribe, rome);
+    if (r.bribe) r.bribe = null; // it has bought nothing
+    setLevel(tribe, rome, WAR);
+    game.annals.wars.push({ tribe: tribe.id, since: game.turn, ...more });
+  }
+
+  /** An army that has just landed stays at its base for a while, and fights whoever comes near. False if it is free to go. */
+  function holdBase(a) {
+    const war = game.annals.wars.find((w) => w.tribe === a.power.id && w.waits > game.turn);
+    if (!war || a !== mainHost(a.power)) return false;
+    const [comer] = game.armies.filter((o) => o.power === rome && provinceAt(o) === provinceAt(a)).sort((p, q) => far(p, a) - far(q, a));
+    a.target = comer || null;
+    a.route = comer || far(a, a.post) > 1 ? ground.findRoute(a, comer || a.post) || [] : [];
+    return true;
+  }
 
   /** Point an army with a mission where it is going this turn. False if it has none. */
   function directMission(a) {
     const m = missionOf(a);
-    if (!m) return false;
+    if (!m) return holdBase(a);
     let goal = m.goal || m.stages?.[0];
     a.target = null;
     if (m.kind === 'hunt') {
@@ -146,10 +184,16 @@
     always: () => true,
     senones_exist: () => Boolean(mainHost(tribeNamed('senones'))),
     samnites_exist: () => exists('samnites'),
-    etruscans_exist_and_hostile: () => exists('etrusci') && (Boolean(game.annals.war) || levelOf(tribeNamed('etrusci'), rome) <= AGGRESSIVE),
+    etruscans_exist_and_hostile: () => exists('etrusci') && (isFighting('samnites') || isHostileTo('etrusci')),
     umbrians_exist: () => exists('umbri'),
-    samnite_war_active: () => game.annals.war?.tribe === 'samnites',
-    daunia_held: () => provinceNamed('Daunia').power === rome
+    samnite_war_active: () => isFighting('samnites'),
+    south_held: () => ['Daunia', 'Campania'].some((name) => provinceNamed(name).power === rome),
+    picentes_exist: () => exists('picentes'),
+    boii_exist: () => Boolean(mainHost(tribeNamed('boii'))),
+    gauls_hostile: () => ['senones', 'boii'].some((id) => exists(id) && isHostileTo(id)),
+    tarentines_exist: () => exists('tarentini'),
+    epirotes_called: () => exists('epirotae') && isHostileTo('tarentini'),
+    epirote_war_active: () => isFighting('epirotae')
   };
 
   /*
@@ -160,27 +204,17 @@
   const EVENTS = {
     lex_ogulnia: { begin: () => introduceLaw(billNamed('lex_ogulnia'), rome) },
     venusia: { begin: () => introduceLaw(billNamed('venusia'), rome) },
+    tresviri: { begin: () => introduceLaw(billNamed('tresviri'), rome) },
+    lex_hortensia: { begin: () => introduceLaw(billNamed('lex_hortensia'), rome) },
+    lex_aquilia: { begin: () => introduceLaw(billNamed('lex_aquilia'), rome) },
 
-    senones_raid: {
-      begin() {
-        const tribe = tribeNamed('senones');
-        const host = mainHost(tribe);
-        const towns = provincesOf(rome).flatMap((v) => v.cities.map((city) => ({ v, city, goal: standingRoomNear(city) })));
-        const near = towns.sort((p, q) => far(p.city, host) - far(q.city, host)).find(({ goal }) => ground.findRoute(host, goal));
-        if (!near) return ['They find no road to any Roman city, and turn back.'];
-        worsenTo(tribe, RAIDS);
-        game.annals.missions.push({ army: host.id, kind: 'raid', city: near.city.name, province: near.v.name, goal: near.goal });
-        return [log('The Senones are marching on ' + near.city.name + ', in ' + near.v.name + ', with ' + host.legions + ' legions.', 'bad')];
-      }
-    },
+    senones_raid: { begin: () => [sendRaid(tribeNamed('senones'))] },
+    boii_raid: { begin: () => [sendRaid(tribeNamed('boii'), true)] },
 
     samnite_war: {
       begin() {
         const tribe = tribeNamed('samnites');
-        const r = relation(tribe, rome);
-        if (r.bribe) r.bribe = null; // it has bought nothing
-        setLevel(tribe, rome, WAR);
-        game.annals.war = { tribe: tribe.id, since: game.turn };
+        startWar(tribe);
         if (!mainHost(tribe)) raiseHost(tribe, RULES.newHost);
         return [log('War with the Samnites! It can only end in ' + tribe.seat[0] + '.', 'bad')];
       }
@@ -234,12 +268,9 @@
       begin() {
         const allies = ['samnites', 'etrusci', 'umbri', 'senones'].filter(exists).map(tribeNamed);
         worsenTo(tribeNamed('samnites'), AGGRESSIVE);
-        const legions = RULES.ally * allies.length;
-        raiseForce({
-          id: 'coalition', tribe: tribeNamed('samnites'), name: 'Coalition Army', number: 'C', legions, at: project(12.86, 43.41),
-          mission: { kind: 'hunt', until: game.turn + RULES.year }
-        });
-        return [log('The ' + allies.map((t) => t.name).join(', ') + ' gather ' + legions + ' legions at Sentinum.', 'bad')];
+        return [gather({
+          id: 'coalition', name: 'sentinum', title: 'Coalition Army', leader: tribeNamed('samnites'), allies, at: project(12.86, 43.41), place: 'Sentinum'
+        })];
       }
     },
 
@@ -291,8 +322,118 @@
         }).filter(Boolean);
         return ['Morale falls by ' + morale + ', and Unrest in Latium rises by ' + unrest + '.', 'Grain lost: ' + (losses.join(', ') || 'none') + '.'];
       }
+    },
+
+    sabine_push: {
+      begin() {
+        game.annals.push = { tribe: 'picentes', until: game.turn + RULES.year };
+        return ['The Senate looks for an army in Asculum by ' + dateOf(game.turn + RULES.year) + '.', ...endPush()];
+      }
+    },
+
+    dark_skies: {
+      begin: () => [],
+      choices: [
+        { id: 'pay', label: 'Pay for sacrifices: ' + RULES.dark.wealth + ' Wealth', problem: () => short(RULES.dark.wealth), act(c) {
+          pay(RULES.dark.wealth);
+          remember(c, 'Held public sacrifices when the skies went dark.');
+          return 'The sacrifices are made, and the sky clears. The fields are sown.';
+        } },
+        { id: 'ignore', label: 'Ignore it', act(c) {
+          game.annals.dark = true;
+          lift(-RULES.dark.morale);
+          remember(c, 'Ignored the dark skies over Marsica.');
+          return 'Little is sown in Marsica and Latium. Morale falls by ' + RULES.dark.morale + '.';
+        } }
+      ],
+      advise: () => (treasury() >= RULES.dark.wealth + 10 ? 'pay' : 'ignore')
+    },
+
+    arretium: {
+      begin() {
+        const { legions, morale } = RULES.ambush;
+        const joined = ['senones', ...(exists('boii') && isHostileTo('boii') ? ['boii'] : [])].map(tribeNamed);
+        for (const t of joined) worsenTo(t, WAR);
+        lift(-morale);
+        const [column] = game.armies.filter((a) => a.power === rome && a.legions > legions).sort((a, b) => a.y - b.y); // north is up
+        if (column) {
+          column.legions -= legions;
+          column.men = Math.max(CAMPAIGN.menPerLegion, column.men - legions * CAMPAIGN.menPerLegion);
+        }
+        return [
+          (column ? 'The ' + column.name + ' loses ' + legions + (legions === 1 ? ' legion' : ' legions') + ', and Morale' : 'Morale') + ' falls by ' + morale + '.',
+          log('You are at war with the ' + joined.map((t) => t.name).join(' and the ') + '.', 'bad')
+        ];
+      }
+    },
+
+    vadimo: {
+      begin() {
+        const gauls = ['senones', 'boii'].filter((id) => exists(id) && isHostileTo(id));
+        return [gather({
+          id: 'vadimo', name: 'vadimo', title: 'Host of Lake Vadimo', leader: tribeNamed(gauls[0]),
+          allies: [...gauls, ...['etrusci'].filter(exists)].map(tribeNamed), at: project(12.3, 42.49), place: 'Lake Vadimo'
+        })];
+      }
+    },
+
+    tarentine_incident: {
+      begin() {
+        const tribe = tribeNamed('tarentini');
+        worsenTo(tribe, Math.max(AGGRESSIVE, levelOf(tribe, rome) - RULES.incident.levels));
+        return [log('Relations with the Tarentines are now ' + DIPLOMACY.LEVELS[levelOf(tribe, rome)].name + '.', 'bad')];
+      },
+      choices: [
+        { id: 'demand', label: 'Demand satisfaction', note: 'War next season, unless they are bribed.', act(c) {
+          game.annals.ultimatum = { tribe: 'tarentini', turn: game.turn + 1 };
+          remember(c, 'Demanded satisfaction from the Tarentines.');
+          return 'The Tarentines jeer at the envoys. They will be at War with Rome in ' + dateOf(game.turn + 1) + ', unless they are bribed first.';
+        } },
+        { id: 'stand', label: 'Stand down', note: '−' + RULES.incident.morale + ' Morale, and the Traditionalists lose a seat.', act(c) {
+          lift(-RULES.incident.morale);
+          moveSeat(rome, 'trad', 'patricians');
+          remember(c, 'Let the Tarentines sink Roman ships unpunished.');
+          return 'Rome swallows the insult. Morale falls by ' + RULES.incident.morale + ', and 1 seat goes from the Traditionalists to the Patricians.';
+        } }
+      ],
+      advise: () => 'demand'
+    },
+
+    epirote_war: {
+      begin() {
+        const tribe = tribeNamed('epirotae');
+        const allies = tribeNamed('tarentini');
+        const { base, legions, waits } = RULES.wars.epirotae;
+        if (!mainHost(tribe)) raiseHost(tribe, legions);
+        const host = mainHost(tribe);
+        startWar(tribe, { home: { x: host.post.x, y: host.post.y }, waits: game.turn + waits });
+        worsenTo(allies, WAR);
+        host.men += Math.max(0, legions - host.legions) * CAMPAIGN.menPerLegion;
+        host.legions = Math.max(legions, host.legions);
+        land(host, cityNamed(base));
+        return [log('The Epirots land at ' + base + ' with ' + host.legions + ' legions, under ' + (characterWith(host)?.name || 'no leader') + '. You are at War with them, and with the Tarentines.', 'bad')];
+      }
+    },
+
+    heraclea: {
+      begin() {
+        const { cards, others } = RULES.elephants;
+        game.annals.shock = game.turn;
+        for (const c of game.armies.filter((a) => a.power.id === 'epirotae').map(characterWith).filter(Boolean)) {
+          c.cards = BATTLE.newCards(others);
+          c.cards.hand = [...c.cards.hand, ...cards].sort((a, b) => a - b);
+        }
+        return ['The elephants are brought up. Whoever fights the Epirots will face them.'];
+      }
     }
   };
+
+  /** Put an army ashore somewhere, with everyone in it. It belongs there until told otherwise. */
+  function land(army, at) {
+    const spot = standingRoomNear(at);
+    Object.assign(army, { ...spot, post: spot, route: [], stops: [], target: null, trail: null, resume: null });
+    for (const c of game.characters) if (c.army === army) Object.assign(c, spot);
+  }
 
   function expiate(c) {
     lift(RULES.omen.morale + RULES.omen.gain);
@@ -349,17 +490,39 @@
   function conflicts() {
     if (!isPlayers()) return [];
     const list = [];
-    const { war } = game.annals;
-    if (war) {
+    const { wars, push, ultimatum, secession } = game.annals;
+    for (const war of wars) {
       const tribe = tribeNamed(war.tribe);
+      const { title, base } = RULES.wars[war.tribe];
       list.push({
-        title: 'Third Samnite War', kind: 'Adversary', actions: [],
-        text: 'Since ' + dateOf(war.since) + '. To end it, march an army to ' + tribe.seat[0] + ', and leave no Samnite army in ' + tribe.region[0] + '. ' +
-          (mainHost(tribe) ? 'Their host is in the field.' : 'Their host is destroyed, but more may be raised.') + ' No envoy can end this war.'
+        title, kind: 'Adversary', actions: [],
+        text: 'Since ' + dateOf(war.since) + '. ' + (base ? 'To end it, destroy the army of the ' + tribe.name + ', or march an army to ' + base + ' and leave none of theirs around it.' +
+          (war.waits > game.turn ? ' They hold ' + base + ' until ' + dateOf(war.waits) + ', and then march on you.' : '')
+          : 'To end it, march an army to ' + tribe.seat[0] + ', and leave no Samnite army in ' + tribe.region[0] + '. ' +
+          (mainHost(tribe) ? 'Their host is in the field.' : 'Their host is destroyed, but more may be raised.')) + ' No envoy can end this war.'
       });
     }
-    const raid = armyOn('raid');
-    if (raid) list.push({ title: 'Senones Raid', kind: 'Conflict', actions: [], text: 'On their way to ' + raid.city + ', in ' + raid.province + '.' });
+    if (ultimatum) {
+      list.push({
+        title: 'Tarentine Ultimatum', kind: 'Conflict', actions: [],
+        text: 'The Tarentines go to War with you in ' + dateOf(ultimatum.turn) + ', unless you bribe them first, or an envoy takes them a gift.'
+      });
+    }
+    if (push) {
+      list.push({
+        title: 'Picentes & Sabine Push', kind: 'Conflict', actions: [],
+        text: 'Until ' + dateOf(push.until) + ', +' + RULES.push.strength + ' Strength when you attack in or beside Picenum. Stand an army in Asculum with no Picentes army in Picenum to win ' +
+          RULES.push.morale + ' Morale and 1D6 Wealth.'
+      });
+    }
+    if (secession) {
+      list.push({ title: 'Secession to the Janiculum', kind: 'At home', actions: [], text: 'The people have left the city until Lex Hortensia passes. The Senate votes on it again each Spring.' });
+    }
+    for (const raid of armiesOn('raid')) {
+      list.push({
+        title: game.armies.find((a) => a.id === raid.army).power.name + ' Raid', kind: 'Conflict', actions: [], text: 'On their way to ' + raid.city + ', in ' + raid.province + '.'
+      });
+    }
     const advance = armyOn('advance');
     if (advance) {
       const c = decider();
@@ -373,10 +536,9 @@
         ]
       });
     }
-    const hunt = armyOn('hunt');
-    if (hunt) {
+    for (const hunt of armiesOn('hunt')) {
       list.push({
-        title: 'Sentinum Coalition', kind: 'Conflict', actions: [],
+        title: hunt.name === 'vadimo' ? 'Host of Lake Vadimo' : 'Sentinum Coalition', kind: 'Conflict', actions: [],
         text: game.armies.find((a) => a.id === hunt.army).legions + ' legions are marching on your nearest army. They go home in ' + dateOf(hunt.until) + '.'
       });
     }
@@ -385,25 +547,50 @@
 
   // --- As turns end -----------------------------------------------------------------------
 
-  /** Peace, if a Roman army holds the enemy's city and none of theirs is left in their land. Returns news. */
+  /** Peace, wherever what a war needs has been done. Returns news. */
   function endWar() {
-    const { war } = game.annals;
-    if (!war) return [];
-    const tribe = tribeNamed(war.tribe);
+    const news = [];
+    for (const war of game.annals.wars.slice()) {
+      const tribe = tribeNamed(war.tribe);
+      const { title, spoils, base, hosts } = RULES.wars[war.tribe];
+      const capital = cityNamed(base || tribe.seat[0]);
+      const sides = [tribe, ...(hosts ? [tribeNamed(hosts)] : [])];
+      const host = mainHost(tribe);
+      const holder = game.armies.find((a) => a.power === rome && atCapital(a, { capital }));
+      const held = holder && !game.armies.some((a) => sides.includes(a.power) && sides.includes(provinceAt(a)?.power) && (!base || provinceAt(a).power !== tribe));
+      const beaten = Boolean(base) && !host;
+      if (!held && !beaten) continue;
+      game.annals.wars = game.annals.wars.filter((w) => w !== war);
+      for (const t of sides) if (levelOf(t, rome) < NEUTRAL) setLevel(t, rome, NEUTRAL);
+      if (base && host) land(host, war.home); // it sails home
+      const won = dice(spoils);
+      pay(-won);
+      if (held) remember(characterWith(holder), 'Took ' + capital.name + ', and ended the ' + title + '.');
+      news.push(log((held ? 'The ' + holder.name + ' holds ' + capital.name + '.' : 'The army of the ' + tribe.name + ' is destroyed.') +
+        ' The ' + title + ' is over, and ' + won + ' Wealth comes to the treasury.', 'good'));
+    }
+    return heard(news);
+  }
+
+  /** Tribute, once a Roman army stands in the city of those Rome is pressing. Returns news. */
+  function endPush() {
+    const { push } = game.annals;
+    if (!push) return [];
+    const tribe = tribeNamed(push.tribe);
     const capital = cityNamed(tribe.seat[0]);
     const holder = game.armies.find((a) => a.power === rome && atCapital(a, { capital }));
     if (!holder || game.armies.some((a) => a.power === tribe && provinceAt(a)?.power === tribe)) return [];
-    game.annals.war = null;
-    setLevel(tribe, rome, NEUTRAL);
-    const spoils = dice(RULES.spoils);
-    pay(-spoils);
-    remember(characterWith(holder), 'Took ' + capital.name + ', and ended the Third Samnite War.');
-    return heard([log('The ' + holder.name + ' holds ' + capital.name + '. The Third Samnite War is over, and ' + spoils + ' Wealth comes to the treasury.', 'good')]);
+    game.annals.push = null;
+    const won = dice(RULES.push.wealth);
+    pay(-won);
+    lift(RULES.push.morale);
+    remember(characterWith(holder), 'Took ' + capital.name + ', and made the ' + tribe.name + ' pay tribute.');
+    return heard([log('The ' + holder.name + ' holds ' + capital.name + '. The ' + tribe.name + ' pay ' + won + ' Wealth in tribute, and Morale rises by ' + RULES.push.morale + '.', 'good')]);
   }
 
-  /** Each turn of the war the enemy may raise more men. Returns news. */
+  /** Each turn of some wars the enemy may raise more men. Returns news. */
   function levyForWar() {
-    const { war } = game.annals;
+    const war = game.annals.wars.find((w) => RULES.wars[w.tribe].levies);
     if (!war || war.since === game.turn || d(RULES.levy.dice) < RULES.levy.on) return [];
     const tribe = tribeNamed(war.tribe);
     const more = d(RULES.levy.legions);
@@ -438,7 +625,7 @@
       else if (m.kind === 'raid' && arrived) {
         const v = provinceNamed(m.province);
         Object.assign(m, { kind: 'home', goal: a.post });
-        if (v.power === rome) raids.push({ tribe: a.power, province: v, sack: true });
+        if (v.power === rome) raids.push({ tribe: a.power, province: v, sack: m.light ? 'light' : 'full' });
         const lines = shift(a.power, rome, levelOf(a.power, rome) - 1);
         news.push(log('Relations with the ' + a.power.name + ' fall to ' + DIPLOMACY.LEVELS[levelOf(a.power, rome)].name + '.', 'bad'), ...lines);
       } else if (m.kind === 'advance' && arrived) {
@@ -453,15 +640,16 @@
         news.push(log('The Etruscan raiders reach Rome, and plunder up to its walls. Morale falls by ' + RULES.sack.morale + ', and Unrest in Latium rises by ' + RULES.sack.unrest + '.', 'bad'));
       } else if (m.kind === 'hunt' && m.until <= game.turn + 1) {
         disband(m.army);
-        news.push(log('The coalition of Sentinum breaks up, and its men go home.', 'good'));
+        news.push(log(m.name === 'vadimo' ? 'The host of Lake Vadimo breaks up, and its men go home.' : 'The coalition of Sentinum breaks up, and its men go home.', 'good'));
       }
     }
     return { news: heard(news), raids };
   }
 
   /** What a raid leaves behind, once its Unrest is counted and nothing stopped it. */
-  function sack({ province: v }) {
+  function sack({ province: v, sack: how }) {
     game.annals.untaxed[v.name] = game.turn + RULES.year;
+    if (how === 'light') return v.name + ' is plundered. It cannot be taxed until ' + dateOf(game.turn + RULES.year) + '.';
     for (const f of farmsOf(v)) f.stripped = true;
     return v.name + ' is laid waste. It cannot be taxed until ' + dateOf(game.turn + RULES.year) + ', and its next harvest is lost.';
   }
@@ -481,7 +669,59 @@
     const { colony, untaxed } = game.annals;
     for (const name of Object.keys(untaxed)) if (untaxed[name] <= game.turn) delete untaxed[name];
     if (colony && game.turn > colony.since && (game.turn - colony.since) % RULES.year === 0) stir(RULES.colony.near, -RULES.colony.unrest);
-    return heard(levyForWar());
+    if (game.turn % RULES.year === 2) game.annals.dark = false; // the harvest is in
+    return heard([...levyForWar(), ...patrol(), ...countDebts(), ...endUltimatum(), ...missTribute(), ...voteAgain()]);
+  }
+
+  /** Night patrols prevent some of the first rise of Unrest in a year. */
+  function patrol() {
+    const { watch } = game.annals;
+    if (!watch) return [];
+    const v = provinceNamed(watch.province);
+    const worse = v.power === rome && v.unrest > watch.was && watch.next <= game.turn;
+    if (worse) {
+      stir([v.name], -RULES.watch);
+      watch.next = game.turn + RULES.year;
+    }
+    watch.was = v.unrest;
+    return worse ? ['The night patrols keep order in ' + v.name + '. Unrest there is ' + v.unrest + ', 1 less than it would be.'] : [];
+  }
+
+  function countDebts() {
+    const { debt } = game.annals;
+    if (!debt || debt.turn > game.turn) return [];
+    game.annals.debt = null;
+    if (treasury() > 0) return [];
+    stir([debt.province], 1);
+    return ['The year ends with an empty treasury, and nobody to keep order. Unrest in ' + debt.province + ' rises by 1.'];
+  }
+
+  function endUltimatum() {
+    const { ultimatum } = game.annals;
+    if (!ultimatum || ultimatum.turn > game.turn) return [];
+    game.annals.ultimatum = null;
+    const tribe = tribeNamed(ultimatum.tribe);
+    if (!exists(tribe.id)) return [];
+    if (relation(tribe, rome).bribe || levelOf(tribe, rome) > AGGRESSIVE) return [log('The ' + tribe.name + ' have been bought off, and will not go to war.', 'good')];
+    return [log('The ' + tribe.name + ' go to War with you.', 'bad'), ...shift(tribe, rome, WAR)];
+  }
+
+  function missTribute() {
+    const { push } = game.annals;
+    if (!push || push.until > game.turn) return [];
+    game.annals.push = null;
+    const tribe = tribeNamed(push.tribe);
+    const lines = shift(tribe, rome, levelOf(tribe, rome) - 1);
+    return [log('The year is over, and the ' + tribe.name + ' have paid no tribute. Relations with them fall to ' + DIPLOMACY.LEVELS[levelOf(tribe, rome)].name + '.', 'bad'), ...lines];
+  }
+
+  /** While the people are out of the city, their law comes back each Spring. */
+  function voteAgain() {
+    if (!game.annals.secession || game.turn % RULES.year) return [];
+    const lines = introduceLaw(billNamed('lex_hortensia'), rome, RULES.secession * game.annals.secession);
+    game.annals.secession += 1;
+    if (isPlayers()) game.annals.showing.push({ id: 'lex_hortensia', lines, choosing: false });
+    return ['Lex Hortensia is before the Senate again. ' + lines.join(' ')];
   }
 
   /** A battle is over: what it means for the events. Returns news. */
@@ -492,14 +732,42 @@
     if (m) annals.missions = annals.missions.filter((o) => o !== m);
     const hunter = missionOf(victor);
     if (hunter?.kind === 'hunt') hunter.until = game.turn; // it has done what it came for
-    if (m?.kind !== 'hunt' || victor.power !== rome) return [];
+    const news = [];
+    if (beaten.power === rome && annals.shock === game.turn) {
+      annals.shock = null;
+      const tribe = tribeNamed('bruttii');
+      lift(-RULES.shock.morale);
+      if (exists('bruttii')) shift(tribe, rome, levelOf(tribe, rome) - 1);
+      news.push(log('The defeat shakes the south. Morale falls by ' + RULES.shock.morale + ', and relations with the Bruttians are now ' + DIPLOMACY.LEVELS[levelOf(tribe, rome)].name + '.', 'bad'));
+    }
+    if (hunter?.name === 'vadimo' && beaten.power === rome) {
+      stir(['Latium'], RULES.vadimo.unrest);
+      news.push(log('Rome is beaten by the host of Lake Vadimo. Unrest in Latium rises by ' + RULES.vadimo.unrest + '.', 'bad'));
+    }
+    if (m?.kind === 'hunt' && victor.power === rome) news.push(m.name === 'vadimo' ? avenge() : breakCoalition());
+    return heard(news);
+  }
+
+  function breakCoalition() {
     lift(RULES.coalition.morale);
     const near = new Set(['samnites', 'etrusci', 'umbri', 'senones'].flatMap((id) => tribeNamed(id).relations[rome.id].near));
     for (const v of provincesOf(rome)) if (near.has(v.name)) v.unrest = Math.floor(v.unrest / 2);
-    return heard([log('The coalition of Sentinum is broken! Morale rises by ' + RULES.coalition.morale + ', and Unrest halves in ' + [...near].join(', ') + '.', 'good')]);
+    return log('The coalition of Sentinum is broken! Morale rises by ' + RULES.coalition.morale + ', and Unrest halves in ' + [...near].join(', ') + '.', 'good');
+  }
+
+  function avenge() {
+    const { morale, wealth } = RULES.vadimo;
+    const won = dice(wealth);
+    pay(-won);
+    lift(morale);
+    const tribe = tribeNamed('etrusci');
+    const calmed = exists('etrusci') && levelOf(tribe, rome) < NEUTRAL;
+    if (calmed) setLevel(tribe, rome, levelOf(tribe, rome) + 1);
+    return log('Arretium is avenged at Lake Vadimo! ' + won + ' Wealth comes to the treasury, and Morale rises by ' + morale + '.' +
+      (calmed ? ' Relations with the Etruscans rise to ' + DIPLOMACY.LEVELS[levelOf(tribe, rome)].name + '.' : ''), 'good');
   }
 
   Object.assign(window.PHALANX, {
-    directMission, openYear, nextEvent, decider, eventNamed, choicesFor, answerEvent, conflicts, endWar, tendMissions, sack, guardByColony, tendAnnals, markBattle
+    directMission, openYear, nextEvent, decider, eventNamed, describe, choicesFor, answerEvent, conflicts, endWar, endPush, tendMissions, sack, guardByColony, tendAnnals, markBattle
   });
 })();

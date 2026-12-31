@@ -23,7 +23,7 @@
   const LOG_KEPT = 40;
   const WINTER = 3;
 
-  const { laws } = window.EMPIRE_ANNALS;
+  const { laws, RULES: YEARLY } = window.EMPIRE_ANNALS;
   const billNamed = (id) => [...BILLS, ...laws].find((b) => b.id === id) || null;
   const senateOf = (power) => game.senates[power.id];
   /** Its names, and its parties with the seats they hold now. */
@@ -115,7 +115,7 @@
   /** What a bill would do now, in a few words each. */
   function effectsOf(bill, power) {
     if (bill.law) {
-      return [bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(bill.passed, power), 'If it fails: ' + outcomeOf(bill.failed, power).join(', ')].filter(Boolean);
+      return [bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(resultOf(bill, true), power), 'If it fails: ' + outcomeOf(resultOf(bill, false), power).join(', ')].filter(Boolean);
     }
     const general = bill.honors && person(victoryFor(bill, power)?.who);
     return [
@@ -131,35 +131,61 @@
   /** The law that must be voted on before this turn ends, or null. */
   const lawBefore = (power) => (hasAnnals(power) && game.annals.law ? billNamed(game.annals.law) : null);
 
+  /** What passing or failing a law brings. One the people have left the city over is voted on until it passes. */
+  function resultOf(law, passed) {
+    if (!law.failed.secession || !game.annals.secession) return passed ? law.passed : law.failed;
+    return passed ? { ...law.passed, morale: -law.failed.morale } : { still: true };
+  }
+
+  const signed = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
+
   /** What follows a vote on a law, in a few words each. */
-  function outcomeOf({ seats, morale, mood, unrest, colony }, power) {
+  function outcomeOf({ seats, morale, mood, unrest, colony, wealth, fines, watch, debt, secession, still }, power) {
     const called = (id) => houseOf(power).parties.find((p) => p.id === id).name;
     return [
       seats && seats[2] + (seats[2] === 1 ? ' seat' : ' seats') + ' from the ' + called(seats[0]) + ' to the ' + called(seats[1]),
-      morale && '+' + morale + ' Morale',
+      wealth && signed(wealth) + ' Wealth',
+      morale && signed(morale) + ' Morale',
       mood && -mood[1] + ' fewer ' + called(mood[0]) + ' for every bill',
-      unrest && '+' + unrest[1] + ' Unrest in ' + unrest[0],
-      colony && 'a colony at ' + colony + ': each year −1 Unrest in the provinces near it, and one raid on them stopped'
+      unrest && signed(unrest[1]) + ' Unrest in ' + unrest[0],
+      colony && 'a colony at ' + colony + ': each year −1 Unrest in the provinces near it, and one raid on them stopped',
+      fines && '+' + YEARLY.fines + ' Wealth from each estate when next taxed',
+      watch && 'the first rise of Unrest in ' + watch + ' each year is ' + YEARLY.watch + ' smaller',
+      debt && '+1 Unrest in ' + debt + ' if the treasury is empty as the year ends',
+      secession && 'the people leave the city, and the law returns each Spring until it passes',
+      still && 'the people stay away, and the law returns next Spring'
     ].filter(Boolean);
   }
 
-  function follow({ seats, morale, mood, unrest, colony }, power) {
+  function follow({ seats, morale, mood, unrest, colony, wealth, fines, watch, debt, secession }, power) {
     const senate = senateOf(power);
     if (seats) {
-      const [from, to, n] = seats;
+      const [from, to, most] = seats;
+      const n = Math.min(most, senate.seats[from]);
       senate.seats = { ...senate.seats, [from]: senate.seats[from] - n, [to]: senate.seats[to] + n };
     }
-    if (morale) game.sides[power.id].morale += morale;
+    if (morale) game.sides[power.id].morale = Math.max(0, game.sides[power.id].morale + morale);
+    if (wealth) game.treasury[power.id] += wealth;
+    if (fines) game.annals.fines = provincesOf(power).map((v) => v.name);
+    if (watch) game.annals.watch = { province: watch, was: provinceNamed(watch).unrest, next: 0 };
+    if (debt) game.annals.debt = { province: debt, turn: game.turn + YEARLY.year - game.turn % YEARLY.year };
+    if (secession) game.annals.secession = 1;
     if (mood) senate.moods[mood[0]] = (senate.moods[mood[0]] || 0) + mood[1];
     if (unrest && provinceNamed(unrest[0]).power === power) UNREST.stir(provinceNamed(unrest[0]), unrest[1]);
     if (colony) game.annals.colony = { city: colony, since: game.turn, guards: 0 };
   }
 
-  /** Put a law before the Senate. Those who back it speak at once, but for the player's own. Returns lines of news. */
-  function introduceLaw(law, power) {
+  function moveSeat(power, from, to) {
+    follow({ seats: [from, to, 1] }, power);
+  }
+
+  /** Put a law before the Senate. Those who back it speak at once, but for the player's own. `more` give way to it unasked.
+   *  Returns lines of news. */
+  function introduceLaw(law, power, more = 0) {
     game.annals.law = law.id;
     note(power, 'The Senate is to vote on **' + law.title + '** before the season ends.');
     const lines = [];
+    if (more) lines.push(sway(law, power, more) + ' senators give way to the people.');
     for (const c of game.characters.filter((o) => o.power === power && o.office === law.backers && !isOwn(o) && canAct(o))) {
       if (Math.random() >= window.EMPIRE_ANNALS.RULES.backerSpeaks) continue;
       const n = sway(law, power, SENATE.roll(RULES.swayed), { speaker: c });
@@ -215,11 +241,13 @@
     const { aye, nay, abstain } = SENATE.tally(votes);
     const unpaid = game.treasury[power.id] < bill.cost; // only a law can come to a vote like this
     const passed = aye >= RULES.majority && !unpaid;
-    const effects = (bill.law ? [passed && bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(passed ? bill.passed : bill.failed, power)].filter(Boolean)
+    const result = bill.law && resultOf(bill, passed);
+    const effects = (bill.law ? [passed && bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(result, power)].filter(Boolean)
       : passed ? effectsOf(bill, power) : []).join(', ');
     if (passed) enact(bill, power);
     if (bill.law) {
-      follow(passed ? bill.passed : bill.failed, power);
+      follow(result, power);
+      if (passed && bill.failed.secession) game.annals.secession = 0;
       game.annals.law = null;
     }
     if (bill.honors) {
@@ -233,7 +261,7 @@
     note(power, '**' + (passed ? 'Passed' : 'Defeated') + ':** ' + title + ' (' + aye + ' Aye, ' + nay + ' Nay, ' + abstain + ' Abstain).' +
       (unpaid ? ' The treasury could not pay for it.' : '') + (effects ? ' ' + effects + '.' : ''), passed ? 'good' : 'bad');
     remember(chair, 'Called a vote on ' + title + ': ' + (passed ? 'passed' : 'rejected') + ', ' + aye + ' to ' + nay + '.');
-    return { passed, line: 'The ' + houseOf(power).body + (passed ? ' passes ' : ' rejects ') + title + ', ' + aye + ' to ' + nay + '.' + (unpaid ? ' The treasury could not pay for it.' : '') + (effects ? ' ' + effects + '.' : '') };
+    return { passed, line: 'The ' + houseOf(power).body + (passed ? ' passes ' : ' rejects ') + title + ', ' + aye + ' to ' + nay + '.' + (unpaid ? ' The treasury could not pay for it.' : '') + (effects ? ' ' + effects[0].toUpperCase() + effects.slice(1) + '.' : '') };
   }
 
   // --- The player ---------------------------------------------------------------------
@@ -360,6 +388,6 @@
 
   Object.assign(window.PHALANX, {
     HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, loadSenates, note, seatsOf, votesOn, tallyOn, effectsOf, honorOf, victoryFor, rememberVictory,
-    speaker, briber, presider, speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, holdSessions, lawBefore, introduceLaw, settleLaw
+    speaker, briber, presider, speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, holdSessions, lawBefore, introduceLaw, moveSeat, settleLaw
   });
 })();

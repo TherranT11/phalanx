@@ -173,7 +173,7 @@
     for (const power of EMPIRES) {
       if (levelOf(tribe, power) >= NEUTRAL) continue;
       if (inGreatWar(tribe, power)) {
-        if (power === game.player) news = 'The host of the ' + tribe.name + ' is destroyed, but the war goes on until ' + tribe.seat[0] + ' is taken.';
+        if (power === game.player && !window.EMPIRE_ANNALS.RULES.wars[tribe.id].base) news = 'The host of the ' + tribe.name + ' is destroyed, but the war goes on until ' + tribe.seat[0] + ' is taken.';
         continue;
       }
       setLevel(tribe, power, NEUTRAL);

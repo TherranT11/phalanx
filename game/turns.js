@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record, characterWith, provinceAt, remember, openYear, tendMissions, tendAnnals, guardByColony, sack, settleLaw, endWar
+    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record, characterWith, provinceAt, remember, openYear, tendMissions, tendAnnals, guardByColony, sack, settleLaw, endWar, endPush, blightOn
   } = window.PHALANX;
 
   const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
@@ -154,10 +154,10 @@
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
     }
     const missions = tendMissions();
-    news.push(...landsChangeHands(), ...endWar(), ...takeOrders(), ...missions.news);
+    news.push(...landsChangeHands(), ...endWar(), ...endPush(), ...takeOrders(), ...missions.news);
     const fed = game.armies.filter((a) => !a.rising && !a.power.tribal); // the rest live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
-      season: game.turn % 4, armies: fed, provinces, farms, player: game.player
+      season: game.turn % 4, armies: fed, provinces, farms, player: game.player, blightOn
     });
     for (const a of game.armies) setRoute(a, a.route); // hunger changes how fast they march
     const guarded = guardByColony([...rollRaids(), ...missions.raids]);
@@ -178,7 +178,7 @@
     }
     news.push(...keepAgreements());
     news.push(...hearPetitions());
-    news.push(...tendAssets(raids));
+    news.push(...tendAssets(raids.filter((r) => r.sack !== 'light')));
     for (const power of EMPIRES) {
       for (const c of electConsuls(power)) {
         if (HAS_SENATE) note(power, '**' + c.name + '** is chosen as ' + roleOf(c) + '.');
