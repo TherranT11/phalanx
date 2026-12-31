@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
+    commands, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -46,6 +46,7 @@
     const queue = make('section', 'panel');
     queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
     if (serviceOf(c)) queue.append(make('p', 'note', serviceOf(c)));
+    if (c.termEnds) queue.append(make('p', 'note', 'He may run for ' + PEOPLE.titleOf('emperor', c.power) + ' again after ' + dateOf(c.termEnds) + '.'));
     for (const { office, wealth } of candidaciesOf(c)) {
       queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(office, c.power) + ' with ' + wealth + ' Wealth. The election is in ' + dateOf(nextElection(office, c.power)) + '.'));
     }
@@ -139,7 +140,7 @@
     const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin);
     if (hasAssets(c.power)) sheet.append(assetsPanel(c));
-    if (COMMANDERS.includes(c.office)) {
+    if (commands(c)) {
       const cards = make('section', 'panel');
       const { hand } = cardsOf(c);
       cards.append(make('h3', 'display', 'Battle Cards'),

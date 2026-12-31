@@ -5,6 +5,9 @@
  *   a senator may stand for Quaestor or Aedile;
  *   whoever is or has been either, for Praetor, or if a Plebeian for Tribune of the Plebs;
  *   whoever is or has been Praetor, and is 35, for Consul.
+ * A consul serves one year and cannot be one again until `termEnds`, five years later. A Roman
+ * is Proconsul until then, and may stand for nothing. Carthage has no Praetor, Tribune or
+ * Proconsul, so its Treasurers and Overseers may stand for Suffete.
  * The player's family stand by order:
  *   { kind: 'run', cost, office }     cost is his own Wealth, spent on the vote
  * and then wait in `game.candidates`: { who, office, wealth }, one for each office. All others
@@ -21,6 +24,7 @@
   const ELECTED = PEOPLE.OFFICES.filter((o) => o.elected);
 
   const holdersOf = (office, power) => game.characters.filter((c) => c.power === power && c.office === office);
+  const electedIn = (power) => ELECTED.filter((o) => PEOPLE.hasOffice(o.id, power));
   const termOf = (office) => (office === CONSUL ? RULES.consuls : RULES.every);
 
   function isElectionDay(turn, office, power) {
@@ -39,9 +43,8 @@
 
   /** Whether someone may stand for an office, by what he has been before. */
   function mayStandFor(c, office) {
-    if (!canAct(c) || c.sex !== 'm' || c.career !== 'senator' || !isFree(c)) return false;
-    if (office === CONSUL) return PEOPLE.hasBeen(c, 'prefect') && PEOPLE.ageOf(c, game.turn).years >= RULES.consulAge;
-    if (c.office === CONSUL) return false;
+    if (!canAct(c) || c.sex !== 'm' || c.career !== 'senator' || !isFree(c) || c.office === CONSUL || !PEOPLE.hasOffice(office, c.power)) return false;
+    if (office === CONSUL) return PEOPLE.readyToRule(c) && !c.termEnds && PEOPLE.ageOf(c, game.turn).years >= RULES.consulAge;
     if (ENTRY.includes(office)) return !PEOPLE.hasBeen(c, 'aerarii');
     return PEOPLE.hasBeen(c, 'aerarii') && (office !== 'tribune' || lineageOf(c) === 'Plebeian');
   }
@@ -82,8 +85,8 @@
 
   /**
    * Everyone standing for an office: [{ c, wealth, last }]. The player's family stand only if
-   * told to, and nobody in `placed`, who have won a higher office today. `last` are the computer's men who win only seats that nobody else wants: a consul
-   * who has just had his year, and for the lowest offices those who have been higher.
+   * told to, and nobody in `placed`, who have won a higher office today. `last` are the
+   * computer's men who win only seats that nobody else wants: for the lowest offices, those who have been higher.
    */
   function candidatesFor(office, power, bids, placed) {
     const higher = ELECTED.slice(0, ELECTED.findIndex((o) => o.id === office)).map((o) => o.id);
@@ -99,9 +102,9 @@
         const wealth = Math.floor(Math.random() * (c.wealth + 1));
         c.wealth -= wealth;
         bids.set(c, wealth);
-        return [{ c, wealth, last: over || c.office === CONSUL }];
+        return [{ c, wealth, last: over }];
       }
-      return [{ c, wealth: 0, last: over || c.office === CONSUL }];
+      return [{ c, wealth: 0, last: over }];
     });
   }
 
@@ -115,9 +118,14 @@
     return shares;
   }
 
-  /** His term is over. A consul at the head of an army stays with it as its Legate. */
+  /** His term is over. A Proconsul at the head of an army stays with it as its Legate. */
   function retire(c) {
-    const stays = c.office === CONSUL && c.army && !charactersWith(c.army).some((o) => o !== c && PEOPLE.leads(o));
+    if (c.office === CONSUL) {
+      PEOPLE.appoint(c, PEOPLE.hasOffice('proconsul', c.power) ? 'proconsul' : null);
+      c.termEnds = game.turn + RULES.rest;
+      return;
+    }
+    const stays = c.office === 'proconsul' && c.army && !charactersWith(c.army).some((o) => o !== c && PEOPLE.leads(o));
     PEOPLE.appoint(c, stays ? 'legate' : null);
   }
 
@@ -135,9 +143,10 @@
     const chosen = office === CONSUL ? electConsuls(power) : [];
     const title = PEOPLE.titleOf(office, power);
     if (!winners.length && !chosen.length) return null;
+    const done = office === CONSUL ? holders.filter((c) => c.office).map((c) => ' ' + c.name + ' is now ' + c.title + ', until ' + dateOf(c.termEnds) + '.').join('') : '';
     const lost = shares.filter((o) => isOwn(o.c) && !winners.includes(o));
     return 'Elected ' + title + ': ' + [...winners.map(({ c, votes }) => '**' + c.name + '** (' + votes + ')'), ...chosen.map((c) => '**' + c.name + '**')].join(', ') + '.' +
-      lost.map(({ c, votes }) => ' ' + c.name + ' had only ' + votes + ' of ' + RULES.votes + ' votes.').join('');
+      lost.map(({ c, votes }) => ' ' + c.name + ' had only ' + votes + ' of ' + RULES.votes + ' votes.').join('') + done;
   }
 
   /** Hold any elections that are due. Returns news for the player. */
@@ -147,7 +156,7 @@
     for (const power of EMPIRES) {
       const bids = new Map();
       const placed = new Set();
-      for (const office of ELECTED) {
+      for (const office of electedIn(power)) {
         if (!isElectionDay(game.turn, office.id, power)) continue;
         const line = elect(office, power, bids, placed);
         game.candidates = game.candidates.filter((k) => k.office !== office.id || person(k.who).power !== power);
@@ -156,17 +165,31 @@
         if (power === game.player) news.push(line.replaceAll('**', ''));
       }
     }
-    return [...news, ...reminders()];
+    return [...news, ...endTerms(), ...reminders()];
   }
+
+  /** After the day's elections: whoever was head of state five years ago may be again. */
+  function endTerms() {
+    const over = game.characters.filter((c) => game.turn >= c.termEnds);
+    for (const c of over) {
+      c.termEnds = undefined;
+      if (c.office === 'proconsul') retire(c);
+    }
+    return over.filter(isOwn).map((c) => c.name + ' may run for ' + PEOPLE.titleOf(CONSUL, c.power) + ' again.');
+  }
+
+  /** What becomes of a consul. */
+  const afterwards = (power) => (PEOPLE.hasOffice('proconsul', power) ? 'He is then ' + PEOPLE.titleOf('proconsul', power) + ' for ' + RULES.rest / 4 + ' years, and' : 'He') +
+    ' cannot run again ' + (PEOPLE.hasOffice('proconsul', power) ? 'until that is over.' : 'for ' + RULES.rest / 4 + ' years.');
 
   /** A season's warning to any of the player's family whose term is ending. */
   function reminders() {
     return game.characters.filter((c) => isOwn(c) && ELECTED.some((o) => o.id === c.office) &&
       nextElection(c.office, c.power) === game.turn + 1 && !candidacyFor(c, c.office))
-      .map((c) => c.name + '’s term as ' + c.title + ' ends next season.' + (mayStandFor(c, c.office) ? ' To keep it, he must run again now.' : ''));
+      .map((c) => c.name + '’s term as ' + c.title + ' ends next season.' + (c.office === CONSUL ? ' ' + afterwards(c.power) : mayStandFor(c, c.office) ? ' To keep it, he must run again now.' : ''));
   }
 
   Object.assign(window.PHALANX, {
-    ELECTED, holdersNamed: holdersOf, termOf, nextElection, officesFor, mayRun, mayRunForConsul, candidaciesOf, candidacyFor, appealOf, runProblem, carryOutRun, holdElections
+    ELECTED, electedIn, termOf, nextElection, officesFor, mayRun, mayRunForConsul, candidaciesOf, candidacyFor, appealOf, afterwards, runProblem, carryOutRun, holdElections
   });
 })();

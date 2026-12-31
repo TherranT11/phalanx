@@ -2,11 +2,11 @@
  * The Events page: what is coming up, and everything that has happened, newest first.
  */
 (() => {
-  const { PEOPLE, $, game, make, onChange, dateOf, isOwn, ELECTED, nextElection, holdersNamed } = window.PHALANX;
+  const { PEOPLE, $, game, make, onChange, dateOf, isOwn, electedIn, nextElection } = window.PHALANX;
 
   /** [{ turn, text }] of what can be known now, the soonest first. */
   function comingUp() {
-    const elections = ELECTED.filter((o) => o.id !== 'tribune' || holdersNamed(o.id, game.player).length)
+    const elections = electedIn(game.player)
       .map((o) => ({ turn: nextElection(o.id, game.player), text: 'Election for ' + PEOPLE.titleOf(o.id, game.player) }));
     const births = game.characters.filter((c) => c.expecting && (isOwn(c) || game.characters.some((o) => o.id === c.expecting.father && isOwn(o))))
       .map((c) => ({ turn: c.expecting.due, text: c.name + '’s child is due' }));

@@ -56,13 +56,14 @@
   const CONSULS = 2;
   // The same ids are used where the work is the same, so the rest of the game need not care
   const REPUBLIC = [
-    { id: 'emperor', elected: 2, gain: 3, title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, calls votes in the Senate, and can lead an army in person.' },
+    { id: 'emperor', elected: 2, gain: 3, title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, and calls votes.' },
+    { id: 'proconsul', title: named('Proconsul'), leads: true, does: ['train'], duties: 'Has just been head of state, and cannot be again until this term is over. Can lead and train an army.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
-    { id: 'prefect', elected: 1, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Second only to the consuls. Calls votes in the Senate.' },
+    { id: 'prefect', elected: 3, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Second only to the consuls. Calls votes in the Senate.' },
     { id: 'tribune', elected: 2, gain: 2, title: named('Tribune of the Plebs'), count: () => 2, by: 'influence', lineage: 'Plebeian', duties: 'Speaks for the common people. Calls votes in the Senate.' },
-    { id: 'aedile', elected: 1, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
+    { id: 'aedile', elected: 5, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
     { id: 'aerarii', elected: 5, gain: 1, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
-    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
+    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies, power }) => armies.length - (power.civil ? 0 : CONSULS), by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
   ];
   const { campaign } = window.EMPIRE_DATA;
   const IS_REPUBLIC = Boolean(campaign.republic);
@@ -80,9 +81,12 @@
   /** What an office is called: 'Magister Militum'. Not for a governor, who needs a province. */
   const titleOf = (id, power) => officeNamed(id).title({ power });
   const officeOf = (c) => officeNamed(c.office);
-  const leads = (c) => Boolean(officeOf(c)?.leads);
+  /** Whether a power has an office at all, and whether its holders can lead armies. */
+  const hasOffice = (id, power) => Boolean(officeNamed(id)) && !power.without?.includes(id);
+  const leadsIn = (id, power) => Boolean(officeNamed(id)?.leads) && hasOffice(id, power) && !(power.civil && id === 'emperor');
+  const leads = (c) => leadsIn(c.office, c.power);
   /** Who can lead a power's armies: 'Legate or Magister Militum'. */
-  const leadersOf = (power) => OFFICES.filter((o) => o.leads && o.id !== 'ruler').reverse().map((o) => o.title({ power })).join(' or ');
+  const leadersOf = (power) => OFFICES.filter((o) => leadsIn(o.id, power) && o.id !== 'ruler').reverse().map((o) => o.title({ power })).join(' or ');
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
 
   /** Whether someone may hold an office, `turn` seasons into the campaign. */
@@ -101,7 +105,7 @@
   const isSenator = (c) => IS_REPUBLIC && c.career === 'senator' && !c.office;
 
   /** What someone can do, in words. */
-  const dutiesOf = (c) => officeOf(c)?.duties || (isSenator(c)
+  const dutiesOf = (c) => (officeOf(c)?.duties ? officeOf(c).duties + (IS_REPUBLIC && c.office === 'emperor' && leads(c) ? ' Can lead an army in person.' : '') : isSenator(c)
     ? 'Speaks in the Senate, and may be chosen for an office. Can travel, and join armies.'
     : 'Holds no office. Can travel, and join armies.');
 
@@ -116,6 +120,8 @@
   const peakOf = (c) => Math.max(rungOf(c.peak), LADDER.indexOf(c.office), c.consular ? LADDER.indexOf('emperor') : -1);
   /** Whether someone has, or has had, a title or a higher one. */
   const hasBeen = (c, id) => peakOf(c) >= LADDER.indexOf(id);
+  /** Whether someone has climbed high enough to be head of state. */
+  const readyToRule = (c) => hasBeen(c, hasOffice('prefect', c.power) ? 'prefect' : 'aerarii');
   /** The Influence a title would bring someone: none if they have been as high before. */
   const gainFor = (c, id) => (LADDER.indexOf(id) > peakOf(c) ? officeNamed(id).gain || 0 : 0);
 
@@ -135,7 +141,7 @@
    */
   function handOutTitles(people, realm) {
     const free = people.filter((c) => !c.office && !c.enlisted);
-    for (const office of OFFICES.filter((o) => o.count)) {
+    for (const office of OFFICES.filter((o) => o.count && hasOffice(o.id, realm.power))) {
       const emperor = people.find((c) => c.office === 'emperor');
       const worth = (c) => c[office.by] + Math.random() * LUCK +
         (office.id === 'domina' && c.relationships.some(([id, r]) => id === emperor?.id && r === 'Spouse') ? 100 : 0);
@@ -151,7 +157,7 @@
       });
     }
     const armies = realm.armies.slice().sort((a, b) => b.men - a.men);
-    const generals = OFFICES.filter((o) => o.leads).flatMap((o) => people.filter((c) => c.office === o.id));
+    const generals = OFFICES.filter((o) => leadsIn(o.id, realm.power)).flatMap((o) => people.filter((c) => c.office === o.id));
     generals.forEach((c, i) => { c.army = armies[i] || null; });
   }
 
@@ -263,7 +269,7 @@
 
   window.EMPIRE_CHARACTERS = {
     AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, IS_REPUBLIC, HAS_GOVERNORS, CONSULS, officeNamed, titleOf, leads,
-    leadersOf, rankOf, suits, careerAt, VETERAN, hasBeen, gainFor, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
+    leadersOf, rankOf, suits, careerAt, VETERAN, hasBeen, readyToRule, hasOffice, gainFor, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

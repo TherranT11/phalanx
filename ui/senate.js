@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, ELECTED, nextElection, holdersNamed, rulersOf, textButton: button, openSheet,
+    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, electedIn, nextElection, rulersOf, textButton: button, openSheet,
     HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, speaker, briber, presider, freeSlots,
     speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession
   } = window.PHALANX;
@@ -186,7 +186,7 @@
     const lines = [
       ...problems.filter(([, , problem]) => problem).map(([, name, problem]) => '**' + name + ':** ' + problem),
       !presider() && 'The next vote is called in ' + dateOf(nextSession()) + '. The ' + PEOPLE.titleOf('emperor', game.player) + 's favor whatever has been spoken for, if it can pass.',
-      'Next elections: ' + ELECTED.filter((o) => o.id !== 'tribune' || holdersNamed(o.id, game.player).length)
+      'Next elections: ' + electedIn(game.player)
         .map((o) => PEOPLE.titleOf(o.id, game.player) + ' in ' + dateOf(nextElection(o.id, game.player))).join(', ') + '.',
       '**Bribe** wins ' + bribed.join('–') + ' votes for ' + bribe + ' Wealth. **Oration** wins ' + swayed.join('–') + '. Each takes one action. ' + actors.join(' ')
     ].filter(Boolean);

@@ -4,7 +4,7 @@
 (() => {
   const {
     COURT, PEOPLE, $, game, make, onChange, dateOf, openWindow, field, choice, radioList, giveOrder, ACTIONS, mustAnswer,
-    enlistName, ranksFor, payerFor, enlist, answerDesertion, becomeSenator, ELECTED, termOf, nextElection,
+    enlistName, ranksFor, payerFor, enlist, answerDesertion, becomeSenator, ELECTED, afterwards, termOf, nextElection,
     officesFor, mayRun, mayRunForConsul, candidacyFor, appealOf
   } = window.PHALANX;
   const { service: SERVICE, elections: RULES } = COURT.RULES;
@@ -50,7 +50,8 @@
       })] : [make('p', '', called(office) + '. ' + rules(office).duties + (gain(office) ? ' ' + gain(office) + '.' : ''))];
       bid.addEventListener('change', show);
       $('actionForm').replaceChildren(...list, facts, field('Put up', bid), answer,
-        make('p', 'note', 'Those with the most appeal win, and give up any other title. Wealth is his own, and is spent either way. Only a step up brings Influence.'));
+        make('p', 'note', 'Those with the most appeal win, and give up any other title. Wealth is his own, and is spent either way. Only a step up brings Influence.' +
+          (offices[0] === 'emperor' ? ' He serves for a year. ' + afterwards(c.power) : '')));
       show();
     });
   }

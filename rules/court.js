@@ -38,6 +38,7 @@
       every: 20,            // turns, which is five years
       consuls: 4,           // and for Consul, which also fills any other office that is empty
       consulAge: 35,
+      rest: 20,             // turns after his year before a consul may stand again; a Roman is Proconsul for them
       votes: 100,
       perWealth: 2          // each Wealth put up counts as this much Influence
     },

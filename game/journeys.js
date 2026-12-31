@@ -89,13 +89,16 @@
     changed();
   }
 
-  const COMMANDERS = ['emperor', 'magister', 'legate', 'ruler', 'rebel'];
+  const COMMANDERS = ['emperor', 'proconsul', 'magister', 'legate', 'ruler', 'rebel'];
+
+  /** Whether someone's title puts him in command of an army he is with, and gives him battle cards. */
+  const commands = (c) => COMMANDERS.includes(c.office) && !(c.power.civil && c.office === 'emperor');
 
   /** Everyone with an army, the one in command first: by title, then by Command. */
   const charactersWith = (a) => game.characters.filter((c) => c.army === a)
     .sort((c, d) => PEOPLE.rankOf(c) - PEOPLE.rankOf(d) || d.command - c.command);
   /** The character commanding an army, or null if it has none. */
-  const characterWith = (a) => charactersWith(a).find((c) => COMMANDERS.includes(c.office)) || null;
+  const characterWith = (a) => charactersWith(a).find(commands) || null;
 
   /** Armies obey only someone who `leads` (see OFFICES in rules/characters.js) and is with them. */
   const hasCommand = (a) => Boolean(a.rising) || game.characters.some((c) =>
@@ -160,7 +163,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    COMMANDERS, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
+    commands, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();

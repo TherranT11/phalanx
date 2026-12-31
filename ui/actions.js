@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, $, game, make, dateOf, giveOrder, vacancies, canHold, roleName, newLegates, provincesOf,
+    COURT, PEOPLE, $, game, make, dateOf, giveOrder, armyById, vacancies, canHold, roleName, newLegates, provincesOf,
     courierTurns, armiesIn, newArmyId, pending, cardsToDraw, cardsOf, cardLimit
   } = window.PHALANX;
 
@@ -88,9 +88,9 @@
         const target = people.find((o) => o.id === who.value);
         const offers = free.filter((r) => canHold(target, r)).map((r) => {
           const gain = PEOPLE.gainFor(target, r.office);
-          return [r, 'Make ' + roleName(r, c.power), gain ? '+' + gain + ' Influence' : ''];
+          return [r, target.office === 'proconsul' ? 'Give command of the ' + armyById(r.place).name : 'Make ' + roleName(r, c.power), gain ? '+' + gain + ' Influence' : ''];
         });
-        if (target.office) {
+        if (target.office && target.office !== 'proconsul') {
           offers.unshift([{ office: null, place: null }, 'Remove as ' + target.title, '−' + RULES.influenceLost + ' Influence']);
         }
         roles.replaceChildren(...offers.map(([role, text, effect]) => {

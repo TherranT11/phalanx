@@ -91,14 +91,14 @@
       vacant: 'With nobody at the head of the state'
     },
     ...window.EMPIRE_REPUBLIC,
-    // Carthage had two heads of state as well, and offices much like Rome's
+    // Carthage had two heads of state as well, but they governed and left war to others. It has
+    // fewer offices than Rome: see `without` and `civil` below.
     titles: {
       emperor: punic('Consul', 'Suffete'),
       censor: punic('Censor', 'Judge of the Hundred and Four'),
-      prefect: punic('Praetor', 'Rab'),
       aedile: punic('Aedile', 'Market Overseer'),
       aerarii: punic('Quaestor', 'Treasurer'),
-      legate: punic('Legate', 'General')
+      legate: punic('Legate', 'Commander')
     },
     // What a man may be when he enlists, by lineage
     service: {
@@ -135,6 +135,8 @@
       },
       {
         id: 'carthage',
+        without: ['proconsul', 'prefect', 'tribune'], // offices of Rome's that it has not
+        civil: true, // its heads of state never lead armies
         name: 'Carthage',
         adjective: 'Carthaginian', short: 'Carthage', kind: 'Punic', envoysFrom: 'The Council of Elders · Carthago',
         ruler: 'Hanno and Abdmelqart',

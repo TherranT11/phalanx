@@ -37,7 +37,7 @@
   /** Whether a character's position, and age, let them give a kind of order. */
   const mayOrder = (c, kind) => (kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
     : kind === 'run' ? mayRun(c) || mayRunForConsul(c) : canAct(c) &&
-    (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c))));
+    (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && !(kind === 'train' && c.power.civil) && rulersOf(c.power).includes(c))));
 
   const isTaxed = (name) => game.characters.some((c) => c.orders.some((o) => o.kind === 'tax' && o.province === name));
 

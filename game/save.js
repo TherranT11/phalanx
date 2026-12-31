@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -14,13 +14,13 @@
 
   /** Everything needed to carry on from here, as plain data. */
   function snapshot() {
-    for (const c of game.characters) if (COMMANDERS.includes(c.office)) cardsOf(c); // dealt now, so a refresh cannot deal afresh
+    for (const c of game.characters) if (commands(c)) cardsOf(c); // dealt now, so a refresh cannot deal afresh
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, peak, command, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, peak, command, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, termEnds, career, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, command, cards, orders, consular, peak, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career: career || null, province: province && province.name,
+          id, x, y, route, office, influence, wealth, command, cards, orders, consular, peak, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, termEnds, career: career || null, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
           settler: (rest.heritage || rest.born) && settlerFrom({ id, command, ...rest })
@@ -130,14 +130,14 @@
     for (const c of game.characters) {
       const was = saved.find((o) => o.id === c.id);
       if (!was) continue;
-      const office = PEOPLE.officeNamed(was.office) ? was.office : was.office === 'magister' ? 'legate' : null;
+      const office = PEOPLE.hasOffice(was.office, c.power) ? was.office : was.office === 'magister' ? 'legate' : null;
       PEOPLE.appoint(c, office, provinces.find((v) => v.name === was.province) || null);
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth, command: was.command ?? c.command,
         peak: was.peak ?? c.peak,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
         relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred,
-        enlisted: was.enlisted, served: was.served, rank: was.rank, service: was.service,
+        enlisted: was.enlisted, served: was.served, rank: was.rank, service: was.service, termEnds: was.termEnds,
         career: was.career === undefined ? PEOPLE.careerAt(c, game.turn) : was.career
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });

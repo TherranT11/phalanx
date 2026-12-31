@@ -41,7 +41,7 @@
   function appointment(c) {
     const emperor = holderOf('emperor', c.power);
     const promised = pending().flatMap((o) => [o.to, o.legate]);
-    const idle = game.characters.filter((o) => o.power === c.power && !o.office && !promised.includes(o.id));
+    const idle = game.characters.filter((o) => o.power === c.power && (!o.office || o.office === 'proconsul') && !promised.includes(o.id));
     const posts = vacancies(c.power).sort((a, b) => URGENCY.indexOf(a.office) - URGENCY.indexOf(b.office));
     for (const post of posts) {
       const by = PEOPLE.OFFICES.find((o) => o.id === post.office).by || 'influence';

@@ -160,9 +160,8 @@
   function voteProblem(bill) {
     if (game.battle) return 'Not during a battle.';
     if (!presider()) {
-      const praetor = PEOPLE.titleOf('prefect', game.player);
-      const tribunes = game.characters.some((c) => c.power === game.player && c.office === 'tribune');
-      return lacks(consul() + (tribunes ? ', ' + praetor + ' or ' + PEOPLE.titleOf('tribune', game.player) : ' or ' + praetor));
+      const titles = ['emperor', 'prefect', 'tribune'].filter((id) => PEOPLE.hasOffice(id, game.player)).map((id) => PEOPLE.titleOf(id, game.player));
+      return lacks(titles.join(', ').replace(/, ([^,]*)$/, ' or $1'));
     }
     return billProblem(bill, game.player);
   }

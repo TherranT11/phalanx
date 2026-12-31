@@ -139,7 +139,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     for (const [id, consul] of [['rome', 'Consul'], ['carthage', 'Suffete']]) {
       await go('#campaign/' + id, alone);
       ok(id + ': two heads of state', (await ev(`characters.filter((c) => c.power === player && c.title === '${consul}').length`)) === 2);
-      ok(id + ': each leads one of the largest armies', await ev(`armies.filter((a) => a.power === player).sort((a, b) => b.legions - a.legions).slice(0, 2).every((a) => characterWith(a).office === 'emperor' && hasCommand(a))`));
+      ok(id + ': who leads the armies', id === 'carthage' ? await ev(`armies.filter((a) => a.power === player).every((a) => hasCommand(a) && characterWith(a).title === 'Commander') && rulersOf(player).every((c) => !c.army && !PEOPLE.leads(c) && !mayOrder(c, 'train') && mayOrder(c, 'raise'))`) : await ev(`armies.filter((a) => a.power === player).sort((a, b) => b.legions - a.legions).slice(0, 2).every((a) => characterWith(a).office === 'emperor' && hasCommand(a))`));
       ok(id + ': a censor who is Infirm and has been one of them', await ev(`(() => { const c = holderOf('censor', player); return c && c.consular && PEOPLE.ageOf(c, 0).name === 'Infirm'; })()`));
       ok(id + ': nobody else would do', await ev(`characters.filter((c) => c.power === player && canHold(c, { office: 'censor' })).every((c) => c.consular && PEOPLE.ageOf(c, 0).years >= 60)`));
       ok(id + ': no governors, heirs or matrons', await ev(`!characters.some((c) => ['governor', 'heir', 'magister', 'domina'].includes(c.office))`));
