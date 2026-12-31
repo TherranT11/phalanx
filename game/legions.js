@@ -82,6 +82,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    armiesIn, makeArmy, newArmyId, musterLegions
+    armiesIn, makeArmy, newArmyId, standingRoomNear, musterLegions
   });
 })();

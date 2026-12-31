@@ -3,9 +3,9 @@
  */
 (() => {
   const {
-    DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
+    DATA, SUPPLY, UNREST, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -51,17 +51,12 @@
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
       )),
+      ...saveLands(),
       unrest: provinces.map((v) => v.unrest),
       stores: provinces.map((v) => v.store),
-      stripped: farms.filter((f) => f.stripped).map((f) => f.id)
+      stripped: farms.filter((f) => f.stripped).map((f) => f.id).sort()
     };
   }
-
-  /** What makes a rebel leader who they are; most others are in the era's characters.js. */
-  const personal = (c) => c && {
-    id: c.id, name: c.name, sex: c.sex, years: c.years,
-    wealth: c.wealth, command: c.command, influence: c.influence, relationships: c.relationships, cards: c.cards
-  };
 
   /** Those born since, or come of a people's settling, are in no data file either. */
   const settlerFrom = ({ id, name, sex, years, command, heritage, lineage, born, home, power }) => (
@@ -127,6 +122,8 @@
     }
     game.characters = game.characters.filter((c) =>
       saved.some((o) => o.id === c.id) || (c.power.tribal && !hadTribes));
+    const place = new Map(saved.map((o, i) => [o.id, i])); // in the order they were
+    game.characters.sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity) || 0);
     for (const c of game.characters) {
       const was = saved.find((o) => o.id === c.id);
       if (!was) continue;
@@ -182,8 +179,9 @@
     } catch { /* start afresh */ }
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
+    loadLands(state); // before anything else asks who there is
     game.sides = newSides();
-    for (const [id, was] of Object.entries(state?.sides || {})) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
+    for (const [id, was] of Object.entries(state?.sides || {})) if (game.sides[id]) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
     game.treasury = state?.treasury ||
       Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, p.treasury]));
     game.couriers = (state?.couriers || []).filter((k) => stillMakesSense(k.order)).map((k) => ({ power: game.player.id, ...k, trail: null }));
@@ -203,13 +201,13 @@
     game.carting = null;
     provinces.forEach((v, i) => {
       v.store = state?.stores[i] ?? farmsOf(v).length * SUPPLY.RULES.startStorePerFarm;
-      v.unrest = state?.unrest?.[i] ?? 0;
+      v.unrest = Math.min(UNREST.RULES.mostUnrest, state?.unrest?.[i] ?? 0); // it once had no limit
     });
     for (const f of farms) f.stripped = Boolean(state && state.stripped.includes(f.id));
     game.armies = CAMPAIGN.armies.map(([owner, number, name, lon, lat, legions]) => makeArmy({
       id: owner + '-' + number, number, name, legions, power: powerWith(owner), ...project(lon, lat)
     }));
-    const tribal = TRIBES.map((t) => makeArmy({
+    const tribal = TRIBES.filter((t) => !t.breakaway).map((t) => makeArmy({
       id: t.id + '-1', number: t.letter, name: 'Host of the ' + t.name, legions: t.army[2], power: t,
       ...project(t.army[0], t.army[1])
     }));
@@ -228,7 +226,7 @@
     loadCharacters(state?.characters, Boolean(state?.tribes));
     loadAssets(state?.assets);
     for (const r of state?.rebels || []) {
-      const rebels = makeRebels(provinces.find((v) => v.name === r.province), r.legions, r, r.leader);
+      const rebels = makeRebels(provinces.find((v) => v.name === r.province), Math.min(UNREST.RULES.most, r.legions), r, r.leader);
       rebels.side = r.side && { morale: r.side.morale };
       game.armies.push(rebels);
     }

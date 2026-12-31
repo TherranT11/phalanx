@@ -11,7 +11,7 @@
  */
 (() => {
   const {
-    PEOPLE, EMPIRES, game, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
+    PEOPLE, EMPIRES, UNREST, game, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
     CAMPAIGN, rulersOf, provincesOf
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
@@ -85,7 +85,7 @@
 
   function enact(bill, power) {
     game.treasury[power.id] -= bill.cost;
-    for (const v of provincesOf(power)) v.unrest = Math.max(0, v.unrest + bill.unrest);
+    for (const v of provincesOf(power)) UNREST.stir(v, bill.unrest);
     if (bill.legions) {
       const army = armyFor(power);
       army.legions += bill.legions;

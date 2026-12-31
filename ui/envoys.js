@@ -6,7 +6,7 @@
   const {
     DIPLOMACY, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, relation, bribable,
     askPrice, payFor, hostOf, isYours, obeysYou, openWindow, radioList, giveOrder, cancelOrder,
-    describeOrder, freeSlots, rulerOf, ACTIONS, ENVOYS, envoyProblem, envoyOrder, missionTo
+    describeOrder, freeSlots, rulerOf, historyOf, ACTIONS, ENVOYS, envoyProblem, envoyOrder, missionTo
   } = window.PHALANX;
 
   const { LEVELS, RULES } = DIPLOMACY;
@@ -31,6 +31,7 @@
   function termsWith(t) {
     const r = relation(t, game.player);
     return [
+      t.breakaway && historyOf(t),
       r.bribe && 'Bribed until ' + dateOf(r.bribe.until) + '.',
       r.home && 'Settled in ' + r.home + '.',
       r.home && payFor(t) > 0 && payFor(t) + ' Wealth due ' + dateOf(r.due) + '.',
@@ -81,7 +82,7 @@
     ['gift', 'Send Gift', (level) => 'Improves relations by 1: ' + LEVELS[level].name + ' → ' + LEVELS[level + 1].name + '.'],
     ['truce', 'Propose Truce', () => 'Ends War or Open Raids. Relations become Neutral.'],
     ['foederati', CAMPAIGN.words.settle, () => 'They settle in a province near them for a yearly payment, and you command their host.'],
-    ['war', 'Declare War', () => 'Their host will march on you. You can attack them from the turn after.']
+    ['war', 'Declare War', (level, t) => (t.breakaway ? 'Their army stays in its own land.' : 'Their host will march on you.') + ' You can attack them from the turn after.']
   ].filter(([errand]) => CAMPAIGN.settling || errand !== 'foederati');
 
   let envoyTo = null; // the people whose window is open
@@ -108,7 +109,7 @@
       const el = button(errand === 'war' ? 'danger' : '', '', () => giveOrder(rulerOf(game.player), envoyOrder(t, errand)));
       el.disabled = Boolean(problem);
       const words = make('span', '');
-      words.append(make('b', '', title), make('small', '', problem || effect(level)));
+      words.append(make('b', '', title), make('small', '', problem || effect(level, t)));
       el.append(words, make('i', '', costText(ENVOYS[errand].cost)));
       return el;
     }));

@@ -17,7 +17,7 @@
   const isGrown = (c) => stageOf(c).years >= PEOPLE.ADULT;
 
   /** Roman, Half Roman or Barbarian; in the Republic, Patrician or Plebeian. Those of a settled people have a longer `heritage`. */
-  const lineageOf = (c) => c.heritage || c.lineage || (c.power.tribal ? 'Barbarian' : c.power.kind);
+  const lineageOf = (c) => c.heritage || c.lineage || (c.power.breakaway ? 'Provincial' : c.power.tribal ? 'Barbarian' : c.power.kind);
 
   /** Whether a couple may conceive now: both grown, together, and not both Infirm. */
   const together = (wife, husband) => Boolean(wife.city) && wife.city === husband.city;

@@ -1,17 +1,21 @@
 /*
  * What armies run by the computer do with themselves. Those of the peoples beyond
  * the frontier attack anyone hostile in their land, and seek out empires they are at
- * war with; the other empire's allies fight for it, while the player commands their own. Any other army that shares a
- * province with rebels attacks them. Otherwise Parthia's look for food, and the other
- * empire's go back to their posts. Its orders go by courier, as the player's do.
+ * war with; the other empire's allies fight for it, while the player commands their own.
+ * Those of a province that has broken away never leave it. Any other army fights
+ * invaders in its province, or goes where game/relief.js sends it. Otherwise Parthia's look
+ * for food, and the other empire's go back to their posts. Its orders go by courier, as
+ * the player's do.
  */
 (() => {
   const {
-    game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
-    senderFor, isHostile, isAtWar, isYours, obeysYou, flagOf, alliedFoe, invaderIn
+    game, provinceAt, ground, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
+    senderFor, isHostile, isAtWar, isYours, obeysYou, flagOf, alliedFoe, invaderIn, planRelief
   } = window.PHALANX;
 
   const homeward = (a) => (Math.hypot(a.x - a.post.x, a.y - a.post.y) > 1 ? a.post : null);
+
+  const isAt = (p, q) => Boolean(p) && Math.hypot(p.x - q.x, p.y - q.y) < 1;
 
   /** The nearest army of anyone else's in a people's own territory. */
   const intruder = (a) => game.armies
@@ -30,16 +34,19 @@
    */
   function directArmies() {
     const news = [];
+    const relief = planRelief();
     for (const a of game.armies.filter((o) => !obeysYou(o) && !o.rising && hasCommand(o))) {
       const here = provinceAt(a);
-      const foe = a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
-        : here && here.power === a.power && (invaderIn(here) || rebelsIn(here));
-      const chase = foe && ground.findRoute(a, foe);
+      const foe = a.power.breakaway ? intruder(a) : a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
+        : (here && here.power === a.power && invaderIn(here)) || relief.get(a)?.foe;
+      const aim = foe || relief.get(a)?.city; // a city that has broken away may have no army left
+      const chase = aim && ground.findRoute(a, aim);
       if (a.power.playable && awaitsCourier(a)) {
         const sent = courierTo(a)?.order;
         const idle = !sent && !a.target && !a.route.length;
-        const order = chase ? { goal: foe, target: foe } : { goal: homeward(a) };
-        const known = foe && (sent ? sent.target === foe.id : a.target === foe);
+        const order = chase ? { goal: aim, target: foe } : { goal: homeward(a) };
+        const known = foe ? (sent ? sent.target === foe.id : a.target === foe)
+          : aim && isAt(sent ? sent.goal : a.route.at(-1) || a, aim);
         if (senderFor(a.power) && order.goal && (chase ? !known : idle)) sendOrders(a, order);
         continue;
       }
@@ -47,7 +54,7 @@
       if (chase && a.power.tribal && isYours(foe) && a.target !== foe) {
         news.push('The ' + a.power.name + ' march to attack the ' + foe.name + '!');
       }
-      a.target = chase ? foe : null;
+      a.target = (chase && foe) || null;
       a.route = chase || (goal && ground.findRoute(a, goal)) || [];
     }
     return news;

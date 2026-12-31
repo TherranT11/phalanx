@@ -14,13 +14,13 @@
 (() => {
   const {
     BATTLE, COURT, PEOPLE, SUPPLY, EMPIRES, game, isOwn, holderOf, rulersOf, mayOrder, isTaxed, freeSlots, canAct, cardsToDraw, cardsOf, bribable, askPrice, levelOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
-    canHold, newLegates, provincesOf, armiesIn, newArmyId, pending
+    canHold, newLegates, provincesOf, provinceAt, armiesIn, newArmyId, pending, isOverwhelmed, mainArmy
   } = window.PHALANX;
 
   const PLAN = {
     lowMorale: 10,      // a donative is worth it below this
     goodMorale: 15,     // and aims for this
-    reserve: 6,         // Wealth kept back, except when rebels are in the field
+    reserve: 6,         // Wealth kept back, except to match rebels
     collect: 3,         // provincial Wealth worth asking for
     enough: 150,        // imperial Wealth at which nothing is asked of the provinces
     provinceKeeps: 50,  // provincial Wealth at which a governor stops taxing
@@ -62,13 +62,19 @@
     const own = provincesOf(power);
     const wealth = game.treasury[power.id];
     const beingRaised = (v) => pending().some((o) => o.kind === 'raise' && o.province === v.name);
-    const danger = (v) => (rebelsIn(v) ? 100 : 0) + (!isGuarded(v) && v.unrest >= PLAN.restless ? v.unrest : 0);
+    // Against rebels no army is fit to face, its strongest is built up, not a lone legion raised
+    const main = isOverwhelmed(power) && mainArmy(power);
+    const base = main && provinceAt(main);
+    if (base && base.power === power && !beingRaised(base) && wealth >= COURT.RULES.legionCost) {
+      return { kind: 'raise', cost: COURT.RULES.legionCost, province: base.name, army: main.id, name: null, legate: null };
+    }
+    const danger = (v) => (!rebelsIn(v) && !isGuarded(v) && v.unrest >= PLAN.restless ? v.unrest : 0);
     const [worst] = own.filter((v) => danger(v) && !beingRaised(v)).sort((a, b) => danger(b) - danger(a));
     const spare = (v) => v.store - SUPPLY.provinceNeed(v);
     const [fullest] = own.filter((v) => armiesIn(v).length).sort((a, b) => spare(b) - spare(a));
     const outnumbered = legionsOf(power) < Math.min(legionsOf(rivalOf(power)), power.legions);
     const v = worst || (outnumbered && fullest && spare(fullest) > 0 ? fullest : null);
-    if (!v || wealth < COURT.RULES.legionCost + (rebelsIn(v) ? 0 : PLAN.reserve)) return null;
+    if (!v || wealth < COURT.RULES.legionCost + PLAN.reserve) return null;
 
     const order = { kind: 'raise', cost: COURT.RULES.legionCost, province: v.name, army: null, name: null, legate: null };
     const [army] = armiesIn(v);
@@ -99,7 +105,7 @@
 
   /** Buy off a people at war with him or raiding, if the price is right. */
   function bribe(c) {
-    const [tribe] = bribable(c.power).sort((a, b) => levelOf(a, c.power) - levelOf(b, c.power));
+    const [tribe] = bribable(c.power).filter((t) => !t.breakaway).sort((a, b) => levelOf(a, c.power) - levelOf(b, c.power));
     if (!tribe || Math.random() >= PLAN.bribeOdds) return null;
     const cost = askPrice(tribe, c.power);
     const spare = game.treasury[c.power.id] - PLAN.reserve;

@@ -71,7 +71,7 @@
       ctx.stroke();
     }
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(armyArt[a.power.id], b.x, b.y, b.w, b.h);
+    ctx.drawImage(armyArt[a.power.id] || warriors, b.x, b.y, b.w, b.h);
 
     // Banner in the faction's colour: swallow-tailed and numbered for Rome,
     // square with a star and crescent for Parthia or an initial for other peoples,

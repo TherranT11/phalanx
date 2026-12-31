@@ -32,7 +32,7 @@
     box.append(names);
 
     const { name, command } = b.commander[who];
-    const hidden = !own && !army.power.playable && !army.rising && !result;
+    const hidden = !own && !army.power.playable && !army.power.breakaway && !army.rising && !result;
     const facts = make('dl', '');
     for (const [label, value] of [
       ['Commander', name],

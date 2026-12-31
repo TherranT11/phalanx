@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
+    landName, historyOf, isMarching, SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
     journeyOf, canAct, tooYoung, hasCommand, noCommand, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
@@ -58,7 +58,7 @@
     $('cityPeople').replaceChildren(...here.map((c) => linkTo(c)));
     if (v) {
       $('cityHolder').textContent = holderName(v.power);
-      $('cityCapital').textContent = v.name;
+      $('cityCapital').textContent = landName(v);
       $('cityStore').textContent = storeText(v);
     }
   }
@@ -69,15 +69,17 @@
     const { province } = picked;
     const all = farmsOf(province);
     const stripped = all.filter((f) => f.stripped).length;
-    $('provinceName').textContent = province.name;
+    $('provinceName').textContent = landName(province);
     $('provinceHolder').textContent = holderName(province.power);
     $('provinceCapital').textContent = province.capital.name;
     $('provinceCard').classList.toggle('tribal', Boolean(province.power.tribal));
+    $('provinceCard').classList.toggle('breakaway', Boolean(province.power.breakaway));
     $('provinceCard').classList.toggle('foreign', !province.power.playable);
     if (province.power.tribal) {
       const ruler = game.characters.find((c) => c.power === province.power);
       $('provinceRuler').replaceChildren(ruler ? linkTo(ruler) : 'None');
       $('provinceRelations').replaceChildren(relationBadge(levelOf(province.power, game.player)));
+      $('provinceRetake').textContent = province.power.breakaway ? historyOf(province.power) : '';
       return;
     }
     $('provinceTreasury').textContent = province.treasury + ' Wealth';
@@ -108,7 +110,11 @@
 
   /** What the next revolt roll means, in words. */
   function oddsOfRevolt(v) {
-    if (rebelsIn(v)) return 'In revolt. Rebel legions: ' + rebelsIn(v).legions + '.';
+    if (rebelsIn(v)) {
+      return 'In revolt. Rebel legions: ' + rebelsIn(v).legions + '. ' + (isMarching(rebelsIn(v))
+        ? 'They are marching on ' + v.capital.name + '. If they take it, the province breaks away.'
+        : 'With ' + UNREST.RULES.marchAt + ' they will march on ' + v.capital.name + '.');
+    }
     if (!v.unrest) return 'The people are calm.';
     const highest = UNREST.revoltOn(v, isGuarded(v));
     const guard = isGuarded(v) ? ' An army is keeping order.' : '';
@@ -123,7 +129,7 @@
     const host = own && army.power.tribal; // of a people settled in the empire
     $('armyName').textContent = army.name;
     $('armyHolder').textContent = holderName(army.power) + (host ? ', your ally' : '');
-    const known = own || army.power.playable || army.rising;
+    const known = own || army.power.playable || army.rising || Boolean(army.power.breakaway);
     $('armyCard').classList.toggle('unknown', !known);
     $('armyCard').classList.toggle('host', Boolean(host));
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));

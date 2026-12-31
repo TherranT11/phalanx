@@ -95,9 +95,11 @@
   const powerAt = (lon, lat) => EVERYONE.find((p) => inside(p.ring, lon, lat)) || null;
 
   const flatten = (line) => line.flat().map((v) => v * 100);
+  // `power` holds a province now, and `homeland` is the one whose outline it is part of.
   const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
     name,
     power: powerAt(lon, lat),
+    homeland: powerAt(lon, lat),
     capital: DATA.cities.find((c) => c.name === CAMPAIGN.provincialCapitals[name]),
     store: 0, // grain held in the provincial capital
     unrest: 0,
@@ -128,7 +130,7 @@
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     if (!hit(landPath)) return null;
     if (!hit(empirePath)) return territories.find((v) => hit(v.path)) || null;
-    return provinces.find((v) => hit(v.path) && hit(v.power.path)) || null;
+    return provinces.find((v) => hit(v.path) && hit(v.homeland.path)) || null;
   }
 
   // Peaks are scattered along each ridge once, so they never move.

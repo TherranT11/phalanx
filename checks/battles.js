@@ -132,7 +132,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
 
     // Rebels keep half pace, and stay within reach
     const most = await ev(`(() => { armies = armies.filter((a) => !a.rising); const v = provinces.find((o) => o.name === 'Asiana'); const r = makeRebels(v, 3, project(30.4, 37.9)); armies.push(r); let far = 0; for (let i = 0; i < 60; i++) { const p = [r.x, r.y]; r.trail = null; moveRebels(); far = Math.max(far, Math.hypot(r.x - p[0], r.y - p[1])); } armies = armies.filter((a) => a !== r); return far; })()`);
-    ok('rebels move at most a quarter of a march', most > 10 && most <= 56, most);
+    const pace = await ev(`(() => { const from = project(30.4, 37.9); const { at } = ground.march(from, [from, { x: from.x + 400, y: from.y }]); return Math.hypot(at.x - from.x, at.y - from.y); })()`);
+    ok('rebels move at half an army’s pace at most', most > 10 && most <= pace * 0.55, [most, pace]);
 
     // Armies of the other empire and of Parthia go for rebels in their province
     await go('#campaign/east');

@@ -108,6 +108,7 @@
   };
 
   function homeProblem(tribe) {
+    if (tribe.breakaway) return 'They have a land of their own, and will come no closer.';
     if (!CAMPAIGN.settling) return 'Relations can go no higher: no people may settle in your lands.';
     const home = settledIn(tribe);
     if (home && home !== game.player) return 'They have settled in the ' + home.name + '.';

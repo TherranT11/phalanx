@@ -323,6 +323,22 @@
      */
     menPerLegion: 1000,
     // Names for rebel leaders, by who rules the province
+    // What a province calls itself, and its people, if rebels take its capital, and its colour then
+    breakaways: {
+      Britanniae: ['Prydain', 'Britons', '#2f7f6d'], Galliae: ['Imperium Galliarum', 'Gauls', '#3d6fa8'],
+      Viennensis: ['Aquitania', 'Aquitanians', '#c28a2c'], Hispaniae: ['Regnum Hispanum', 'Hispanians', '#b8862b'],
+      Italia: ['Regnum Italiae', 'Italians', '#3f8a4c'], Africa: ['Africa Libera', 'Africans', '#c47f2a'],
+      Mauretania: ['Altava', 'Mauretanians', '#5c7d3c'], Tripolitania: ['Regio Syrtica', 'Tripolitans', '#3f8294'],
+      Pannonia: ['Regnum Pannoniae', 'Pannonians', '#4a7fa0'], Dacia: ['Dacia Libera', 'Dacians', '#b98d2e'],
+      Macedonia: ['Makedonia', 'Macedonians', '#3b78b5'], Thracia: ['Thrakia', 'Thracians', '#2f8577'],
+      Asiana: ['Ionia', 'Ionians', '#3a86b0'], Pontica: ['Kappadokia', 'Cappadocians', '#b57a2e'],
+      Oriens: ['Suria', 'Syrians', '#4c8a4a'], Aegyptus: ['Keme', 'Egyptians', '#c9a227'],
+      Libya: ['Kyrenaia', 'Cyrenaeans', '#3c8a8a'], Armenia: ['Hayk', 'Armenians', '#c07a2a'],
+      Atropatene: ['Adurbadagan', 'Atropatenians', '#4f8a5a'], Mesopotamia: ['Osroene', 'Osroenians', '#3f79a5'],
+      Babylonia: ['Babil', 'Babylonians', '#b8922f'], Media: ['Mada', 'Medes', '#3f8a80'],
+      Susiana: ['Elymais', 'Elymaeans', '#7d8a34'], Persis: ['Parsa', 'Persians', '#2f6f9f'],
+      Parthia: ['Hyrcania', 'Hyrcanians', '#4d8a45'], Carmania: ['Kerman', 'Carmanians', '#c08432']
+    },
     rebelLeaders: {
       west: ['Tibatto', 'Amandus', 'Maternus', 'Firmus', 'Vindex', 'Sacrovir', 'Florus', 'Calpurnius'],
       east: ['Theodoros', 'Leontios', 'Zenon', 'Eunus', 'Patricius', 'Longinus', 'Barsabas', 'Kyrillos'],

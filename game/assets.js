@@ -83,7 +83,7 @@
 
   function collectRents(news) {
     const paid = new Map();
-    for (const a of game.assets.filter((o) => o.owner)) {
+    for (const a of game.assets.filter((o) => o.owner && hasAssets(provinceNamed(o.province).power))) { // none from land that is lost
       const { every, wealth, grain = 0 } = RULES.kinds[a.kind];
       const held = game.turn - a.since;
       if (held <= 0 || held % every) continue;

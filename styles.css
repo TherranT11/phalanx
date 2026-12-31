@@ -566,6 +566,7 @@ body[data-screen='campaign'] #empire {
 #handOwner { margin: 0 0 5px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 #provinceCard .tribe, #provinceCard.tribal .roman, #provinceCard.foreign .own { display: none; }
 #provinceCard.tribal .tribe { display: block; }
+#provinceCard:not(.breakaway) .retake { display: none; }
 #provinceCard:not(.settled) .settlers, #provinceCard.tribal .settlers { display: none; }
 #armyMerges .btn { margin-top: 8px; }
 .role.off { opacity: 0.55; cursor: default; }

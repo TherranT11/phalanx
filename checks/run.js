@@ -26,7 +26,7 @@ const PARTS = {
   'parthia': ['geo', 'ui'],
   'provinces-and-tabs': ['geo', 'bar', 'prov'],
   'supply': ['flow', 'starve', 'west'],
-  'unrest': ['hunger', 'revolt', 'join']
+  'unrest': ['hunger', 'revolt', 'breakaway', 'relief', 'join']
 };
 const AT_ONCE = 4;
 

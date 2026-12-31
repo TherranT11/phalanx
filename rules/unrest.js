@@ -13,6 +13,12 @@
     dice: 6,           // the revolt roll
     startLegions: 10,  // a revolt raises 1D10 legions
     growth: 3,         // and gains 1D3 more every turn
+    most: 20,          // up to this many
+    marchAt: 10,       // with this many they make for the provincial capital
+    reach: 8,          // how near they must come to take it, or an army to take it back
+    guard: 25,         // an army of the province's own this near the capital holds it
+    startAway: 40,     // how far from the capital they rise, where there is room; all in world units
+    mostUnrest: 10,
     wander: 55,        // furthest rebels aim for in a turn, in world units (about 150 km)
     speed: 0.5         // of the pace of a marching army
   };
@@ -22,7 +28,12 @@
   /** One season's change in a province's mood. `taxed` is the Unrest a tax adds. */
   function settle(province, hungry, taxed = 0) {
     const change = (hungry ? RULES.whenHungry : taxed ? 0 : RULES.whenFed) + taxed;
-    province.unrest = Math.max(0, province.unrest + change);
+    stir(province, change);
+  }
+
+  /** Raise or lower Unrest, within its limits. */
+  function stir(province, change) {
+    province.unrest = Math.max(0, Math.min(RULES.mostUnrest, province.unrest + change));
   }
 
   /** The highest roll that starts a revolt: 0 is no risk, 6 is certain. */
@@ -38,7 +49,8 @@
     return roll(RULES.startLegions);
   }
 
-  const growth = () => roll(RULES.growth);
+  /** How many legions rebels have once `more` join them. */
+  const swell = (legions, more = roll(RULES.growth)) => Math.min(RULES.most, legions + more);
 
-  window.EMPIRE_UNREST = { RULES, settle, revoltOn, rollForRevolt, growth };
+  window.EMPIRE_UNREST = { RULES, settle, stir, revoltOn, rollForRevolt, swell };
 })();

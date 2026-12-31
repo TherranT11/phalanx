@@ -185,6 +185,15 @@
      * a real one of this time had about 4,200.
      */
     menPerLegion: 1000,
+    // What a province calls itself, and its people, if rebels take its capital, and its colour then
+    breakaways: {
+      Latium: ['Nomen Latinum', 'Latins', '#3d6fa8'], Campania: ['Opicia', 'Campanians', '#2f8577'],
+      Marsica: ['Viteliu', 'Marsi', '#b8862b'], Frentania: ['Frentrum', 'Frentani', '#3f8a4c'],
+      Daunia: ['Apulia', 'Daunians', '#3a86b0'], Africa: ['Libya', 'Libyans', '#c9a227'],
+      Byzacium: ['Byzacia', 'Byzacians', '#4d8a45'], Emporia: ['Syrtica', 'Syrticans', '#3f8294'],
+      Sicilia: ['Sikania', 'Sicans', '#c28a2c'], Sardinia: ['Ichnusa', 'Sards', '#2f7f6d'],
+      Iberia: ['Tartessos', 'Tartessians', '#b57a2e']
+    },
     rebelLeaders: {
       rome: ['Vitruvius Vaccus', 'Oppius', 'Mettius', 'Numisius', 'Ovius Calavius', 'Herdonius', 'Pacuvius'],
       carthage: ['Bodashtart', 'Zarzas', 'Mathos', 'Ailymas', 'Baalyaton', 'Hampsicora', 'Autaritus']
