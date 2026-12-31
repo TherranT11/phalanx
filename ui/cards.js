@@ -6,7 +6,7 @@
   const {
     SUPPLY, UNREST, PEOPLE, $, game, NOTHING, picked, redraw, onChange, holderName, make, powerAt, provinces,
     governs, farms, farmsOf, canRequisition, dateOf, requisition, cancelMarch, isOwn, whereIs,
-    journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
+    journeyOf, canAct, tooYoung, hasCommand, noCommand, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
     fillDiplomacyPage, relationBadge, levelOf,
@@ -169,8 +169,8 @@
     $('btnHalt').hidden = !own || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
     $('btnHalt').textContent = recall ? 'Recall courier' : own && awaitsCourier(army) ? 'Send order to halt' : 'Cancel march';
     $('armyHint').hidden = !own;
-    const orderless = hasCommand(army) ? null : NO_COMMAND + (rulerOf(game.player)
-      ? ' ' + rulerOf(game.player).name + ' can appoint a Legate through Patronage.' : '');
+    const orderless = hasCommand(army) ? null : noCommand() + (rulerOf(game.player)
+      ? ' ' + rulerOf(game.player).name + ' can appoint a ' + PEOPLE.titleOf('legate', game.player) + ' through Patronage.' : '');
     const warning = own && attackWarning(army);
     $('armyHint').textContent = orderless || problem || warning || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.' + orderDelay(army);
     $('armyHint').classList.toggle('problem', Boolean(orderless || problem || warning));
@@ -201,7 +201,7 @@
     const sender = senderFor(masterOf(army));
     if (!sender) return ' Nobody is left who can send it orders.';
     const turns = turnsToReach(army);
-    return ' Without the Magister Militum it waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
+    return ' Without the ' + PEOPLE.titleOf('magister', game.player) + ' it waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
   }
 
   function fillFarmCard() {

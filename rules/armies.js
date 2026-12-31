@@ -22,7 +22,8 @@
 
   const TUNICS = {
     west: ['#8f2d24', '#a5372b', '#7a241d', '#9e2a22'],
-    east: ['#6b3a86', '#7f4a9c', '#56306f', '#743f92']
+    east: ['#6b3a86', '#7f4a9c', '#56306f', '#743f92'],
+    carthage: ['#e4d8bb', '#d3c39c', '#6b3a86', '#efe6d0'] // linen, and Tyrian purple
   };
 
   const SOLDIER = `
@@ -183,6 +184,8 @@
   const TROOPS = {
     west: () => romans(TUNICS.west),
     east: () => romans(TUNICS.east),
+    rome: () => romans(TUNICS.west),
+    carthage: () => romans(TUNICS.carthage),
     parthia: parthians,
     rebels,
     tribes: warriors

@@ -55,6 +55,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f7dc7e; outline-offs
   transition: opacity 0.7s ease, visibility 0.7s;
 }
 body[data-screen='home'] #home,
+body[data-screen='eras'] #eras,
 body[data-screen='factions'] #factions,
 body[data-screen='campaign'] #empire {
   opacity: 1;
@@ -114,7 +115,22 @@ body[data-screen='campaign'] #empire {
 #btnStart:hover { filter: brightness(1.14); }
 #btnStart:active { transform: translateY(1px); }
 
+#home h1 span { display: block; margin-top: 0.12em; font-size: 0.42em; letter-spacing: 0.06em; }
+
+/* Era choice */
+#eras { justify-content: safe center; overflow-y: auto; }
+#eras h1 { margin: 0 0 28px; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
+#eraList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; width: min(940px, 100%); }
+.era { display: grid; align-content: start; gap: 6px; padding: 22px 24px; text-align: left; color: #2a2118; transition: transform 0.15s ease, border-color 0.15s ease; }
+.era:enabled:hover, .era:enabled:focus-visible { border-color: #f0c95c; transform: translateY(-4px); }
+.era .name { font-size: 23px; font-weight: 700; line-height: 1.2; }
+.era .years { font-size: 16px; font-weight: 700; color: #741c16; }
+.era .note { font-size: 15px; color: #4a3823; }
+.era:disabled { cursor: not-allowed; filter: grayscale(1); opacity: 0.55; }
+.era:disabled .years { color: inherit; }
+
 /* Faction choice */
+#factionEra { margin: -18px 0 26px; font-size: 17px; color: #e4d3ab; }
 #factions { justify-content: safe center; overflow-y: auto; }
 #factions h1 { margin: 0 0 28px; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
 #factionList {

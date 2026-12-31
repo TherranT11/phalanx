@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, game, person, armyById, pending, provincesOf, provinceNamed, setJourney, travelTo, join,
+    COURT, PEOPLE, CAMPAIGN, game, person, armyById, pending, provincesOf, provinceNamed, setJourney, travelTo, join,
     isBeside, inCrisis, holderOf, succeed
   } = window.PHALANX;
 
@@ -104,7 +104,7 @@
     // The Heir a dead emperor chose, told too late to have been crowned at once
     if (order.office === 'heir' && inCrisis(c.power)) {
       succeed(c.power);
-      return line + ' With the throne empty, ' + c.name + ' becomes Emperor.';
+      return line + ' ' + CAMPAIGN.words.vacant + ', ' + c.name + ' becomes ' + c.title + '.';
     }
     return line;
   }

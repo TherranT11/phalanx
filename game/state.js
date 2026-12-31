@@ -19,6 +19,8 @@
   const TRIBES = window.EMPIRE_TRIBES;
   const EVERYONE = [...CAMPAIGN.powers, ...TRIBES];
 
+  const { ERAS, era: ERA, eraInAddress } = window.EMPIRE_ERAS;
+
   const $ = (id) => document.getElementById(id);
   const canvas = $('map');
   const ctx = canvas.getContext('2d');
@@ -89,12 +91,17 @@
   }
 
   function holderName(power) {
-    if (!power) return 'Outside the Empire';
+    if (!power) return 'Unclaimed land';
     return power.name + (power === game.player ? ' (you)' : '');
   }
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-  const dateOf = (t) => SEASONS[t % 4] + ', ' + (CAMPAIGN.year + Math.floor(t / 4)) + ' AD';
+  /** 395 is '395 AD', and -300 is '300 BC'. There was no year 0. */
+  function yearName(first, since) {
+    const year = first + since;
+    return year < 0 ? -year + ' BC' : (first < 0 ? year + 1 : year) + ' AD';
+  }
+  const dateOf = (t, first = CAMPAIGN.year) => SEASONS[t % 4] + ', ' + yearName(first, Math.floor(t / 4));
   const isSummer = () => game.turn % 4 === 1;
 
   function make(tag, className, text) {
@@ -105,7 +112,7 @@
   }
 
   window.PHALANX = {
-    DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, DIPLOMACY, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
+    DATA, ERAS, ERA, eraInAddress, ARMIES, SUPPLY, UNREST, BATTLE, COURT, DIPLOMACY, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
     TONES, TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
     dateOf, isSummer, person, armyById, pending
   };

@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest,
+    DIPLOMACY, TRIBES, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest,
     nextPetition, answerPetition, petitioners, mustAnswer, rivalOf, nearTo, textButton: button,
     relationBadge: badge, termsWith, openEnvoy
   } = window.PHALANX;
@@ -18,7 +18,7 @@
     ['near', () => 'Neighbors only', (t) => isNear(t)],
     ['hostile', () => 'Hostile', (t) => levelOf(t, game.player) <= AGGRESSIVE],
     ['friendly', () => 'Conciliatory / Allied', (t) => levelOf(t, game.player) >= CONCILIATORY],
-    ['rival', () => (rivalOf().id === 'west' ? 'Western' : 'Eastern') + ' threats', (t) => levelOf(t, rivalOf()) <= AGGRESSIVE]
+    ['rival', () => rivalOf().adjective + ' threats', (t) => levelOf(t, rivalOf()) <= AGGRESSIVE]
   ];
   let filter = 'all';
   let onlyLevel = null; // chosen in the key, in place of a filter
@@ -30,7 +30,7 @@
     $('diplomacyCounts').replaceChildren(...[
       [WAR, 'At War', count((l) => l === WAR), 'Their hosts march on you'],
       [RAIDS, 'Open Raids', count((l) => l === RAIDS), 'Rolling 1D6 for Unrest'],
-      [CONCILIATORY, 'Conciliatory / Allied', count((l) => l >= CONCILIATORY), 'Open to foederati pacts'],
+      [CONCILIATORY, 'Conciliatory / Allied', count((l) => l >= CONCILIATORY), 'Open to ' + CAMPAIGN.words.pacts + ' pacts'],
       [AGGRESSIVE, 'Hostile Neighbors', count((l, t) => l <= AGGRESSIVE && isNear(t)), 'War, raids or Aggressive']
     ].map(([level, label, n, note]) => {
       const card = make('div', 'count');
@@ -104,14 +104,15 @@
     const names = new RegExp('(' + TRIBES.map((t) => t.name).join('|') + ')');
     $('diplomacyLog').replaceChildren(...game.diplomacyLog.map(({ turn, text, tone }) => {
       const li = make('li', tone);
-      li.append(make('time', '', dateOf(turn).replace(' AD', '')));
+      li.append(make('time', '', dateOf(turn).replace(/ (AD|BC)$/, '')));
       text.split(names).forEach((bit, i) => li.append(i % 2 ? make('strong', '', bit) : bit));
       return li;
     }));
   }
 
   function fillDiplomacyPage() {
-    $('withRival').textContent = 'With the ' + rivalOf().name;
+    $('withRival').textContent = 'With ' + rivalOf().short;
+    $('diplomacySubtitle').textContent = 'External peoples, frontier posture and ' + CAMPAIGN.words.pacts + ' relations';
     fillCounts();
     fillFilters();
     fillKey();
@@ -133,7 +134,7 @@
     const { people, v, ruler, governor } = petitioners(petition);
     $('petitionTitle').textContent = 'The ' + people.name + ' ask to settle';
     $('petitionText').textContent = 'Governor ' + governor.name + ': ' + ruler.name + ', ' + ruler.title + ', has asked to migrate into ' + v.name + '.';
-    $('petitionNote').textContent = 'If you agree, relations become ' + LEVELS[CONCILIATORY + 1].name + ', your empire gains ' +
+    $('petitionNote').textContent = 'If you agree, relations become ' + LEVELS[CONCILIATORY + 1].name + ', you gain ' +
       RULES.cards.length + ' strong battle cards and their host fights for you, for ' + payFor(people) + ' Wealth a year. Up to ' + RULES.settlers + ' young people of both nations will appear in ' + v.capital.name + '.';
   }, (petition, button) => answerPetition(petition, button.value === 'yes'));
 

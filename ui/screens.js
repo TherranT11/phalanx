@@ -1,9 +1,9 @@
 /*
- * Moving between screens: home, faction choice, the campaign and its tabs.
+ * Moving between screens: home, choice of era and faction, the campaign and its tabs.
  */
 (() => {
   const {
-    CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
+    ERAS, ERA, eraInAddress, CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
     clearBattle, clearRequest, showRequest, clearPetition, showPetition, picked, openSheet, closeMenus
@@ -19,7 +19,19 @@
     return svg;
   }
 
+  function buildEraCards() {
+    $('eraList').replaceChildren(...ERAS.map((era) => {
+      const card = make('button', 'era parchment');
+      card.type = 'button';
+      card.disabled = !era.ready;
+      card.append(make('span', 'name display', era.name), make('span', 'years', era.years), make('span', 'note', era.note || 'Not yet playable'));
+      card.addEventListener('click', () => { window.location.hash = 'factions/' + era.id; });
+      return card;
+    }));
+  }
+
   function buildFactionCards() {
+    $('factionEra').textContent = ERA.name + ', ' + ERA.years;
     $('factionList').replaceChildren(...CAMPAIGN.powers.filter((p) => p.playable).map((power) => {
       const names = provinces.filter((v) => v.power === power).map((v) => v.name);
       const card = make('button', 'faction parchment');
@@ -53,6 +65,7 @@
     game.player = power;
     if (power) {
       $('factionName').textContent = power.name;
+      $('crisisText').textContent = 'There is no ' + CAMPAIGN.words.ruler + ', and no ' + CAMPAIGN.words.heir + '.';
       $('factionSymbol').replaceChildren(symbolOf(power));
       $('topBar').style.setProperty('--tone', TONES[power.tone].banner);
       $('legend').replaceChildren(...CAMPAIGN.powers.map((p) => {
@@ -71,11 +84,16 @@
   }
 
   // The address decides the screen, so Back and Refresh both work:
-  // nothing = home, #factions = faction choice, #campaign/west = playing the West.
+  // nothing = home, #eras = choice of era, #factions/<era> = choice of faction,
+  // #campaign/west = playing the West.
   function syncScreen(first) {
+    if ((eraInAddress() || ERA) !== ERA) {
+      window.location.reload(); // each era has a map of its own
+      return;
+    }
     const [name, id] = window.location.hash.slice(1).split('/');
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
-    game.screen = power ? 'campaign' : name ? 'factions' : 'home';
+    game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'factions';
     document.body.dataset.screen = game.screen;
     clearBattle();
     clearRequest();
@@ -103,9 +121,10 @@
     clampCamera();
     // The button just pressed is now hidden, so hand keyboard focus on.
     if (!first && game.screen === 'factions') $('factionList').firstChild.focus();
+    if (!first && game.screen === 'eras') $('eraList').querySelector('button:enabled').focus();
   }
 
-  $('btnStart').addEventListener('click', () => { window.location.hash = 'factions'; });
+  $('btnStart').addEventListener('click', () => { window.location.hash = 'eras'; });
   $('btnHome').addEventListener('click', () => { window.location.hash = ''; });
   $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1.4));
@@ -122,5 +141,5 @@
 
   window.addEventListener('hashchange', () => syncScreen(false));
 
-  Object.assign(window.PHALANX, { buildFactionCards, syncScreen });
+  Object.assign(window.PHALANX, { buildEraCards, buildFactionCards, syncScreen });
 })();

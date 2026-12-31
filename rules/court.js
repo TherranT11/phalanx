@@ -1,6 +1,6 @@
 /*
  * What fills the treasury, and what an emperor's actions cost and give.
- * Starting treasuries are with each empire in data/empire-data.js.
+ * Starting treasuries are with each empire in the era's world.js, in data/.
  * What each title is worth in Influence is in OFFICES, in rules/characters.js.
  */
 (() => {

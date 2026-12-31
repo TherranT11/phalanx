@@ -80,7 +80,7 @@
   const CHOICES = [
     ['gift', 'Send Gift', (level) => 'Improves relations by 1: ' + LEVELS[level].name + ' → ' + LEVELS[level + 1].name + '.'],
     ['truce', 'Propose Truce', () => 'Ends War or Open Raids. Relations become Neutral.'],
-    ['foederati', 'Offer Foederati Settlement', () => 'They settle in a province near them for a yearly payment, and you command their host.'],
+    ['foederati', CAMPAIGN.words.settle, () => 'They settle in a province near them for a yearly payment, and you command their host.'],
     ['war', 'Declare War', () => 'Their host will march on you. You can attack them from the turn after.']
   ];
 
@@ -89,10 +89,10 @@
   function fillEnvoy() {
     const t = envoyTo;
     const level = levelOf(t, game.player);
-    $('envoyFrom').textContent = 'Imperial Chancellery · ' + (game.player.id === 'west' ? 'Mediolanum' : 'Constantinople');
+    $('envoyFrom').textContent = game.player.envoysFrom;
     $('envoyPeople').textContent = t.name;
     const facts = [['Ruler', rulerOfTribe(t)?.name || 'None'], ['Nearby', nearTo(t).join(', ') || 'None'],
-      ['With you', badge(level)], ['With the ' + (rivalOf().id === 'west' ? 'West' : 'East'), badge(levelOf(t, rivalOf()))]];
+      ['With you', badge(level)], ['With ' + rivalOf().short, badge(levelOf(t, rivalOf()))]];
     const terms = termsWith(t);
     if (terms) facts.push(['Terms', terms]);
     $('envoyFacts').replaceChildren(...facts.map(([label, value]) => {

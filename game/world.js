@@ -10,7 +10,7 @@
   const GEO = window.EMPIRE_GEO;
   const PROVINCES = window.EMPIRE_PROVINCES;
 
-  // Lambert conformal conic; one degree of latitude is about 40 world units.
+  // Lambert conformal conic; one degree of latitude is about 40 world units, times mapScale.
   const RAD = Math.PI / 180;
   const project = (() => {
     const p1 = 32 * RAD;
@@ -19,7 +19,7 @@
     const lat0 = 41;
     const t = (lat) => Math.tan(Math.PI / 4 + lat / 2);
     const n = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(t(p2) / t(p1));
-    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n);
+    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n) * CAMPAIGN.mapScale;
     const r0 = radius(lat0);
     return (lon, lat) => {
       const r = radius(lat);
@@ -64,8 +64,8 @@
   }
 
   // Each people beyond the frontier has a seat, shown once you zoom in.
-  for (const { seat: [name, modern, lon, lat, population] } of TRIBES) {
-    DATA.cities.push({ name, modern, lon, lat, tier: 3, port: false, population });
+  for (const { seat: [name, modern, lon, lat, population, tier = 3] } of TRIBES) {
+    DATA.cities.push({ name, modern, lon, lat, tier, port: false, population });
   }
   for (const tribe of TRIBES) {
     tribe.ring = tribe.outline;
@@ -158,13 +158,8 @@
     peaks.sort((a, b) => a.y - b.y);
   }
 
-  // The area the camera may show: Atlantic to eastern Persia, Caledonia to Nubia.
-  const WORLD = {
-    x0: project(-11.5, 38).x,
-    x1: project(60, 29).x,
-    y0: project(19, 57.5).y,
-    y1: project(33, 22.4).y
-  };
+  const [left, right, top, bottom] = CAMPAIGN.bounds.map((p) => project(...p));
+  const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
 
   const provincesOf = (power) => provinces.filter((v) => v.power === power);
 

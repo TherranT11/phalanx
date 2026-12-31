@@ -107,7 +107,7 @@
   };
   const standing = ([level, ...near]) => ({ level, near });
 
-  window.EMPIRE_TRIBES = rows.map(([id, name, region, colour, seat, ruler, army, outline]) => ({
+  window.EMPIRE_CONTENT['fall-of-the-empire'].tribes = rows.map(([id, name, region, colour, seat, ruler, army, outline]) => ({
     id, name, region, colour, seat, army, outline,
     tone: id,
     playable: false,

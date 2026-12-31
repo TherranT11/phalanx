@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    COURT, $, game, make, onChange, openWindow, field, choice, ACTIONS, giveOrder, provincesOf, provinceNamed,
+    COURT, PEOPLE, CAMPAIGN, $, game, make, onChange, openWindow, field, choice, ACTIONS, giveOrder, provincesOf, provinceNamed,
     farmsOf, governorOf, taxOf, roomForWork, nextRequest, answerRequest, rulerOf
   } = window.PHALANX;
 
@@ -82,7 +82,7 @@
         ready(names.length ? () => giveOrder(c, { kind: 'remit', cost: 0, provinces: chosen() }) : null);
       });
       $('actionForm').replaceChildren(
-        make('p', '', 'Ask up to ' + RULES.mostRemitted + ' governors to send taxes to the Roman Treasury. Each decides how much.'), list);
+        make('p', '', 'Ask up to ' + RULES.mostRemitted + ' governors to send taxes to the ' + CAMPAIGN.words.treasury + '. Each decides how much.'), list);
       ready(null);
     });
   }
@@ -142,8 +142,8 @@
   const { show: showRequest, clear: clearRequest } = mustAnswer('requestWindow', nextRequest, (request) => {
     const v = provinceNamed(request.province);
     const from = game.characters.find((c) => c.id === request.from);
-    $('requestText').textContent = governorOf(v).name + ', ' + (from ? from.name : 'the Praefectus Aerarii') +
-      ' asks ' + v.name + ' to send taxes to the Roman Treasury. Your treasury holds ' + v.treasury + ' Wealth. How much will you send?';
+    $('requestText').textContent = governorOf(v).name + ', ' + (from ? from.name : 'the ' + PEOPLE.titleOf('aerarii', game.player)) +
+      ' asks ' + v.name + ' to send taxes to the ' + CAMPAIGN.words.treasury + '. Your treasury holds ' + v.treasury + ' Wealth. How much will you send?';
     const amounts = choice(Array.from({ length: v.treasury + 1 }, (_, n) => [n, n ? n + ' Wealth' : 'Nothing']), v.treasury);
     amounts.id = 'requestAmount';
     $('requestForm').replaceChildren(field('Send', amounts));
@@ -167,8 +167,8 @@
     }
     $('treasuryPage').replaceChildren(
       make('p', 'sum display', game.treasury[player.id] + ' Wealth'),
-      make('p', '', 'Governors tax their provinces into the treasuries below. It comes here only when the Praefectus Aerarii asks them to Remit it.'),
-      make('p', '', (rulerOf(player)?.name || 'An emperor') + ' can spend it on Donatives, Raise Legions and Train Army. Legates and the Magister Militum can also Train Army.'),
+      make('p', '', 'Governors tax their provinces into the treasuries below. It comes here only when the ' + PEOPLE.titleOf('aerarii', game.player) + ' asks them to Remit it.'),
+      make('p', '', (rulerOf(player)?.name || 'The ' + CAMPAIGN.words.ruler) + ' can spend it on Donatives, Raise Legions and Train Army. ' + PEOPLE.titleOf('legate', game.player) + 's and the ' + PEOPLE.titleOf('magister', game.player) + ' can also Train Army.'),
       table);
   }
 

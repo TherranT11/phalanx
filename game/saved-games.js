@@ -3,7 +3,7 @@
  * (The game in progress is kept separately, by game/save.js.)
  */
 (() => {
-  const { CAMPAIGN, game, snapshot, resumeFrom, markSaved } = window.PHALANX;
+  const { ERAS, ERA, game, dateOf, snapshot, resumeFrom, handOver, markSaved } = window.PHALANX;
 
   const KEY = 'phalanx-saved-games-1';
   const MOST = 10;
@@ -12,13 +12,15 @@
   function savedGames() {
     try {
       const list = JSON.parse(window.localStorage.getItem(KEY));
-      return Array.isArray(list) ? list.filter((s) => powerOf(s)) : [];
+      return Array.isArray(list) ? list.filter((s) => eraOf(s)) : [];
     } catch {
       return [];
     }
   }
 
-  const powerOf = (saved) => CAMPAIGN.powers.find((p) => p.playable && p.id === saved.power) || null;
+  const eraOf = (saved) => ERAS.find((e) => e.ready && saved.power in e.powers) || null;
+  /** What a saved game is called in the list: who is played, and when. */
+  const titleOfSave = (saved) => eraOf(saved).powers[saved.power] + ', ' + dateOf(saved.turn, eraOf(saved).year);
 
   function store(list) {
     try {
@@ -44,9 +46,10 @@
 
   /** Open a saved game. The address change does the rest. */
   function loadGame(saved) {
-    resumeFrom(saved.state);
+    if (eraOf(saved) === ERA) resumeFrom(saved.state);
+    else handOver(saved.power, saved.state); // the page is about to load again
     window.location.hash = 'campaign/' + saved.power;
   }
 
-  Object.assign(window.PHALANX, { savedGames, powerOf, saveGame, deleteSave, loadGame });
+  Object.assign(window.PHALANX, { savedGames, titleOfSave, saveGame, deleteSave, loadGame });
 })();

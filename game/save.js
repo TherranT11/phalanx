@@ -50,7 +50,7 @@
     };
   }
 
-  /** What makes a rebel leader who they are; most others are in data/empire-characters.js. */
+  /** What makes a rebel leader who they are; most others are in the era's characters.js. */
   const personal = (c) => c && {
     id: c.id, name: c.name, sex: c.sex, years: c.years,
     wealth: c.wealth, command: c.command, influence: c.influence, relationships: c.relationships, cards: c.cards
@@ -78,6 +78,13 @@
 
   let waiting = null; // a saved game about to be opened
   const resumeFrom = (state) => { waiting = state; };
+
+  /** Leave a saved game of another era where the page will look for it once it loads again. */
+  function handOver(powerId, state) {
+    try {
+      window.sessionStorage.setItem(saveKey({ id: powerId }), JSON.stringify(state));
+    } catch { /* that campaign starts afresh */ }
+  }
 
   function clearSave(power) {
     try {
@@ -205,6 +212,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    snapshot, isUnsaved, markSaved, resumeFrom, clearSave, loadCampaign
+    snapshot, isUnsaved, markSaved, resumeFrom, handOver, clearSave, loadCampaign
   });
 })();

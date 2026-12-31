@@ -49,12 +49,12 @@
     setLevel(people, power, ALLIED);
     Object.assign(relation(people, power), { home: v.name, due: game.turn + RULES.payEvery });
     game.sides[power.id].settlers.push(...RULES.cards);
-    const young = DIPLOMACY.settlers({ people: people.kin, taken: game.characters.map((c) => c.name) })
+    const young = DIPLOMACY.settlers({ people: people.kin, families: power.families, taken: game.characters.map((c) => c.name) })
       .map((person, i) => ({
         ...person,
         id: ['settler', people.id, game.turn, i].join('-'),
         years: RULES.settlerAge - game.turn / 4, // age when the campaign opened
-        heritage: 'Half Roman, half ' + people.name.replace(/s$/, ''),
+        heritage: 'Half ' + power.kind + ', half ' + people.name.replace(/s$/, ''),
         home: capital.name, relationships: [], power, x: capital.x, y: capital.y, city: capital,
         bound: null, army: null, joining: null, route: [], stops: [], title: '', province: null, orders: [], cards: null
       }));

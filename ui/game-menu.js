@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, make, dateOf, savedGames, powerOf, saveGame, deleteSave, loadGame, isUnsaved
+    $, make, ERA, savedGames, titleOfSave, saveGame, deleteSave, loadGame, isUnsaved
   } = window.PHALANX;
 
   // --- The gear ---------------------------------------------------------------
@@ -24,7 +24,7 @@
 
   function quit() {
     $('quitWindow').close();
-    window.location.hash = 'factions';
+    window.location.hash = 'factions/' + ERA.id;
   }
 
   $('btnGear').addEventListener('click', () => openMenu($('gearMenu').hidden));
@@ -58,7 +58,7 @@
   function saveRow(saved) {
     const row = make('li', '');
     const about = make('div', '');
-    about.append(make('b', '', powerOf(saved).name + ', ' + dateOf(saved.turn)), make('small', '', 'Saved ' + when(saved.savedAt)));
+    about.append(make('b', '', titleOfSave(saved)), make('small', '', 'Saved ' + when(saved.savedAt)));
     const load = make('button', 'btn', 'Load');
     load.addEventListener('click', () => {
       $('loadWindow').close();

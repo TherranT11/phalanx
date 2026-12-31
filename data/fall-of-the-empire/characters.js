@@ -123,5 +123,5 @@
     )
   );
 
-  window.EMPIRE_PEOPLE = [...emperors, ...from('west', west), ...from('east', east), ...from('parthia', parthia)];
+  window.EMPIRE_CONTENT['fall-of-the-empire'].people = [...emperors, ...from('west', west), ...from('east', east), ...from('parthia', parthia)];
 })();
