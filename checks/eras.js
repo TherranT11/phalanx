@@ -1,7 +1,7 @@
 // Choosing an era, and the map and people of 300 BC.
 const check = require('./helper');
 
-check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
   if (part === 'map') {
     for (const id of ['rome', 'carthage']) {
       await go('#campaign/' + id);
@@ -69,23 +69,23 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('a greyed out era does nothing', await vis('#eras'));
     await pg.click('.era:has-text("Rise of the Republic")');
     await wait(1200);
-    ok('Rome and Carthage', (await vis('#factions')) && (await pg.$$eval('.faction .name', (l) => l.map((e) => e.textContent).join())) === 'Roman Republic,Carthage');
+    ok('Rome and Carthage', (await vis('#chooser')) && (await pg.$$eval('.side .name', (l) => l.map((e) => e.textContent).join())) === 'Roman Republic,Carthage');
     await shot('e-factions');
-    await pg.click('#factions a');
+    await pg.click('#chooser a');
     await wait(700);
     ok('back to the eras', await vis('#eras'));
     await pg.click('.era:has-text("Fall of the Empire")');
     await wait(1200);
-    ok('West and East', (await vis('#factions')) && (await pg.$$eval('.faction .name', (l) => l.map((e) => e.textContent).join())) === 'Western Roman Empire,Eastern Roman Empire');
+    ok('West and East', (await vis('#chooser')) && (await pg.$$eval('.side .name', (l) => l.map((e) => e.textContent).join())) === 'Western Roman Empire,Eastern Roman Empire');
     await go('#factions');
-    ok('the old address still means 395 AD', (await txt('#factionEra')).includes('Fall of the Empire'));
-    await go('#factions/fall-of-the-republic');
-    ok('an era that is not ready cannot be reached by its address', !(await txt('#factionEra')).includes('Republic'));
+    ok('the old address still means 395 AD', (await txt('#chooserEra')).includes('Fall of the Empire'));
+    await go('#choose/fall-of-the-republic');
+    ok('an era that is not ready cannot be reached by its address', !(await txt('#chooserEra')).includes('Republic'));
   }
 
   if (part === 'rome' || part === 'carthage') {
-    await go('#factions/rise-of-the-republic');
-    await pg.click('.faction:has-text("' + (part === 'rome' ? 'Roman Republic' : 'Hanno') + '")');
+    await go('#choose/rise-of-the-republic');
+    await begin(part === 'rome' ? 'Marcus Valerius Corvus' : 'Hanno');
     await wait(2300);
     ok('opens in 300 BC', (await txt('#date')) === 'Spring, 300 BC', await txt('#date'));
     await shot('e-' + part);
@@ -110,14 +110,11 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('and there was no year 0', (await ev('[dateOf(299 * 4), dateOf(300 * 4)].join()')) === 'Spring, 1 BC,Spring, 1 AD');
     const next = await ev(`(() => {
       const c = rulerOf(player);
-      const heir = characters.find((o) => o.power === player && canHold(o, { office: 'heir' }));
-      PEOPLE.appoint(heir, 'heir');
-      const was = heir.title;
       characters.splice(characters.indexOf(c), 1);
-      succeed(player);
-      return [was, rulerOf(player) === heir, heir.title].join();
+      const best = characters.filter((o) => o.power === player && o.sex === 'm' && o.office !== 'emperor' && !o.army).sort((a, b) => b.influence - a.influence)[0];
+      return succeed(player) === best && best.title;
     })()`);
-    ok('the next in line takes office', next === (part === 'rome' ? 'Consul Designate,true,Consul' : 'Suffete Designate,true,Suffete'), next);
+    ok('when one dies the Senate chooses the most influential man at home', next === (part === 'rome' ? 'Consul' : 'Suffete'), next);
   }
 
   if (part === 'saves') {

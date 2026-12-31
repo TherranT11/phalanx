@@ -182,7 +182,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const governor = await txt('.actions');
     ok('generals can train, governors govern', magister === 'Move | Train Army' && governor === 'Move | Tax | Develop', [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');
-    await pg.click('text=Donative');
+    await pg.click('.actions >> text=Donative');
     await shot('d1');
     ok('amounts up to what the treasury holds', (await pg.locator('#actionForm option').count()) === 4);
     await pg.selectOption('#actionForm select', '6');
@@ -193,7 +193,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await sheet();
     await pg.click('.slots >> text=Cancel');
     ok('cancel refunds', (await txt('#treasuryBox')) === 'Treasury: 12' && (await ev(`${who('arcadius')}.orders.length`)) === 0);
-    await pg.click('text=Donative');
+    await pg.click('.actions >> text=Donative');
     await pg.selectOption('#actionForm select', '9');
     await pg.click('#btnGiveOrder');
     ok('too poor to raise legions', await pg.isDisabled('.actions >> text=Raise Legions'));

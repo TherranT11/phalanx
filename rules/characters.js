@@ -25,35 +25,79 @@
   const PEOPLE = window.EMPIRE_PEOPLE;
   const ADULT = 18; // the age for holding a title, and for any action at all
 
-  /**
-   * Titles, highest first. `count` is how many an empire hands out when a game
-   * starts; those without one must be won in play. `by` is what suits someone to it.
-   * `age` is the youngest who may hold it, if not ADULT.
-   * `gain` is the Influence it brings when an emperor grants it.
+  const one = ({ power }) => (power.playable ? 1 : 0);
+  const named = (title) => () => title;
+
+  /*
+   * Titles, highest first. For each:
+   *   count   how many a power hands out when a game starts; others must be won in play
+   *   seat    there is one for each power, which its ruler can give out
+   *   by      what suits someone to it
+   *   sex, age, stage, consular   who may hold it: 'f' for women, the youngest age if
+   *           not ADULT, the first stage of life in AGES, and only those once Consul
+   *   gain    the Influence it brings when a ruler grants it
+   *   leads   an army takes orders with one of these at its head
+   *   does    orders it lets someone give; a ruler can give most others as well
+   *   duties  what its holder can do, for show
    */
-  const OFFICES = [
-    { id: 'emperor', title: () => 'Emperor' },
-    { id: 'heir', gain: 3, age: 0, title: ({ power }) => 'Heir to the ' + power.name },
-    { id: 'pretender', title: () => 'Pretender' },
-    { id: 'magister', gain: 3, title: () => 'Magister Militum', count: ({ power }) => (power.playable ? 1 : 0), by: 'command' },
-    { id: 'prefect', gain: 2, title: () => 'Praetorian Prefect', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
-    { id: 'aerarii', gain: 2, title: () => 'Praefectus Aerarii', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence' },
-    { id: 'domina', gain: 2, age: 16, title: () => 'Domina', count: ({ power }) => (power.playable ? 1 : 0), by: 'influence', sex: 'f' },
+  const EMPIRE = [
+    { id: 'emperor', title: named('Emperor'), duties: 'Gives out titles, raises legions, pays Donatives, sends envoys and bribes, and sends the armies their orders.' },
+    { id: 'heir', seat: true, gain: 3, age: 0, title: ({ power }) => 'Heir to the ' + power.name, duties: 'Takes the throne when the Emperor dies.' },
+    { id: 'pretender', title: named('Pretender') },
+    { id: 'magister', seat: true, gain: 3, title: named('Magister Militum'), count: one, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains the largest army.' },
+    { id: 'prefect', seat: true, gain: 2, title: named('Praetorian Prefect'), count: one, by: 'influence', duties: 'A chief officer of the court. Acts for a child Emperor if nobody else can.' },
+    { id: 'aerarii', seat: true, gain: 2, title: named('Praefectus Aerarii'), count: one, by: 'influence', does: ['remit'], duties: 'Asks the Governors to send taxes to the treasury.' },
+    { id: 'domina', seat: true, gain: 2, age: 16, title: named('Domina'), count: one, by: 'influence', sex: 'f', duties: 'The first lady of the court. An honour, with no orders to give.' },
     // Parthia has generals instead, one for every army
-    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - (power.playable ? 1 : 0), by: 'command' },
-    { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence' },
-    { id: 'ruler', title: ({ power }) => power.rulerTitle },
-    { id: 'rebel', title: () => 'Rebel Leader' }
+    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - one({ power }), by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' },
+    { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence', does: ['tax', 'develop'], duties: 'Taxes and develops one province.' }
+  ];
+  const CONSULS = 2;
+  // The same ids are used where the work is the same, so the rest of the game need not care
+  const REPUBLIC = [
+    { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, and can lead one in person.' },
+    { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
+    { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in.' },
+    { id: 'aedile', seat: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
+    { id: 'aerarii', seat: true, gain: 2, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
+    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
+  ];
+  const { campaign } = window.EMPIRE_DATA;
+  const IS_REPUBLIC = Boolean(campaign.republic);
+  const OFFICES = [
+    ...(IS_REPUBLIC ? REPUBLIC : EMPIRE),
+    { id: 'ruler', title: ({ power }) => power.rulerTitle, leads: true },
+    { id: 'rebel', title: named('Rebel Leader') }
   ];
   // An era may call them something else
-  for (const [id, title] of Object.entries(window.EMPIRE_DATA.campaign.titles || {})) {
-    OFFICES.find((o) => o.id === id).title = title;
-  }
+  for (const [id, title] of Object.entries(campaign.titles || {})) OFFICES.find((o) => o.id === id).title = title;
+
+  const officeNamed = (id) => OFFICES.find((o) => o.id === id) || null;
+  /** Whether provinces have governors, or are looked after from the capital. */
+  const HAS_GOVERNORS = Boolean(officeNamed('governor'));
   /** What an office is called: 'Magister Militum'. Not for a governor, who needs a province. */
-  const titleOf = (id, power) => OFFICES.find((o) => o.id === id).title({ power });
-  const oldEnough = (office, years) => years >= (office.age ?? ADULT);
-  const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
+  const titleOf = (id, power) => officeNamed(id).title({ power });
+  const officeOf = (c) => officeNamed(c.office);
+  const leads = (c) => Boolean(officeOf(c)?.leads);
+  /** Who can lead a power's armies: 'Legate or Magister Militum'. */
+  const leadersOf = (power) => OFFICES.filter((o) => o.leads && o.id !== 'ruler').reverse().map((o) => o.title({ power })).join(' or ');
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
+
+  /** Whether someone may hold an office, `turn` seasons into the campaign. */
+  function suits(c, office, turn) {
+    const age = ageOf(c, turn);
+    return c.sex === (office.sex || 'm') && age.years >= (office.age ?? ADULT) &&
+      (!office.stage || age.stage >= AGES.indexOf(office.stage)) && (!office.consular || Boolean(c.consular));
+  }
+
+  /** In the Republic every grown man without an office sits in the Senate. */
+  const isSenator = (c, turn) => IS_REPUBLIC && Boolean(c.power.playable) && !c.office && c.sex === 'm' && ageOf(c, turn).years >= ADULT;
+
+  /** What someone can do, in words. */
+  const dutiesOf = (c, turn) => officeOf(c)?.duties || (isSenator(c, turn)
+    ? 'Sits in the Senate, and may be chosen for an office. Can travel, and join armies.'
+    : 'Holds no office. Can travel, and join armies.');
+
   const LUCK = 6; // how far chance can outweigh a character's command or influence
 
   /** Give a character a title, or take it away with null. Only women can be Domina. */
@@ -61,12 +105,13 @@
     c.office = id;
     c.province = province;
     c.title = id ? officeOf(c).title(c) : '';
+    if (IS_REPUBLIC && id === 'emperor') c.consular = true; // for good
   }
 
   /**
    * Hand out the titles for one power at the start of a game: the able are likelier
-   * to be chosen, but every game differs. Generals get armies, the largest going to
-   * the Magister Militum. Returns nothing; the characters are changed.
+   * to be chosen, but every game differs. Those who lead armies get one each, the
+   * highest in rank the largest. Returns nothing; the characters are changed.
    */
   function handOutTitles(people, realm) {
     const free = people.filter((c) => !c.office);
@@ -75,7 +120,7 @@
       const worth = (c) => c[office.by] + Math.random() * LUCK +
         (office.id === 'domina' && c.relationships.some(([id, r]) => id === emperor?.id && r === 'Spouse') ? 100 : 0);
       const chosen = free
-        .filter((c) => c.sex === (office.sex || 'm') && oldEnough(office, c.years))
+        .filter((c) => suits(c, office, 0))
         .map((c) => ({ c, worth: worth(c) }))
         .sort((a, b) => b.worth - a.worth)
         .slice(0, office.count(realm))
@@ -86,7 +131,7 @@
       });
     }
     const armies = realm.armies.slice().sort((a, b) => b.men - a.men);
-    const generals = ['magister', 'legate'].flatMap((id) => people.filter((c) => c.office === id));
+    const generals = OFFICES.filter((o) => o.leads).flatMap((o) => people.filter((c) => c.office === o.id));
     generals.forEach((c, i) => { c.army = armies[i] || null; });
   }
 
@@ -125,6 +170,8 @@
         : AGES.findIndex((name, i) => i > stage && name !== AGES[stage]) * TURNS_PER_AGE - lived
     };
   }
+
+  const wearsCrown = (c) => c.office === 'emperor' && !IS_REPUBLIC;
 
   // --- Artwork --------------------------------------------------------------
 
@@ -190,12 +237,13 @@
   /** Draws the riders, and the boat they cross water in, once each. */
   function paintRiders(onReady) {
     const [emperor, man, woman, courier, boat] = [EMPEROR, MAN, WOMAN, COURIER, BOAT].map((art) => paint(art, onReady));
-    const riderOf = (c) => (c.office === 'emperor' ? emperor : c.sex === 'f' ? woman : man);
+    const riderOf = (c) => (wearsCrown(c) ? emperor : c.sex === 'f' ? woman : man);
     return { riderOf, courier, boat };
   }
 
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, titleOf, rankOf, oldEnough, ADULT, MOST_INFLUENCE,
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, IS_REPUBLIC, HAS_GOVERNORS, CONSULS, officeNamed, titleOf, leads,
+    leadersOf, rankOf, suits, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

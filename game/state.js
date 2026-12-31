@@ -40,9 +40,10 @@
   const TOP_BAR = 56;
 
   const game = {
-    screen: 'home', // 'home', 'factions' or 'campaign'
+    screen: 'home', // 'home', 'eras', 'chooser' or 'campaign'
     tab: 'map',
     player: null, // the power being played, once chosen
+    you: undefined, // the id of the character being played; see game/household.js
     turn: 0, // seasons since the campaign began
     armies: [],
     characters: [],
@@ -92,7 +93,7 @@
 
   function holderName(power) {
     if (!power) return 'Unclaimed land';
-    return power.name + (power === game.player ? ' (you)' : '');
+    return power.name + (power === game.player ? ' (yours)' : '');
   }
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];

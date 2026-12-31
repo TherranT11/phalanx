@@ -8,13 +8,13 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, isYours, rollRaids, hearPetitions, keepAgreements, record
+    masterOf, obeysYou, electConsuls, roleOf, EMPIRES, rollRaids, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
-  const noCommand = () => 'This army has no ' + PEOPLE.titleOf('legate', game.player) + ' or ' + PEOPLE.titleOf('magister', game.player) + ', so it takes no orders.';
+  const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
 
   const canRequisition = (a, f) =>
-    isSummer() && a.power === game.player && hasCommand(a) && !f.stripped && SUPPLY.room(a) > 0;
+    isSummer() && a.power === game.player && obeysYou(a) && hasCommand(a) && !f.stripped && SUPPLY.room(a) > 0;
 
   function requisition(a, f) {
     if (game.battle) return;
@@ -29,7 +29,7 @@
    * The order goes by courier if the army has to wait for one.
    */
   function orderMarch(p, target = null) {
-    if (game.battle || !picked.army || !isYours(picked.army)) return;
+    if (game.battle || !picked.army || !obeysYou(picked.army)) return;
     const { army } = picked;
     if (!hasCommand(army)) {
       changed({ problem: noCommand() });
@@ -57,7 +57,7 @@
   /** Halt the selected army, or call back a courier who has not left yet. */
   function cancelMarch() {
     const { army } = picked;
-    if (game.battle) return;
+    if (game.battle || !obeysYou(army)) return;
     if (awaitsCourier(army)) {
       const courier = courierTo(army);
       if (courier && !courier.sent) dismiss([courier]);
@@ -168,7 +168,10 @@
       news.push(line);
     }
     news.push(...keepAgreements());
-    hearPetitions();
+    news.push(...hearPetitions());
+    for (const power of EMPIRES) {
+      for (const c of electConsuls(power)) if (power === game.player) news.push('The Senate chooses ' + c.name + ' as ' + roleOf(c) + '.');
+    }
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 

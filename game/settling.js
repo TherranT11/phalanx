@@ -5,39 +5,44 @@
  */
 (() => {
   const {
-    DIPLOMACY, PEOPLE, TRIBES, game, changed, governorOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
-    setLevel, rulerOfTribe, settledIn, hostOf, payFor, record
+    DIPLOMACY, PEOPLE, TRIBES, game, changed, isOwn, stewardOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
+    setLevel, rulerOfTribe, settledIn, hostOf, payFor, record, obeysYou
   } = window.PHALANX;
 
   const { RULES, CONCILIATORY, ALLIED } = DIPLOMACY;
 
-  /** Peoples whose time has come ask to settle. The computer's governors answer at once. */
+  /** Peoples whose time has come ask to settle. The computer's governors answer at once. Returns news. */
   function hearPetitions() {
+    const news = [];
     for (const tribe of TRIBES.filter(rulerOfTribe)) {
       for (const power of EMPIRES) {
         const r = relation(tribe, power);
         if (r.level !== CONCILIATORY || settledIn(tribe) || r.ask > game.turn) continue;
-        const near = tribe.relations[power.id].near.map(provinceNamed).filter(governorOf);
+        const near = tribe.relations[power.id].near.map(provinceNamed).filter(stewardOf);
         r.ask = game.turn + DIPLOMACY.turnsToAsk(); // if this comes to nothing
         if (!near.length) continue;
         const petition = { tribe: tribe.id, province: DIPLOMACY.pick(near).name };
-        if (power === game.player) game.petitions.push(petition);
-        else if (Math.random() < RULES.welcome) settle(petition);
+        if (isOwn(parties(petition).steward)) game.petitions.push(petition);
+        else if (Math.random() < RULES.welcome) {
+          if (power === game.player) news.push(...welcomeIn(petition));
+          else settle(petition);
+        }
       }
     }
+    return news;
   }
 
   const parties = ({ tribe, province }) => {
     const people = TRIBES.find((t) => t.id === tribe);
     const v = provinceNamed(province);
-    return { people, v, ruler: rulerOfTribe(people), governor: governorOf(v) };
+    return { people, v, ruler: rulerOfTribe(people), steward: stewardOf(v) };
   };
 
   /** The next petition the player must answer, or null. */
   function nextPetition() {
     game.petitions = game.petitions.filter((p) => {
-      const { ruler, governor, people } = parties(p);
-      return ruler && governor && governor.power === game.player && levelOf(people, game.player) === CONCILIATORY;
+      const { ruler, steward, people } = parties(p);
+      return ruler && steward && isOwn(steward) && levelOf(people, game.player) === CONCILIATORY;
     });
     return game.petitions[0] || null;
   }
@@ -84,7 +89,7 @@
       line,
       RULES.cards.length + ' new battle cards, worth 5 to 7, are shuffled among those your commanders draw.',
       'Each year they will be paid ' + payFor(people) + ' Wealth from the treasury.',
-      ...(hostOf(people) ? ['Their host is now yours to command. Select it on the map.'] : []),
+      ...(hostOf(people) ? ['Their host now fights for you.' + (obeysYou(hostOf(people)) ? ' Select it on the map to command it.' : '')] : []),
       'New in ' + v.capital.name + ': ' + young.map((c) => c.name).join(', ') + '.'
     ];
   }

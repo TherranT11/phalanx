@@ -56,7 +56,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f7dc7e; outline-offs
 }
 body[data-screen='home'] #home,
 body[data-screen='eras'] #eras,
-body[data-screen='factions'] #factions,
+body[data-screen='chooser'] #chooser,
 body[data-screen='campaign'] #empire {
   opacity: 1;
   visibility: visible;
@@ -129,42 +129,36 @@ body[data-screen='campaign'] #empire {
 .era:disabled { cursor: not-allowed; filter: grayscale(1); opacity: 0.55; }
 .era:disabled .years { color: inherit; }
 
-/* Faction choice */
-#factionEra { margin: -18px 0 26px; font-size: 17px; color: #e4d3ab; }
-#factions { justify-content: safe center; overflow-y: auto; }
-#factions h1 { margin: 0 0 28px; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
-#factionList {
+/* Character choice */
+#chooser { justify-content: flex-start; gap: 14px; padding-block: 26px 18px; }
+#chooser h1 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.15; }
+#chooserEra { margin: 0; font-size: 16px; color: #e4d3ab; }
+#sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0; width: min(1240px, 100%); }
+.side { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; text-align: left; color: #2a2118; }
+.side .name { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 16px; font-size: 18px; font-weight: 700; text-transform: uppercase; color: #fff3d8; background: var(--tone); }
+.side > .note { margin: 0; padding: 9px 16px; font-size: 13.5px; line-height: 1.4; color: #4a3823; }
+.side .people { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid #b19c6d; }
+.side .heads, .person {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 24px;
-  width: min(940px, 100%);
-}
-.faction {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  text-align: left;
-  color: inherit;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.faction:hover, .faction:focus-visible { border-color: #f0c95c; transform: translateY(-4px); }
-.faction .name {
-  display: flex;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 34px 66px 66px;
   align-items: center;
-  gap: 12px;
-  padding: 15px 20px;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-transform: uppercase;
-  color: #fff3d8;
-  background: var(--tone);
+  gap: 8px;
+  width: 100%;
+  padding: 6px 16px;
+  font-size: 14px;
+  text-align: left;
 }
-.faction .facts { display: grid; gap: 14px; padding: 18px 20px 20px; }
-.faction .label { display: block; font-size: 13px; color: #6a5236; }
-.faction .value { display: block; color: #2a2118; font-size: 18px; font-weight: 700; line-height: 1.3; }
-.faction .note { display: block; font-size: 14px; color: #4a3823; }
+.side .heads { position: sticky; top: 0; font-size: 12.5px; font-weight: 600; color: #5d482d; background: #d8c7a2; }
+.person { color: #2a2118; background: none; border: 0; border-bottom: 1px solid #c8b68a; }
+.person:hover { background: #eadfc4; }
+.person[aria-pressed='true'] { background: #f7edd2; box-shadow: inset 5px 0 var(--tone); }
+.person:focus-visible { outline-offset: -3px; }
+.person small { font-weight: 500; font-size: 12.5px; color: #741c16; }
+:is(.heads, .person) > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+#chosen { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(1240px, 100%); padding: 14px 20px; text-align: left; color: #2a2118; }
+#chosen h2 { margin: 0; font-size: 20px; }
+#chosen p { margin: 3px 0 0; font-size: 14.5px; color: #3d2f20; }
+#btnBegin { flex: none; padding: 12px 22px; font-size: 16px; }
 
 /* Empire view */
 
@@ -197,6 +191,10 @@ body[data-screen='campaign'] #empire {
 }
 .symbol { flex: none; width: 36px; height: 36px; color: #f4cf5e; }
 #factionSymbol { display: flex; }
+#faction .names { display: grid; line-height: 1.2; }
+#youName { padding: 0; font: 600 12.5px/1.3 inherit; font-family: inherit; text-align: left; color: #ffe3a0; background: none; border: 0; }
+#youName:hover { text-decoration: underline; }
+#provinceCard:not(.governed) .steward { display: none; }
 #topBar nav { display: flex; }
 #topBar nav button {
   padding: 2px 13px 0;
@@ -235,7 +233,7 @@ body[data-screen='campaign'] #empire {
   #moraleBox, #treasuryBox { font-size: 14px; }
 }
 @media (max-width: 1080px) {
-  #factionName { display: none; }
+  #faction .names { display: none; }
   #faction { padding: 0 12px; }
 }
 
@@ -382,7 +380,7 @@ body[data-screen='campaign'] #empire {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen, .faction, #hand { transition: none !important; }
+  .screen, .era, #hand { transition: none !important; }
 }
 
 /* Battle cards */

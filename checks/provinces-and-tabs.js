@@ -2,7 +2,7 @@
  * Parts: geo, bar, prov */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   const at = (lon, lat) => ev(`toScreen(project(${lon},${lat}))`);
   if (part === 'geo') {
     await go('#campaign/east');
@@ -44,7 +44,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('.era:has-text("Fall of the Empire")');
     await wait(800);
     await shot('t0');
-    await pg.locator('.faction').nth(1).click();
+    await begin('Arcadius');
     await wait(2300);
     await ev('for (const t of TRIBES) for (const p of CAMPAIGN.powers) if (p.playable) setLevel(t, p, 3)'); // so nobody asks to settle
     ok('starts Spring 395', (await txt('#date')) === 'Spring, 395 AD', await txt('#date'));
@@ -75,8 +75,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('tab Map', !(await vis('#page')) && (await vis('#tools')));
     await pg.goBack();
     await wait(500);
-    ok('back -> factions', await vis('#factions'));
-    await pg.locator('.faction').nth(1).click();
+    ok('back -> characters', await vis('#chooser'));
+    await begin('Arcadius');
     await wait(400);
     ok('new campaign resets date', (await txt('#date')) === 'Spring, 395 AD');
     for (const w of [1920, 1440, 1366, 1280, 1100, 900]) {
@@ -110,7 +110,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(100);
     ok(
       'click province',
-      (await txt('#provinceCard')).includes('Asiana') && (await txt('#provinceHolder')).endsWith('(you)'),
+      (await txt('#provinceCard')).includes('Asiana') && (await txt('#provinceHolder')).endsWith('(yours)'),
       await txt('#provinceCard')
     );
     const box = await pg.locator('#provinceCard').boundingBox();

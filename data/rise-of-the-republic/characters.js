@@ -64,6 +64,12 @@
     ['sophonisba', 'Sophonisba', 'f', 15, 0, 6, 3, 'Carthago', [['hanno', 'Parent'], ['elissa', 'Parent']]]
   ];
 
+  // The second head of each state. The first are below.
+  const COLLEAGUES = ['pansa', 'abdmelqart'];
+  // Those who had been consul, or suffete, before 300 BC, and so may become Censor
+  const CONSULARS = ['rullianus', 'decius', 'caecus', 'volumnius', 'sophus', 'bubulcus', 'megellus', 'minucius',
+    'hiram', 'abdeshmun', 'gersakkon', 'mago'];
+
   const heads = [
     {
       id: 'corvus', name: 'Marcus Valerius Corvus', sex: 'm', lineage: 'Roman', office: 'emperor', power: 'rome',
@@ -79,7 +85,7 @@
 
   const from = (power, lineage, list) => list.map(
     ([id, name, sex, years, command, influence, wealth, home, relationships]) => (
-      { id, name, sex, lineage, office: null, power, home, years, wealth, command, influence, relationships }
+      { id, name, sex, lineage, office: COLLEAGUES.includes(id) ? 'emperor' : null, consular: CONSULARS.includes(id), power, home, years, wealth, command, influence, relationships }
     )
   );
 

@@ -1,17 +1,19 @@
 /*
- * How the other emperor uses the same actions as the player. Each turn, with
+ * How everyone but the player and their family uses the same actions: the other
+ * faction, and the rest of the player's own. Each turn a ruler, with
  * whatever slots and Wealth there are, in this order:
  *   1. Patronage: fill empty posts, those that lead armies first.
- *   2. Raise Legions: against rebels, in restless provinces, or to match the player.
+ *   2. Raise Legions: against rebels, in restless provinces, or to match the other faction.
  *   3. Donative: when Morale is low.
  *   4. Train Army: when short of battle cards. His generals do the same.
- * His governors tax quiet provinces, build estates and sometimes skim, and the
- * Praefectus Aerarii collects from the richest.
+ * Governors tax quiet provinces, build estates and sometimes skim, and the
+ * Praefectus Aerarii collects from the richest. In the Republic the Quaestor, Censor
+ * and Aedile do that work for every province.
  * If he is under 18, his regent does it for him.
  */
 (() => {
   const {
-    BATTLE, COURT, PEOPLE, CAMPAIGN, SUPPLY, game, holderOf, rulerOf, freeSlots, canAct, cardsToDraw, cardsOf, bribable, askPrice, levelOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
+    BATTLE, COURT, PEOPLE, SUPPLY, EMPIRES, game, isOwn, holderOf, rulersOf, mayOrder, isTaxed, freeSlots, canAct, cardsToDraw, cardsOf, bribable, askPrice, levelOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
     canHold, newLegates, provincesOf, armiesIn, newArmyId, pending
   } = window.PHALANX;
 
@@ -32,7 +34,8 @@
   // Who an emperor would rather have after him: his own family, then a boy, which
   // leaves grown men free to lead armies, then the influential
   const KIN = { Child: 200, Sibling: 100 };
-  const URGENCY = ['legate', 'magister', 'heir', 'governor', 'prefect', 'aerarii', 'domina'];
+  const rivalOf = (power) => EMPIRES.find((p) => p !== power);
+  const URGENCY = ['legate', 'magister', 'heir', 'governor', 'aerarii', 'aedile', 'censor', 'prefect', 'domina'];
 
   /** The best person without a title for the most urgent empty post, or null. */
   function appointment(c) {
@@ -63,7 +66,7 @@
     const [worst] = own.filter((v) => danger(v) && !beingRaised(v)).sort((a, b) => danger(b) - danger(a));
     const spare = (v) => v.store - SUPPLY.provinceNeed(v);
     const [fullest] = own.filter((v) => armiesIn(v).length).sort((a, b) => spare(b) - spare(a));
-    const outnumbered = legionsOf(power) < Math.min(legionsOf(game.player), power.legions);
+    const outnumbered = legionsOf(power) < Math.min(legionsOf(rivalOf(power)), power.legions);
     const v = worst || (outnumbered && fullest && spare(fullest) > 0 ? fullest : null);
     if (!v || wealth < COURT.RULES.legionCost + (rebelsIn(v) ? 0 : PLAN.reserve)) return null;
 
@@ -103,38 +106,51 @@
     return cost <= Math.min(spare, PLAN.mostBribe) ? { kind: 'bribe', cost, tribe: tribe.id } : null;
   }
 
-  /** What a governor does with his province this turn. */
-  function govern(c) {
-    const v = c.province;
+  /** Build something in one of the provinces in someone's care, the richest first. */
+  function build(c, inCare) {
     const { works } = COURT.RULES;
-    const work = v.estates < PLAN.estates ? 'estate' : roomForWork(v, 'farm') > 0 ? 'farm' : 'monument';
-    if (v.treasury >= works[work].cost) placeOrder(c, { kind: 'develop', cost: works[work].cost, province: v.name, work });
+    for (const v of inCare.slice().sort((a, b) => b.treasury - a.treasury)) {
+      const work = v.estates < PLAN.estates ? 'estate' : roomForWork(v, 'farm') > 0 ? 'farm' : 'monument';
+      if (v.treasury < works[work].cost) continue;
+      placeOrder(c, { kind: 'develop', cost: works[work].cost, province: v.name, work });
+      return;
+    }
+  }
+
+  /** Tax whichever of them can best bear it. */
+  function levyTax(c, inCare) {
+    const [v] = inCare.filter((o) => !o.unrest && taxOf(o) >= 1 && !isTaxed(o.name) && o.treasury < PLAN.provinceKeeps &&
+      o.store >= SUPPLY.provinceNeed(o)).sort((a, b) => taxOf(b) - taxOf(a));
+    if (!v) return;
     const amount = taxOf(v);
-    if (v.unrest || amount < 1 || v.treasury >= PLAN.provinceKeeps || v.store < SUPPLY.provinceNeed(v)) return;
     const skim = Math.random() < PLAN.skimOdds ? 1 + Math.floor(Math.random() * Math.min(COURT.RULES.mostSkimmed, amount)) : 0;
     placeOrder(c, { kind: 'tax', cost: 0, province: v.name, amount, skim });
   }
 
   function collect(c) {
     if (game.treasury[c.power.id] >= PLAN.enough) return;
-    const rich = provincesOf(c.power).filter((v) => governorOf(v) && v.treasury >= PLAN.collect)
+    const rich = provincesOf(c.power).filter((v) => (!PEOPLE.HAS_GOVERNORS || governorOf(v)) && v.treasury >= PLAN.collect)
       .sort((a, b) => b.treasury - a.treasury).slice(0, COURT.RULES.mostRemitted);
     if (rich.length) placeOrder(c, { kind: 'remit', cost: 0, provinces: rich.map((v) => v.name) });
   }
 
-  /** Give orders for every emperor but the player's. Call as a turn begins. */
+  /** Give orders for everyone in the two factions but the player's own. Call as a turn begins. */
   function rivalsAct() {
-    for (const power of CAMPAIGN.powers.filter((p) => p.playable && p !== game.player)) {
-      const c = rulerOf(power);
-      while (c && freeSlots(c)) {
-        const order = appointment(c) || levy(c) || donative(c) || training(c) || bribe(c);
-        if (!order || placeOrder(c, order)) break;
+    for (const power of EMPIRES) {
+      const rulers = rulersOf(power);
+      for (const c of rulers.filter((o) => !isOwn(o))) {
+        while (freeSlots(c)) {
+          const order = appointment(c) || levy(c) || donative(c) || training(c) || bribe(c);
+          if (!order || placeOrder(c, order)) break;
+        }
       }
-      for (const o of game.characters.filter((p) => p.power === power && p !== c && canAct(p))) {
-        if (o.office === 'governor') govern(o);
-        if (o.office === 'aerarii') collect(o);
-        const drill = ['legate', 'magister'].includes(o.office) && training(o);
-        if (drill) placeOrder(o, drill);
+      for (const c of game.characters.filter((o) => o.power === power && !rulers.includes(o) && !isOwn(o) && canAct(o))) {
+        const inCare = c.province ? [c.province] : provincesOf(power);
+        if (mayOrder(c, 'remit')) collect(c);
+        if (mayOrder(c, 'develop')) build(c, inCare);
+        if (mayOrder(c, 'tax')) levyTax(c, inCare);
+        const drill = mayOrder(c, 'train') && training(c);
+        if (drill) placeOrder(c, drill);
       }
     }
   }

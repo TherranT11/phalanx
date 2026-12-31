@@ -14,13 +14,14 @@
  *
  * An emperor, or his regent, gives any of these but the last three. A Legate or
  * Magister Militum may only train; governors and the Praefectus Aerarii have the rest.
+ * Who may do what is `does` in OFFICES, in rules/characters.js.
  * `place` is a province's name for a governor, or an army's id for a legate.
  */
 (() => {
   const {
-    COURT, game, changed, person, provinceNamed, freeSlots, canAct, tooYoung, rulerOf, roomForWork,
+    COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, tooYoung, rulersOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
-    envoyProblem, carryOutEnvoy, FIELD_ROLES, roleName, makeLegate
+    envoyProblem, carryOutEnvoy, roleName, makeLegate
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -28,11 +29,12 @@
   // --- Giving orders ----------------------------------------------------------
 
   const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
-  const OF_OFFICE = { train: FIELD_ROLES, tax: ['governor'], develop: ['governor'], remit: ['aerarii'] };
 
   /** Whether a character's position, and age, let them give a kind of order. */
   const mayOrder = (c, kind) => canAct(c) &&
-    (Boolean(OF_OFFICE[kind]?.includes(c.office)) || (!OWN_WORK.includes(kind) && rulerOf(c.power) === c));
+    (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c)));
+
+  const isTaxed = (name) => game.characters.some((c) => c.orders.some((o) => o.kind === 'tax' && o.province === name));
 
   /** Queue an order for a character. Returns why it was refused, or null. */
   function placeOrder(c, order) {
@@ -40,8 +42,8 @@
     if (!canAct(c)) return tooYoung(c);
     if (!mayOrder(c, order.kind)) return c.name + ' has no authority to do that.';
     if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c)) return c.name + ' cannot hold that many cards.';
-    if (order.kind === 'tax' && c.orders.some((o) => o.kind === 'tax')) return c.province.name + ' is already being taxed this turn.';
-    if (order.kind === 'develop' && roomForWork(c.province, order.work) <= 0) return 'There is no room for more.';
+    if (order.kind === 'tax' && isTaxed(order.province)) return order.province + ' is already being taxed this turn.';
+    if (order.kind === 'develop' && roomForWork(provinceNamed(order.province), order.work) <= 0) return 'There is no room for more.';
     if (order.kind === 'envoy') {
       const why = envoyProblem(tribeNamed(order.tribe), order.errand);
       if (why) return why;
@@ -53,8 +55,9 @@
     return null;
   }
 
-  /** The same, for the player. */
+  /** The same, for the player, who speaks only for themselves and their family. */
   function giveOrder(c, order) {
+    if (!isOwn(c)) return c.name + ' does not take your orders.';
     const problem = placeOrder(c, order);
     if (!problem) changed();
     return problem;
@@ -126,6 +129,7 @@
     remit: carryOutRemit
   };
   const ORDER = { tax: -1, remit: 1 };
+  const ROUTINE = ['tax', 'develop', 'train']; // not worth reporting when others do it
 
   /** Carry out every queued order as a turn begins. Returns lines of news. */
   function carryOutOrders() {
@@ -136,7 +140,7 @@
     const news = [];
     for (const { c, order } of queue) {
       const line = CARRY_OUT[order.kind](c, order);
-      if (line && c.power === game.player) news.push(line);
+      if (line && c.power === game.player && (isOwn(c) || !ROUTINE.includes(order.kind))) news.push(line);
     }
     return news;
   }
@@ -160,6 +164,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, describeOrder, carryOutOrders
+    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, isTaxed, describeOrder, carryOutOrders
   });
 })();

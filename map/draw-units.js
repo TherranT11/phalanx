@@ -99,7 +99,7 @@
     ctx.strokeStyle = '#f4cf5e';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    if (characterWith(a)?.office === 'emperor') drawCrown(b.p.x, y - 1, s * 0.62);
+    if (characterWith(a) && PEOPLE.wearsCrown(characterWith(a))) drawCrown(b.p.x, y - 1, s * 0.62);
     if (a.power.id === 'parthia') {
       drawStarAndCrescent(b.p.x, y + s / 2, s * 0.34);
       return;

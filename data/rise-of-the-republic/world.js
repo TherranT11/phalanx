@@ -90,14 +90,14 @@
       ruler: 'Consul or Suffete', heir: 'successor', treasury: 'state treasury', settle: 'Offer Treaty and Land', pacts: 'settlement',
       vacant: 'With nobody at the head of the state'
     },
-    // Rome's consuls and Carthage's suffetes, and those who serve them
+    ...window.EMPIRE_REPUBLIC,
+    // Carthage had two heads of state as well, and offices much like Rome's
     titles: {
       emperor: punic('Consul', 'Suffete'),
-      heir: punic('Consul Designate', 'Suffete Designate'),
-      magister: punic('Magister Equitum', 'Rab Mahanet'), // chief of the army
+      censor: punic('Censor', 'Judge of the Hundred and Four'),
       prefect: punic('Praetor', 'Rab'),
+      aedile: punic('Aedile', 'Market Overseer'),
       aerarii: punic('Quaestor', 'Treasurer'),
-      domina: punic('First Matron', 'High Priestess'),
       legate: punic('Legate', 'General')
     },
     powers: [
@@ -105,8 +105,8 @@
         id: 'rome',
         name: 'Roman Republic',
         adjective: 'Roman', short: 'Rome', kind: 'Roman', envoysFrom: 'The Senate · Roma',
-        ruler: 'Marcus Valerius Corvus',
-        rulerNote: 'Consul for the fifth time, aged about 70.',
+        ruler: 'Marcus Valerius Corvus and Quintus Appuleius Pansa',
+        rulerNote: 'The two consuls of the year.',
         legions: 34,
         treasury: 30,
         difficulty: 'Medium',
@@ -127,8 +127,8 @@
         id: 'carthage',
         name: 'Carthage',
         adjective: 'Carthaginian', short: 'Carthage', kind: 'Punic', envoysFrom: 'The Council of Elders · Carthago',
-        ruler: 'Hanno',
-        rulerNote: 'One of the two suffetes, or judges, chosen each year.',
+        ruler: 'Hanno and Abdmelqart',
+        rulerNote: 'The two suffetes, or judges.',
         legions: 36,
         treasury: 70,
         difficulty: 'Medium',

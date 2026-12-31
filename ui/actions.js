@@ -87,7 +87,7 @@
       function showRoles() {
         const target = people.find((o) => o.id === who.value);
         const offers = free.filter((r) => canHold(target, r)).map((r) => {
-          const { gain } = PEOPLE.OFFICES.find((o) => o.id === r.office);
+          const { gain } = PEOPLE.officeNamed(r.office);
           return [r, 'Make ' + roleName(r, c.power), '+' + gain + ' Influence'];
         });
         if (target.office) {

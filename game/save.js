@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -17,9 +17,10 @@
     for (const c of game.characters) if (COMMANDERS.includes(c.office)) cardsOf(c); // dealt now, so a refresh cannot deal afresh
     return {
       turn: game.turn,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, ...rest }) => (
+      you: game.you,
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, province: province && province.name,
+          id, x, y, route, office, influence, wealth, cards, orders, consular, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
           settler: rest.heritage && settlerFrom({ id, ...rest })
@@ -65,7 +66,7 @@
   const markSaved = () => { unsaved = false; };
 
   function save() {
-    if (game.battle) return; // a turn is saved once its battles are over
+    if (game.battle || !game.player) return; // a turn is saved once its battles are over
     try {
       window.sessionStorage.setItem(saveKey(game.player), JSON.stringify(snapshot()));
     } catch { /* not saved */ }
@@ -86,11 +87,15 @@
     } catch { /* that campaign starts afresh */ }
   }
 
-  function clearSave(power) {
-    try {
-      window.sessionStorage.removeItem(saveKey(power));
-    } catch { /* nothing was saved */ }
+  /** Start a new campaign, from the one laid out for choosing, as one of its characters. */
+  function beginAs(c) {
+    game.you = c.id;
+    resumeFrom(snapshot());
+    window.location.hash = 'campaign/' + c.power.id;
   }
+
+  /** Orders from before the Republic had offices of its own may name one it has not. */
+  const stillMakesSense = (o) => o.kind !== 'call' && (!o.office || Boolean(PEOPLE.officeNamed(o.office)));
 
   const powerWith = (id) => EVERYONE.find((p) => p.id === id);
   const cityNamed = (name) => DATA.cities.find((c) => c.name === name) || null;
@@ -117,10 +122,11 @@
     for (const c of game.characters) {
       const was = saved.find((o) => o.id === c.id);
       if (!was) continue;
-      PEOPLE.appoint(c, was.office, provinces.find((v) => v.name === was.province) || null);
+      const office = PEOPLE.officeNamed(was.office) ? was.office : was.office === 'magister' ? 'legate' : null;
+      PEOPLE.appoint(c, office, provinces.find((v) => v.name === was.province) || null);
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
-        cards: was.cards || null, orders: (was.orders || []).filter((o) => o.kind !== 'call') // an order there once was
+        cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
@@ -153,12 +159,13 @@
     }
   }
 
+  /** Open the player's campaign, or with no player, lay out a new one to choose from. */
   function loadCampaign() {
     let state = waiting;
     waiting = null;
     const opened = Boolean(state);
     try {
-      state ||= JSON.parse(window.sessionStorage.getItem(saveKey(game.player)));
+      if (game.player) state ||= JSON.parse(window.sessionStorage.getItem(saveKey(game.player)));
     } catch { /* start afresh */ }
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
@@ -166,7 +173,7 @@
     for (const [id, was] of Object.entries(state?.sides || {})) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
     game.treasury = state?.treasury ||
       Object.fromEntries(CAMPAIGN.powers.filter((p) => p.playable).map((p) => [p.id, p.treasury]));
-    game.couriers = (state?.couriers || []).map((k) => ({ power: game.player.id, ...k, trail: null }));
+    game.couriers = (state?.couriers || []).filter((k) => stillMakesSense(k.order)).map((k) => ({ power: game.player.id, ...k, trail: null }));
     game.musters = state?.musters || [];
     game.skims = state?.skims || [];
     game.requests = state?.requests || [];
@@ -208,10 +215,14 @@
     for (const { id, target } of state?.armies || []) {
       if (target) game.armies.find((a) => a.id === id).target = game.armies.find((a) => a.id === target) || null;
     }
+    for (const power of EMPIRES) electConsuls(power);
+    game.you = undefined;
+    // Saved before the player was anyone: they become whoever rules
+    if (game.player) game.you = state?.you !== undefined ? state.you : rulerOf(game.player)?.id ?? null;
     if (opened) save(); // so that Refresh resumes it
   }
 
   Object.assign(window.PHALANX, {
-    snapshot, isUnsaved, markSaved, resumeFrom, handOver, clearSave, loadCampaign
+    snapshot, isUnsaved, markSaved, resumeFrom, handOver, beginAs, loadCampaign
   });
 })();

@@ -52,10 +52,18 @@
     <a href="#">Back</a>
   </main>
 
-  <main id="factions" class="screen menu">
-    <h1 class="display">Select Your Faction</h1>
-    <p id="factionEra"></p>
-    <div id="factionList"></div>
+  <main id="chooser" class="screen menu">
+    <h1 class="display">Choose Your Character</h1>
+    <p id="chooserEra"></p>
+    <div id="sides"></div>
+    <section id="chosen" class="parchment" aria-live="polite">
+      <div>
+        <h2 id="chosenName" class="display"></h2>
+        <p id="chosenDuties"></p>
+        <p id="chosenFamily" class="note"></p>
+      </div>
+      <button id="btnBegin" class="btn" type="button">Begin</button>
+    </section>
     <a href="#eras">Back</a>
   </main>
 
@@ -64,7 +72,7 @@
       <div class="left">
         <div id="faction" class="display">
           <span id="factionSymbol"></span>
-          <span id="factionName"></span>
+          <span class="names"><span id="factionName"></span><button id="youName" type="button" title="Open your character"></button></span>
         </div>
         <nav aria-label="Campaign">
           <button type="button" data-tab="map">Map</button>
@@ -161,7 +169,7 @@
         <dl>
           <dt>Held by</dt><dd id="provinceHolder"></dd>
           <dt>Capital</dt><dd id="provinceCapital"></dd>
-          <dt class="roman">Governor</dt><dd class="roman" id="provinceGovernor"></dd>
+          <dt class="roman steward">Governor</dt><dd class="roman steward" id="provinceGovernor"></dd>
           <dt class="roman">People</dt><dd class="roman" id="provincePopulation"></dd>
           <dt class="settlers">Settled by</dt><dd class="settlers" id="provinceSettlers"></dd>
           <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
@@ -282,6 +290,15 @@
       </form>
     </dialog>
 
+    <dialog id="lineWindow" class="parchment window" aria-labelledby="lineTitle">
+      <form method="dialog">
+        <h2 id="lineTitle" class="display">Your line has ended</h2>
+        <p>You have died, and leave no wife, husband or child to follow you. Who will you be now?</p>
+        <div id="lineForm"></div>
+        <div class="choices"><button class="btn" type="submit">Continue</button></div>
+      </form>
+    </dialog>
+
     <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
       <h2 id="quitTitle" class="display">Quit this game?</h2>
       <p>You have changes since your last save.</p>
@@ -323,6 +340,7 @@
   <script src="data/fall-of-the-empire/provinces.js"></script>
   <script src="data/fall-of-the-empire/characters.js"></script>
   <script src="data/fall-of-the-empire/peoples.js"></script>
+  <script src="data/republic.js"></script>
   <script src="data/rise-of-the-republic/world.js"></script>
   <script src="data/rise-of-the-republic/provinces.js"></script>
   <script src="data/rise-of-the-republic/characters.js"></script>
@@ -342,6 +360,7 @@
   <script src="game/state.js"></script>
   <script src="game/world.js"></script>
   <script src="game/unrest.js"></script>
+  <script src="game/household.js"></script>
   <script src="game/journeys.js"></script>
   <script src="game/succession.js"></script>
   <script src="game/hands.js"></script>
@@ -384,6 +403,7 @@
   <script src="ui/tabs.js"></script>
   <script src="ui/battle.js"></script>
   <script src="ui/game-menu.js"></script>
+  <script src="ui/chooser.js"></script>
   <script src="ui/screens.js"></script>
 
   <!-- Starts it all -->

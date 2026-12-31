@@ -3,10 +3,8 @@
  */
 (() => {
   const {
-    PEOPLE, game, picked, changed, dateOf, provinceAt, ground
+    PEOPLE, game, picked, changed, isOwn, dateOf, provinceAt, ground
   } = window.PHALANX;
-
-  const isOwn = (c) => c.power === game.player;
 
   /** Beside an army, and so able to join it. Further off, a character must travel. */
   const isBeside = (c, a) => Math.hypot(c.x - a.x, c.y - a.y) <= PEOPLE.JOIN_RANGE;
@@ -78,9 +76,9 @@
   /** The character commanding an army, or null if it has none. */
   const characterWith = (a) => charactersWith(a).find((c) => COMMANDERS.includes(c.office)) || null;
 
-  /** Armies obey only a Legate or Magister Militum who is with them. */
+  /** Armies obey only someone who `leads` (see OFFICES in rules/characters.js) and is with them. */
   const hasCommand = (a) => Boolean(a.rising) || game.characters.some((c) =>
-    c.army === a && ['legate', 'magister', 'ruler'].includes(c.office));
+    c.army === a && PEOPLE.leads(c));
 
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
@@ -136,7 +134,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    COMMANDERS, isOwn, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
+    COMMANDERS, isBeside, whereIs, journeyOf, canAct, tooYoung, hasCommand, freeSlots, voyage, travelTo, setJourney, join, armiesToJoin, joinArmy, leaveArmy, charactersWith, characterWith,
     orderTravel, cancelTravel, moveCharacters
   });
 })();

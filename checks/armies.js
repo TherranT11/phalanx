@@ -2,7 +2,7 @@
  * Parts: nav, ui, look */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   const at = (lon, lat) => ev(`toScreen(project(${lon},${lat}))`);
   const box = (id) =>
     ev(`(()=>{const b=armyBox(armies.find(a=>a.id==='${id}'));return{x:b.p.x,y:b.y+b.h*.6}})()`);
@@ -73,7 +73,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   }
   if (part === 'ui') {
     await go('#factions');
-    await pg.locator('.faction').nth(1).click();
+    await begin('Arcadius');
     await wait(2300);
     await ev('for (const t of TRIBES) for (const p of CAMPAIGN.powers) if (p.playable) setLevel(t, p, 3)');
     await shot('a1');
@@ -161,7 +161,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('stacked armies cycle', m !== (await txt('#armyName')));
     await pg.goBack();
     await wait(400);
-    await pg.locator('.faction').nth(1).click();
+    await begin('Arcadius');
     await wait(500);
     ok(
       'choosing again restarts',

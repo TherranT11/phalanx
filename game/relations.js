@@ -18,7 +18,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, game, provinceNamed, raiseRevolt
+    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, COURT, game, isOwn, kinship, provinceNamed, characterWith, rulersOf, sendersFor, raiseRevolt
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -83,7 +83,7 @@
         if (r.level === ALLIED && !r.home) Object.assign(r, { home: tribe.relations[power.id].near[0], due: game.turn + RULES.payEvery });
       }
     }
-    if (log) return;
+    if (!game.player || log?.length || game.turn) return;
     const those = (level) => TRIBES.filter((t) => levelOf(t, game.player) === level).map((t) => t.name).join(', ') || 'nobody';
     record('At war with you: ' + those(WAR) + '. Raiding your provinces: ' + those(RAIDS) + '.');
   }
@@ -98,6 +98,21 @@
   const masterOf = (a) => (a.power.tribal ? EMPIRES.find((p) => levelOf(a.power, p) === ALLIED && relation(a.power, p).home)
     : a.power.playable && a.power) || null;
   const isYours = (a) => Boolean(game.player) && masterOf(a) === game.player;
+  /**
+   * Whether an army of the player's side takes the player's own orders: one led by the
+   * player or their family, or any at all if one of them rules. The other consul keeps
+   * any that he is leading himself.
+   */
+  function obeysYou(a) {
+    if (!isYours(a)) return false;
+    const leader = characterWith(a);
+    if (!COURT.RULES.onlyYourself || (leader && kinship(leader))) return true;
+    return sendersFor(game.player).some(isOwn) && !rulersOf(game.player).includes(leader);
+  }
+
+  /** Whether the player, or one of their family, is at the head of an army. */
+  const leadsIt = (a) => isYours(a) && (!COURT.RULES.onlyYourself || Boolean(characterWith(a) && kinship(characterWith(a))));
+
   /** Whose side an army is on. */
   const flagOf = (a) => masterOf(a) || a.power;
 
@@ -187,7 +202,7 @@
 
   Object.assign(window.PHALANX, {
     EMPIRES, tribeNamed, relation, levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, hostOf, payFor, record,
-    loadRelations, isHostile, isAtWar, masterOf, isYours, flagOf, mustWait, willPass,
+    loadRelations, isHostile, isAtWar, masterOf, isYours, obeysYou, leadsIt, flagOf, mustWait, willPass,
     breaksPeace, takeOffence, sueForPeace, rollRaids
   });
 })();

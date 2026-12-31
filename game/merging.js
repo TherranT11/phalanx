@@ -5,14 +5,14 @@
 (() => {
   const {
     SUPPLY, PEOPLE, game, picked, changed, ground, charactersWith, characterWith, hasCommand, setJourney,
-    pending
+    pending, obeysYou
   } = window.PHALANX;
 
   const REACH = 25; // how near two armies must stand; 40 is about 111 km
 
   /** Armies of the same side close enough to merge with one that takes orders. */
   const armiesToMerge = (a) => (hasCommand(a) ? game.armies.filter((o) =>
-    o !== a && o.power === a.power && Math.hypot(o.x - a.x, o.y - a.y) <= REACH) : []);
+    o !== a && o.power === a.power && obeysYou(o) === obeysYou(a) && Math.hypot(o.x - a.x, o.y - a.y) <= REACH) : []);
 
   /** The nearest open ground a little way from an army. */
   function besides(a) {

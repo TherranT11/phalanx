@@ -1,8 +1,8 @@
 /*
- * The tabs in the top bar: Map, Characters, Court, Treasury and Diplomacy.
+ * The tabs in the top bar: Map, Characters, Court (or Senate), Treasury and Diplomacy.
  */
 (() => {
-  const { $, game, keys, fillCharactersPage, fillTreasuryPage, fillDiplomacyPage } = window.PHALANX;
+  const { CAMPAIGN, $, game, keys, fillCharactersPage, fillTreasuryPage, fillDiplomacyPage } = window.PHALANX;
 
   function showTab(name) {
     game.tab = name;
@@ -25,6 +25,7 @@
     }
   }
 
+  document.querySelector('[data-tab="court"]').textContent = CAMPAIGN.courtName || 'Court';
   for (const b of document.querySelectorAll('[data-tab]')) {
     b.addEventListener('click', () => showTab(b.dataset.tab));
   }

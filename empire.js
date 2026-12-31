@@ -7,7 +7,7 @@
     canvas, ctx, SEA, game, picked, hovered, redraw, cam, viewport, stopFlight, minScale,
     clampCamera, driftHome, moveCamera, sharp, overview, renderLayer, refreshOverview, blit,
     isSharp, drawProvince, drawArmies, drawCharacters, drawFarms, drawStoreTags, drawWagons,
-    drawLabels, buildEraCards, buildFactionCards, syncScreen
+    drawLabels, buildEraCards, syncScreen
   } = window.PHALANX;
 
   let lastTime = 0;
@@ -81,7 +81,6 @@
 
   resize();
   buildEraCards();
-  buildFactionCards();
   syncScreen(true);
   document.fonts.ready.then(redraw);
   requestAnimationFrame(frame);

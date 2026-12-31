@@ -19,10 +19,10 @@
     }
   ];
 
-  /** The era an address needs: #factions/<era>, or #campaign/<power>. Null if any will do. */
+  /** The era an address needs: #choose/<era>, or #campaign/<power>. Null if any will do. */
   function eraInAddress() {
     const [screen, id] = window.location.hash.slice(1).split('/');
-    return ERAS.find((e) => e.ready && (screen === 'factions' ? e.id === id : screen === 'campaign' && id in e.powers)) || null;
+    return ERAS.find((e) => e.ready && (['choose', 'factions'].includes(screen) ? e.id === id : screen === 'campaign' && id in e.powers)) || null;
   }
 
   // Each era's own files fill in its part: { data, population, provinces, people, tribes }
