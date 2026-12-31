@@ -77,10 +77,12 @@
     const treasury = game.treasury[c.power.id];
     for (const [name, open, cost, kind] of ACTIONS) {
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'run'].includes(kind))) continue;
-      const b = button(name, () => open(c));
-      b.disabled = young || full || treasury < cost;
-      if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
+      const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
+      const own = kind === 'enlist';
+      const poor = (own ? c.wealth : treasury) < cost;
+      b.disabled = young || (full && kind !== 'senator') || poor;
+      if (poor) b.title = 'Needs ' + cost + ' Wealth ' + (own ? 'of his own' : 'in the treasury');
       row.append(b);
     }
     const regent = c.office === 'emperor' ? regentOf(c.power) : null;
@@ -105,6 +107,7 @@
     go.dataset.goTo = c.id; // screens.js listens for this
     head.append(make('h2', 'display', c.name + kinNote(c)));
     if (roleOf(c)) head.append(make('span', 'title', roleOf(c)));
+    if (c.career) head.append(make('span', 'title served', 'Military Service Completed'));
     head.append(go);
 
     const facts = make('dl', 'facts');

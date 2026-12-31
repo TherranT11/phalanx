@@ -18,9 +18,9 @@
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, province: province && province.name,
+          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career: career || null, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
           settler: (rest.heritage || rest.born) && settlerFrom({ id, ...rest })
@@ -99,7 +99,8 @@
   }
 
   /** Orders from before the Republic had offices of its own may name one it has not. */
-  const stillMakesSense = (o) => o.kind !== 'call' && (!o.office || Boolean(PEOPLE.officeNamed(o.office)));
+  const stillMakesSense = (o) => o.kind !== 'call' && (!o.office || Boolean(PEOPLE.officeNamed(o.office))) &&
+    (o.kind !== 'run' || Boolean(PEOPLE.officeNamed(o.office).elected));
 
   const powerWith = (id) => EVERYONE.find((p) => p.id === id);
   const cityNamed = (name) => DATA.cities.find((c) => c.name === name) || null;
@@ -118,6 +119,7 @@
     });
     if (!hadTribes) game.characters.filter((c) => c.power.tribal).forEach(enthrone);
     if (!saved) {
+      for (const c of game.characters) c.career = PEOPLE.careerAt(c, 0);
       castCharacters();
       return;
     }
@@ -132,7 +134,8 @@
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
         relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred,
-        enlisted: was.enlisted, served: was.served
+        enlisted: was.enlisted, served: was.served, rank: was.rank, service: was.service,
+        career: was.career === undefined ? PEOPLE.careerAt(c, game.turn) : was.career
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
@@ -188,6 +191,7 @@
     loadWorks(state?.works);
     loadSenates(state?.senates);
     game.candidates = state?.candidates || [];
+    game.desertion = null;
     game.births = state?.births || [];
     game.familyNames = state?.familyNames || {};
     game.marching = null;

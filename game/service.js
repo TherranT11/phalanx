@@ -1,52 +1,159 @@
 /*
- * Enlisting. A grown man with no title and no army can join up: he is assigned to one of
- * his side's armies by lot, and can travel nowhere else until he has reported to it.
+ * Military service. A man of 18 with no title can enlist, for 1 of his own Wealth: he is
+ * assigned to one of his side's armies by lot, and can travel nowhere else until he has
+ * reported to it. He then goes wherever it goes, for twelve years. To leave sooner is to
+ * desert, which costs him all his Influence and his parents 1 each.
  *   c.enlisted   the id of that army
- *   c.served     true once he has reached it; leaving it after that ends his service
+ *   c.rank       what he is in it
+ *   c.served     true once he has reached it
+ *   c.service    turns served so far, kept if his army is lost
+ *   c.career     'served' once he has done all twelve years; then, in the Republic, 'senator'
+ * In the Republic the computer's young men enlist too, and all go on to the Senate.
  */
 (() => {
-  const { game, changed, isOwn, canAct, armyById, freeSlots, isBeside, join, setJourney } = window.PHALANX;
+  const {
+    COURT, PEOPLE, CAMPAIGN, game, changed, isOwn, canAct, armyById, freeSlots, isBeside, join, setJourney, travelTo, kinOf, lineageOf
+  } = window.PHALANX;
+  const RULES = COURT.RULES.service;
+  const d = (sides) => 1 + Math.floor(Math.random() * sides);
 
-  const armiesOf = (power) => game.armies.filter((a) => a.power === power && !a.rising);
+  // --- Enlisting -------------------------------------------------------------------
 
-  const mayEnlist = (c) => canAct(c) && c.sex === 'm' && Boolean(c.power.playable) && !c.office && !c.army && !c.enlisted;
+  const PLAIN = { action: 'Enlist', ranks: { other: ['Soldier'] } };
+  const serviceIn = (power) => CAMPAIGN.service?.[power.id] || PLAIN;
+  const enlistName = (c) => serviceIn(c.power).action;
 
-  /** Assign him at once. Returns why not, or null. */
-  function enlist(c) {
-    if (game.battle) return 'Not during a battle.';
-    if (!isOwn(c)) return c.name + ' does not take your orders.';
-    if (!mayEnlist(c)) return c.name + ' cannot enlist now.';
-    if (!freeSlots(c)) return 'Both action slots are taken this turn.';
-    const armies = armiesOf(c.power);
-    if (!armies.length) return 'There is no army to join.';
+  /** What he may be in an army, by lineage: a list to choose from. */
+  function ranksFor(c) {
+    const { ranks } = serviceIn(c.power);
+    return ranks[lineageOf(c)] || ranks.other;
+  }
+
+  const mayEnlist = (c) => canAct(c) && c.sex === 'm' && Boolean(c.power.playable) && !c.office && !c.army && !c.enlisted && !c.career;
+
+  /** Give him an army, by lot. Returns it, or null if there is none. */
+  function assign(c) {
+    const armies = game.armies.filter((a) => a.power === c.power && !a.rising);
+    if (!armies.length) return null;
     const army = armies[Math.floor(Math.random() * armies.length)];
     Object.assign(c, { enlisted: army.id, served: false });
     setJourney(c, []); // wherever he was going, he is a soldier now
-    c.orders.push({ kind: 'done', cost: 0, done: true, what: 'Enlisted in the ' + army.name });
     if (isBeside(c, army)) join(c, army);
-    changed({ notice: [c.name + ' is assigned to the ' + army.name + (c.army ? ', and joins it.' : '. Travel there on the map to report for duty.')] });
+    return army;
+  }
+
+  const reportTo = (c, army) => (c.army ? ', and joins it.' : '. Travel to the ' + army.name + ' on the map to report for duty.');
+
+  /** Enlist at once. Returns why not, or null. */
+  function enlist(c, rank) {
+    if (game.battle) return 'Not during a battle.';
+    if (!isOwn(c)) return c.name + ' does not take your orders.';
+    if (!mayEnlist(c)) return c.name + ' cannot enlist now.';
+    if (c.wealth < RULES.cost) return c.name + ' cannot pay the ' + RULES.cost + ' Wealth it takes.';
+    if (!freeSlots(c)) return 'Both action slots are taken this turn.';
+    const army = assign(c);
+    if (!army) return 'There is no army to join.';
+    c.rank = rank;
+    c.wealth -= RULES.cost;
+    c.orders.push({ kind: 'done', cost: 0, done: true, what: 'Enlisted in the ' + army.name });
+    changed({ notice: [c.name + ' is now ' + rank + ' in the ' + army.name + reportTo(c, army)] });
     return null;
   }
+
+  const isServing = (c) => Boolean(c.enlisted && c.served && c.army?.id === c.enlisted);
 
   /** Where he serves, in words, or null. */
   function serviceOf(c) {
     const army = c.enlisted && armyById(c.enlisted);
-    if (!army || (c.served && c.army !== army)) return null;
-    return c.served ? 'Serving in the ' + army.name + '. Leaving it ends his service.'
-      : 'Enlisted in the ' + army.name + '. He must travel there before he can go anywhere else.';
+    if (!army) return null;
+    if (!isServing(c)) return 'Assigned to the ' + army.name + '. He must travel there before he can go anywhere else.';
+    return 'Serving in the ' + army.name + ', and goes where it goes. ' + Math.floor((c.service || 0) / 4) + ' of ' + RULES.turns / 4 +
+      ' years done. To leave before then is to desert.';
   }
 
-  /** As a turn ends: discharge those whose army is gone, who left it, or who have a title. */
+  // --- Desertion ---------------------------------------------------------------------
+
+  /** The player's answer to `game.desertion`: { who, then }, set in game/journeys.js. */
+  function answerDesertion(yes) {
+    const { who, then } = game.desertion;
+    game.desertion = null;
+    if (!yes) {
+      changed();
+      return;
+    }
+    Object.assign(who, { influence: 0, enlisted: undefined, served: undefined, rank: undefined, service: undefined });
+    const parents = kinOf(who, 'Parent');
+    for (const p of parents) p.influence = Math.max(0, p.influence - RULES.shame);
+    then();
+    changed({ notice: [who.name + ' has deserted, and loses all Influence.' +
+      (parents.length ? ' ' + parents.map((p) => p.name).join(' and ') + (parents.length > 1 ? ' each lose ' : ' loses ') + RULES.shame + '.' : '')] });
+  }
+
+  // --- Battles ------------------------------------------------------------------------------
+
+  /**
+   * What a battle does to those serving in the two armies. Returns { fallen, spared,
+   * promoted }: `spared` are those who outlive a beaten army.
+   */
+  function rollForSoldiers(victors, losers) {
+    const winners = victors.filter(isServing);
+    const promoted = winners.filter(() => d(10) >= RULES.promotedOn);
+    for (const c of promoted) c.command = Math.min(10, c.command + 1);
+    const fallen = winners.filter(() => d(12) + d(12) <= RULES.fallsOn);
+    const spared = losers.filter((c) => isServing(c) && d(10) < RULES.killedOn);
+    return { fallen, spared, promoted: promoted.filter((c) => !fallen.includes(c)) };
+  }
+
+  // --- As a turn ends --------------------------------------------------------------------------
+
+  function complete(c) {
+    Object.assign(c, { enlisted: undefined, served: undefined, rank: undefined, service: undefined, career: 'served' });
+    return c.name + ' has completed ' + RULES.turns / 4 + ' years of military service, and is free to leave the army' +
+      (mayAdopt(c) ? '. He may now become a Senator.' : '.');
+  }
+
   function reviewService() {
     const news = [];
     for (const c of game.characters.filter((o) => o.enlisted)) {
       const army = armyById(c.enlisted);
-      if (army && !c.office && !(c.served && c.army !== army)) continue;
-      if (!army && !c.office && isOwn(c)) news.push('The army ' + c.name + ' enlisted in is gone, and he is released.');
-      Object.assign(c, { enlisted: undefined, served: undefined });
+      let line = null;
+      if (c.office || (army && c.served && c.army !== army)) Object.assign(c, { enlisted: undefined, served: undefined, rank: undefined });
+      else if (!army) {
+        const next = assign(c);
+        if (next) line = c.name + ' has lost his army, and is assigned to the ' + next.name + reportTo(c, next);
+        else Object.assign(c, { enlisted: undefined, served: undefined, rank: undefined });
+      } else if (c.served) {
+        c.service = (c.service || 0) + 1;
+        if (c.service >= RULES.turns) line = complete(c);
+      }
+      if (line && isOwn(c)) news.push(line);
     }
+    if (PEOPLE.IS_REPUBLIC) game.characters.filter((c) => !isOwn(c)).forEach(guide);
     return news;
   }
 
-  Object.assign(window.PHALANX, { mayEnlist, enlist, serviceOf, reviewService });
+  /** The computer's men of the Republic: to an army at 18, and then to the Senate. */
+  function guide(c) {
+    if (mayAdopt(c)) c.career = 'senator';
+    if (mayEnlist(c) && c.wealth >= RULES.cost && assign(c)) {
+      c.wealth -= RULES.cost;
+      const ranks = ranksFor(c);
+      c.rank = ranks[Math.floor(Math.random() * ranks.length)];
+    }
+    if (c.enlisted && !c.served && !c.stops.length && armyById(c.enlisted)) travelTo(c, { army: armyById(c.enlisted) });
+  }
+
+  // --- The Senate -------------------------------------------------------------------------------
+
+  const mayAdopt = (c) => PEOPLE.IS_REPUBLIC && c.career === 'served' && Boolean(c.power.playable);
+
+  function becomeSenator(c) {
+    if (!isOwn(c) || !mayAdopt(c)) return;
+    c.career = 'senator';
+    changed({ notice: [c.name + ' takes a seat in the Senate.'] });
+  }
+
+  Object.assign(window.PHALANX, {
+    enlistName, ranksFor, mayEnlist, enlist, serviceOf, answerDesertion, rollForSoldiers, reviewService, mayAdopt, becomeSenator
+  });
 })();

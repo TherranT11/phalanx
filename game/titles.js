@@ -41,7 +41,7 @@
   }
 
   function canHold(c, { office }) {
-    if (c.office === 'emperor') return false;
+    if (c.office === 'emperor' || c.enlisted) return false;
     if (c.office === office && office !== 'governor' && office !== 'legate') return false;
     return PEOPLE.suits(c, officeNamed(office), game.turn);
   }
@@ -109,6 +109,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    roleName, vacancies, canHold, newLegates, makeLegate, grant, deliver
+    roleName, vacancies, canHold, newLegates, makeLegate, grant, addInfluence, deliver
   });
 })();

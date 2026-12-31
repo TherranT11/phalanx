@@ -100,6 +100,16 @@
       aerarii: punic('Quaestor', 'Treasurer'),
       legate: punic('Legate', 'General')
     },
+    // What a man may be when he enlists, by lineage
+    service: {
+      rome: {
+        action: 'Enlist in Tres Militiae',
+        ranks: {
+          Patrician: ['Tribunus Angusticlavius'],
+          other: ['Praefectus Cohortis', 'Praefectus Alae']
+        }
+      }
+    },
     powers: [
       {
         id: 'rome',

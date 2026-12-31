@@ -99,7 +99,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     for (let i = 0; i < 6; i++) await ev('advanceTurn()');
     ok('six turns pass without her', await ev('turn') === 6 && await ev('yourself().city?.name') === 'Antiochia');
     await ev(`(() => { game.you = 'anthemius'; const c = yourself(); PEOPLE.appoint(c, 'governor', provincesOf(player)[0]); game.characters.filter((o) => o !== c && o.province === c.province).forEach((o) => PEOPLE.appoint(o, null)); c.province.treasury = 9; game.requests = []; })()`);
-    await ev(`(() => { const c = yourself(); const a = characters.find((o) => o.office === 'aerarii' && o.power === player); a.orders = [{ kind: 'remit', cost: 0, provinces: provincesOf(player).slice(0, 3).map((v) => v.name) }]; carryOutOrders(); changed(); })()`);
+    await ev(`(() => { const c = yourself(); const a = characters.find((o) => o.office === 'aerarii' && o.power === player) || characters.find((o) => o.power === player && !o.office && o.sex === 'm'); a.orders = [{ kind: 'remit', cost: 0, provinces: provincesOf(player).slice(0, 3).map((v) => v.name) }]; carryOutOrders(); changed(); })()`);
     ok('as a governor you are asked for taxes, for your own province alone', await ev('game.requests.length === 1 && nextRequest().province === yourself().province.name'));
   }
 
@@ -143,7 +143,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
       ok(id + ': a censor who is Infirm and has been one of them', await ev(`(() => { const c = holderOf('censor', player); return c && c.consular && PEOPLE.ageOf(c, 0).name === 'Infirm'; })()`));
       ok(id + ': nobody else would do', await ev(`characters.filter((c) => c.power === player && canHold(c, { office: 'censor' })).every((c) => c.consular && PEOPLE.ageOf(c, 0).years >= 60)`));
       ok(id + ': no governors, heirs or matrons', await ev(`!characters.some((c) => ['governor', 'heir', 'magister', 'domina'].includes(c.office))`));
-      ok(id + ': every other man is a Senator', await ev(`characters.filter((c) => c.power === player && !c.office).every((c) => roleOf(c) === (c.sex === 'm' ? 'Senator' : ''))`));
+      ok(id + ': every other man of 30 is a Senator', await ev(`characters.filter((c) => c.power === player && !c.office).every((c) => roleOf(c) === (c.sex === 'm' && c.years >= 30 ? 'Senator' : ''))`));
     }
     await go('#campaign/rome', alone);
     ok('Senate, not Court', (await txt('[data-tab="court"]')) === 'Senate');
@@ -159,7 +159,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     // The officers' work
     await ev(`(() => { const q = holderOf('aerarii', player) || characters.find((c) => c.power === player && c.sex === 'm' && !c.office); PEOPLE.appoint(q, 'aerarii'); game.you = q.id; for (const v of provinces) { v.unrest = 0; v.treasury = 0; } changed(); })()`);
     await open(await ev('yourself().name'));
-    ok('a Quaestor taxes and remits', (await buttons()) === 'Move, Tax, Remit' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : '') + ', Run for Office', await buttons());
+    ok('a Quaestor taxes and remits', (await buttons()) === 'Move, Tax, Remit' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : '') + ', Run for Quaestor', await buttons());
     await pg.click('.actions >> text=Tax');
     await pg.selectOption('#actionForm select', 'Campania');
     await shot('h-tax');

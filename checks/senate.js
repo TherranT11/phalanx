@@ -11,7 +11,7 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
     await pg.click('[data-tab="court"]');
     ok('100 seats, all apart', (await pg.locator('.seat').count()) === 100 && await pg.$$eval('.seat', (l) => new Set(l.map((e) => e.getAttribute('transform'))).size) === 100);
     ok('75, 20 and 5', await ev(`(() => { const s = seatsOf(player); return ['patricians', 'trad', 'plebeians'].map((id) => s.filter((o) => o.party.id === id).length).join() === '75,20,5'; })()`));
-    ok('every grown man of Rome has one of his own', await ev(`(() => { const s = seatsOf(player).filter((o) => o.c).map((o) => o.c); const men = characters.filter((c) => c.power === player && c.sex === 'm' && canAct(c)); return men.length > 15 && new Set(s).size === s.length && men.every((c) => s.includes(c)); })()`));
+    ok('every man of Rome with an office or 30 years has one of his own', await ev(`(() => { const s = seatsOf(player).filter((o) => o.c).map((o) => o.c); const men = characters.filter((c) => c.power === player && c.sex === 'm' && (c.office || c.years >= 30)); return men.length > 15 && new Set(s).size === s.length && men.every((c) => s.includes(c)); })()`));
     ok('no two senators share a name', await ev('new Set(seatsOf(player).map((s) => s.name)).size') === 100, await ev('100 - new Set(seatsOf(player).map((s) => s.name)).size'));
     ok('both consuls at the top', /Marcus Valerius Corvus \(you\).*Gens Valeria.*Quintus Appuleius Pansa/.test(await txt('#senateCounts')), await txt('#senateCounts'));
     const totals = [];

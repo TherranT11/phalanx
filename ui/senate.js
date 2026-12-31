@@ -186,7 +186,7 @@
     const lines = [
       ...problems.filter(([, , problem]) => problem).map(([, name, problem]) => '**' + name + ':** ' + problem),
       !presider() && 'The next vote is called in ' + dateOf(nextSession()) + '. The ' + PEOPLE.titleOf('emperor', game.player) + 's favor whatever has been spoken for, if it can pass.',
-      'The next elections for ' + ELECTED.map((o) => PEOPLE.titleOf(o.id, game.player)).join(' and ') + ' are in ' + dateOf(nextElection()) + '.',
+      'The next election for ' + PEOPLE.titleOf(ELECTED.id, game.player) + ' is in ' + dateOf(nextElection()) + '.',
       '**Bribe** wins ' + bribed.join('–') + ' votes for ' + bribe + ' Wealth. **Oration** wins ' + swayed.join('–') + '. Each takes one action. ' + actors.join(' ')
     ].filter(Boolean);
     $('senateHelp').replaceChildren(...lines.map((line) => withBold(make('p', ''), line)));

@@ -56,6 +56,7 @@
     petitions: [],
     diplomacyLog: [],
     candidates: [], // see game/elections.js
+    desertion: null, // someone about to desert: { who, then }; see game/service.js
     births: [], // children for the player to name; see game/births.js
     familyNames: {}, // of everyone born since the campaign began, living or not, by id
     senates: {}, // see game/senate.js

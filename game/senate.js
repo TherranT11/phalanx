@@ -41,7 +41,7 @@
 
   // --- Seats and votes ------------------------------------------------------------
 
-  const sits = (c) => c.sex === 'm' && Boolean(c.power.playable) && canAct(c);
+  const sits = (c) => c.sex === 'm' && Boolean(c.power.playable) && canAct(c) && (Boolean(c.office) || c.career === 'senator');
 
   /** Every seat, with the character in it if there is one. */
   function seatsOf(power) {

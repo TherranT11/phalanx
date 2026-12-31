@@ -65,16 +65,26 @@
     return own && army !== own ? c.name + ' must first report to the ' + own.name + '.' : null;
   }
 
+  /** Ask before a man leaves the army he serves in. If so, `then` waits for the answer. */
+  function wouldDesert(c, then) {
+    if (!c.enlisted || !c.served || c.army?.id !== c.enlisted) return false;
+    game.desertion = { who: c, then };
+    changed();
+    return true;
+  }
+
   function joinArmy(c, a) {
     if (dutyProblem(c, a)) {
       changed({ problem: dutyProblem(c, a) });
       return;
     }
+    if (wouldDesert(c, () => joinArmy(c, a))) return;
     join(c, a);
     changed();
   }
 
   function leaveArmy(c) {
+    if (wouldDesert(c, () => leaveArmy(c))) return;
     c.army = null;
     changed();
   }
@@ -117,6 +127,7 @@
     let problem = city || army ? null : ground.problemAt(p);
     if (problem) problem = problem.replace('Armies', 'Travellers');
     else {
+      if (wouldDesert(c, () => orderTravel(p, { city, army }))) return;
       c.army = null;
       setJourney(c, voyage(c, goal), { city, army });
     }

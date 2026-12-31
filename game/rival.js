@@ -129,7 +129,8 @@
 
   function collect(c) {
     if (game.treasury[c.power.id] >= PLAN.enough) return;
-    const rich = provincesOf(c.power).filter((v) => (!PEOPLE.HAS_GOVERNORS || governorOf(v)) && v.treasury >= PLAN.collect)
+    const asked = (v) => pending().some((o) => o.kind === 'remit' && o.provinces.includes(v.name)); // by another Quaestor
+    const rich = provincesOf(c.power).filter((v) => (!PEOPLE.HAS_GOVERNORS || governorOf(v)) && v.treasury >= PLAN.collect && !asked(v))
       .sort((a, b) => b.treasury - a.treasury).slice(0, COURT.RULES.mostRemitted);
     if (rich.length) placeOrder(c, { kind: 'remit', cost: 0, provinces: rich.map((v) => v.name) });
   }

@@ -25,12 +25,19 @@
       accept: 5,            // the roll her family needs
       dowry: 2              // Wealth of his own, for +1 to the roll
     },
-    elections: {          // in the Republic
+    service: {            // in an army: see game/service.js
+      cost: 1,              // of his own Wealth
+      turns: 48,            // twelve years
+      promotedOn: 9,        // or more on 1D10 after a victory: 1 more Command
+      fallsOn: 2,           // or less on 2D12 after a victory: he dies
+      killedOn: 9,          // or more on 1D10 after a defeat
+      shame: 1              // Influence each parent of a deserter loses
+    },
+    elections: {          // for Quaestor, in the Republic
       first: 4,             // the turn of the first
       every: 20,            // turns, which is five years
       votes: 100,
-      perWealth: 2,         // each Wealth put up counts as this much Influence
-      rivals: 3             // the computer's candidates for each office
+      perWealth: 2          // each Wealth put up counts as this much Influence
     },
     births: {
       dice: 6,
