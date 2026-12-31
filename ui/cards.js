@@ -10,7 +10,7 @@
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
     fillDiplomacyPage, HAS_SENATE, fillSenatePage, relationBadge, levelOf,
-    isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
+    lineageOf, assetsIn, isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -96,6 +96,9 @@
     $('provincePopulation').textContent = province.population.toLocaleString('en-US');
     $('provinceNeed').textContent = need + ' grain a season';
     $('provinceNeedNote').textContent = short ? 'Not enough in store.' : '';
+    const assets = assetsIn(province);
+    $('provinceCard').classList.toggle('no-assets', !assets.length);
+    $('provinceAssets').textContent = assets.length + ' (' + assets.filter((a) => a.owner).length + ' owned)';
     $('provinceUnrest').textContent = province.unrest;
     $('provinceOdds').textContent = oddsOfRevolt(province);
     $('provinceOdds').classList.toggle('problem', Boolean(rebelsIn(province)) ||
@@ -275,7 +278,9 @@
 
   function showDate() {
     $('date').textContent = dateOf(game.turn);
-    $('youName').textContent = yourself()?.name || '';
+    const you = yourself();
+    $('youName').textContent = you?.name || '';
+    $('youCareer').textContent = you ? lineageOf(you) + ' | ' + (roleOf(you) || 'No career') : '';
     $('treasury').textContent = game.treasury[game.player.id];
     const crisis = inCrisis(game.player);
     $('crisis').hidden = !crisis;

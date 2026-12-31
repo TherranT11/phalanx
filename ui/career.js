@@ -4,14 +4,14 @@
 (() => {
   const {
     COURT, PEOPLE, $, game, make, onChange, dateOf, openWindow, field, choice, radioList, giveOrder, ACTIONS, mustAnswer,
-    enlistName, ranksFor, enlist, answerDesertion, becomeSenator, ELECTED, nextElection, candidacyOf, appealOf
+    enlistName, ranksFor, payerFor, enlist, answerDesertion, becomeSenator, ELECTED, nextElection, candidacyOf, appealOf
   } = window.PHALANX;
   const { service: SERVICE, elections: RULES } = COURT.RULES;
 
   function enlistNow(c) {
     openWindow(enlistName(c), 'Enlist', (ready) => {
       const ranks = ranksFor(c);
-      const says = [make('p', '', c.name + ' pays ' + SERVICE.cost + ' Wealth of his own and is assigned to a legion by lot. He must travel there on the map before going anywhere else, and then goes wherever it goes for ' + SERVICE.turns / 4 + ' years.')];
+      const says = [make('p', '', (payerFor(c) === c ? c.name + ' pays ' + SERVICE.cost + ' Wealth of his own' : payerFor(c).name + ' pays ' + SERVICE.cost + ' Wealth for ' + c.name + ', who') + (payerFor(c) === c ? ' and' : '') + ' is assigned to a legion by lot. He must travel there on the map before going anywhere else, and then goes wherever it goes for ' + SERVICE.turns / 4 + ' years.')];
       if (ranks.length > 1) {
         says.push(make('p', '', 'He may be:'), radioList(ranks.map((r) => [r, r, '']), (rank) => ready(() => enlist(c, rank))));
       } else says.push(make('p', '', 'He will be ' + ranks[0] + '.'));
@@ -38,7 +38,8 @@
         make('p', '', 'Next election is ' + dateOf(nextElection()) + ' and they are held every ' + RULES.every / 4 + ' years. There can be a max of ' +
           ELECTED.elected + ' ' + title + 's in ' + c.power.short + ' at 1 time. All eligible Senators attempt to run for ' + title + ' if possible.'),
         field('Put up', bid), answer,
-        make('p', 'note', 'The ' + ELECTED.elected + ' with the most appeal win, and gain ' + ELECTED.gain + ' Influence. Wealth is his own, and is spent either way. A ' + title + ' must stand again to keep the office.'));
+        make('p', 'note', 'The ' + ELECTED.elected + ' with the most appeal win. ' + (PEOPLE.gainFor(c, ELECTED.id) ? 'He would gain ' + ELECTED.gain + ' Influence.'
+          : 'He has stood as high before, so he would gain no Influence.') + ' Wealth is his own, and is spent either way. A ' + title + ' must stand again to keep the office.'));
       show();
     });
   }

@@ -58,7 +58,7 @@
   const REPUBLIC = [
     { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, calls votes in the Senate, and can lead an army in person.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
-    { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in, and calls votes in the Senate.' },
+    { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Second only to the consuls. Calls votes in the Senate.' },
     { id: 'aedile', seat: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
     { id: 'aerarii', elected: 5, gain: 1, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
     { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
@@ -92,7 +92,7 @@
   }
 
   // Those this old when the campaign opens have done their military service
-  const VETERAN = 30;
+  const VETERAN = 32;
   const careerAt = (c, turn) => (IS_REPUBLIC && c.power.playable && c.sex === 'm' && ageOf(c, turn).years >= VETERAN ? 'senator' : null);
 
   /** In the Republic a man who has done his service can sit in the Senate: see game/service.js. */
@@ -105,8 +105,17 @@
 
   const LUCK = 6; // how far chance can outweigh a character's command or influence
 
+  // From the lowest rung to the highest. Only a step up brings Influence.
+  const LADDER = IS_REPUBLIC ? ['legate', 'aerarii', 'aedile', 'prefect', 'emperor', 'censor']
+    : ['governor', 'legate', 'aerarii', 'domina', 'prefect', 'magister', 'heir', 'emperor'];
+  /** The highest rung someone has ever stood on, or -1. */
+  const peakOf = (c) => Math.max(c.peak ?? -1, LADDER.indexOf(c.office), c.consular ? LADDER.indexOf('emperor') : -1);
+  /** The Influence a title would bring someone: none if they have been as high before. */
+  const gainFor = (c, id) => (LADDER.indexOf(id) > peakOf(c) ? officeNamed(id).gain || 0 : 0);
+
   /** Give a character a title, or take it away with null. Only women can be Domina. */
   function appoint(c, id, province = null) {
+    c.peak = Math.max(peakOf(c), LADDER.indexOf(id));
     c.office = id;
     c.province = province;
     c.title = id ? officeOf(c).title(c) : '';
@@ -119,7 +128,7 @@
    * highest in rank the largest. Returns nothing; the characters are changed.
    */
   function handOutTitles(people, realm) {
-    const free = people.filter((c) => !c.office);
+    const free = people.filter((c) => !c.office && !c.enlisted);
     for (const office of OFFICES.filter((o) => o.count)) {
       const emperor = people.find((c) => c.office === 'emperor');
       const worth = (c) => c[office.by] + Math.random() * LUCK +
@@ -248,7 +257,7 @@
 
   window.EMPIRE_CHARACTERS = {
     AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, IS_REPUBLIC, HAS_GOVERNORS, CONSULS, officeNamed, titleOf, leads,
-    leadersOf, rankOf, suits, careerAt, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
+    leadersOf, rankOf, suits, careerAt, VETERAN, gainFor, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

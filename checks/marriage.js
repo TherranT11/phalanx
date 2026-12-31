@@ -82,6 +82,6 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
     await go('#campaign/east', alone);
     await go('#campaign/rome', alone);
     await ev(`(() => { sessionStorage.clear(); loadCampaign(); })()`);
-    ok('a new game has no new weddings', await ev(`maySeek(${c('cursor')}) && brides(${c('cursor')}).length === 5`));
+    ok('a new game has no new weddings', await ev(`maySeek(${c('cursor')}) && brides(${c('cursor')}).length === 15`));
   }
 });

@@ -39,14 +39,22 @@
       votes: 100,
       perWealth: 2          // each Wealth put up counts as this much Influence
     },
+    assets: {             // see game/assets.js
+      perProvince: 30,
+      kinds: {              // `wealth` and `price` are the least and the most
+        quarry: { every: 10, wealth: [1, 5], price: [4, 6] },
+        farm: { every: 3, wealth: [1, 1], grain: 2, price: [3, 5] },
+        estate: { every: 4, wealth: [5, 5], price: [6, 8] }
+      },
+      raidDice: 6,
+      lostOn: 5             // or more, for each when raiders come
+    },
     births: {
       dice: 6,
       conceive: 4,          // the roll a couple needs; 1 more if she is Elderly or he is scarred
       term: 3,              // turns
       most: 5,              // children to a couple
       restDice: 36,         // turns between rolls, once they have a child
-      talentDice: 6,        // a child's Command is midway between this and the father's
-      influence: 0.25,      // of what the parents have between them, on average
       longestName: 20
     },
     works: {                // paid for from the province's own treasury

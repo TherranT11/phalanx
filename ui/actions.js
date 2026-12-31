@@ -87,8 +87,8 @@
       function showRoles() {
         const target = people.find((o) => o.id === who.value);
         const offers = free.filter((r) => canHold(target, r)).map((r) => {
-          const { gain } = PEOPLE.officeNamed(r.office);
-          return [r, 'Make ' + roleName(r, c.power), '+' + gain + ' Influence'];
+          const gain = PEOPLE.gainFor(target, r.office);
+          return [r, 'Make ' + roleName(r, c.power), gain ? '+' + gain + ' Influence' : ''];
         });
         if (target.office) {
           offers.unshift([{ office: null, place: null }, 'Remove as ' + target.title, '−' + RULES.influenceLost + ' Influence']);

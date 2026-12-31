@@ -48,12 +48,12 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await turn(1);
     await ev(`(() => { characters.splice(characters.findIndex((o) => o.id === 'barbatus'), 1); game.you = 'cornelia'; })()`);
     await phase(1);
-    ok('born on time, though the father has died', await ev(`(() => { const b = characters.find((o) => o.born); return b && PEOPLE.ageOf(b, turn).years === 0 && PEOPLE.ageOf(b, turn).name === 'Child' && b.city.name === 'Roma' && b.relationships.join() === 'cornelia,Parent,barbatus,Parent' && ${c('cornelia')}.relationships.some(([id, r]) => id === b.id && r === 'Child') && kinship(b) === 'daughter' && !canAct(b); })()`), await ev(`JSON.stringify(characters.find((o) => o.born).relationships)`));
+    ok('born on time, though the father has died', await ev(`(() => { const b = characters.find((o) => o.born); return b && PEOPLE.ageOf(b, turn).years === 0 && PEOPLE.ageOf(b, turn).name === 'Child' && b.city.name === 'Roma' && b.relationships.join() === 'cornelia,Parent,barbatus,Parent' && ${c('cornelia')}.relationships.some(([id, r]) => id === b.id && r === 'Child') && kinship(b) === 'daughter' && !canAct(b) && b.command + b.influence + b.wealth === 0; })()`), await ev(`JSON.stringify(characters.find((o) => o.born).relationships)`));
     ok('named after him', (await txt('#birthText')).includes('from Lucius Cornelius Scipio Barbatus and Cornelia'), await txt('#birthText'));
 
     // The computer's families grow as well, and ask nothing of the player
     await go('#campaign/carthage', alone);
-    await ev(`(() => { UNREST.rollForRevolt = () => 0; game.you = 'shafat'; const w = ${c('elissa')}, m = ${c('hanno')}; PEOPLE.appoint(m, 'emperor'); Object.assign(m, { army: null, city: w.city, stops: [] }); })()`);
+    await ev(`(() => { UNREST.rollForRevolt = () => 0; game.you = 'shafat'; const w = ${c('elissa')}; w.nextRoll = 0; const m = ${c('hanno')}; PEOPLE.appoint(m, 'emperor'); Object.assign(m, { army: null, city: w.city, stops: [] }); })()`);
     ok('others conceive unannounced', (await phase(5)) === '' && await ev(`Boolean(${c('elissa')}.expecting)`));
     await turn(3);
     await phase(5);

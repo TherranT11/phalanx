@@ -17,7 +17,7 @@
       plebeians: ['Plebeians', 'Popular Representatives']
     }),
     members: {
-      trad: ['rullianus', 'gurges', 'cursor', 'corvus', 'maximus', 'megellus', 'minucius'],
+      trad: ['rullianus', 'gurges', 'cursor', 'corvus', 'maximus', 'megellus', 'minucius', 'arvina', 'longus', 'torquatus', 'lentulus'],
       plebeians: ['dentatus', 'coruncanius', 'fabricius', 'ogulnius', 'flavius'] // all known as the people's men
     },
     // First, family and last names for the senators who are not characters

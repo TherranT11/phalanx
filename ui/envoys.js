@@ -82,7 +82,7 @@
     ['truce', 'Propose Truce', () => 'Ends War or Open Raids. Relations become Neutral.'],
     ['foederati', CAMPAIGN.words.settle, () => 'They settle in a province near them for a yearly payment, and you command their host.'],
     ['war', 'Declare War', () => 'Their host will march on you. You can attack them from the turn after.']
-  ];
+  ].filter(([errand]) => CAMPAIGN.settling || errand !== 'foederati');
 
   let envoyTo = null; // the people whose window is open
 

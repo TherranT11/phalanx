@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, PEOPLE, TRIBES, game, changed, isOwn, stewardOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
+    CAMPAIGN, DIPLOMACY, PEOPLE, TRIBES, game, changed, isOwn, stewardOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
     setLevel, rulerOfTribe, settledIn, hostOf, payFor, record, obeysYou
   } = window.PHALANX;
 
@@ -14,6 +14,7 @@
   /** Peoples whose time has come ask to settle. The computer's governors answer at once. Returns news. */
   function hearPetitions() {
     const news = [];
+    if (!CAMPAIGN.settling) return news;
     for (const tribe of TRIBES.filter(rulerOfTribe)) {
       for (const power of EMPIRES) {
         const r = relation(tribe, power);

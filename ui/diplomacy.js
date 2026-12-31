@@ -9,17 +9,21 @@
     relationBadge: badge, termsWith, openEnvoy
   } = window.PHALANX;
 
-  const { LEVELS, WAR, RAIDS, AGGRESSIVE, CONCILIATORY, RULES } = DIPLOMACY;
+  const { LEVELS, WAR, RAIDS, AGGRESSIVE, CONCILIATORY, ALLIED, RULES } = DIPLOMACY;
 
   // --- The page -------------------------------------------------------------------
 
+  // Only a people that has settled can be Allied
+  const FRIENDLY = CAMPAIGN.settling ? 'Conciliatory / Allied' : 'Conciliatory';
   const FILTERS = [
     ['all', () => 'All (' + TRIBES.length + ')', () => true],
     ['near', () => 'Neighbors only', (t) => isNear(t)],
     ['hostile', () => 'Hostile', (t) => levelOf(t, game.player) <= AGGRESSIVE],
-    ['friendly', () => 'Conciliatory / Allied', (t) => levelOf(t, game.player) >= CONCILIATORY],
+    ['friendly', () => FRIENDLY, (t) => levelOf(t, game.player) >= CONCILIATORY],
     ['rival', () => rivalOf().adjective + ' threats', (t) => levelOf(t, rivalOf()) <= AGGRESSIVE]
   ];
+  $('settlingNote').hidden = !CAMPAIGN.settling;
+
   let filter = 'all';
   let onlyLevel = null; // chosen in the key, in place of a filter
 
@@ -30,7 +34,7 @@
     $('diplomacyCounts').replaceChildren(...[
       [WAR, 'At War', count((l) => l === WAR), 'Their hosts march on you'],
       [RAIDS, 'Open Raids', count((l) => l === RAIDS), 'Rolling 1D6 for Unrest'],
-      [CONCILIATORY, 'Conciliatory / Allied', count((l) => l >= CONCILIATORY), 'Open to ' + CAMPAIGN.words.pacts + ' pacts'],
+      [CONCILIATORY, FRIENDLY, count((l) => l >= CONCILIATORY), CAMPAIGN.settling ? 'Open to ' + CAMPAIGN.words.pacts + ' pacts' : 'They leave you in peace'],
       [AGGRESSIVE, 'Hostile Neighbors', count((l, t) => l <= AGGRESSIVE && isNear(t)), 'War, raids or Aggressive']
     ].map(([level, label, n, note]) => {
       const card = make('div', 'count');
@@ -53,7 +57,7 @@
   }
 
   function fillKey() {
-    $('levelKey').replaceChildren(...LEVELS.map(({ effect }, i) => {
+    $('levelKey').replaceChildren(...LEVELS.filter((l, i) => CAMPAIGN.settling || i !== ALLIED).map(({ effect }, i) => {
       const el = button('', '', () => {
         onlyLevel = onlyLevel === i ? null : i;
         fillDiplomacyPage();
@@ -112,7 +116,7 @@
 
   function fillDiplomacyPage() {
     $('withRival').textContent = 'With ' + rivalOf().short;
-    $('diplomacySubtitle').textContent = 'External peoples, frontier posture and ' + CAMPAIGN.words.pacts + ' relations';
+    $('diplomacySubtitle').textContent = 'External peoples, frontier posture and ' + (CAMPAIGN.words.pacts || 'treaty') + ' relations';
     fillCounts();
     fillFilters();
     fillKey();

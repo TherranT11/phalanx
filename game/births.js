@@ -1,7 +1,7 @@
 /*
  * Pregnancy and birth: a phase as each turn ends. Every married couple in the same city
  * rolls 1D6, and on 4 or more she is with child:
- *   c.expecting = { due, father, name, command, influence, lineage }
+ *   c.expecting = { due, father, name, lineage }
  * The father is noted down in case he dies first. The child is born on `due`, named at
  * random. A couple with none rolls every turn; after their first child they wait 1D36
  * turns between rolls (`wife.nextRoll`), and they stop at five. If it is of the player's family it joins `game.births`, for them to name.
@@ -77,9 +77,7 @@
       name: randomName(sex, power, surname) + surname,
       sex,
       years: -game.turn / 4, // age when the campaign opened
-      command: Math.min(10, Math.round((father.command + 1 + Math.floor(Math.random() * RULES.talentDice)) / 2)),
-      influence: Math.round((father.influence + mother.influence) / 2 * RULES.influence),
-      wealth: 1, // enough to enlist
+      command: 0, influence: 0, wealth: 0,
       lineage: lineageFrom(father.lineage, ours, power),
       born: true,
       home: city.name, power, city, x: city.x, y: city.y,
@@ -115,8 +113,8 @@
         wife.nextRoll = game.turn + rest(); // which a childless couple ignores
         continue;
       }
-      const { id, name, command, influence } = husband;
-      wife.expecting = { due: game.turn + RULES.term, father: id, name, command, influence, lineage: lineageOf(husband) };
+      const { id, name } = husband;
+      wife.expecting = { due: game.turn + RULES.term, father: id, name, lineage: lineageOf(husband) };
       wife.nextRoll = wife.expecting.due + rest();
       if (isOwn(wife) || isOwn(husband)) news.push(wife.name + ' is with child, due in ' + dateOf(wife.expecting.due) + '.');
     }
