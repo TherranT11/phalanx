@@ -49,7 +49,7 @@
     musters: [], // legions being raised
     skims: [], // taxes governors have kept for themselves; the player is never told
     requests: [], // for the player's governors to answer
-    relations: {}, // see game/diplomacy.js, for this and petitions
+    relations: {}, // see game/relations.js; petitions are in game/settling.js
     petitions: [],
     diplomacyLog: [],
     sides: null, // each faction's morale, and the cards settlers have brought it
@@ -64,6 +64,15 @@
   const NOTHING = { city: null, province: null, army: null, farm: null, character: null };
   const picked = { ...NOTHING };
   const hovered = { ...NOTHING };
+
+  const person = (id) => game.characters.find((c) => c.id === id) || null;
+  const armyById = (id) => game.armies.find((a) => a.id === id) || null;
+
+  /** Every order given or under way: queued, with a courier, or being mustered. */
+  const pending = () => [
+    ...game.characters.flatMap((c) => c.orders), ...game.couriers.filter((k) => !k.arrived).map((k) => k.order),
+    ...game.musters
+  ];
 
   const redraw = () => { game.needsDraw = true; };
 
@@ -98,6 +107,6 @@
   window.PHALANX = {
     DATA, ARMIES, SUPPLY, UNREST, BATTLE, COURT, DIPLOMACY, PEOPLE, CAMPAIGN, TRIBES, EVERYONE, $, canvas, ctx, reducedMotion, INK, SEA,
     TONES, TOP_BAR, game, NOTHING, picked, hovered, redraw, onChange, changed, holderName, make,
-    dateOf, isSummer
+    dateOf, isSummer, person, armyById, pending
   };
 })();

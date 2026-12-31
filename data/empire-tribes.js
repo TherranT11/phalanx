@@ -114,7 +114,6 @@
     tribal: true,
     kin: relations[id][0],
     relations: { west: standing(relations[id][1]), east: standing(relations[id][2]) },
-    overseas: id === 'scotti', // no road to the empires
     letter: region[0][0],
     rulerTitle: ruler[1] + ' of the ' + name,
     ruler: {

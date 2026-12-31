@@ -649,6 +649,9 @@ body[data-screen='campaign'] #empire {
 #envoyFacts .wide { grid-column: 1 / -1; }
 #envoyFacts dt { font-weight: 700; }
 #envoyFacts dd { margin: 0; }
+#envoyMission { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-style: italic; color: var(--muted); }
+#envoyMission p { margin: 0; }
+#envoyMission .btn { flex: none; padding: 5px 12px; font: 600 13px/1.4 'Inter', system-ui, sans-serif; }
 #envoyActions { display: grid; gap: 8px; }
 #envoyActions button { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; font: inherit; text-align: left; color: inherit; background: var(--panel); border: 1px solid var(--line-dark); border-radius: 2px; }
 #envoyActions button:hover:not(:disabled) { background: #efe5ce; }

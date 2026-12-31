@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -87,7 +87,6 @@
 
   const powerWith = (id) => EVERYONE.find((p) => p.id === id);
   const cityNamed = (name) => DATA.cities.find((c) => c.name === name) || null;
-  const armyWith = (id) => game.armies.find((a) => a.id === id) || null;
 
   /** Put people where they were when saved. Anyone missing from the save has died. */
   function loadCharacters(saved, hadTribes) {
@@ -116,14 +115,14 @@
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
         cards: was.cards || null, orders: was.orders || []
       });
-      Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyWith(was.army) });
-      setJourney(c, was.route, { city: cityNamed(was.bound), army: armyWith(was.joining) });
+      Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
+      setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
     }
   }
 
   /** Put a people's ruler at the head of their army. */
   function enthrone(c) {
-    const army = armyWith(c.power.id + '-1');
+    const army = armyById(c.power.id + '-1');
     PEOPLE.appoint(c, 'ruler');
     Object.assign(c, { army, city: null, x: army.x, y: army.y });
   }
