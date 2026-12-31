@@ -819,3 +819,10 @@ body[data-screen='campaign'] #empire {
 .events ul { margin: 0; padding-left: 18px; line-height: 1.5; }
 
 #version { position: fixed; right: 8px; bottom: 5px; z-index: 5; font-size: 11px; font-weight: 600; color: #f6ecd2; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }
+
+/* What the map's colours mean, and skipping the marches */
+#mapFilter { right: 12px; bottom: 26px; padding: 8px 10px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+#mapFilter .btn { padding: 7px 10px; font-size: 13px; }
+#mapFilter .btn[aria-pressed="true"] { color: #2a2118; background: linear-gradient(180deg, #f3d477, #d9ab3c); border-color: #6d4a14; text-shadow: none; }
+#btnSkip { position: fixed; left: 50%; bottom: 96px; z-index: 6; padding: 13px 40px; transform: translateX(-50%); font: 700 18px 'Cinzel', Georgia, serif; color: #fff3d8; background: linear-gradient(180deg, #a02a20, #6e1812); border: 2px solid #e8c65f; border-radius: 9px; box-shadow: 0 6px 18px rgba(24, 16, 8, 0.5); }
+#btnSkip:hover { filter: brightness(1.14); }

@@ -7,7 +7,7 @@
     canvas, ctx, SEA, game, picked, hovered, redraw, cam, viewport, stopFlight, minScale,
     clampCamera, driftHome, moveCamera, sharp, overview, renderLayer, refreshOverview, blit,
     isSharp, drawProvince, drawArmies, drawCharacters, drawFarms, drawStoreTags, drawWagons,
-    drawLabels, buildEraCards, syncScreen
+    drawLabels, buildEraCards, syncScreen, endMarches
   } = window.PHALANX;
 
   let lastTime = 0;
@@ -16,8 +16,8 @@
   /** Marches play first, then the harvest wagons. */
   function playTurn(dt) {
     if (game.marching) {
-      game.marching.t += dt / 1.1;
-      if (game.marching.t >= 1) game.marching = null;
+      game.marching.t += dt / game.marching.lasts;
+      if (game.marching.t >= 1) endMarches();
       redraw();
     } else if (game.carting) {
       game.carting.t += dt / 2.6;

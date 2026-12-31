@@ -8,6 +8,12 @@
     commands, cardsOf, cardLimit, ACTIONS, isUnknown, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf, historyByTurn
   } = window.PHALANX;
 
+  const costOf = (c, least) => (typeof least === 'function' ? least(c.power) : least);
+  /** Whether the treasury, or for enlisting his family, has enough. */
+  const canPay = (c, kind, cost) => (kind === 'enlist' ? Boolean(payerFor(c)) : game.treasury[c.power.id] >= cost);
+  /** Whether anything but travel is open to someone with a slot to spare. */
+  const canStillDo = (c) => ACTIONS.some(([, , least, kind, may]) => !isUnknown(kind) && mayOrder(c, kind) && (!may || may(c)) && canPay(c, kind, costOf(c, least)));
+
   const PLENTY = 15; // boxes shown for a stat with no upper limit
 
   /** A row of boxes, `value` of them filled. */
@@ -74,16 +80,15 @@
     move.dataset.goTo = c.id; // screens.js listens for this
     move.disabled = young || (full && !c.stops.length);
     row.append(move);
-    const treasury = game.treasury[c.power.id];
     for (const [name, open, least, kind, may] of ACTIONS) {
-      const cost = typeof least === 'function' ? least(c.power) : least;
+      const cost = costOf(c, least);
       if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
       if (isUnknown(kind)) continue;
       if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'cohorts', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';
-      const poor = own ? !payerFor(c) : treasury < cost;
+      const poor = !canPay(c, kind, cost);
       b.disabled = young || (full && kind !== 'senator') || poor;
       if (poor) b.title = 'Needs ' + cost + ' Wealth ' + (own ? 'of his own, or a parent’s' : 'in the treasury');
       row.append(b);
@@ -246,5 +251,5 @@
     $('sheets').replaceChildren(...(open ? [roster(people, open), boxOf(open)] : []));
   }
 
-  Object.assign(window.PHALANX, { fillCharactersPage, openSheet });
+  Object.assign(window.PHALANX, { canStillDo, fillCharactersPage, openSheet });
 })();

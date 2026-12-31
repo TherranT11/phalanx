@@ -109,7 +109,7 @@
   /** Send the selected character to a point, or to a { city } or { army }. */
   function orderTravel(p, { city = null, army = null } = {}) {
     const c = picked.character;
-    if (game.battle) return;
+    if (game.battle || game.marching) return;
     if (!isOwn(c) || (city && city === c.city) || (army && army === c.army)) return;
     if (!canAct(c)) {
       changed({ problem: tooYoung(c) });
@@ -119,7 +119,6 @@
       changed({ problem: dutyProblem(c, army) });
       return;
     }
-    game.marching = null;
     if (army && isBeside(c, army)) {
       joinArmy(c, army);
       return;

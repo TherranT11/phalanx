@@ -3,7 +3,7 @@
  * old land takes their colour and name. How much is SHARE.
  */
 (() => {
-  const { TRIBES, TONES, EMPIRES, relation, provinceAt, project } = window.PHALANX;
+  const { TRIBES, toneOf, EMPIRES, relation, provinceAt, project } = window.PHALANX;
 
   const PROVINCES = window.EMPIRE_PROVINCES;
 
@@ -90,7 +90,7 @@
       c.clip(province.path);
       c.fillStyle = land;
       c.fill(path);
-      c.fillStyle = TONES[tribe.tone].fill;
+      c.fillStyle = toneOf(tribe).fill;
       c.fill(path);
       c.strokeStyle = 'rgba(38, 28, 16, 0.75)';
       c.lineWidth = 1.8 * px;

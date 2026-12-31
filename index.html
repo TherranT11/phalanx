@@ -284,7 +284,25 @@
       </section>
 
       <div id="legend" class="parchment"></div>
+
+      <div id="mapFilter" class="parchment" role="group" aria-labelledby="filterName">
+        <span id="filterName">Filter by</span>
+        <button class="btn" type="button" data-view="factions" aria-pressed="true">Factions</button>
+        <button class="btn" type="button" data-view="relations" aria-pressed="false">Relations</button>
+      </div>
     </div>
+
+    <button id="btnSkip" type="button" hidden>Skip</button>
+
+    <dialog id="idleWindow" class="parchment window" aria-labelledby="idleTitle">
+      <h2 id="idleTitle" class="display">Advance the turn?</h2>
+      <div id="idleLines"></div>
+      <p>Proceed?</p>
+      <div class="choices">
+        <button id="btnProceed" class="btn" type="button">Proceed</button>
+        <button id="btnGoBack" class="btn" type="button">Go Back</button>
+      </div>
+    </dialog>
 
     <dialog id="actionWindow" class="parchment window" aria-labelledby="actionTitle">
       <form method="dialog">
@@ -479,6 +497,7 @@
 
   <!-- Everything drawn on the map -->
   <script src="map/camera.js"></script>
+  <script src="map/tones.js"></script>
   <script src="map/settlements.js"></script>
   <script src="map/draw-map.js"></script>
   <script src="map/draw-units.js"></script>
@@ -505,6 +524,8 @@
   <script src="ui/battle.js"></script>
   <script src="ui/game-menu.js"></script>
   <script src="ui/chooser.js"></script>
+  <script src="ui/map-filter.js"></script>
+  <script src="ui/turn.js"></script>
   <script src="ui/screens.js"></script>
 
   <!-- Starts it all -->

@@ -64,7 +64,8 @@
     senates: {}, // see game/senate.js
     sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn
-    marching: null, // animation of the last turn's marches, 0 to 1
+    view: 'factions', // what the map's colours mean, or 'relations'; see map/tones.js
+    marching: null, // marches being played: { t, lasts, then }, `t` from 0 to 1; see ui/turn.js
     carting: null, // animation of the harvest going to store
     needsDraw: true
   };

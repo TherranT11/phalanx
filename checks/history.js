@@ -51,7 +51,7 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
     const all = await ev(`characters.flatMap((o) => (o.history || []).map((h) => h[1]))`);
     ok('elections, and terms served', all.some((t) => /^Elected Consul, with \d+ of 100 votes\.$/.test(t)) && all.some((t) => /^Finished a year as Consul/.test(t)), all.filter((t) => /lect|Finish/.test(t)).slice(0, 5));
     ok('nothing is badly put', all.every((t) => /^[A-Z].*[^.]\.$/.test(t) && !/undefined|null|NaN|\*\*/.test(t)), all.filter((t) => !/^[A-Z].*[^.]\.$/.test(t) || /undefined|null|NaN|\*\*/.test(t)));
-    await ev(`(() => { const a = armies.find((k) => k.power === player && characterWith(k)), v = provinceAt(a); a.legions = 50; a.men = 50000; window.boss = characterWith(a).id; const r = makeRebels(v, 1, a); armies.push(r); BATTLE.RULES.meet = 25; fightAll([{ attacker: a, defender: r }], () => {}); let n = 0; while (game.battle && n++ < 50) game.battle.result ? leaveBattle() : playerMove(-1); })()`);
+    await ev(`(() => { const a = armies.find((k) => k.power === player && characterWith(k)), v = provinceAt(a); a.legions = 50; a.men = 50000; window.boss = characterWith(a).id; const r = makeRebels(v, 1, a); armies.push(r); BATTLE.RULES.meet = 25; fightAll([{ attacker: a, defender: r }], () => changed()); let n = 0; while (game.battle && n++ < 50) game.battle.result ? leaveBattle() : playerMove(-1); })()`);
     const fought = await ev(`person(window.boss)?.history.at(-1)[1]`);
     ok('a battle won', /^Commanded the .*, which destroyed the Rebels of .* in /.test(fought), fought);
     await ev(`(() => { openSheet(person(window.boss)); showTab('characters'); })()`);

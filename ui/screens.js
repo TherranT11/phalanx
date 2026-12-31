@@ -3,10 +3,10 @@
  */
 (() => {
   const {
-    ERA, eraInAddress, CAMPAIGN, $, TONES, game, make, advanceTurn, yourself, symbolOf, fillChooser, loadCampaign, cam,
+    ERA, eraInAddress, CAMPAIGN, $, TONES, game, yourself, symbolOf, fillChooser, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, clearBirth, showBirth, clearDesertion, showDesertion, picked, openSheet, closeMenus, clearEvent, showEvent
+    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, clearBirth, showBirth, clearDesertion, showDesertion, picked, openSheet, closeMenus, clearEvent, showEvent, clearMarches, fillMapKey
   } = window.PHALANX;
 
   function setPlayer(power) {
@@ -17,11 +17,6 @@
       $('crisisText').textContent = 'There is no ' + CAMPAIGN.words.ruler + ', and no ' + CAMPAIGN.words.heir + '.';
       $('factionSymbol').replaceChildren(symbolOf(power));
       $('topBar').style.setProperty('--tone', TONES[power.tone].banner);
-      $('legend').replaceChildren(...CAMPAIGN.powers.map((p) => {
-        const item = make('span', '', p.name + (p === power ? ' (yours)' : ''));
-        item.style.setProperty('--swatch', TONES[p.tone].swatch);
-        return item;
-      }), make('span', 'frontier', 'Frontier peoples'));
     }
     refreshOverview();
   }
@@ -44,6 +39,7 @@
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
     game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'chooser';
     document.body.dataset.screen = game.screen;
+    clearMarches();
     clearBattle();
     clearRequest();
     clearPetition();
@@ -63,6 +59,7 @@
       refreshSettlements();
       notify([]);
       showDate();
+      fillMapKey();
       showHand();
       showRequest();
       showPetition();
@@ -102,7 +99,6 @@
     const go = e.target.closest('[data-go-to]');
     if (go) goToOnMap(game.characters.find((c) => c.id === go.dataset.goTo));
   });
-  $('btnTurn').addEventListener('click', advanceTurn);
 
   window.addEventListener('hashchange', () => syncScreen(false));
 

@@ -9,13 +9,13 @@
 
   // Worst to best. Their place in this list is the number the game keeps.
   const LEVELS = [
-    { name: 'War', colour: '#8b2424', effect: 'Their host marches into your lands to destroy your armies.' },
-    { name: 'Open Raids', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one of your provinces: a 5 or 6 adds 1 Unrest' + (harder.length ? ', or 2 in ' + harder.join(' and ') : '') + '.' },
-    { name: 'Aggressive', colour: '#b87333', effect: 'They attack your armies that enter their land.' },
-    { name: 'Neutral', colour: '#7a7368', effect: 'They leave your armies alone, even in their land.' },
-    { name: 'Warm', colour: '#7b8e42', effect: 'As Neutral, but well disposed.' },
-    { name: 'Conciliatory', colour: '#3d7a52', effect: window.EMPIRE_DATA.campaign.settling ? 'Every 1D20 turns they ask to settle in one of your provinces.' : 'Firm friends, who will not trouble you.' },
-    { name: 'Allied', colour: '#2f5d73', effect: 'Settled in one of your provinces and paid each year. Their host is yours to command.' }
+    { name: 'War', mapColour: '#c21f1f', colour: '#8b2424', effect: 'Their host marches into your lands to destroy your armies.' },
+    { name: 'Open Raids', mapColour: '#e0632b', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one of your provinces: a 5 or 6 adds 1 Unrest' + (harder.length ? ', or 2 in ' + harder.join(' and ') : '') + '.' },
+    { name: 'Aggressive', mapColour: '#e3a02f', colour: '#b87333', effect: 'They attack your armies that enter their land.' },
+    { name: 'Neutral', mapColour: '#8b8577', colour: '#7a7368', effect: 'They leave your armies alone, even in their land.' },
+    { name: 'Warm', mapColour: '#9cb34a', colour: '#7b8e42', effect: 'As Neutral, but well disposed.' },
+    { name: 'Conciliatory', mapColour: '#3f9a5c', colour: '#3d7a52', effect: window.EMPIRE_DATA.campaign.settling ? 'Every 1D20 turns they ask to settle in one of your provinces.' : 'Firm friends, who will not trouble you.' },
+    { name: 'Allied', mapColour: '#2f7fb0', colour: '#2f5d73', effect: 'Settled in one of your provinces and paid each year. Their host is yours to command.' }
   ];
   const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
 

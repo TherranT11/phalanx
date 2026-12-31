@@ -26,8 +26,7 @@
   }
 
   function mergeArmies(a, b) {
-    if (game.battle || !armiesToMerge(a).includes(b)) return;
-    game.marching = null;
+    if (game.battle || game.marching || !armiesToMerge(a).includes(b)) return;
     const [first, second] = [characterWith(a), characterWith(b)];
     const greater = first && second
       ? [first, second].sort((c, d) => PEOPLE.rankOf(c) - PEOPLE.rankOf(d) || d.command - c.command)[0]

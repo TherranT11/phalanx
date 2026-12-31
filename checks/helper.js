@@ -59,6 +59,12 @@ module.exports = async function check(steps) {
       vis: (selector) => pg.isVisible(selector),
       txt: async (selector) => (await pg.innerText(selector)).replace(/\s*\n+\s*/g, ' | '),
       shot: (name) => pg.screenshot({ path: path.join(SHOTS, name + '.png') }),
+      /** Advance the turn with the button, without watching the marches. */
+      async turn() {
+        await pg.click('#btnTurn');
+        if (await pg.isVisible('#idleWindow')) await pg.click('#btnProceed');
+        if (await pg.isVisible('#btnSkip')) await pg.click('#btnSkip');
+      },
       /** On the character screen, begin as someone. */
       async begin(name) {
         await pg.click('.person:has-text("' + name + '")');
