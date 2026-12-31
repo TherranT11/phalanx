@@ -224,6 +224,9 @@ check(async ({ part, pg, ev, ok, txt, vis, wait, shot, go }) => {
     const edge = (foe) => ev(`edgesFor(armies.find((a) => a.power === player), ${foe}).attacker.map((e) => e.n + e.why).join()`);
     ok('1 more Strength against the Picentes', await edge(`hostOf(tribeNamed('picentes'))`) === '1Sabine push' && await edge(`hostOf(tribeNamed('bruttii'))`) === '');
     ok('but not when they attack', await ev(`edgesFor(hostOf(tribeNamed('picentes')), armies.find((a) => a.power === player)).defender.length`) === 0);
+    const attack = (id) => ev(`(() => { const s = JSON.stringify(snapshot()), a = armies.find((o) => o.power === player), foe = hostOf(tribeNamed('${id}')), m = game.sides.rome.morale; a.target = foe; const line = takeOffence(a, foe), out = [m - game.sides.rome.morale, levelName(foe.power, player), /costs no Morale/.test(line)].join(); resumeFrom(JSON.parse(s)); loadCampaign(); return out; })()`);
+    ok('attacking them undeclared is war, but costs no Morale', await attack('picentes') === '0,War,true', await attack('picentes'));
+    ok('attacking anyone else still does', await attack('bruttii') === '5,War,false', await attack('bruttii'));
     await put('taker', 'Asculum');
     ok('their host still stands', await ev('endPush().length') === 0);
     let was = await nums();

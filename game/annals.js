@@ -55,6 +55,9 @@
   /** Whether a people will go to war with a power unless it is bribed. */
   const isThreatening = (tribe, power) => hasAnnals(power) && game.annals.ultimatum?.tribe === tribe.id;
 
+  /** Whether the Senate has sent a power's armies against a people, so that attacking it unannounced is no disgrace. */
+  const isPressing = (tribe, power) => hasAnnals(power) && game.annals.push?.tribe === tribe.id && game.annals.push.until > game.turn;
+
   /** Wealth the estates of a province owe on top of their tax, once. */
   const finesDue = (v) => (game.annals.fines.includes(v.name) ? v.estates * RULES.fines : 0);
   function finesPaid(v) { game.annals.fines = game.annals.fines.filter((name) => name !== v.name); }
@@ -88,6 +91,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    loadAnnals, hasAnnals, missionOf, isRaiding, inGreatWar, endOfWar, isThreatening, finesDue, finesPaid, blightOn, canBeTaxed, legionCost, cohortsCost, edgesFor
+    loadAnnals, hasAnnals, missionOf, isRaiding, inGreatWar, endOfWar, isThreatening, isPressing, finesDue, finesPaid, blightOn, canBeTaxed, legionCost, cohortsCost, edgesFor
   });
 })();

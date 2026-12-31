@@ -66,7 +66,7 @@
     {
       id: 'sabine_push', trigger: { season: 'Summer', year: -290 }, title: 'Picentes & Sabine Push', type: 'CONFLICT', check: 'picentes_exist',
       description: 'With Samnium reeling, Rome presses into the Apennine valleys to break Sabine autonomy and demand tribute from the Picentes.',
-      effect: 'For a year your armies have 1 more Strength when they attack the Picentes, or anyone in their land or the provinces beside it. Stand an army in Asculum with none of theirs left in Picenum, and you gain 1 Morale and 1D6 Wealth. If the year ends without that, relations with them fall by 1.'
+      effect: 'For a year your armies have 1 more Strength when they attack the Picentes, or anyone in their land or the provinces beside it. Attacking the Picentes without declaring war costs no Morale. Stand an army in Asculum with none of theirs left in Picenum, and you gain 1 Morale and 1D6 Wealth. If the year ends without that, relations with them fall by 1.'
     },
     {
       id: 'tresviri', trigger: { season: 'Spring', year: -289 }, title: 'Tresviri Capitales', type: 'LAW PROPOSAL', check: 'always',

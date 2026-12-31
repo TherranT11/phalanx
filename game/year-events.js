@@ -511,7 +511,7 @@
     if (push) {
       list.push({
         title: 'Picentes & Sabine Push', kind: 'Conflict', actions: [],
-        text: 'Until ' + dateOf(push.until) + ', +' + RULES.push.strength + ' Strength when you attack in or beside Picenum. Stand an army in Asculum with no Picentes army in Picenum to win ' +
+        text: 'Until ' + dateOf(push.until) + ', +' + RULES.push.strength + ' Strength when you attack in or beside Picenum. Attacking the Picentes undeclared costs no Morale. Stand an army in Asculum with no Picentes army in Picenum to win ' +
           RULES.push.morale + ' Morale and 1D6 Wealth.'
       });
     }
