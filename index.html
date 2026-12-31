@@ -80,6 +80,7 @@
           <button type="button" data-tab="court">Court</button>
           <button type="button" data-tab="treasury">Treasury</button>
           <button type="button" data-tab="diplomacy">Diplomacy</button>
+          <button type="button" data-tab="events">Events</button>
         </nav>
       </div>
       <div id="date" class="display" aria-live="polite"></div>
@@ -110,6 +111,7 @@
       <p id="pageEmpty">Nothing here yet.</p>
       <div id="sheets" hidden></div>
       <div id="treasuryPage" hidden></div>
+      <div id="eventsPage" hidden></div>
       <div id="senatePage" hidden>
         <p id="senateSubtitle"></p>
         <section id="senateCounts" aria-label="Summary"></section>
@@ -388,6 +390,8 @@
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
+  <div id="version">V0.1.3.22</div>
+
   <script src="data/eras.js"></script>
   <script src="data/coastlines.js"></script>
   <script src="data/geography.js"></script>
@@ -432,9 +436,9 @@
   <script src="game/couriers.js"></script>
   <script src="game/legions.js"></script>
   <script src="game/senate.js"></script>
-  <script src="game/elections.js"></script>
   <script src="game/marriage.js"></script>
   <script src="game/births.js"></script>
+  <script src="game/elections.js"></script>
   <script src="game/service.js"></script>
   <script src="game/assets.js"></script>
   <script src="game/actions.js"></script>
@@ -445,6 +449,7 @@
   <script src="game/foraging.js"></script>
   <script src="game/hunting.js"></script>
   <script src="game/turns.js"></script>
+  <script src="game/events.js"></script>
   <script src="game/save.js"></script>
   <script src="game/saved-games.js"></script>
 
@@ -470,6 +475,7 @@
   <script src="ui/senate.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>
+  <script src="ui/events.js"></script>
   <script src="ui/tabs.js"></script>
   <script src="ui/battle.js"></script>
   <script src="ui/game-menu.js"></script>

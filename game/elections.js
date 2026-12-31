@@ -1,98 +1,172 @@
 /*
- * Elections for Quaestor, in the Republic: every five years, up to five at once, in both
- * powers. Any senator without another title may stand. The player's family do it by order:
+ * Elections, in the Republic, for both powers. An office is elected if it has `elected` in
+ * rules/characters.js: how many can hold it. Consuls are chosen every year and the rest every
+ * five, but an office nobody holds is filled at the next yearly election. The way up:
+ *   a senator may stand for Quaestor or Aedile;
+ *   whoever is or has been either, for Praetor, or if a Plebeian for Tribune of the Plebs;
+ *   whoever is or has been Praetor, and is 35, for Consul.
+ * The player's family stand by order:
  *   { kind: 'run', cost, office }     cost is his own Wealth, spent on the vote
- * and then wait in `game.candidates`: { who, office, wealth }. Every other senator who can
- * stand does so on the day. An office is elected if it has `elected` in rules/characters.js,
- * which is how many can hold it.
+ * and then wait in `game.candidates`: { who, office, wealth }, one for each office. All others
+ * who can stand do so on the day, for the highest office first, and then for the next.
  */
 (() => {
-  const { COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, HAS_SENATE, note } = window.PHALANX;
+  const {
+    COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, charactersWith, electConsuls, lineageOf, HAS_SENATE, note
+  } = window.PHALANX;
   const RULES = COURT.RULES.elections;
-  const ELECTED = PEOPLE.OFFICES.find((o) => o.elected) || null;
+  const CONSUL = 'emperor';
+  const ENTRY = ['aerarii', 'aedile'];
+  // The highest first
+  const ELECTED = PEOPLE.OFFICES.filter((o) => o.elected);
 
-  const isElectionDay = (turn) => turn >= RULES.first && (turn - RULES.first) % RULES.every === 0;
-  function nextElection() {
+  const holdersOf = (office, power) => game.characters.filter((c) => c.power === power && c.office === office);
+  const termOf = (office) => (office === CONSUL ? RULES.consuls : RULES.every);
+
+  function isElectionDay(turn, office, power) {
+    const since = turn - RULES.first;
+    return since >= 0 && (since % termOf(office) === 0 || (since % RULES.consuls === 0 && !holdersOf(office, power).length));
+  }
+  function nextElection(office, power) {
     let turn = game.turn + 1;
-    while (!isElectionDay(turn)) turn += 1;
+    while (!isElectionDay(turn, office, power)) turn += 1;
     return turn;
   }
 
-  /** Senators without a title, and those whose term is ending. */
-  const mayRun = (c) => Boolean(ELECTED) && canAct(c) && c.career === 'senator' && (!c.office || c.office === ELECTED.id);
-  const candidacyOf = (c) => game.candidates.find((k) => k.who === c.id) || null;
+  // --- Who may stand ------------------------------------------------------------------
+
+  const isFree = (c) => !c.office || c.office === 'legate' || ELECTED.some((o) => o.id === c.office);
+
+  /** Whether someone may stand for an office, by what he has been before. */
+  function mayStandFor(c, office) {
+    if (!canAct(c) || c.sex !== 'm' || c.career !== 'senator' || !isFree(c)) return false;
+    if (office === CONSUL) return PEOPLE.hasBeen(c, 'prefect') && PEOPLE.ageOf(c, game.turn).years >= RULES.consulAge;
+    if (c.office === CONSUL) return false;
+    if (ENTRY.includes(office)) return !PEOPLE.hasBeen(c, 'aerarii');
+    return PEOPLE.hasBeen(c, 'aerarii') && (office !== 'tribune' || lineageOf(c) === 'Plebeian');
+  }
+
+  /** The offices under Run for Office; Consul is apart. */
+  const officesFor = (c) => ELECTED.map((o) => o.id).filter((id) => id !== CONSUL && mayStandFor(c, id)).reverse();
+  const mayRun = (c) => officesFor(c).length > 0;
+  const mayRunForConsul = (c) => ELECTED.length > 0 && mayStandFor(c, CONSUL);
+
+  const candidaciesOf = (c) => game.candidates.filter((k) => k.who === c.id);
+  const candidacyFor = (c, office) => candidaciesOf(c).find((k) => k.office === office) || null;
 
   /** Votes go by this. */
   const appealOf = (c, wealth) => Math.max(1, c.influence + wealth * RULES.perWealth);
 
   /** Why he cannot stand, or null. */
   function runProblem(c, { office, cost }) {
-    if (office !== ELECTED?.id) return 'That office is not elected.';
-    if (c.orders.some((o) => o.kind === 'run')) return c.name + ' is putting his name forward already.';
-    if (candidacyOf(c) && !cost) return c.name + ' is standing already. Put up more Wealth, or wait.';
+    if (!mayStandFor(c, office)) return c.name + ' cannot stand for that office.';
+    if (c.orders.some((o) => o.kind === 'run' && o.office === office)) return c.name + ' is putting his name forward already.';
+    if (candidacyFor(c, office) && !cost) return c.name + ' is standing already. Put up more Wealth, or wait.';
     return cost > c.wealth ? c.name + ' does not have that much Wealth.' : null;
   }
 
   function carryOutRun(c, { office, cost }) {
     const title = PEOPLE.titleOf(office, c.power);
-    if (!mayRun(c)) {
+    if (!mayStandFor(c, office)) {
       c.wealth += cost;
       return c.name + ' can no longer stand for ' + title + '.';
     }
-    const standing = candidacyOf(c);
+    const standing = candidacyFor(c, office);
     if (standing) standing.wealth += cost;
     else game.candidates.push({ who: c.id, office, wealth: cost });
     return c.name + (standing ? ' puts another ' + cost + ' Wealth into his bid for ' : ' stands for ') + title + '. The election is in ' +
-      dateOf(nextElection()) + '.';
+      dateOf(nextElection(office, c.power)) + '.';
   }
 
-  /** Everyone standing for a power, those the player has put forward and all others who can. */
-  function candidatesOf(power) {
-    const men = game.characters.filter((c) => c.power === power && mayRun(c));
-    return men.flatMap((c) => {
-      const own = candidacyOf(c);
-      if (own || isOwn(c)) return own ? [{ c, wealth: own.wealth }] : [];
-      const wealth = Math.floor(Math.random() * (c.wealth + 1));
-      c.wealth -= wealth;
-      return [{ c, wealth }];
+  // --- Election day ----------------------------------------------------------------------
+
+  /**
+   * Everyone standing for an office: [{ c, wealth, last }]. The player's family stand only if
+   * told to, and nobody in `placed`, who have won a higher office today. `last` are the computer's men who win only seats that nobody else wants: a consul
+   * who has just had his year, and for the lowest offices those who have been higher.
+   */
+  function candidatesFor(office, power, bids, placed) {
+    const higher = ELECTED.slice(0, ELECTED.findIndex((o) => o.id === office)).map((o) => o.id);
+    return game.characters.filter((c) => c.power === power && !placed.has(c)).flatMap((c) => {
+      if (isOwn(c)) {
+        const own = candidacyFor(c, office);
+        return own && mayStandFor(c, office) ? [{ c, wealth: own.wealth, last: false }] : [];
+      }
+      if (c.office === 'legate' || higher.includes(c.office)) return []; // he stays where he is
+      const over = ENTRY.includes(office) && !c.office && c.career === 'senator' && canAct(c) && PEOPLE.hasBeen(c, 'aerarii');
+      if (!over && !mayStandFor(c, office)) return [];
+      if (!bids.has(c)) { // he spends it all on the first office he tries for
+        const wealth = Math.floor(Math.random() * (c.wealth + 1));
+        c.wealth -= wealth;
+        bids.set(c, wealth);
+        return [{ c, wealth, last: over || c.office === CONSUL }];
+      }
+      return [{ c, wealth: 0, last: over || c.office === CONSUL }];
     });
   }
 
-  /** Share out every vote by appeal. Returns [{ c, votes }], the most first. */
+  /** Share out every vote by appeal. Returns [{ c, votes, last }], the most first. */
   function count(candidates) {
-    const all = candidates.map(({ c, wealth }) => ({ c, appeal: appealOf(c, wealth) }));
+    const all = candidates.map((k) => ({ ...k, appeal: appealOf(k.c, k.wealth) }));
     const total = all.reduce((n, o) => n + o.appeal, 0);
     const shares = all.map((o) => ({ ...o, votes: Math.floor(RULES.votes * o.appeal / total) }));
     shares.sort((a, b) => b.appeal - a.appeal || b.c.influence - a.c.influence);
-    shares[0].votes += RULES.votes - shares.reduce((n, o) => n + o.votes, 0);
+    if (shares.length) shares[0].votes += RULES.votes - shares.reduce((n, o) => n + o.votes, 0);
     return shares;
   }
 
-  function elect(power) {
-    const candidates = candidatesOf(power);
-    const holders = game.characters.filter((c) => c.power === power && c.office === ELECTED.id);
-    const shares = candidates.length ? count(candidates) : [];
-    const winners = shares.slice(0, ELECTED.elected);
-    for (const c of holders) if (!winners.some((o) => o.c === c)) PEOPLE.appoint(c, null); // his term is over
-    for (const { c } of winners) {
-      if (!holders.includes(c)) grant(c, { office: ELECTED.id, place: null });
-    }
-    if (!winners.length) return null;
+  /** His term is over. A consul at the head of an army stays with it as its Legate. */
+  function retire(c) {
+    const stays = c.office === CONSUL && c.army && !charactersWith(c.army).some((o) => o !== c && PEOPLE.leads(o));
+    PEOPLE.appoint(c, stays ? 'legate' : null);
+  }
+
+  /** Returns a line about it, or null if nobody stood. */
+  function elect({ id: office, elected: seats }, power, bids, placed) {
+    const everyone = candidatesFor(office, power, bids, placed);
+    const first = everyone.filter((k) => !k.last);
+    const candidates = first.length >= seats ? first : everyone;
+    const shares = count(candidates).sort((a, b) => a.last - b.last); // otherwise as they were
+    const winners = shares.slice(0, seats);
+    const holders = holdersOf(office, power);
+    for (const c of holders) if (!winners.some((o) => o.c === c)) retire(c);
+    for (const { c } of winners) placed.add(c);
+    for (const { c } of winners) if (!holders.includes(c)) grant(c, { office, place: null });
+    const chosen = office === CONSUL ? electConsuls(power) : [];
+    const title = PEOPLE.titleOf(office, power);
+    if (!winners.length && !chosen.length) return null;
     const lost = shares.filter((o) => isOwn(o.c) && !winners.includes(o));
-    const line = 'Elected ' + PEOPLE.titleOf(ELECTED.id, power) + ': ' + winners.map(({ c, votes }) => '**' + c.name + '** (' + votes + ')').join(', ') + '.' +
+    return 'Elected ' + title + ': ' + [...winners.map(({ c, votes }) => '**' + c.name + '** (' + votes + ')'), ...chosen.map((c) => '**' + c.name + '**')].join(', ') + '.' +
       lost.map(({ c, votes }) => ' ' + c.name + ' had only ' + votes + ' of ' + RULES.votes + ' votes.').join('');
-    if (HAS_SENATE) note(power, line, 'good');
-    return line.replaceAll('**', '');
   }
 
-  /** Hold any election that is due. Returns news for the player. */
+  /** Hold any elections that are due. Returns news for the player. */
   function holdElections() {
-    game.candidates = game.candidates.filter((k) => person(k.who) && k.office === ELECTED?.id);
-    if (!ELECTED || !isElectionDay(game.turn)) return [];
-    const news = EMPIRES.map((power) => [power, elect(power)]).filter(([power, line]) => line && power === game.player);
-    game.candidates = [];
-    return news.map(([, line]) => line);
+    const news = [];
+    game.candidates = game.candidates.filter((k) => person(k.who));
+    for (const power of EMPIRES) {
+      const bids = new Map();
+      const placed = new Set();
+      for (const office of ELECTED) {
+        if (!isElectionDay(game.turn, office.id, power)) continue;
+        const line = elect(office, power, bids, placed);
+        game.candidates = game.candidates.filter((k) => k.office !== office.id || person(k.who).power !== power);
+        if (!line) continue;
+        if (HAS_SENATE) note(power, line, 'good');
+        if (power === game.player) news.push(line.replaceAll('**', ''));
+      }
+    }
+    return [...news, ...reminders()];
   }
 
-  Object.assign(window.PHALANX, { ELECTED, nextElection, mayRun, candidacyOf, appealOf, runProblem, carryOutRun, holdElections });
+  /** A season's warning to any of the player's family whose term is ending. */
+  function reminders() {
+    return game.characters.filter((c) => isOwn(c) && ELECTED.some((o) => o.id === c.office) &&
+      nextElection(c.office, c.power) === game.turn + 1 && !candidacyFor(c, c.office))
+      .map((c) => c.name + '’s term as ' + c.title + ' ends next season.' + (mayStandFor(c, c.office) ? ' To keep it, he must run again now.' : ''));
+  }
+
+  Object.assign(window.PHALANX, {
+    ELECTED, holdersNamed: holdersOf, termOf, nextElection, officesFor, mayRun, mayRunForConsul, candidaciesOf, candidacyFor, appealOf, runProblem, carryOutRun, holdElections
+  });
 })();

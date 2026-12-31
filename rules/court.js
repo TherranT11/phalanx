@@ -33,9 +33,11 @@
       killedOn: 9,          // or more on 1D10 after a defeat
       shame: 1              // Influence each parent of a deserter loses
     },
-    elections: {          // for Quaestor, in the Republic
+    elections: {          // in the Republic
       first: 4,             // the turn of the first
       every: 20,            // turns, which is five years
+      consuls: 4,           // and for Consul, which also fills any other office that is empty
+      consulAge: 35,
       votes: 100,
       perWealth: 2          // each Wealth put up counts as this much Influence
     },

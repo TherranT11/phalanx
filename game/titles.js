@@ -58,7 +58,7 @@
   function grant(c, role) {
     const army = role.office === 'legate' ? armyById(role.place) : null;
     const province = role.office === 'governor' ? provinceNamed(role.place) : null;
-    const keepsArmy = role.office === 'magister' || role.office === 'heir' || (army && c.army === army);
+    const keepsArmy = role.office === 'magister' || role.office === 'emperor' || role.office === 'heir' || (army && c.army === army);
     addInfluence(c, PEOPLE.gainFor(c, role.office));
     PEOPLE.appoint(c, role.office, province);
     if (!keepsArmy) c.army = null;

@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidacyOf, nextElection, dateOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -46,9 +46,8 @@
     const queue = make('section', 'panel');
     queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
     if (serviceOf(c)) queue.append(make('p', 'note', serviceOf(c)));
-    const standing = candidacyOf(c);
-    if (standing) {
-      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(standing.office, c.power) + ' with ' + standing.wealth + ' Wealth. The election is in ' + dateOf(nextElection()) + '.'));
+    for (const { office, wealth } of candidaciesOf(c)) {
+      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(office, c.power) + ' with ' + wealth + ' Wealth. The election is in ' + dateOf(nextElection(office, c.power)) + '.'));
     }
     if (!isOwn(c)) {
       queue.append(make('p', '', 'Only ' + c.name + ' decides what ' + c.name + ' does. You give orders for yourself, and for your spouse and children.'));
@@ -75,7 +74,8 @@
     move.disabled = young || (full && !c.stops.length);
     row.append(move);
     const treasury = game.treasury[c.power.id];
-    for (const [name, open, cost, kind] of ACTIONS) {
+    for (const [name, open, cost, kind, may] of ACTIONS) {
+      if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
       if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));

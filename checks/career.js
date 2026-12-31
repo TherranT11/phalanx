@@ -1,4 +1,4 @@
-// A man's career: enlisting, deserting, twelve years in battle, the Senate, and standing for Quaestor.
+// A man's career: enlisting, deserting, twelve years in battle, the Senate, elections and the Events page.
 const check = require('./helper');
 
 check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
@@ -36,7 +36,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     ok('a parent pays for a son with nothing', await ev(`payerFor(${me}).id`) === 'corvus');
     await ev(`${me}.relationships = []`);
     await sheet('cursor');
-    ok('not without Wealth', await button('Enlist in Tres Militiae').isDisabled() && !(await button('Run for Office').count()) && !(await button('Run for Quaestor').count()));
+    ok('not without Wealth', await button('Enlist in Tres Militiae').isDisabled() && !(await button('Run for Office').count()));
     await ev(`${me}.wealth = 3`);
     await sheet('cursor');
     await button('Enlist in Tres Militiae').click();
@@ -126,9 +126,9 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     await ev(`leaveArmy(${me})`);
     ok('he leaves without disgrace', !(await vis('#desertWindow')) && await ev(`!${me}.army && ${me}.influence === 9`));
     await sheet('cursor');
-    ok('and is tagged', (await txt('.sheet')).includes('Military Service Completed') && !(await button('Run for Quaestor').count()));
+    ok('and is tagged', (await txt('.sheet')).includes('Military Service Completed') && !(await button('Run for Office').count()));
     await button('Become a Senator').click();
-    ok('a Senator, with a seat, who can run', await ev(`roleOf(${me}) === 'Senator' && seatsOf(player).some((s) => s.c === ${me})`) && await button('Run for Quaestor').count() === 1 && !(await button('Become a Senator').count()));
+    ok('a Senator, with a seat, who can run', await ev(`roleOf(${me}) === 'Senator' && seatsOf(player).some((s) => s.c === ${me})`) && await button('Run for Office').count() === 1 && !(await button('Become a Senator').count()));
     await shot('c-senator');
     const saved = await ev('JSON.stringify(snapshot())');
     await pg.reload({ waitUntil: 'domcontentloaded' });
@@ -139,12 +139,34 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
   if (part === 'elections') {
     await go('#campaign/rome', { alone: true });
     await young();
-    await ev(`(() => { Object.assign(${me}, { years: 36, career: 'senator', wealth: 4 }); changed(); })()`);
+    await ev(`(() => { Object.assign(${me}, { years: 36, career: 'senator', wealth: 4, peak: null, consular: false }); changed(); })()`);
     await sheet('cursor');
-    ok('Run for Office is gone', !(await button('Run for Office').count()));
-    await button('Run for Quaestor').click();
+    const offices = async () => (await pg.locator('#actionForm .role').count() ? await pg.locator('#actionForm .role span').allInnerTexts() : [await pg.locator('#actionForm p').first().innerText()]).map((t) => t.split('.')[0]).join();
+    const cancel = () => pg.evaluate(() => document.getElementById('actionWindow').close());
+    /** What each button offers someone who has been `peak`. */
+    const offered = async (peak, more = '') => {
+      await ev(`(() => { Object.assign(${me}, { peak: ${JSON.stringify(peak)} }); ${more}; changed(); })()`);
+      await sheet('cursor');
+      if (!(await button('Run for Office').count())) return 'none';
+      await button('Run for Office').click();
+      const list = await offices();
+      await cancel();
+      return list + (await button('Run for Consul').count() ? ' + Consul' : '');
+    };
+    ok('a Senator: Quaestor or Aedile', await offered(null) === 'Quaestor,Aedile', await offered(null));
+    ok('one who has been either, a Patrician: Praetor', await offered('aerarii') === 'Praetor' && await offered('aedile') === 'Praetor', await offered('aedile'));
+    ok('a Plebeian: Tribune as well', await offered('aerarii', `${me}.lineage = 'Plebeian'`) === 'Tribune of the Plebs,Praetor', await offered('aerarii'));
+    ok('one who has been Praetor: Consul', await offered('prefect') === 'Tribune of the Plebs,Praetor + Consul');
+    ok('but not before 35', await offered('prefect', `${me}.years = 34`) === 'Tribune of the Plebs,Praetor');
+    ok('an older save counts from before there were Tribunes', await offered(3, `Object.assign(${me}, { years: 35, lineage: 'Patrician' })`) === 'Praetor + Consul');
+    ok('nobody else can', await ev(`!characters.some((o) => (o.sex === 'f' || o.career !== 'senator' || o.office === 'censor') && (mayRun(o) || mayRunForConsul(o)))`));
+
+    await offered(null);
+    await button('Run for Office').click();
+    ok('an office must be chosen', await pg.locator('#btnGiveOrder').isDisabled());
+    await pg.locator('#actionForm .role input').first().check();
     const text = await txt('#actionWindow');
-    ok('it says when, and how many', text.includes('Next election is Spring, 299 BC and they are held every 5 years. There can be a max of 5 Quaestors in Rome at 1 time. All eligible Senators attempt to run for Quaestor if possible.'), text);
+    ok('it says when, and how many', text.includes('Next election is Spring, 299 BC and they are held every 5 years. There can be a max of 5 in Rome at 1 time. All eligible Senators attempt to run for Quaestor if possible.') && text.includes('+1 Influence'), text);
     await pg.locator('#actionWindow select').selectOption('4');
     ok('appeal is shown', (await txt('#actionWindow .answer')).startsWith('His appeal: Influence 9 + Wealth 4 × 2 = 17.'));
     await shot('c-run');
@@ -161,23 +183,62 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     ok('after a refresh too', await ev('JSON.stringify(snapshot())') === saved);
     const hold = (influence) => ev(`(() => { ${me}.influence = ${influence}; game.turn = 4; const news = holdElections(); changed(); return news.join(' '); })()`);
     const quaestors = `characters.filter((o) => o.power === player && o.office === 'aerarii')`;
-    const eligible = await ev(`characters.filter((o) => o.power === player && mayRun(o)).length`);
     const won = await hold(15);
-    ok('five win, he among them', eligible > 5 && await ev(`${quaestors}.length`) === 5 && won.startsWith('Elected Quaestor: ') && await ev(`${me}.office`) === 'aerarii', [eligible, won]);
+    ok('five win, he among them', await ev(`${quaestors}.length`) === 5 && won.includes('Elected Quaestor: ') && await ev(`${me}.office`) === 'aerarii', won);
     ok('for 1 Influence', await ev(`${me}.influence`) === 16);
     ok('but none if he has been one before, or higher', await ev(`PEOPLE.gainFor(${me}, 'aerarii') === 0 && PEOPLE.gainFor(${me}, 'aedile') === 2 && PEOPLE.gainFor(${me}, 'legate') === 0 && PEOPLE.gainFor(${c('tremulus')}, 'prefect') === 0 && PEOPLE.gainFor(${c('tremulus')}, 'censor') === 3`));
-    await ev(`(() => { game.candidates = [{ who: 'cursor', office: 'aerarii', wealth: 9 }]; })()`);
-    await hold(16);
-    ok('winning again brings none', await ev(`${me}.office === 'aerarii' && ${me}.influence === 16`));
-    ok('nobody stands any longer', await ev('game.candidates.length') === 0 && await ev('game.turn = 4, nextElection()') === 24);
+    ok('the next is in 5 years', await ev('game.candidates.length') === 0 && await ev(`game.turn = 4, nextElection('aerarii', player)`) === 24);
     ok('the Senate hears of it', await ev(`senateOf(player).log.some((o) => o.text.includes('Elected Quaestor'))`));
-    await ev(`(() => { game.candidates = [{ who: 'cursor', office: 'aerarii', wealth: 0 }]; })()`);
+    await ev(`(() => { Object.assign(${me}, { office: null, title: '', peak: null }); game.candidates = [{ who: 'cursor', office: 'aerarii', wealth: 0 }]; })()`);
+    await ev(`(() => { for (const o of characters.filter((k) => k.power === player && k.career === 'senator' && !k.office && !isOwn(k)).slice(0, 8)) Object.assign(o, { peak: null, consular: false, influence: 9 }); })()`);
     const lost = await hold(0);
-    ok('losing costs nothing but the office', await ev(`!${me}.office && ${me}.influence === 0 && ${me}.career === 'senator'`) && /had only \d+ of 100 votes/.test(lost), lost);
-    ok('a consul cannot give it away', await ev(`(() => { for (const o of ${quaestors}) PEOPLE.appoint(o, null); return !vacancies(player).some((r) => r.office === 'aerarii'); })()`));
+    ok('losing costs nothing', await ev(`!${me}.office && ${me}.influence === 0`) && /had only \d+ of 100 votes/.test(lost), lost);
+    ok('a consul can give none of them away', await ev(`(() => { for (const o of characters) if (o.power === player && ELECTED.some((e) => e.id === o.office) && o.office !== 'emperor') PEOPLE.appoint(o, null); return vacancies(player).every((r) => ['censor', 'legate'].includes(r.office)); })()`));
+    ok('an office left empty is filled within the year', await ev(`nextElection('prefect', player)`) === 8 && await ev(`(() => { game.turn = 8; holdElections(); return Boolean(holderOf('prefect', player)) && ${quaestors}.length === 5; })()`), await ev(`${quaestors}.length + ' ' + holderOf('prefect', player)?.name + ' ' + characters.filter((o) => o.power === player && o.sex === 'm').map((o) => [o.id, o.office, o.career, o.peak, isOwn(o)].join(':'))`));
+    ok('nobody wins two on one day', await ev(`(() => { for (let i = 0; i < 40; i++) { game.turn = 24 + i * 20; holdElections(); if (!EMPIRES.every((p) => holderOf('prefect', p) && rulersOf(p).length === 2)) return false; } game.turn = 8; return true; })()`));
     await ev(`showTab('court')`);
-    ok('the Senate page gives the date', (await txt('#senatePage')).includes('The next election for Quaestor is in'));
-    await ev(`(() => { game.turn = 23; advanceTurn(); })()`);
-    ok('Carthage votes as well', await ev(`EMPIRES.every((p) => { const n = characters.filter((o) => o.power === p && o.office === 'aerarii').length; return n > 1 && n <= 5; })`));
+    ok('the Senate page gives the dates', /Next elections: Consul in \w+, \d+ BC, Praetor in /.test(await txt('#senatePage')));
+  }
+
+  if (part === 'consuls') {
+    await go('#campaign/rome', { alone: true });
+    await young();
+    await ev(`(() => { Object.assign(${me}, { years: 36, career: 'senator', wealth: 9, influence: 20, peak: 'prefect' }); changed(); })()`);
+    await sheet('cursor');
+    await button('Run for Consul').click();
+    ok('every 4 turns, two of them', (await txt('#actionWindow')).includes('Next election is Spring, 299 BC and they are held every 4 turns. There can be a max of 2 in Rome at 1 time. All eligible Senators attempt to run for Consul if possible.'), await txt('#actionWindow'));
+    await shot('c-consul');
+    await pg.locator('#actionWindow select').selectOption('9');
+    await pg.locator('#btnGiveOrder').click();
+    const before = await ev(`rulersOf(player).filter((o) => o.army).map((o) => [o.id, o.army.id])`);
+    await ev(`${me}.wealth = 0`);
+    for (let i = 0; i < 4; i++) await ev('advanceTurn()');
+    ok('he is elected, with one other', await ev(`rulersOf(player).length === 2 && ${me}.office === 'emperor' && ${me}.title === 'Consul'`), await ev(`rulersOf(player).map((o) => o.id)`));
+    ok('those who led armies stay with them as Legates', before.length > 0 && await ev(`${JSON.stringify(before)}.every(([id, army]) => { const o = person(id); return !o || !armyById(army) || (o.office === 'legate' && o.army?.id === army); })`), await ev(`${JSON.stringify(before)}.map(([id]) => [id, person(id)?.office, person(id)?.army?.id])`));
+    ok('Carthage has two new Suffetes as well', await ev(`rulersOf(EMPIRES.find((p) => p !== player)).length`) === 2);
+    const news = [];
+    for (let i = 0; i < 3; i++) news.push(await ev(`(() => { advanceTurn(); return document.getElementById('noticeLines').textContent; })()`));
+    ok('he is warned as his year ends', news[2].includes('term as Consul ends next season. To keep it, he must run again now.') && !news[1].includes('ends next season'), news);
+    await ev('advanceTurn()');
+    ok('and without running, it is over', await ev(`${me}.office !== 'emperor' && ${me}.consular && rulersOf(player).length === 2`));
+    // Fifty years of them
+    ok('there are always two', await ev(`(() => { for (let i = 0; i < 30; i++) { game.turn += 1; holdElections(); if (EMPIRES.some((p) => rulersOf(p).length !== 2)) return false; } return true; })()`));
+    ok('a Tribune is a Plebeian', await ev(`[1, 2].includes(characters.filter((o) => o.office === 'tribune').length) && characters.every((o) => o.office !== 'tribune' || lineageOf(o) === 'Plebeian')`), await ev(`characters.filter((o) => o.office === 'tribune').map((o) => o.name + lineageOf(o))`));
+  }
+
+  if (part === 'events') {
+    await go('#campaign/rome', { alone: true });
+    await pg.click('[data-tab="events"]');
+    ok('last of the tabs', (await pg.locator('#topBar [data-tab]').allInnerTexts()).slice(-2).join() === 'Diplomacy,Events' && (await txt('#pageTitle')).toLowerCase() === 'events');
+    ok('elections to come', (await txt('#eventsPage')).includes('Spring, 299 BC: Election for Consul') && (await txt('#eventsPage')).includes('Nothing has happened yet.'), await txt('#eventsPage'));
+    for (let i = 0; i < 4; i++) await ev('advanceTurn()');
+    const page = await txt('#eventsPage');
+    ok('everything reported, newest first', page.includes('Elected Consul: ') && page.toLowerCase().lastIndexOf('spring, 299 bc | ') < page.toLowerCase().lastIndexOf('summer, 300 bc | ') && await ev('game.events.length > 4'), page.slice(0, 500));
+    await shot('c-events');
+    const saved = await ev('JSON.stringify(game.events)');
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(700);
+    ok('kept after a refresh', await ev('JSON.stringify(game.events)') === saved);
+    ok('the version is shown', (await txt('#version')) === 'V0.1.3.22');
   }
 });

@@ -43,6 +43,7 @@
       diplomacyLog: game.diplomacyLog,
       senates: game.senates,
       candidates: game.candidates,
+      events: game.events,
       assets: game.assets,
       births: game.births,
       familyNames: game.familyNames,
@@ -194,6 +195,7 @@
     loadWorks(state?.works);
     loadSenates(state?.senates);
     game.candidates = state?.candidates || [];
+    game.events = state?.events || [];
     game.desertion = null;
     game.births = state?.births || [];
     game.familyNames = state?.familyNames || {};

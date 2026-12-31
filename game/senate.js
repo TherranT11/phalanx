@@ -6,13 +6,13 @@
  *   log      what has happened, newest first: { turn, text, tone }; **names** are bold
  *
  * A speech or a bribe takes one of a character's two actions and works at once. Whoever
- * is Consul or Praetor calls votes. Where the player has neither, the computer's consuls
+ * is Consul, Praetor or Tribune calls votes. Where the player has none, the computer's consuls
  * call one each Winter. An era without a Senate has no `content`, and none of this runs.
  */
 (() => {
   const {
     PEOPLE, EMPIRES, game, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
-    CAMPAIGN, holderOf, rulersOf, provincesOf
+    CAMPAIGN, rulersOf, provincesOf
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
   const { RULES, content } = SENATE;
@@ -133,7 +133,8 @@
 
   const speaker = () => ownWho(sits);
   const briber = () => ownWho((c) => rulersOf(c.power).includes(c));
-  const presider = () => ownWho((c) => canAct(c) && (rulersOf(c.power).includes(c) || c.office === 'prefect'));
+  const presides = (c) => rulersOf(c.power).includes(c) || ['prefect', 'tribune'].includes(c.office);
+  const presider = () => ownWho((c) => canAct(c) && presides(c));
 
   const noAction = (c) => (freeSlots(c) > 0 ? null : c.name + ' has no action left this turn.');
   const lacks = (what) => 'Only a ' + what + ' can do this.';
@@ -158,7 +159,11 @@
 
   function voteProblem(bill) {
     if (game.battle) return 'Not during a battle.';
-    if (!presider()) return lacks(consul() + ' or ' + PEOPLE.titleOf('prefect', game.player));
+    if (!presider()) {
+      const praetor = PEOPLE.titleOf('prefect', game.player);
+      const tribunes = game.characters.some((c) => c.power === game.player && c.office === 'tribune');
+      return lacks(consul() + (tribunes ? ', ' + praetor + ' or ' + PEOPLE.titleOf('tribune', game.player) : ' or ' + praetor));
+    }
     return billProblem(bill, game.player);
   }
 
@@ -221,7 +226,7 @@
     const news = [];
     for (const power of EMPIRES) {
       const [chair] = rulersOf(power);
-      if (!chair || [...rulersOf(power), holderOf('prefect', power)].some((c) => c && isOwn(c))) continue;
+      if (!chair || game.characters.some((c) => c.power === power && isOwn(c) && presides(c))) continue;
       const short = (b) => RULES.majority - tallyOn(b, power).aye;
       const bill = agenda(power).find((b) => !billProblem(b, power) && short(b) <= RULES.swayed[0]);
       if (!bill) continue;

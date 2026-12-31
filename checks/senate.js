@@ -77,7 +77,8 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
     await ev('advanceTurn(); game.treasury.rome = 50');
     const triumph = await ev(`(() => { const best = characters.filter((c) => c.power === player && c.army && c.office).sort((a, b) => b.command - a.command || b.influence - a.influence)[0]; const was = best.influence; const why = callVote(billNamed('grant_triumph')); return [why, best.influence - Math.min(20, was + 2)]; })()`);
     ok('a triumph honors the ablest general', triumph[0] === null && triumph[1] === 0, triumph);
-    await ev('advanceTurn(); game.treasury.rome = 50');
+    // His year as Consul ends here unless he runs, so he is told to
+    await ev(`(() => { game.candidates.push({ who: game.you, office: 'emperor', wealth: 200 }); advanceTurn(); game.treasury.rome = 50; })()`);
     const lost = await ev(`(() => { const why = callVote(billNamed('grain_dole')); return [why, game.treasury.rome, senateOf(player).log[0].text]; })()`);
     ok('50 is not enough, and a defeat costs nothing', lost[0] === null && lost[1] === 50 && lost[2].startsWith('**Defeated:** Fund Grain Dole (50 Aye'), lost);
   }
@@ -97,7 +98,7 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
     await ev(`(() => { game.you = 'verginia'; changed(); showTab('court'); })()`);
     ok('a woman cannot speak there, but her husband can for her', await ev('speaker().id') === 'volumnius');
     await ev(`(() => { const p = holderOf('prefect', player); game.you = p.id; game.treasury.rome = 100; changed(); })()`);
-    ok('a Praetor calls votes', await ev(`voteProblem(billNamed('grant_triumph'))`) !== 'Only a Consul or Praetor can do this.');
+    ok('a Praetor calls votes', !(await ev(`voteProblem(billNamed('grant_triumph')) || ''`)).startsWith('Only a'));
     await ev(`(() => { const s = snapshot(); delete s.senates; resumeFrom(s); loadCampaign(); changed(); })()`);
     ok('a game saved before all this opens', await ev(`senateOf(player).log.length === 1 && tallyOn(billNamed('lex_agraria'), player).aye === 41`));
     await go('#campaign/carthage', alone);

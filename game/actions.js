@@ -25,7 +25,7 @@
   const {
     COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, tooYoung, rulersOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
-    envoyProblem, carryOutEnvoy, mayEnlist, mayAdopt, mayRun, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
+    envoyProblem, carryOutEnvoy, mayEnlist, mayAdopt, mayRun, mayRunForConsul, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -36,7 +36,7 @@
 
   /** Whether a character's position, and age, let them give a kind of order. */
   const mayOrder = (c, kind) => (kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
-    : kind === 'run' ? mayRun(c) : canAct(c) &&
+    : kind === 'run' ? mayRun(c) || mayRunForConsul(c) : canAct(c) &&
     (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c))));
 
   const isTaxed = (name) => game.characters.some((c) => c.orders.some((o) => o.kind === 'tax' && o.province === name));

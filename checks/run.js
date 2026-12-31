@@ -17,7 +17,7 @@ const PARTS = {
   'marriage': ['ask', 'answer'],
   'births': ['rules', 'spacing', 'naming'],
   'assets': ['deal', 'yield'],
-  'career': ['enlist', 'desert', 'battle', 'elections'],
+  'career': ['enlist', 'desert', 'battle', 'elections', 'consuls', 'events'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
   'actions': ['limits', 'regent', 'train', 'rival', 'money', 'patronage', 'legions'],
