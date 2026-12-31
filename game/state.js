@@ -55,6 +55,9 @@
     relations: {}, // see game/relations.js; petitions are in game/settling.js
     petitions: [],
     diplomacyLog: [],
+    candidates: [], // see game/elections.js
+    births: [], // children for the player to name; see game/births.js
+    familyNames: {}, // of everyone born since the campaign began, living or not, by id
     senates: {}, // see game/senate.js
     sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn

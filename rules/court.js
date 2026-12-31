@@ -19,6 +19,29 @@
     taxUnrest: 1,           // Unrest added by taxing; nor does it fall that season
     mostSkimmed: 3,
     mostRemitted: 3,        // provinces asked at once
+    marriage: {
+      brideAge: 16,         // a man must be grown: ADULT, in rules/characters.js
+      dice: 6,
+      accept: 5,            // the roll her family needs
+      dowry: 2              // Wealth of his own, for +1 to the roll
+    },
+    elections: {          // in the Republic
+      first: 4,             // the turn of the first
+      every: 20,            // turns, which is five years
+      votes: 100,
+      perWealth: 2,         // each Wealth put up counts as this much Influence
+      rivals: 3             // the computer's candidates for each office
+    },
+    births: {
+      dice: 6,
+      conceive: 4,          // the roll a couple needs; 1 more if she is Elderly or he is scarred
+      term: 3,              // turns
+      most: 5,              // children to a couple
+      restDice: 36,         // turns between rolls, once they have a child
+      talentDice: 6,        // a child's Command is midway between this and the father's
+      influence: 0.25,      // of what the parents have between them, on average
+      longestName: 20
+    },
     works: {                // paid for from the province's own treasury
       farm: { name: 'a farm', cost: 40, most: 2, effect: 'grain, and +1 Wealth when taxed' },
       estate: { name: 'an estate', cost: 10, effect: '+1 Wealth when taxed' },

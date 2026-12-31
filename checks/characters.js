@@ -144,7 +144,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const deal = () => ev(`characters.map((c) => [c.id, c.sex, c.years, c.power.id, c.office, c.title, c.province?.name, c.city?.name, c.army?.id, c.command, c.influence, c.wealth])`);
     const all = await deal();
     const women = all.filter((c) => c[1] === 'f');
-    ok('90 people, men and women, all ages', all.length === 90 && women.length >= 10 && all.some((c) => c[2] < 10) && all.some((c) => c[2] > 70), women.length);
+    ok('92 people, men and women, all ages', all.length === 92 && women.length >= 10 && all.some((c) => c[2] < 10) && all.some((c) => c[2] > 70), women.length);
     ok('wealth is 1 to 4', all.every((c) => c[11] >= 1 && c[11] <= 4));
     const list = await ev('PEOPLE.OFFICES.map((o) => o.id)');
     ok('all titles exist', list.join() === 'emperor,heir,pretender,magister,prefect,aerarii,domina,legate,governor,ruler,rebel');

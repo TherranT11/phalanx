@@ -189,6 +189,18 @@
       ['carthage', 'IV', 'Army of Sardinia', 8.95, 39.7, 4],
       ['carthage', 'V', 'Army of Iberia', -5.8, 36.6, 4]
     ],
+    // First names for children born during the game. Romans add their father's family name.
+    babyNames: {
+      rome: {
+        surnames: true,
+        m: ['Marcus', 'Gaius', 'Lucius', 'Publius', 'Quintus', 'Titus', 'Gnaeus', 'Sextus', 'Aulus', 'Spurius', 'Appius', 'Servius', 'Decimus', 'Tiberius', 'Manius', 'Numerius'],
+        f: ['Prima', 'Secunda', 'Tertia', 'Quarta', 'Paulla', 'Maxima', 'Minor', 'Gaia', 'Lucia', 'Publia', 'Aula', 'Titia', 'Vibia', 'Postuma']
+      },
+      carthage: {
+        m: ['Hannibal', 'Hanno', 'Mago', 'Hamilcar', 'Himilco', 'Hasdrubal', 'Bomilcar', 'Gisgo', 'Bostar', 'Adherbal', 'Maharbal', 'Carthalo', 'Mattan', 'Bodashtart', 'Abdeshmun', 'Germelqart', 'Sakarbaal'],
+        f: ['Elissa', 'Sophonisba', 'Arishat', 'Batbaal', 'Himilce', 'Anna', 'Shibbolet', 'Muttunbaal', 'Amotmelqart', 'Gadnaam', 'Salambo', 'Yzebel', 'Abibaal']
+      }
+    },
     regions: [
       ['Latium', 12.85, 41.72], ['Campania', 14.15, 41.0], ['Marsica', 13.5, 42.32], ['Frentania', 14.4, 42.12],
       ['Daunia', 15.55, 41.55], ['Africa', 9.2, 36.5], ['Byzacium', 9.7, 35.3], ['Emporia', 12.6, 32.5],

@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, serviceOf, candidacyOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -27,9 +27,11 @@
 
   /** A relative's name: they are listed by id if they are characters themselves. */
   function nameOf(relative) {
+    const alive = game.characters.find((c) => c.id === relative);
+    if (alive) return alive.name;
     const person = PEOPLE.PEOPLE.find((p) => p.id === relative);
-    if (!person) return relative;
-    return person.name + (game.characters.some((c) => c.id === relative) ? '' : ' (deceased)');
+    if (game.familyNames[relative]) return game.familyNames[relative] + ' (deceased)';
+    return person ? person.name + ' (deceased)' : relative.startsWith('settler-') ? 'One of the settlers (deceased)' : relative;
   }
 
   function button(text, act) {
@@ -43,6 +45,11 @@
   function actionQueue(c) {
     const queue = make('section', 'panel');
     queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
+    if (serviceOf(c)) queue.append(make('p', 'note', serviceOf(c)));
+    const standing = candidacyOf(c);
+    if (standing) {
+      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(standing.office, c.power) + ' with ' + standing.wealth + ' Wealth. The election is in ' + dateOf(nextElection()) + '.'));
+    }
     if (!isOwn(c)) {
       queue.append(make('p', '', 'Only ' + c.name + ' decides what ' + c.name + ' does. You give orders for yourself, and for your spouse and children.'));
       return queue;
@@ -70,7 +77,7 @@
     const treasury = game.treasury[c.power.id];
     for (const [name, open, cost, kind] of ACTIONS) {
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit'].includes(kind))) continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'run'].includes(kind))) continue;
       const b = button(name, () => open(c));
       b.disabled = young || full || treasury < cost;
       if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';
@@ -103,7 +110,7 @@
     const facts = make('dl', 'facts');
     facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
     facts.append(make('dt', '', 'Sex'), make('dd', '', c.sex === 'f' ? 'Female' : 'Male'));
-    facts.append(make('dt', '', 'Lineage'), make('dd', '', c.heritage || lineageOf(c)));
+    facts.append(make('dt', '', 'Lineage'), make('dd', '', lineageOf(c)));
     if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
 
     const age = PEOPLE.ageOf(c, game.turn);
@@ -124,6 +131,7 @@
       list.append(make('dt', '', relation), make('dd', '', nameOf(name)));
     }
     kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
+    if (hopesOf(c)) kin.append(make('p', 'note', hopesOf(c)));
 
     const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin);
@@ -138,9 +146,6 @@
     sheet.append(queue);
     return sheet;
   }
-
-  /** Roman, Half Roman or Barbarian. Those of a settled people have a longer `heritage`. */
-  const lineageOf = (c) => c.lineage || (c.heritage ? 'Half ' + c.power.kind : c.power.tribal ? 'Barbarian' : c.power.kind);
 
   let openId = null; // whose box is showing
 
@@ -163,7 +168,7 @@
       const title = make('td', '');
       title.append(make('small', '', roleOf(c) || 'None'));
       row.append(cell, title);
-      for (const value of [lineageOf(c), whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
+      for (const value of [c.heritage ? 'Half ' + c.power.kind : lineageOf(c), whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
         row.append(make('td', '', value));
       }
       row.addEventListener('click', () => {

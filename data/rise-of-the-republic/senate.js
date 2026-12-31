@@ -6,15 +6,15 @@
   // The parties always hold 100 seats between them. Those not listed sit with the first.
   const seats = { patricians: 75, trad: 20, plebeians: 5 };
   const colours = { patricians: '#5b3b6b', trad: '#6e6254', plebeians: '#8b2e2e' };
-  const parties = (names) => Object.entries(names).map(([id, [name, one, note]]) => (
-    { id, name, one, note, seats: seats[id], colour: colours[id] }));
+  const parties = (names) => Object.entries(names).map(([id, [name, note]]) => (
+    { id, name, note, seats: seats[id], colour: colours[id] }));
 
   const rome = {
     house: 'Curia Hostilia', podium: 'Rostra', body: 'Senate',
     parties: parties({
-      patricians: ['Patricians', 'Patrician', 'Senatorial Aristocracy'],
-      trad: ['Traditionalists', 'Traditionalist', 'Mos Maiorum Bloc'],
-      plebeians: ['Plebeians', 'Plebeian', 'Popular Representatives']
+      patricians: ['Patricians', 'Senatorial Aristocracy'],
+      trad: ['Traditionalists', 'Mos Maiorum Bloc'],
+      plebeians: ['Plebeians', 'Popular Representatives']
     }),
     members: {
       trad: ['rullianus', 'gurges', 'cursor', 'corvus', 'maximus', 'megellus', 'minucius'],
@@ -32,9 +32,9 @@
   const carthage = {
     house: 'Council of Elders', podium: 'Tribunal', body: 'Council',
     parties: parties({
-      patricians: ['Great Families', 'Great Families', 'Merchant Princes'],
-      trad: ['Traditionalists', 'Traditionalist', 'Keepers of the Old Ways'],
-      plebeians: ['Commons', 'Commons', 'Voices of the Assembly']
+      patricians: ['Great Families', 'Merchant Princes'],
+      trad: ['Traditionalists', 'Keepers of the Old Ways'],
+      plebeians: ['Commons', 'Voices of the Assembly']
     }),
     members: { trad: ['abdmelqart', 'hiram', 'abdeshmun', 'gersakkon'], plebeians: ['maharbal', 'zaracas'] },
     names: [
