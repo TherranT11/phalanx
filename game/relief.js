@@ -13,10 +13,11 @@
 
   /** In the great war of the year's events, the enemy's land is to be taken as well. */
   function greatWar(power) {
-    const { war } = game.annals;
-    if (!war || !hasAnnals(power)) return [];
-    const v = territories.find((t) => t.power.id === war.tribe);
-    return [{ v, foe: game.armies.find((a) => a.power === v.power) || null }];
+    if (!hasAnnals(power)) return [];
+    return game.annals.wars.map(({ tribe }) => ({
+      v: territories.find((t) => t.power.id === (window.EMPIRE_ANNALS.RULES.wars[tribe].hosts || tribe)),
+      foe: game.armies.find((a) => a.power.id === tribe) || null
+    }));
   }
 
   /** Everything a power has to put right: { v, foe }, where foe is null if only the city is left to take. */

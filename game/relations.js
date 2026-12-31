@@ -18,7 +18,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, COURT, game, isOwn, kinship, provinceNamed, characterWith, rulersOf, sendersFor, raiseRevolt, isRaiding, inGreatWar
+    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, COURT, game, isOwn, kinship, provinceNamed, characterWith, rulersOf, sendersFor, raiseRevolt, isRaiding, inGreatWar, isPressing
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -151,7 +151,8 @@
     if (by.power.tribal && foe.power.playable && power) setLevel(by.power, foe.power, WAR); // that empire will not forget
     if (!breaksPeace(by, foe)) return null;
     const side = game.sides[power.id];
-    side.morale = Math.max(0, side.morale - RULES.ambushMorale);
+    const cost = isPressing(foe.power, power) ? 0 : RULES.ambushMorale;
+    side.morale = Math.max(0, side.morale - cost);
     if (!foe.power.tribal) {
       return power === game.player ? 'Attacking the ' + foe.power.name + ' without a declaration of war costs ' +
         RULES.ambushMorale + ' Morale.' : null;
@@ -160,8 +161,7 @@
     if (bribe) bribe.falls = false; // it has bought nothing
     const news = shift(foe.power, power, WAR);
     if (power !== game.player) return null;
-    const line = ['The ' + foe.power.name + ' are now at war with you. Attacking without declaring it costs ' +
-      RULES.ambushMorale + ' Morale.', ...news].join(' ');
+    const line = ['The ' + foe.power.name + ' are now at war with you.' + (cost ? ' Attacking without declaring it costs ' + cost + ' Morale.' : ' The Senate ordered it, so it costs no Morale.'), ...news].join(' ');
     record(line, 'bad');
     return line;
   }
@@ -173,7 +173,7 @@
     for (const power of EMPIRES) {
       if (levelOf(tribe, power) >= NEUTRAL) continue;
       if (inGreatWar(tribe, power)) {
-        if (power === game.player) news = 'The host of the ' + tribe.name + ' is destroyed, but the war goes on until ' + tribe.seat[0] + ' is taken.';
+        if (power === game.player && !window.EMPIRE_ANNALS.RULES.wars[tribe.id].base) news = 'The host of the ' + tribe.name + ' is destroyed, but the war goes on until ' + tribe.seat[0] + ' is taken.';
         continue;
       }
       setLevel(tribe, power, NEUTRAL);

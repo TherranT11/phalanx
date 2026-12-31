@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    $, game, make, onChange, dateOf, mustAnswer, nextRequest, nextPetition, lineEnded, nextBirth, nextEvent, eventNamed, choicesFor, answerEvent, billNamed, showTab, decider, yourself
+    $, game, make, onChange, dateOf, mustAnswer, nextRequest, nextPetition, lineEnded, nextBirth, nextEvent, eventNamed, choicesFor, answerEvent, billNamed, showTab, decider, yourself, describe
   } = window.PHALANX;
 
   const isYou = (c) => c === yourself();
@@ -13,11 +13,11 @@
   const next = () => (nextRequest() || nextPetition() || lineEnded() || nextBirth() || game.desertion ? null : nextEvent());
 
   const { show, clear } = mustAnswer('eventWindow', next, (item) => {
-    const { title, type, description, effect } = eventNamed(item.id);
+    const { title, type, effect } = eventNamed(item.id);
     const law = billNamed(item.id);
     $('eventKind').textContent = type.toLowerCase() + ' · ' + dateOf(game.turn);
     $('eventTitle').textContent = title;
-    $('eventText').textContent = description;
+    $('eventText').textContent = describe(eventNamed(item.id));
     $('eventEffect').textContent = effect;
     $('eventLines').replaceChildren(...item.lines.map((line) => make('li', '', line)));
     $('eventAsk').textContent = item.choosing ? (isYou(decider()) ? 'You are Consul.' : decider().name + ' is Consul.') + ' What is to be done?' : '';

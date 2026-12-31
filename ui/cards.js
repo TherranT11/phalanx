@@ -10,7 +10,7 @@
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
     fillDiplomacyPage, HAS_SENATE, fillSenatePage, relationBadge, levelOf,
-    lineageOf, assetsIn, isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
+    lineageOf, assetsIn, isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn, isPressing
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -211,6 +211,7 @@
     if (!foe) return null;
     const declaring = foe.power.tribal && missionTo(foe.power, game.player)?.order.errand === 'war';
     if (declaring) return 'You declare war on the ' + foe.power.name + ' as this turn begins. No army of yours can attack them until the turn after.';
+    if (breaksPeace(army, foe) && isPressing(foe.power, masterOf(army))) return 'You are not at war with the ' + foe.power.name + '. Attacking means war, but costs no Morale, as the Senate ordered it.';
     return breaksPeace(army, foe) ? 'You are not at war with the ' + foe.power.name + '. Attacking without declaring war will cost ' +
       DIPLOMACY.RULES.ambushMorale + ' Morale.' : null;
   }

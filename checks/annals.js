@@ -115,7 +115,7 @@ check(async ({ part, pg, ev, ok, txt, vis, wait, shot, go }) => {
     const gained = (await nums()).w - w;
     ok('with 4D6 Wealth', gained >= 4 && gained <= 24, gained);
 
-    await ev(`game.annals.done = []; game.annals.war = { tribe: 'samnites', since: 8 }`);
+    await ev(`game.annals.done = []; game.annals.wars = [{ tribe: 'samnites', since: 8 }]`);
     await jump(20);
     ok('the coalition, 5 legions from each', await ev(`armyById('coalition').legions`) === 20, await txt('#eventLines'));
     await click('Okay');
@@ -162,6 +162,164 @@ check(async ({ part, pg, ev, ok, txt, vis, wait, shot, go }) => {
     const now = await nums();
     ok('plague', now.m === Math.max(0, was.m - 5) && now.u === was.u + 2, [was, now, await txt('#eventLines')]);
     ok('soldiers cost 5 more for a year', await ev(`legionCost(player) === 11 && cohortsCost(player) === 6 && (game.turn = 38, legionCost(player) === 6)`));
+  }
+
+  /** Close whatever window is open, and let events come up again. */
+  const reset = () => ev('sessionStorage.clear(); game.annals.done = []; game.annals.showing = []; changed()');
+  const put = (id, city) => ev(`(() => { const a = armies.find((o) => o.power === player); Object.assign(a, standingRoomNear(DATA.cities.find((c) => c.name === ${JSON.stringify(city)}))); window.taker = a.id; })()`);
+  const level = (id) => ev(`levelName(tribeNamed('${id}'), player)`);
+
+  if (part === 'statutes') {
+    await go('#campaign/rome', { alone: true });
+    const vote = (id, pass) => ev(`(() => { game.annals.law = '${id}'; game.senates.rome.swayed['${id}'] = ${pass} ? Array.from({ length: 60 }, (_, i) => i) : []; ${pass} || (game.senates.rome.moods = { patricians: -30, trad: 0 }); callVote(billNamed('${id}')); ${pass} || (game.senates.rome.moods = {}); })()`);
+    const seats = () => ev(`houseOf(player).parties.map((p) => p.seats).join()`);
+    await jump(44);
+    ok('Tresviri Capitales', /Tresviri Capitales/.test(await txt('#eventWindow')) && await ev('game.annals.law') === 'tresviri');
+    await click('Okay');
+    await vote('tresviri', true);
+    ok('passed: a seat moves', await seats() === '76,20,4', await seats());
+    ok('the first rise of Unrest is smaller, once a year', await ev(`(() => { const v = ${rome}; v.unrest = 2; game.annals.watch.was = 0; tendAnnals(); const a = v.unrest; v.unrest = 3; tendAnnals(); return a + ',' + v.unrest; })()`) === '1,3');
+    ok('never below 0', await ev(`(() => { const v = ${rome}; game.annals.watch = { province: 'Latium', was: 0, next: 0 }; v.unrest = 0; tendAnnals(); return v.unrest; })()`) === 0);
+    await ev('game.annals.watch = null; game.turn = 44');
+    await vote('tresviri', false);
+    ok('failed: an empty treasury costs Unrest as the year ends', await ev(`(() => { const v = ${rome}; v.unrest = 0; game.treasury.rome = 0; game.turn = 47; tendAnnals(); const a = v.unrest; game.turn = 48; tendAnnals(); game.turn = 49; tendAnnals(); return a + ',' + v.unrest; })()`) === '0,1');
+
+    await ev(`(() => { game.treasury.rome = 40; provinces.find((v) => v.name === 'Campania').estates = 2; })()`);
+    await jump(57);
+    await click('Okay');
+    const w = (await nums()).w;
+    const tax = await ev(`taxOf(provinces.find((v) => v.name === 'Campania'))`);
+    await vote('lex_aquilia', true);
+    ok('Lex Aquilia brings 10 Wealth', (await nums()).w === w + 10);
+    ok('each estate owes 1 more, once', await ev(`taxOf(provinces.find((v) => v.name === 'Campania'))`) === tax + 2 && await ev(`(() => { const v = provinces.find((o) => o.name === 'Campania'), c = yourself(); c.orders = [{ kind: 'tax', cost: 0, province: v.name, amount: taxOf(v), skim: 0 }]; carryOutOrders(); return taxOf(v); })()`) === tax, tax);
+    const before = await seats();
+    await vote('lex_aquilia', false);
+    ok('or a seat is lost', await seats() === before.replace(/^(\d+),(\d+)/, (_, a, b) => (a - 1) + ',' + (Number(b) + 1)), await seats());
+
+    await jump(52);
+    await click('Okay');
+    await ev(`${rome}.unrest = 0`);
+    const m = (await nums()).m;
+    await vote('lex_hortensia', false);
+    ok('Lex Hortensia fails: the people leave', (await nums()).m === m - 1 && (await nums()).u === 2 && await ev('game.annals.secession') === 1);
+    await ev(`showTab('diplomacy')`);
+    ok('which is shown', /Secession to the Janiculum/.test(await txt('#conflicts')));
+    await ev(`(game.turn = 56, tendAnnals(), changed())`);
+    ok('it returns in Spring, with votes for it', /3 senators give way/.test(await txt('#eventWindow')) && await ev('game.annals.law') === 'lex_hortensia', await txt('#eventLines'));
+    await shot('annals-hortensia');
+    await click('Okay');
+    await vote('lex_hortensia', false);
+    ok('failing again costs nothing more', (await nums()).m === m - 1 && (await nums()).u === 2 && await ev('game.annals.secession') === 2);
+    await vote('lex_hortensia', true);
+    ok('passed: they come back, and Morale with them', (await nums()).m === m && (await nums()).u === 1 && await ev('game.annals.secession') === 0 && await ev('game.senates.rome.seats.plebeians') === 7 && await ev('game.senates.rome.moods.patricians') === -1, await seats());
+    const kept = await ev('JSON.stringify(snapshot())');
+    ok('all of it survives a save', await ev(`(() => { resumeFrom(JSON.parse(${JSON.stringify(kept)})); loadCampaign(); return JSON.stringify(snapshot()); })()`) === kept);
+    ok('a save from before still has its war', await ev(`(() => { const s = JSON.parse(${JSON.stringify(kept)}); delete s.annals.wars; delete s.annals.fines; s.annals.war = { tribe: 'samnites', since: 8 }; resumeFrom(s); loadCampaign(); return inGreatWar(tribeNamed('samnites'), player) && game.annals.fines.length === 0; })()`));
+  }
+
+  if (part === 'north') {
+    await go('#campaign/rome', { alone: true });
+    await jump(41);
+    await click('Okay');
+    const edge = (foe) => ev(`edgesFor(armies.find((a) => a.power === player), ${foe}).attacker.map((e) => e.n + e.why).join()`);
+    ok('1 more Strength against the Picentes', await edge(`hostOf(tribeNamed('picentes'))`) === '1Sabine push' && await edge(`hostOf(tribeNamed('bruttii'))`) === '');
+    ok('but not when they attack', await ev(`edgesFor(hostOf(tribeNamed('picentes')), armies.find((a) => a.power === player)).defender.length`) === 0);
+    const attack = (id) => ev(`(() => { const s = JSON.stringify(snapshot()), a = armies.find((o) => o.power === player), foe = hostOf(tribeNamed('${id}')), m = game.sides.rome.morale; a.target = foe; const line = takeOffence(a, foe), out = [m - game.sides.rome.morale, levelName(foe.power, player), /costs no Morale/.test(line)].join(); resumeFrom(JSON.parse(s)); loadCampaign(); return out; })()`);
+    ok('attacking them undeclared is war, but costs no Morale', await attack('picentes') === '0,War,true', await attack('picentes'));
+    ok('attacking anyone else still does', await attack('bruttii') === '5,War,false', await attack('bruttii'));
+    await put('taker', 'Asculum');
+    ok('their host still stands', await ev('endPush().length') === 0);
+    let was = await nums();
+    await ev(`game.armies = armies.filter((a) => a.power.id !== 'picentes'); game.characters = characters.filter((c) => c.power.id !== 'picentes')`);
+    ok('tribute once it is gone', /in tribute/.test(await ev('endPush()[0]')) && (await nums()).m === was.m + 1 && (await nums()).w > was.w && (await nums()).w <= was.w + 6);
+    await go('#campaign/east', { alone: true });
+    await go('#campaign/rome', { alone: true });
+    await reset();
+    await jump(41);
+    ok('or worse relations after a year', await ev(`(() => { const a = levelOf(tribeNamed('picentes'), player); game.turn = 45; tendAnnals(); return a - levelOf(tribeNamed('picentes'), player); })()`) === 1);
+
+    await reset();
+    await ev('game.treasury.rome = 40');
+    await jump(50);
+    await shot('annals-dark');
+    was = await nums();
+    await click('Pay for sacrifices');
+    ok('dark skies can be paid away', (await nums()).w === was.w - 10 && (await nums()).m === was.m && await ev('!game.annals.dark'));
+    await click('Okay');
+    await reset();
+    await jump(50);
+    await click('Ignore it');
+    ok('or cost Morale and grain', (await nums()).m === was.m - 1 && await ev(`farms.filter((f) => f.province.power === player && blightOn(f) === 1).every((f) => ['Latium', 'Marsica'].includes(f.province.name)) && farms.some((f) => blightOn(f) === 1)`));
+    ok('for one harvest', await ev(`(game.turn = 53, tendAnnals(), game.annals.dark) && (game.turn = 54, tendAnnals(), !game.annals.dark)`));
+    await click('Okay');
+
+    await jump(63);
+    ok('the Boii set out, under whoever leads them', /Warbands under Atis/.test(await txt('#eventText')) && /The Boii are marching on/.test(await txt('#eventLines')), await txt('#eventLines'));
+    await click('Okay');
+    ok('they plunder, but leave the harvest and Assets', await ev(`(() => { const m = game.annals.missions[0], a = armyById(m.army); Object.assign(a, m.goal); const r = tendMissions().raids[0]; const line = sack(r); return r.sack === 'light' && !canBeTaxed(r.province) && /plundered/.test(line) && farmsOf(r.province).every((f) => !f.stripped); })()`));
+
+    await reset();
+    await ev(`game.annals.missions = []; setLevel(tribeNamed('boii'), player, 2)`);
+    was = await nums();
+    const north = await ev(`(() => { const a = armies.filter((o) => o.power === player && o.legions > 1).sort((p, q) => p.y - q.y)[0]; window.north = a; return a.legions; })()`);
+    await jump(65);
+    ok('Arretium', await ev('window.north.legions') === north - 1 && (await nums()).m === was.m - 2 && await level('senones') === 'War' && await level('boii') === 'War', await txt('#eventLines'));
+    await click('Okay');
+    await jump(68);
+    ok('Lake Vadimo', await ev(`armyById('vadimo').legions === 15 && provinceAt(armyById('vadimo')) !== null`), await txt('#eventLines'));
+    await click('Okay');
+    await ev(`showTab('diplomacy')`);
+    ok('is an ongoing conflict', /Host of Lake Vadimo/.test(await txt('#conflicts')));
+    was = await nums();
+    ok('avenged', /Arretium is avenged/.test(await ev(`(() => { setLevel(tribeNamed('etrusci'), player, 1); return markBattle(armies.find((a) => a.power === player), armyById('vadimo'), armyById('vadimo'))[0]; })()`)) && (await nums()).m === was.m + 2 && (await nums()).w >= was.w + 2 && await level('etrusci') === 'Aggressive');
+    ok('or beaten', await ev(`(() => { game.annals.missions = [{ army: 'vadimo', kind: 'hunt', name: 'vadimo', until: 99 }]; ${rome}.unrest = 0; const a = armies.find((o) => o.power === player); markBattle(armyById('vadimo'), a, a); return ${rome}.unrest; })()`) === 1);
+  }
+
+  if (part === 'south') {
+    await go('#campaign/rome', { alone: true });
+    await ev('game.treasury.rome = 40; changed()');
+    await jump(74);
+    ok('the Tarentines sink a squadron', /Philokles’s galleys/.test(await txt('#eventText')) && await level('tarentini') === 'Aggressive', await txt('#eventText'));
+    await shot('annals-tarentum');
+    await click('Demand satisfaction');
+    await click('Okay');
+    await ev(`showTab('diplomacy')`);
+    ok('an ultimatum', /Tarentine Ultimatum/.test(await txt('#conflicts')) && await ev(`bribable(player).includes(tribeNamed('tarentini'))`));
+    const kept = await ev('JSON.stringify(snapshot())');
+    ok('a bribe averts it', await ev(`(() => { carryOutBribe(yourself(), { tribe: 'tarentini', cost: 5 }); game.turn = 75; tendAnnals(); return levelName(tribeNamed('tarentini'), player); })()`) === 'Neutral');
+    await ev(`(resumeFrom(JSON.parse(${JSON.stringify(kept)})), loadCampaign(), game.turn = 75, tendAnnals(), changed())`);
+    ok('or it is war', await level('tarentini') === 'War');
+    await reset();
+    await ev(`setLevel(tribeNamed('tarentini'), player, 3)`);
+    const was = await nums();
+    await jump(74);
+    await click('Stand down');
+    ok('or Rome stands down', (await nums()).m === was.m - 2 && await ev('game.senates.rome.seats.trad') === 19);
+    await click('Okay');
+
+    await jump(76);
+    ok('the Epirots land at Taras', await ev(`provinceAt(hostOf(tribeNamed('epirotae'))).name`) === 'Magna Graecia' && await level('epirotae') === 'War' && await level('tarentini') === 'War', await txt('#eventLines'));
+    await click('Okay');
+    await ev(`showTab('diplomacy')`);
+    ok('a war no envoy can end', /Epirote War/.test(await txt('#conflicts')) && await ev(`/Taras is taken/.test(envoyProblem(tribeNamed('epirotae'), 'truce'))`), await txt('#conflicts'));
+    await shot('annals-epirus');
+    await ev(`(() => { showTab('map'); const h = hostOf(tribeNamed('epirotae')); flyTo({ x: h.x, y: h.y, scale: 3 }, 0.01); })()`);
+    await wait(500);
+    await shot('annals-landing');
+    ok('the phalanx is stronger', await ev(`JSON.stringify(edgesFor(armies.find((a) => a.power === player), hostOf(tribeNamed('epirotae'))).defender)`) === '[{"n":1,"why":"phalanx"}]');
+    const held = await ev(`(() => { const h = hostOf(tribeNamed('epirotae')), a = armies.find((o) => o.power === player), was = { x: a.x, y: a.y }; directArmies(); const still = !h.target && !h.route.length && h.legions === 20; Object.assign(a, standingRoomNear(DATA.cities.find((c) => c.name === 'Brundisium'))); directArmies(); const fights = h.target === a; Object.assign(a, was); game.turn = 81; directArmies(); return [still, fights, h.route.length > 0, h.legions].join(); })()`);
+    ok('they hold Taras, and fight who comes near', held === 'true,true,true,20', held);
+    await jump(81);
+    ok('elephants', await ev(`(() => { const { hand } = characterWith(hostOf(tribeNamed('epirotae'))).cards; return hand.length === 5 && hand.filter((n) => n === 7).length === 2; })()`) && await ev(`BATTLE.CARD_NAMES[7]`) === 'War Elephants');
+    await click('Okay');
+    ok('a defeat that turn costs more, once', await ev(`(() => { const a = armies.find((o) => o.power === player), h = hostOf(tribeNamed('epirotae')), m = game.sides.rome.morale, l = levelOf(tribeNamed('bruttii'), player); markBattle(h, a, a); markBattle(h, a, a); return (m - game.sides.rome.morale) + ',' + (l - levelOf(tribeNamed('bruttii'), player)); })()`) === '1,1');
+    const saved = await ev('JSON.stringify(snapshot())');
+    const w = (await nums()).w;
+    ok('over when their army is destroyed', /army of the Epirots is destroyed. The Epirote War is over/.test(await ev(`(() => { game.armies = armies.filter((a) => a.power.id !== 'epirotae'); game.characters = characters.filter((c) => c.power.id !== 'epirotae'); return endWar()[0]; })()`)) && (await nums()).w >= w + 5 && (await nums()).w <= w + 30 && await level('tarentini') === 'Neutral');
+    await ev(`(resumeFrom(JSON.parse(${JSON.stringify(saved)})), loadCampaign(), changed())`);
+    await put('taker', 'Taras');
+    ok('not by standing in Taras beside them', await ev('endWar().length') === 0);
+    ok('but once they have left it, and then they sail home', await ev(`(() => { for (const a of armies.filter((o) => ['epirotae', 'tarentini'].includes(o.power.id))) Object.assign(a, standingRoomNear(DATA.cities.find((c) => c.name === 'Capua'))); const n = endWar(); return /holds Taras/.test(n[0]) && provinceAt(hostOf(tribeNamed('epirotae'))).name; })()`) === 'Epirus');
   }
 
   if (part === 'others') {
