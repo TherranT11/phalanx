@@ -5,7 +5,7 @@
   const {
     CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
-    homeView, refreshOverview, select, notify, showDate, setHovered, showTab, showHand,
+    homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
     clearBattle, clearRequest, showRequest, clearPetition, showPetition, picked, openSheet, closeMenus
   } = window.PHALANX;
 
@@ -89,6 +89,7 @@
     showTab('map');
     if (power) {
       loadCampaign();
+      refreshSettlements();
       notify([]);
       showDate();
       showHand();

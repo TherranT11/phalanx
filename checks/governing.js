@@ -9,7 +9,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
   const open = async (role, action) => {
     if (await vis('#btnDismiss')) await pg.click('#btnDismiss').catch(() => {});
     await pg.click('#topBar nav >> text=Characters');
-    await pg.click(`.roster button:has-text("${role}")`);
+    await pg.click(`.roster tr:has-text("${role}")`);
     await pg.click('.actions >> text=' + action);
   };
   const turn = async () => { await ev('advanceTurn()'); await wait(1300); };

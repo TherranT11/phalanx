@@ -4,7 +4,8 @@
 (() => {
   const {
     CAMPAIGN, TRIBES, ctx, INK, SEA, TONES, game, redraw, project, landPath, lakePath, riverPath,
-    empirePath, peaks, WORLD, cam, viewport, MARGIN, minScale, wholeEmpire
+    empirePath, peaks, WORLD, cam, viewport, MARGIN, minScale, wholeEmpire, provinces,
+    onChange, surveySettlements, drawSettlements
   } = window.PHALANX;
 
   const landFill = (() => {
@@ -73,6 +74,7 @@
       c.fillStyle = TONES[power.tone].fill;
       c.fill(power.path);
     }
+    drawSettlements(c, px, landFill());
 
     c.strokeStyle = '#4f7f8e';
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
@@ -165,6 +167,12 @@
     redraw();
   }
 
+  /** Redraw the ground if a people has settled, or left. */
+  function refreshSettlements() {
+    if (surveySettlements(provinces)) refreshOverview();
+  }
+  onChange(() => { if (game.screen === 'campaign') refreshSettlements(); });
+
   function blit(layer) {
     const k = cam.scale / layer.view.scale;
     ctx.drawImage(
@@ -200,6 +208,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    sharp, overview, renderLayer, refreshOverview, blit, isSharp, drawProvince
+    sharp, overview, renderLayer, refreshOverview, refreshSettlements, blit, isSharp, drawProvince
   });
 })();

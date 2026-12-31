@@ -1,11 +1,11 @@
 /*
- * Allied peoples: whom their hosts fight, calling them to war, and each season's
- * reckoning, when they are paid and bribes wear off.
+ * Allied peoples: whom the hosts of the computer's allies fight (the player commands
+ * their own), and each season's reckoning, when they are paid and bribes wear off.
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, game, provinceNamed, provinceAt, rebelsIn, EMPIRES, tribeNamed, relation,
-    levelOf, levelName, shift, rulerOfTribe, hostOf, payFor, isAtWar, record
+    DIPLOMACY, TRIBES, game, provinceNamed, provinceAt, rebelsIn, EMPIRES, relation,
+    levelOf, levelName, shift, rulerOfTribe, payFor, isAtWar, record
   } = window.PHALANX;
 
   const { RULES, ALLIED } = DIPLOMACY;
@@ -14,26 +14,9 @@
   const invaderIn = (v) => game.armies.find((o) =>
     o.power.tribal && isAtWar(o.power, v.power) && provinceAt(o) === v) || null;
 
-  /** Whom allies could be called to fight: hosts at war with the empire, and its rebels. */
-  const enemiesOf = (power) => game.armies.filter((a) =>
-    (a.power.tribal && isAtWar(a.power, power)) || a.rising?.power === power);
-  const alliesOf = (power) => TRIBES.filter((t) => levelOf(t, power) === ALLIED && hostOf(t));
-
-  function carryOutCall(c, { tribe, foe }) {
-    const people = tribeNamed(tribe);
-    const enemy = game.armies.find((a) => a.id === foe);
-    if (levelOf(people, c.power) !== ALLIED || !enemy) return 'The call to the ' + people.name + ' came to nothing.';
-    relation(people, c.power).call = foe;
-    const line = 'The ' + people.name + ' march against ' + enemy.name + '.';
-    if (c.power === game.player) record(line, 'good');
-    return line;
-  }
-
-  /** The army an allied host should fight: one it was called against, then any near its land. */
+  /** The army an allied host should fight: any in the provinces near its land. */
   function alliedFoe(host) {
     for (const power of EMPIRES.filter((p) => levelOf(host.power, p) === ALLIED)) {
-      const called = game.armies.find((a) => a.id === relation(host.power, power).call);
-      if (called) return called;
       for (const v of host.power.relations[power.id].near.map(provinceNamed)) {
         const foe = invaderIn(v) || rebelsIn(v);
         if (foe) return foe;
@@ -53,7 +36,6 @@
           news.push(...lines);
           for (const line of lines) record(line, tone);
         };
-        if (r.call && !game.armies.some((a) => a.id === r.call)) r.call = null; // the work is done
         if (r.bribe && r.bribe.until <= game.turn) {
           const { falls } = r.bribe;
           r.bribe = null;
@@ -83,6 +65,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    invaderIn, enemiesOf, alliesOf, carryOutCall, alliedFoe, keepAgreements
+    invaderIn, alliedFoe, keepAgreements
   });
 })();

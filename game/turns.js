@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    rollRaids, hearPetitions, keepAgreements, record
+    masterOf, isYours, rollRaids, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
   const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
@@ -29,14 +29,14 @@
    * The order goes by courier if the army has to wait for one.
    */
   function orderMarch(p, target = null) {
-    if (game.battle || !picked.army || picked.army.power !== game.player) return;
+    if (game.battle || !picked.army || !isYours(picked.army)) return;
     const { army } = picked;
     if (!hasCommand(army)) {
       changed({ problem: NO_COMMAND });
       return;
     }
     const byCourier = awaitsCourier(army);
-    if (byCourier && !senderFor(army.power)) {
+    if (byCourier && !senderFor(masterOf(army))) {
       changed({ problem: 'Nobody is left who can send it orders.' });
       return;
     }
@@ -61,7 +61,7 @@
     if (awaitsCourier(army)) {
       const courier = courierTo(army);
       if (courier && !courier.sent) dismiss([courier]);
-      else if (senderFor(army.power)) sendOrders(army, {});
+      else if (senderFor(masterOf(army))) sendOrders(army, {});
     } else {
       dismiss(couriersTo(army));
       setRoute(army, []);

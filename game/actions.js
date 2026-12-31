@@ -10,7 +10,6 @@
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
  *   { kind: 'bribe', cost, tribe }                   see game/envoys.js
  *   { kind: 'envoy', cost, morale, tribe, errand }   the same
- *   { kind: 'call', cost, tribe, foe }               see game/allies.js
  *   tax, develop and remit                           see game/governing.js
  *
  * An emperor, or his regent, gives any of these but the last three. A Legate or
@@ -19,9 +18,9 @@
  */
 (() => {
   const {
-    COURT, game, changed, person, armyById, provinceNamed, freeSlots, canAct, tooYoung, rulerOf, roomForWork,
+    COURT, game, changed, person, provinceNamed, freeSlots, canAct, tooYoung, rulerOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
-    envoyProblem, carryOutEnvoy, carryOutCall, FIELD_ROLES, roleName, makeLegate
+    envoyProblem, carryOutEnvoy, FIELD_ROLES, roleName, makeLegate
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -124,7 +123,6 @@
     develop: carryOutWork,
     bribe: carryOutBribe,
     envoy: carryOutEnvoy,
-    call: carryOutCall,
     remit: carryOutRemit
   };
   const ORDER = { tax: -1, remit: 1 };
@@ -153,7 +151,6 @@
     if (o.kind === 'develop') return 'Build ' + RULES.works[o.work].name + ' in ' + o.province;
     if (o.kind === 'bribe') return 'Bribe the ' + tribeNamed(o.tribe).name + ' with ' + o.cost + ' Wealth';
     if (o.kind === 'envoy') return 'Envoy: ' + ERRANDS[o.errand] + ' the ' + tribeNamed(o.tribe).name;
-    if (o.kind === 'call') return 'Call the ' + tribeNamed(o.tribe).name + ' to fight ' + (armyById(o.foe)?.name || 'an enemy');
     if (o.kind === 'remit') return 'Remit: ask ' + o.provinces.join(', ');
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
     const c = person(o.to);

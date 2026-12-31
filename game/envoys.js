@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, TRIBES, game, dateOf, governorOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
-    levelOf, levelName, setLevel, shift, rulerOfTribe, record, welcomeIn
+    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, NEUTRAL, WARM, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -99,6 +99,7 @@
       problem: (tribe) => (levelOf(tribe, game.player) === WAR ? 'You are at war already.' : null),
       act(tribe) {
         endBribe(tribe);
+        relation(tribe, game.player).declared = game.turn;
         const lines = ['You declare war on the ' + tribe.name + '.', ...shift(tribe, game.player, WAR)];
         for (const line of lines) record(line, 'bad');
         return lines;
@@ -106,8 +107,11 @@
     }
   };
 
-  const homeProblem = (tribe) => (relation(tribe, game.player).home || placeFor(tribe) ? null
-    : 'You have no governor in a province near them to take them in.');
+  function homeProblem(tribe) {
+    const home = settledIn(tribe);
+    if (home && home !== game.player) return 'They have settled in the ' + home.name + '.';
+    return home || placeFor(tribe) ? null : 'You have no governor in a province near them to take them in.';
+  }
 
   function endBribe(tribe) {
     const { bribe } = relation(tribe, game.player);

@@ -9,7 +9,8 @@
     journeyOf, canAct, tooYoung, hasCommand, NO_COMMAND, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
-    fillDiplomacyPage, relationBadge, levelOf
+    fillDiplomacyPage, relationBadge, levelOf,
+    isYours, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -82,6 +83,9 @@
     $('provinceTax').textContent = taxOf(province) + ' Wealth';
     $('provinceWorks').textContent = [[province.estates, 'estate'], [province.monuments, 'monument']]
       .filter(([n]) => n).map(([n, what]) => n + ' ' + what + (n === 1 ? '' : 's')).join(', ') || 'None';
+    const settled = settlersIn(province).map((t) => t.name);
+    $('provinceCard').classList.toggle('settled', settled.length > 0);
+    $('provinceSettlers').textContent = settled.join(', ');
     $('provinceStore').textContent = storeText(province);
     const governor = governorOf(province);
     $('provinceGovernor').replaceChildren(governor ? linkTo(governor, governor.name) : 'None');
@@ -110,16 +114,17 @@
 
   function fillArmyCard(problem) {
     const { army } = picked;
-    const own = army.power === game.player;
-    const { need, capacity, seasonsLeft, isSlow, farmsNear, storesNear } = SUPPLY;
+    const own = isYours(army);
+    const host = own && army.power.tribal; // of a people settled in the empire
     $('armyName').textContent = army.name;
-    $('armyHolder').textContent = holderName(army.power);
-    $('armyCard').classList.toggle('unknown', !army.power.playable && !army.rising);
+    $('armyHolder').textContent = holderName(army.power) + (host ? ', your ally' : '');
+    const known = own || army.power.playable || army.rising;
+    $('armyCard').classList.toggle('unknown', !known);
+    $('armyCard').classList.toggle('host', Boolean(host));
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));
     $('armyCard').classList.toggle('other', !own);
     const leader = characterWith(army);
     $('armyCommander').replaceChildren(leader ? linkTo(leader) : 'No commander');
-    const known = army.power.playable || army.rising;
     $('armyLegions').textContent = known ? army.legions : '';
     $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
     $('armyMerges').replaceChildren(...(own ? armiesToMerge(army) : []).map((a) => {
@@ -128,7 +133,12 @@
       b.addEventListener('click', () => mergeArmies(army, a));
       return b;
     }));
-    if (!army.power.playable) return; // the rest is hidden, or does not apply
+    if (army.power.playable) fillSupply(army);
+    if (own || army.power.playable) fillOrders(army, own, problem);
+  }
+
+  function fillSupply(army) {
+    const { need, capacity, seasonsLeft, isSlow, farmsNear, storesNear } = SUPPLY;
     const left = seasonsLeft(army);
     $('armyFood').textContent = army.food + ' of ' + capacity(army) + ' grain';
     $('armyFoodNote').textContent = 'Eats ' + need(army) + ' a season. ' +
@@ -145,6 +155,10 @@
       ? 'Starving: losing a tenth of its men each season.'
       : 'Went hungry last season. Next time, men will die.') +
       (isSlow(army) ? ' Marching at half speed.' : '');
+    $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
+  }
+
+  function fillOrders(army, own, problem) {
     const turns = army.stops.length;
     $('armyOrders').textContent = turns
       ? (army.target ? 'Attacking ' + army.target.name + '. ' : '') + 'Arrives ' + dateOf(game.turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
@@ -154,12 +168,12 @@
     const recall = Boolean(courier && !courier.sent);
     $('btnHalt').hidden = !own || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
     $('btnHalt').textContent = recall ? 'Recall courier' : own && awaitsCourier(army) ? 'Send order to halt' : 'Cancel march';
-    $('btnRequisition').hidden = !near.some((f) => canRequisition(army, f));
     $('armyHint').hidden = !own;
     const orderless = hasCommand(army) ? null : NO_COMMAND + (rulerOf(game.player)
       ? ' ' + rulerOf(game.player).name + ' can appoint a Legate through Patronage.' : '');
-    $('armyHint').textContent = orderless || problem || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.' + orderDelay(army);
-    $('armyHint').classList.toggle('problem', Boolean(orderless || problem));
+    const warning = own && attackWarning(army);
+    $('armyHint').textContent = orderless || problem || warning || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.' + orderDelay(army);
+    $('armyHint').classList.toggle('problem', Boolean(orderless || problem || warning));
   }
 
   /** The orders a courier brings, and when they take effect. */
@@ -170,10 +184,21 @@
       dateOf(game.turn + courierTurns(courierTo(army), army)) + '.' + (order.goal ? ' It sets out the turn after.' : '');
   }
 
+  /** What the player should know before an army attacks the people it is sent against, or null. */
+  function attackWarning(army) {
+    const sent = courierTo(army)?.order;
+    const foe = sent ? armyById(sent.target) : army.target;
+    if (!foe || !foe.power.tribal) return null;
+    const declaring = missionTo(foe.power, game.player)?.order.errand === 'war';
+    if (declaring) return 'You declare war on the ' + foe.power.name + ' as this turn begins. No army of yours can attack them until the turn after.';
+    return breaksPeace(army, foe) ? 'You are not at war with the ' + foe.power.name + '. Attacking without declaring war will cost ' +
+      DIPLOMACY.RULES.ambushMorale + ' Morale.' : null;
+  }
+
   /** How long orders take to arrive, for the hint. */
   function orderDelay(army) {
-    if (army.power !== game.player || !awaitsCourier(army)) return '';
-    const sender = senderFor(army.power);
+    if (!isYours(army) || !awaitsCourier(army)) return '';
+    const sender = senderFor(masterOf(army));
     if (!sender) return ' Nobody is left who can send it orders.';
     const turns = turnsToReach(army);
     return ' Without the Magister Militum it waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
