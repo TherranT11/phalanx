@@ -1,5 +1,5 @@
 /* The emperor's actions, action slots, couriers and the treasury.
- * Parts: limits, regent, train, rival, money, patronage, legions */
+ * Parts: limits, regent, train, cohorts, rival, money, patronage, legions */
 const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
@@ -132,6 +132,37 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('f3');
     const w = await pg.evaluate(() => { const b = document.querySelector('#handCards').getBoundingClientRect(); return [b.left, b.right]; });
     ok('a huge hand still fits', w[0] > 240 && w[1] < 1260, w);
+  }
+
+  if (part === 'cohorts') {
+    await go('#campaign/rome', { alone: true });
+    await ev(`(() => { UNREST.rollForRevolt = () => 0; const l = characters.find((o) => o.power === player && o.office === 'legate' && o.army); l.command = 6; game.you = l.id; changed(); openSheet(l); showTab('characters'); })()`);
+    const hand = () => ev('cardsOf(yourself()).hand.length');
+    const wealth = await ev('game.treasury.rome');
+    const open = () => pg.click('.actions >> text=Train Cohorts');
+    await open();
+    await shot('cohorts');
+    await pg.click('#btnGiveOrder');
+    ok('1 Wealth from the treasury, for a card', await ev('game.treasury.rome') === wealth - 1 && (await txt('.slots')).includes('Train Cohorts for 1 Battle Card'), await txt('.slots'));
+    await open();
+    await pg.selectOption('#actionForm select', 'morale');
+    await pg.click('#btnGiveOrder');
+    ok('or for Morale, in the other slot', await ev('game.treasury.rome') === wealth - 2 && (await txt('.slots')).includes('Train Cohorts for 1 Morale'));
+    const before = await ev('JSON.stringify(snapshot())');
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(700);
+    ok('kept after a refresh', await ev('JSON.stringify(snapshot())') === before);
+    const had = [await hand(), await ev('game.sides.rome.morale')];
+    const news = await ev(`(() => { for (const o of characters) if (!isOwn(o)) o.orders = []; const l = carryOutOrders(); changed(); return l.join(' '); })()`);
+    ok('one card and one Morale', await hand() === had[0] + 1 && await ev('game.sides.rome.morale') === had[1] + 1 && /draws a card: \d\..* Morale rises by 1\./.test(news), news);
+    await ev(`(() => { while (drawFor(yourself())); openSheet(yourself()); changed(); showTab('characters'); })()`);
+    ok('with a full hand, only Morale', (await ev(`giveOrder(yourself(), { kind: 'cohorts', cost: 1, gain: 'card' })`)).includes('cannot hold another'));
+    await open();
+    ok('and nothing else is offered', await pg.locator('#actionForm option').count() === 1 && (await txt('#actionForm')).includes('can train for no more'));
+    await pg.click('#btnCancelAction');
+    ok('not for a Consul', await ev(`!mayOrder(rulersOf(player)[0], 'cohorts')`));
+    await ev(`(() => { for (const o of characters) o.orders = []; game.sides.carthage.morale = 0; game.treasury.carthage = 99; const busy = { kind: 'done', cost: 0, done: true, what: '' }; for (const o of rulersOf(EMPIRES.find((k) => k.id === 'carthage'))) o.orders = [busy, busy]; rivalsAct(); })()`);
+    ok('the computer’s use it when Morale is low and their rulers are busy', await ev(`characters.some((o) => o.power.id === 'carthage' && o.office === 'legate' && o.orders.some((k) => k.kind === 'cohorts' && k.gain === 'morale'))`));
   }
 
   if (part === 'rival') {

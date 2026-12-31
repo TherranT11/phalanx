@@ -1,5 +1,5 @@
 /*
- * The window for actions: Donative, Patronage, Raise Legions and Train Army.
+ * The window for actions: Donative, Patronage, Raise Legions, Train Army and Train Cohorts.
  */
 (() => {
   const {
@@ -71,6 +71,18 @@
           ' can hold no more than ' + cardLimit(c) + '. The treasury holds ' + treasuryOf(c) + '.'),
         field('Spend', amount));
       ready(most > 0 ? () => giveOrder(c, { kind: 'train', cost: Number(amount.value) }) : null);
+    });
+  }
+
+  function trainCohorts(c) {
+    openWindow('Train Cohorts', 'Train', (ready) => {
+      const room = cardsToDraw(c) > 0;
+      const gain = choice([...(room ? [['card', 'Draw 1 Battle Card']] : []), ['morale', 'Raise Morale by 1']]);
+      $('actionForm').replaceChildren(
+        make('p', '', 'Costs ' + RULES.cohortsCost + ' Wealth from the treasury, which holds ' + treasuryOf(c) + '. ' + c.name + ' holds ' +
+          cardsOf(c).hand.length + ' of ' + cardLimit(c) + ' cards' + (room ? '' : ', and can train for no more') + '. Morale is ' + game.sides[c.power.id].morale + '.'),
+        field('Train for', gain));
+      ready(() => giveOrder(c, { kind: 'cohorts', cost: RULES.cohortsCost, gain: gain.value }));
     });
   }
 
@@ -173,7 +185,8 @@
     ['Donative', donative, RULES.wealthPerMorale, 'donative'],
     ['Patronage', patronage, 0, 'patronage'],
     ['Raise Legions', raiseLegions, RULES.legionCost, 'raise'],
-    ['Train Army', train, RULES.wealthPerCard, 'train']
+    ['Train Army', train, RULES.wealthPerCard, 'train'],
+    ['Train Cohorts', trainCohorts, RULES.cohortsCost, 'cohorts']
   ];
 
   Object.assign(window.PHALANX, { ACTIONS, openWindow, field, choice });

@@ -6,6 +6,7 @@
  * cancelled. It is carried out as the turn advances:
  *   { kind: 'donative', cost }
  *   { kind: 'train', cost }
+ *   { kind: 'cohorts', cost, gain }                  a Legate's: gain is 'card' or 'morale'
  *   { kind: 'patronage', cost, to, office, place }   office null takes the title away. Not in the Republic
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
  *   { kind: 'bribe', cost, tribe }                   see game/envoys.js
@@ -32,7 +33,7 @@
 
   // --- Giving orders ----------------------------------------------------------
 
-  const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
+  const OWN_WORK = ['tax', 'develop', 'remit', 'cohorts']; // not even an emperor does these for others
 
   /** Whether a character's position, and age, let them give a kind of order. */
   const mayOrder = (c, kind) => (kind === 'patronage' && PEOPLE.IS_REPUBLIC ? false : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
@@ -47,6 +48,7 @@
     if (!canAct(c)) return tooYoung(c);
     if (!mayOrder(c, order.kind)) return c.name + ' has no authority to do that.';
     if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c)) return c.name + ' cannot hold that many cards.';
+    if (order.kind === 'cohorts' && order.gain === 'card' && cardsToDraw(c) < 1) return c.name + ' cannot hold another card.';
     if (order.kind === 'tax' && isTaxed(order.province)) return order.province + ' is already being taxed this turn.';
     if (order.kind === 'develop' && roomForWork(provinceNamed(order.province), order.work) <= 0) return 'There is no room for more.';
     if (order.kind === 'envoy') {
@@ -100,8 +102,8 @@
 
   /** Battle cards a character could still draw, beyond any they are already training for. */
   function cardsToDraw(c) {
-    const training = c.orders.filter((o) => o.kind === 'train').reduce((n, o) => n + o.cost, 0);
-    return Math.max(0, roomFor(c) - training / RULES.wealthPerCard);
+    const training = c.orders.reduce((n, o) => n + (o.kind === 'train' ? o.cost / RULES.wealthPerCard : o.kind === 'cohorts' && o.gain === 'card' ? 1 : 0), 0);
+    return Math.max(0, roomFor(c) - training);
   }
 
   // --- Carrying orders out ------------------------------------------------------
@@ -116,6 +118,15 @@
     const drawn = Array.from({ length: cost / RULES.wealthPerCard }, () => drawFor(c)).filter(Boolean);
     return c.name + ' trains the army and draws ' + (drawn.length === 1 ? 'a card: ' : drawn.length + ' cards: ') +
       (drawn.join(', ') || 'none') + '.';
+  }
+
+  function carryOutCohorts(c, { gain }) {
+    if (gain === 'morale') {
+      game.sides[c.power.id].morale += 1;
+      return c.name + ' trains the cohorts, and Morale rises by 1.';
+    }
+    const card = drawFor(c);
+    return c.name + ' trains the cohorts and draws ' + (card ? 'a card: ' + card : 'no card, as his hand is full') + '.';
   }
 
   function sendTitle(c, order) {
@@ -134,6 +145,7 @@
     tax: carryOutTax,
     donative: carryOutDonative,
     train: carryOutTraining,
+    cohorts: carryOutCohorts,
     patronage: sendTitle,
     raise: beginMuster,
     develop: carryOutWork,
@@ -146,7 +158,7 @@
     senate: () => null // done already
   };
   const ORDER = { tax: -1, remit: 1 };
-  const ROUTINE = ['tax', 'develop', 'train']; // not worth reporting when others do it
+  const ROUTINE = ['tax', 'develop', 'train', 'cohorts']; // not worth reporting when others do it
 
   /** Carry out every queued order as a turn begins. Returns lines of news. */
   function carryOutOrders() {
@@ -168,6 +180,7 @@
   function describeOrder(o) {
     if (o.kind === 'donative') return 'Donative of ' + o.cost + ' Wealth';
     if (o.kind === 'train') return 'Train Army for ' + o.cost + ' Wealth';
+    if (o.kind === 'cohorts') return 'Train Cohorts for 1 ' + (o.gain === 'morale' ? 'Morale' : 'Battle Card');
     if (o.kind === 'tax') return 'Tax ' + o.province + ' for ' + o.amount + ' Wealth';
     if (o.kind === 'develop') return 'Build ' + RULES.works[o.work].name + ' in ' + o.province;
     if (o.kind === 'bribe') return 'Bribe the ' + tribeNamed(o.tribe).name + ' with ' + o.cost + ' Wealth';

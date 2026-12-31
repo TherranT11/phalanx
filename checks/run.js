@@ -21,7 +21,7 @@ const PARTS = {
   'career': ['enlist', 'desert', 'battle', 'elections', 'consuls', 'suffetes', 'events'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
-  'actions': ['limits', 'regent', 'train', 'rival', 'money', 'patronage', 'legions'],
+  'actions': ['limits', 'regent', 'train', 'cohorts', 'rival', 'money', 'patronage', 'legions'],
   'saves': ['heir', 'saves'],
   'characters': ['titles', 'people', 'west', 'farms'],
   'parthia': ['geo', 'ui'],

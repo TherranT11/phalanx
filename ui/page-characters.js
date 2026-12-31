@@ -79,7 +79,7 @@
       if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
       if (kind === 'patronage' && PEOPLE.IS_REPUBLIC) continue;
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'cohorts', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';
       const poor = own ? !payerFor(c) : treasury < cost;

@@ -87,8 +87,12 @@
     return name ? { ...order, army: newArmyId(power), name, legate: legate.id } : null;
   }
 
+  /** A side's Morale once every order already given for it is carried out. */
+  const moraleToCome = (power) => game.sides[power.id].morale + game.characters.filter((c) => c.power === power).flatMap((c) => c.orders)
+    .reduce((n, o) => n + (o.kind === 'donative' ? o.cost / COURT.RULES.wealthPerMorale : o.kind === 'cohorts' && o.gain === 'morale' ? 1 : 0), 0);
+
   function donative(c) {
-    const { morale } = game.sides[c.power.id];
+    const morale = moraleToCome(c.power);
     if (morale >= PLAN.lowMorale) return null;
     const { wealthPerMorale } = COURT.RULES;
     const points = Math.min(PLAN.goodMorale - morale, Math.floor(game.treasury[c.power.id] / wealthPerMorale));
@@ -102,6 +106,15 @@
     const cards = Math.min(missing, cardsToDraw(c),
       Math.floor((game.treasury[c.power.id] - PLAN.reserve) / wealthPerCard));
     return cards > 0 && !c.orders.some((o) => o.kind === 'train') ? { kind: 'train', cost: cards * wealthPerCard } : null;
+  }
+
+  /** A Legate's cheaper training: for Morale if it is low, or for the one card he is short of. */
+  function cohorts(c) {
+    const cost = COURT.RULES.cohortsCost;
+    if (!mayOrder(c, 'cohorts') || game.treasury[c.power.id] - PLAN.reserve < cost) return null;
+    const gain = moraleToCome(c.power) < PLAN.lowMorale ? 'morale'
+      : cardsToDraw(c) >= 1 && cardsOf(c).hand.length === BATTLE.RULES.hand - 1 ? 'card' : null;
+    return gain && { kind: 'cohorts', cost, gain };
   }
 
   /** Buy off a people at war with him or raiding, if the price is right. */
@@ -157,7 +170,7 @@
         if (mayOrder(c, 'remit')) collect(c);
         if (mayOrder(c, 'develop')) build(c, inCare);
         if (mayOrder(c, 'tax')) levyTax(c, inCare);
-        const drill = mayOrder(c, 'train') && training(c);
+        const drill = cohorts(c) || (mayOrder(c, 'train') && training(c));
         if (drill) placeOrder(c, drill);
       }
     }

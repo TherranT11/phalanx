@@ -50,7 +50,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('the others stay put', await ev('army.stops.length === 0 && !game.couriers.length') && (await txt('#armyHint')).startsWith('It does not take your orders, only those of '), await txt('#armyHint'));
     await shot('h-legate');
     await open(await ev('yourself().name'));
-    ok('he can move and train', (await buttons()) === 'Move, Train Army' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : ''), await buttons());
+    ok('he can move and train', (await buttons()) === 'Move, Train Army, Train Cohorts' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : ''), await buttons());
     await pg.click('[data-tab="diplomacy"]');
     ok('and sends no envoys', (await ev(`envoyProblem(TRIBES[0], 'war')`)) === 'Only Arcadius can send envoys.');
     // The Emperor and governors carry on without him

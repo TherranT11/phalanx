@@ -50,7 +50,7 @@
     { id: 'aerarii', seat: true, gain: 2, title: named('Praefectus Aerarii'), count: one, by: 'influence', does: ['remit'], duties: 'Asks the Governors to send taxes to the treasury.' },
     { id: 'domina', seat: true, gain: 2, age: 16, title: named('Domina'), count: one, by: 'influence', sex: 'f', duties: 'The first lady of the court. An honour, with no orders to give.' },
     // Parthia has generals instead, one for every army
-    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - one({ power }), by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' },
+    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - one({ power }), by: 'command', leads: true, does: ['train', 'cohorts'], duties: 'Commands and trains one army, and trains its cohorts for a card or for Morale.' },
     { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence', does: ['tax', 'develop'], duties: 'Taxes and develops one province.' }
   ];
   const CONSULS = 2;
@@ -63,7 +63,7 @@
     { id: 'tribune', elected: 2, gain: 2, title: named('Tribune of the Plebs'), count: () => 2, by: 'influence', lineage: 'Plebeian', duties: 'Speaks for the common people. Calls votes in the Senate.' },
     { id: 'aedile', elected: 5, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
     { id: 'aerarii', elected: 5, gain: 1, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
-    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies, power }) => armies.length - (power.civil ? 0 : CONSULS), by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
+    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies, power }) => armies.length - (power.civil ? 0 : CONSULS), by: 'command', leads: true, does: ['train', 'cohorts'], duties: 'Commands and trains one army, and trains its cohorts for a card or for Morale.' }
   ];
   const { campaign } = window.EMPIRE_DATA;
   const IS_REPUBLIC = Boolean(campaign.republic);
