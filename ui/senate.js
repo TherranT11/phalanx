@@ -6,7 +6,7 @@
   const {
     $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, electedIn, nextElection, rulersOf, textButton: button, openSheet,
     HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, honorOf, victoryFor, speaker, briber, presider, freeSlots,
-    speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession
+    speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, lawBefore
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
 
@@ -23,6 +23,7 @@
   })).sort((a, b) => a.across - b.across || a.row - b.row);
 
   let bill = BILLS[0]; // the one being looked at
+  let lawSeen = null; // the last to be put in front of the player
   let onlyParty = null; // the others are dimmed
   let chosen = null; // a seat
   let byVote = null; // colour by vote: 'now' for how they lean, 'roll' for the last vote
@@ -146,14 +147,16 @@
   }
 
   function fillBills() {
-    $('billList').replaceChildren(...BILLS.map((b) => {
+    const law = lawBefore(game.player);
+    $('billList').replaceChildren(...[...(law ? [law] : []), ...BILLS].map((b) => {
       const el = button('', '', () => {
         bill = b;
         if (byVote === 'roll') byVote = null;
         fillSenatePage();
       });
       el.setAttribute('aria-pressed', String(b === bill));
-      const honor = honorOf(b, game.player);
+      const honor = b.law ? 'Must be voted on this season. If nobody calls it, the vote is held as the turn ends.' : honorOf(b, game.player);
+      el.classList.toggle('law', Boolean(b.law));
       el.classList.toggle('idle', Boolean(b.honors) && !victoryFor(b, game.player));
       el.append(make('b', '', billTitle(b, game.player)), make('span', '', b.about), ...(honor ? [make('em', '', honor)] : []), make('small', '', effectsOf(b, game.player).join(' · ')));
       return el;
@@ -207,6 +210,10 @@
     if (seenOn !== game.turn && byVote === 'roll') byVote = null;
     if (byVote === 'roll' && !senateOf(game.player).roll) byVote = null;
     seenOn = game.turn;
+    const law = lawBefore(game.player);
+    if (law && law !== lawSeen) bill = law;
+    if (bill.law && bill !== law) bill = BILLS[0];
+    lawSeen = law;
     const house = houseOf(game.player);
     const seats = seatsOf(game.player);
     const count = SENATE.tally(votesOn(bill, game.player));
@@ -218,8 +225,9 @@
     $('chamberView').textContent = byVote === 'roll' ? 'Roll call: ' + billTitle(billNamed(senateOf(game.player).roll.bill), game.player)
       : byVote ? 'How they lean' : 'Parties';
     $('btnChamberView').textContent = byVote ? 'Show Parties' : 'Show Votes';
-    if ($('bribeParty').dataset.power !== game.player.id) {
-      $('bribeParty').dataset.power = game.player.id;
+    const seated = game.player.id + house.parties.map((p) => p.seats);
+    if ($('bribeParty').dataset.seated !== seated) {
+      $('bribeParty').dataset.seated = seated;
       $('bribeParty').replaceChildren(...house.parties.map((p) => {
         const option = make('option', '', p.name + ' (' + p.seats + ' seats)');
         option.value = p.id;

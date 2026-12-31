@@ -77,6 +77,13 @@ module.exports = async function check(steps) {
             set: (value) => { court = value; court.RULES.onlyYourself = only; if (!births) court.RULES.births.conceive = 99; if (!lives) { court.RULES.marriage.seeks = 0; court.RULES.oldAge.diesOn = 99; } }
           });
         }, [alone, process.argv[1].endsWith('births.js'), process.argv[1].endsWith('aging.js')]);
+        // The year's events would hold up the turn as well
+        if (!/annals\.js$/.test(process.argv[1])) {
+          await pg.addInitScript(() => {
+            let annals;
+            Object.defineProperty(window, 'EMPIRE_ANNALS', { configurable: true, get: () => annals, set: (value) => { annals = value; value.content = null; } });
+          });
+        }
         await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
         await wait(800);
         // Most checks want armies to set out at once

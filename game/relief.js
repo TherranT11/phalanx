@@ -5,18 +5,27 @@
 (() => {
   const {
     UNREST, BATTLE, DIPLOMACY, CAMPAIGN, TRIBES, game, provinceNamed, provinceAt, ground, rebelsIn, invaderIn, hasCommand, obeysYou,
-    levelOf, courierTo, standingRoomNear
+    levelOf, courierTo, standingRoomNear, territories, hasAnnals
   } = window.PHALANX;
 
   const FAIR = 0.9;    // of the enemy's strength, which cards can make up for
   const MEANWHILE = 4; // legions rebels are likely to gain before help from elsewhere arrives
+
+  /** In the great war of the year's events, the enemy's land is to be taken as well. */
+  function greatWar(power) {
+    const { war } = game.annals;
+    if (!war || !hasAnnals(power)) return [];
+    const v = territories.find((t) => t.power.id === war.tribe);
+    return [{ v, foe: game.armies.find((a) => a.power === v.power) || null }];
+  }
 
   /** Everything a power has to put right: { v, foe }, where foe is null if only the city is left to take. */
   const troubles = (power) => [
     ...game.armies.filter((a) => a.rising?.power === power).map((foe) => ({ v: foe.rising, foe })),
     ...TRIBES.filter((t) => t.breakaway?.from === power.id && (!power.playable || levelOf(t, power) === DIPLOMACY.WAR))
       .map((t) => provinceNamed(t.breakaway.province))
-      .map((v) => ({ v, foe: game.armies.find((a) => a.power === v.power && provinceAt(a) === v) || null }))
+      .map((v) => ({ v, foe: game.armies.find((a) => a.power === v.power && provinceAt(a) === v) || null })),
+    ...greatWar(power)
   ];
 
   /** Whether an army stands a fair chance against rebels, or has nobody to fight. */

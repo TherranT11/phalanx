@@ -4,7 +4,7 @@
 (() => {
   const {
     COURT, PEOPLE, CAMPAIGN, $, game, make, onChange, openWindow, field, choice, ACTIONS, giveOrder, provincesOf, provinceNamed,
-    farmsOf, governorOf, taxOf, roomForWork, nextRequest, answerRequest, rulersOf, isTaxed, roleOf, lineEnded, successors, become
+    farmsOf, governorOf, taxOf, roomForWork, nextRequest, answerRequest, rulersOf, isTaxed, roleOf, lineEnded, successors, become, canBeTaxed
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -48,7 +48,7 @@
     forProvince(c, 'Tax', 'Collect taxes', (v, show, ready) => {
       const amount = taxOf(v);
       if (!amount || isTaxed(v.name)) {
-        show(make('p', '', amount ? v.name + ' is already being taxed this turn.' : v.name + ' would yield nothing now. Unrest there is ' + v.unrest + '.'));
+        show(make('p', '', amount ? v.name + ' is already being taxed this turn.' : v.name + (canBeTaxed(v) ? '' : ' was laid waste by raiders, and') + ' would yield nothing now. Unrest there is ' + v.unrest + '.'));
         ready(null);
         return;
       }

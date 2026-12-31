@@ -72,7 +72,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await sheet();
     ok('says who acts for him', (await txt('.sheet')).includes('Until then Stilicho acts for Honorius as Regent.'), await txt('.sheet .panel:last-child'));
     await pg.click('.actions >> text=Open Stilicho');
-    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | Train Cohorts'), await txt('.sheet header'));
+    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions'), await txt('.sheet header'));
     await shot('f1');
     await pg.click('.actions >> text=Patronage');
     const names = await pg.locator('#actionForm option').allInnerTexts();

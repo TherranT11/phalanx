@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, PEOPLE, TRIBES, CAMPAIGN, game, dateOf, isOwn, stewardOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
-    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn, remember
+    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn, remember, inGreatWar
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, NEUTRAL, WARM, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -19,7 +19,7 @@
 
   /** Peoples an empire could bribe now: at War or raiding, with nobody sent to them already. */
   const bribable = (power) => TRIBES.filter((t) => rulerOfTribe(t) && levelOf(t, power) <= RAIDS &&
-    !relation(t, power).bribe && !missionTo(t, power));
+    !relation(t, power).bribe && !inGreatWar(t, power) && !missionTo(t, power));
 
   /** What a people asks for. It keeps to its price for the rest of the turn. */
   function askPrice(tribe, power) {
@@ -123,7 +123,7 @@
   }
 
   /** Why an errand would come to nothing, or null. */
-  const errandProblem = (tribe, errand) => (rulerOfTribe(tribe) ? ENVOYS[errand].problem(tribe)
+  const errandProblem = (tribe, errand) => (inGreatWar(tribe, game.player) ? 'This war can only end in ' + tribe.seat[0] + '.' : rulerOfTribe(tribe) ? ENVOYS[errand].problem(tribe)
     : 'They have no ruler to receive an envoy.');
 
   /** Why the player cannot send an envoy on this errand now, or null. */

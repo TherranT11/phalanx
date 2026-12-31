@@ -147,7 +147,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('92 people, men and women, all ages', all.length === 92 && women.length >= 10 && all.some((c) => c[2] < 10) && all.some((c) => c[2] > 70), women.length);
     ok('wealth is 1 to 4', all.every((c) => c[11] >= 1 && c[11] <= 4));
     const list = await ev('PEOPLE.OFFICES.map((o) => o.id)');
-    ok('all titles exist', list.join() === 'emperor,heir,pretender,magister,prefect,aerarii,domina,legate,governor,ruler,rebel');
+    ok('all titles exist', list.join() === 'emperor,heir,pretender,magister,prefect,aerarii,domina,legate,governor,ruler,captain,rebel');
     ok('heir and pretender titles', await ev(`(() => { const o = { name: 'x', power: CAMPAIGN.powers[0] }; PEOPLE.appoint(o, 'heir'); return o.title; })()`) === 'Heir to the Western Roman Empire');
     // Many deals of the titles: the rules must hold in every one
     const seen = new Set();

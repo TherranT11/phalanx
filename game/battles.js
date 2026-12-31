@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace, rememberVictory, remember
+    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace, rememberVictory, remember, edgesFor, markBattle
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -125,11 +125,14 @@
       const leader = a.rising && characterWith(a);
       while (leader && cardsOf(leader).hand.length < BATTLE.RULES.rebelHand && drawFor(leader));
     }
+    const edges = edgesFor(attacker, defender);
+    const strengthOf = (who) => Math.max(1, BATTLE.strengthOf(armies[who]) + edges[who].reduce((sum, e) => sum + e.n, 0));
     game.battle = {
       armies,
+      edges,
       place: provinceAt(defender)?.name || 'the lands beyond the frontier',
       player: SIDES.find((who) => leadsIt(armies[who])) || null, // others fight their own
-      strength: each(BATTLE.strengthOf),
+      strength: { attacker: strengthOf('attacker'), defender: strengthOf('defender') },
       commander: each(commanderOf),
       side: each(sideOf),
       players: each(playersOf),
@@ -234,6 +237,7 @@
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
       (ours ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
     if (honor) news.push(honor);
+    news.push(...markBattle(victor, beaten, b.armies.attacker));
     const peace = beaten.power.tribal && sueForPeace(beaten.power);
     if (peace) news.push(peace);
     for (const c of fallen) {
