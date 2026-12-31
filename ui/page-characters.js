@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, serviceOf, candidacyOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -45,6 +45,11 @@
   function actionQueue(c) {
     const queue = make('section', 'panel');
     queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
+    if (serviceOf(c)) queue.append(make('p', 'note', serviceOf(c)));
+    const standing = candidacyOf(c);
+    if (standing) {
+      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(standing.office, c.power) + ' with ' + standing.wealth + ' Wealth. The election is in ' + dateOf(nextElection()) + '.'));
+    }
     if (!isOwn(c)) {
       queue.append(make('p', '', 'Only ' + c.name + ' decides what ' + c.name + ' does. You give orders for yourself, and for your spouse and children.'));
       return queue;
@@ -72,7 +77,7 @@
     const treasury = game.treasury[c.power.id];
     for (const [name, open, cost, kind] of ACTIONS) {
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry'].includes(kind))) continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'run'].includes(kind))) continue;
       const b = button(name, () => open(c));
       b.disabled = young || full || treasury < cost;
       if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';

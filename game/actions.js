@@ -12,6 +12,8 @@
  *   { kind: 'envoy', cost, morale, tribe, errand }   the same
  *   tax, develop and remit                           see game/governing.js
  *   { kind: 'marry', cost, to }                      see game/marriage.js
+ *   { kind: 'run', cost, office }                     see game/elections.js
+ *   { kind: 'done', cost: 0, done: true, what }       has enlisted; see game/service.js
  *   { kind: 'senate', cost: 0, done: true, what }     a speech or bribe already made; see game/senate.js
  *
  * An emperor, or his regent, gives any of these but the last three. A Legate or
@@ -23,7 +25,7 @@
   const {
     COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, tooYoung, rulersOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
-    envoyProblem, carryOutEnvoy, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
+    envoyProblem, carryOutEnvoy, mayEnlist, mayRun, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -33,7 +35,7 @@
   const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
 
   /** Whether a character's position, and age, let them give a kind of order. */
-  const mayOrder = (c, kind) => (kind === 'marry' ? maySeek(c) : canAct(c) &&
+  const mayOrder = (c, kind) => (kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'run' ? mayRun(c) : canAct(c) &&
     (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c))));
 
   const isTaxed = (name) => game.characters.some((c) => c.orders.some((o) => o.kind === 'tax' && o.province === name));
@@ -54,6 +56,10 @@
       const why = proposalProblem(c, order);
       if (why) return why;
     }
+    if (order.kind === 'run') {
+      const why = runProblem(c, order);
+      if (why) return why;
+    }
     if (order.kind === 'bribe' && !bribable(c.power).some((t) => t.id === order.tribe)) return 'They cannot be bribed now.';
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
     if (!pay(c, order)) return 'The treasury does not have enough Wealth.';
@@ -70,7 +76,7 @@
   }
 
   /** Whatever holds the Wealth an order is paid from, and under what name. */
-  const purseOf = (c, order) => (order.kind === 'marry' ? [c, 'wealth'] : order.kind === 'develop'
+  const purseOf = (c, order) => (['marry', 'run'].includes(order.kind) ? [c, 'wealth'] : order.kind === 'develop'
     ? [provinceNamed(order.province), 'treasury'] : [game.treasury, c.power.id]);
 
   /** Take what an order costs. False if there is not enough. */
@@ -134,6 +140,8 @@
     envoy: carryOutEnvoy,
     remit: carryOutRemit,
     marry: carryOutProposal,
+    run: carryOutRun,
+    done: () => null, // already
     senate: () => null // done already
   };
   const ORDER = { tax: -1, remit: 1 };
@@ -166,7 +174,8 @@
     if (o.kind === 'remit') return 'Remit: ask ' + o.provinces.join(', ');
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
     if (o.kind === 'marry') return 'Ask to marry ' + (person(o.to)?.name || 'someone who has died') + (o.cost ? ', with a dowry of ' + o.cost + ' Wealth' : '');
-    if (o.kind === 'senate') return o.what;
+    if (o.kind === 'run') return 'Stand for ' + PEOPLE.titleOf(o.office, game.player) + (o.cost ? ', with ' + o.cost + ' Wealth' : '');
+    if (o.kind === 'senate' || o.kind === 'done') return o.what;
     const c = person(o.to);
     return o.office
       ? 'Patronage: make ' + c.name + ' ' + roleName(o, c.power)

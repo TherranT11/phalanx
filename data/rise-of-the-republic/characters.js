@@ -73,6 +73,10 @@
     ['shibbolet', 'Shibbolet', 'f', 27, 0, 4, 2, 'Lilybaeum', [['adherbal', 'Sibling']]]
   ];
 
+  // By family. Every other Roman is a Plebeian.
+  const PATRICIANS = ['rullianus', 'gurges', 'fabia', 'caecus', 'claudia', 'cursor', 'papiria', 'barbatus', 'cornelia',
+    'megellus', 'maximus', 'valeria', 'verginia'];
+
   // The second head of each state. The first are below.
   const COLLEAGUES = ['pansa', 'abdmelqart'];
   // Those who had been consul, or suffete, before 300 BC, and so may become Censor
@@ -81,7 +85,7 @@
 
   const heads = [
     {
-      id: 'corvus', name: 'Marcus Valerius Corvus', sex: 'm', lineage: 'Roman', office: 'emperor', power: 'rome',
+      id: 'corvus', name: 'Marcus Valerius Corvus', sex: 'm', lineage: 'Patrician', office: 'emperor', power: 'rome',
       home: 'Roma', personality: 'Generous',
       years: 70, wealth: 4, command: 8, influence: 17, relationships: [['maximus', 'Child'], ['valeria', 'Child']]
     },
@@ -94,11 +98,11 @@
 
   const from = (power, lineage, list) => list.map(
     ([id, name, sex, years, command, influence, wealth, home, relationships]) => (
-      { id, name, sex, lineage, office: COLLEAGUES.includes(id) ? 'emperor' : null, consular: CONSULARS.includes(id), power, home, years, wealth, command, influence, relationships }
+      { id, name, sex, lineage: lineage(id), office: COLLEAGUES.includes(id) ? 'emperor' : null, consular: CONSULARS.includes(id), power, home, years, wealth, command, influence, relationships }
     )
   );
 
   window.EMPIRE_CONTENT['rise-of-the-republic'].people = [
-    ...heads, ...from('rome', 'Roman', rome), ...from('carthage', 'Punic', carthage)
+    ...heads, ...from('rome', (id) => (PATRICIANS.includes(id) ? 'Patrician' : 'Plebeian'), rome), ...from('carthage', () => 'Punic', carthage)
   ];
 })();

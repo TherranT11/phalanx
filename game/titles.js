@@ -109,6 +109,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    roleName, vacancies, canHold, newLegates, makeLegate, deliver
+    roleName, vacancies, canHold, newLegates, makeLegate, grant, deliver
   });
 })();

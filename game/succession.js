@@ -38,7 +38,7 @@
 
   /** What someone is, for show: 'Magister Militum, Regent', or 'Senator'. */
   const roleOf = (c) => [c.title || (PEOPLE.isSenator(c, game.turn) && 'Senator'),
-    regentOf(c.power) === c && 'Regent'].filter(Boolean).join(', ');
+    c.enlisted && !c.office && 'Enlisted', regentOf(c.power) === c && 'Regent'].filter(Boolean).join(', ');
 
   /** What someone can do, in words. */
   const dutiesOf = (c) => PEOPLE.dutiesOf(c, game.turn) +

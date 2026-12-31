@@ -159,7 +159,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     // The officers' work
     await ev(`(() => { const q = holderOf('aerarii', player) || characters.find((c) => c.power === player && c.sex === 'm' && !c.office); PEOPLE.appoint(q, 'aerarii'); game.you = q.id; for (const v of provinces) { v.unrest = 0; v.treasury = 0; } changed(); })()`);
     await open(await ev('yourself().name'));
-    ok('a Quaestor taxes and remits', (await buttons()) === 'Move, Tax, Remit' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : ''), await buttons());
+    ok('a Quaestor taxes and remits', (await buttons()) === 'Move, Tax, Remit' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : '') + ', Run for Office', await buttons());
     await pg.click('.actions >> text=Tax');
     await pg.selectOption('#actionForm select', 'Campania');
     await shot('h-tax');

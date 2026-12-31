@@ -18,9 +18,9 @@
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, scarred, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, scarred, province: province && province.name,
+          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
           settler: (rest.heritage || rest.born) && settlerFrom({ id, ...rest })
@@ -42,6 +42,7 @@
       petitions: game.petitions,
       diplomacyLog: game.diplomacyLog,
       senates: game.senates,
+      candidates: game.candidates,
       births: game.births,
       familyNames: game.familyNames,
       tribes: true, // older saves have none, and are given them
@@ -130,7 +131,8 @@
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
-        relationships: was.relationships || c.relationships, expecting: was.expecting, scarred: was.scarred
+        relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred,
+        enlisted: was.enlisted, served: was.served
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
@@ -185,6 +187,7 @@
     loadRelations(state?.relations, state?.diplomacyLog);
     loadWorks(state?.works);
     loadSenates(state?.senates);
+    game.candidates = state?.candidates || [];
     game.births = state?.births || [];
     game.familyNames = state?.familyNames || {};
     game.marching = null;

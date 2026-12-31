@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    PEOPLE, game, picked, changed, isOwn, dateOf, provinceAt, ground
+    PEOPLE, game, picked, changed, isOwn, armyById, dateOf, provinceAt, ground
   } = window.PHALANX;
 
   /** Beside an army, and so able to join it. Further off, a character must travel. */
@@ -54,11 +54,22 @@
 
   /** A character with an army is off the map, commands it, and goes where it goes. */
   function join(c, a) {
+    if (c.enlisted === a.id) c.served = true;
     setJourney(c, []);
     Object.assign(c, { army: a, city: null, trail: null, x: a.x, y: a.y });
   }
 
+  /** Why someone newly enlisted cannot go there, or null: he must report to his own army first. */
+  function dutyProblem(c, army) {
+    const own = c.enlisted && !c.served && armyById(c.enlisted);
+    return own && army !== own ? c.name + ' must first report to the ' + own.name + '.' : null;
+  }
+
   function joinArmy(c, a) {
+    if (dutyProblem(c, a)) {
+      changed({ problem: dutyProblem(c, a) });
+      return;
+    }
     join(c, a);
     changed();
   }
@@ -87,6 +98,10 @@
     if (!isOwn(c) || (city && city === c.city) || (army && army === c.army)) return;
     if (!canAct(c)) {
       changed({ problem: tooYoung(c) });
+      return;
+    }
+    if (dutyProblem(c, army)) {
+      changed({ problem: dutyProblem(c, army) });
       return;
     }
     game.marching = null;

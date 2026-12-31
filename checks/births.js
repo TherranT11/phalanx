@@ -61,6 +61,24 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('a new game has none of them', await ev(`(() => { sessionStorage.clear(); loadCampaign(); return !characters.some((o) => o.born || o.expecting) && ${c('sophonisba')}.relationships.length === 2; })()`));
   }
 
+  if (part === 'spacing') {
+    await go('#campaign/rome', alone);
+    await couple();
+    const wife = c('cornelia');
+    await ev(`for (const o of [${wife}, ${c('barbatus')}]) o.relationships = o.relationships.filter(([, r]) => r !== 'Child')`);
+    ok('childless, they roll every turn', (await phase(3)) === '' && (await phase(4)) !== '');
+    await turn(3);
+    await phase(6); // born; nextRoll was drawn from a 4 of 6, so 1 + floor(36 * 0.583)
+    ok('then rest 1 to 36 turns', await ev(`${wife}.nextRoll`) === 3 + 21 + 1 && (await phase(6)) === '' && (await ev(`hopesOf(${wife})`)).includes('or more brings another child'), await ev(`[${wife}.nextRoll, hopesOf(${wife})].join()`));
+    await ev(`nameChild(nextBirth(), 'Titus')`);
+    await turn(21);
+    ok('not a turn sooner', (await phase(6)) === '');
+    await turn(1);
+    ok('and a failed roll rests again', (await phase(3)) === '' && await ev(`${wife}.nextRoll > game.turn`));
+    await ev(`(() => { for (let i = 0; i < 4; i++) for (const o of [${wife}, ${c('barbatus')}]) o.relationships = [...o.relationships, ['c' + i, 'Child']]; ${wife}.nextRoll = 0; })()`);
+    ok('five are the most', (await phase(6)) === '' && (await ev(`hopesOf(${wife})`)) === 'They have 5 children, and will have no more.');
+  }
+
   if (part === 'naming') {
     await go('#campaign/rome', alone);
     await couple();
@@ -95,7 +113,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await shot('b-sheet');
     // A second child
     await turn(1);
-    await phase(3);
+    await ev(`${c('cornelia')}.nextRoll = 0`);
     await phase(5);
     await turn(3);
     await phase(1); // a girl

@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, rulersOf, textButton: button, openSheet,
+    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, ELECTED, nextElection, rulersOf, textButton: button, openSheet,
     HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, speaker, briber, presider, freeSlots,
     speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession
   } = window.PHALANX;
@@ -91,7 +91,7 @@
       return;
     }
     const words = make('div', '');
-    const facts = make('p', '', [s.c && roleOf(s.c), gensOf(s.name), s.party.one, 'Influence '].filter(Boolean).join(' · '));
+    const facts = make('p', '', [s.c && roleOf(s.c), gensOf(s.name), s.c && lineageOf(s.c), 'Sits with the ' + s.party.name, 'Influence '].filter(Boolean).join(' · '));
     const pips = make('span', 'pips');
     pips.append(...[1, 2, 3, 4, 5].map((n) => make('i', n <= s.influence ? 'full' : '')));
     facts.append(pips);
@@ -132,7 +132,7 @@
       const c = consuls[i];
       const party = c && seats.find((s) => s.c === c)?.party;
       return [party?.colour || '#8c7a5b', title, c ? c.name + kinNote(c) : 'None',
-        c ? [gensOf(c.name), party?.one].filter(Boolean).join(' · ') : 'The seat is empty'];
+        c ? [gensOf(c.name), lineageOf(c)].filter(Boolean).join(' · ') : 'The seat is empty'];
     });
     cards.push(['#c8a252', 'Treasury', game.treasury[game.player.id] + ' Wealth', 'Pays for bribes and bills'],
       ['#8b2e2e', 'Next Vote', majority + ' of 100 needed', aye + ' for, ' + nay + ' against. ' +
@@ -186,6 +186,7 @@
     const lines = [
       ...problems.filter(([, , problem]) => problem).map(([, name, problem]) => '**' + name + ':** ' + problem),
       !presider() && 'The next vote is called in ' + dateOf(nextSession()) + '. The ' + PEOPLE.titleOf('emperor', game.player) + 's favor whatever has been spoken for, if it can pass.',
+      'The next elections for ' + ELECTED.map((o) => PEOPLE.titleOf(o.id, game.player)).join(' and ') + ' are in ' + dateOf(nextElection()) + '.',
       '**Bribe** wins ' + bribed.join('–') + ' votes for ' + bribe + ' Wealth. **Oration** wins ' + swayed.join('–') + '. Each takes one action. ' + actors.join(' ')
     ].filter(Boolean);
     $('senateHelp').replaceChildren(...lines.map((line) => withBold(make('p', ''), line)));

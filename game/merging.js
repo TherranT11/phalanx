@@ -46,6 +46,7 @@
 
     // Whatever was bound for the army that is gone now makes for this one.
     for (const c of game.characters) if (c.joining === gone) setJourney(c, c.route, { army: kept });
+    for (const c of game.characters) if (c.enlisted === gone.id) c.enlisted = kept.id;
     for (const o of game.armies) if (o.target === gone) o.target = kept;
     for (const o of pending()) if (o.army === gone.id) o.army = kept.id;
     game.armies = game.armies.filter((o) => o !== gone);

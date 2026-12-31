@@ -31,6 +31,7 @@
   /*
    * Titles, highest first. For each:
    *   count   how many a power hands out when a game starts; others must be won in play
+   *   elected its holder is voted in every few years: see game/elections.js
    *   seat    there is one for each power, which its ruler can give out
    *   by      what suits someone to it
    *   sex, age, stage, consular   who may hold it: 'f' for women, the youngest age if
@@ -58,8 +59,8 @@
     { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, calls votes in the Senate, and can lead an army in person.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
     { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in, and calls votes in the Senate.' },
-    { id: 'aedile', seat: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
-    { id: 'aerarii', seat: true, gain: 2, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
+    { id: 'aedile', seat: true, elected: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
+    { id: 'aerarii', seat: true, elected: true, gain: 2, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
     { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
   ];
   const { campaign } = window.EMPIRE_DATA;
