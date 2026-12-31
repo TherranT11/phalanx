@@ -24,6 +24,7 @@ const PARTS = {
   'actions': ['limits', 'regent', 'cohorts', 'rival', 'money', 'patronage', 'legions'],
   'saves': ['heir', 'saves'],
   'characters': ['titles', 'people', 'west', 'farms'],
+  'history': ['page', 'deeds'],
   'parthia': ['geo', 'ui'],
   'provinces-and-tabs': ['geo', 'bar', 'prov'],
   'supply': ['flow', 'starve', 'west'],

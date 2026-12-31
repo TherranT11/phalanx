@@ -5,7 +5,7 @@
 (() => {
   const {
     SUPPLY, PEOPLE, game, picked, changed, ground, charactersWith, characterWith, hasCommand, setJourney,
-    pending, obeysYou
+    pending, obeysYou, remember
   } = window.PHALANX;
 
   const REACH = 25; // how near two armies must stand; 40 is about 111 km
@@ -36,6 +36,8 @@
     const gone = kept === a ? b : a;
     const lesser = greater === first ? second : first;
 
+    remember(greater, 'Took the ' + gone.name + ' into the ' + kept.name + '.');
+    if (lesser) remember(lesser, 'Gave up command of the ' + gone.name + '.');
     kept.legions += gone.legions;
     kept.men += gone.men;
     kept.food = Math.min(SUPPLY.capacity(kept), kept.food + gone.food);

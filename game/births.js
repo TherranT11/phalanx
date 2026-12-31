@@ -9,7 +9,7 @@
  * `c.scarred` makes a husband less likely to father a child. Nothing sets it yet.
  */
 (() => {
-  const { COURT, PEOPLE, CAMPAIGN, DATA, game, changed, dateOf, person, isOwn, isMarried, kinOf } = window.PHALANX;
+  const { COURT, PEOPLE, CAMPAIGN, DATA, game, changed, dateOf, person, isOwn, isMarried, kinOf, remember } = window.PHALANX;
   const RULES = COURT.RULES.births;
 
   const stageOf = (c) => PEOPLE.ageOf(c, game.turn);
@@ -92,6 +92,13 @@
     return child;
   }
 
+  /** Once a child has its name. */
+  function rememberBirth(child) {
+    const parents = child.relationships.filter(([, r]) => r === 'Parent').map(([id]) => person(id)).filter(Boolean);
+    for (const p of parents) remember(p, 'Had a ' + (child.sex === 'f' ? 'daughter, ' : 'son, ') + child.name + '.');
+    if (parents.length) remember(child, 'Born to ' + parents.map((p) => p.name).join(' and ') + '.');
+  }
+
   /** Births that are due, then a roll for every couple. Returns news for the player. */
   function growFamilies() {
     const news = [];
@@ -101,7 +108,7 @@
       const child = bear(mother);
       if (isOwn(mother) || (person(father.father) && isOwn(person(father.father)))) {
         game.births.push({ child: child.id, father: father.name, mother: mother.name });
-      }
+      } else rememberBirth(child);
     }
     for (const wife of game.characters.filter((c) => c.sex === 'f' && isMarried(c) && !mothers.includes(c))) {
       const [husband] = kinOf(wife, 'Spouse');
@@ -156,6 +163,7 @@
     child.name = name.slice(0, RULES.longestName) + surnameFor(birth);
     game.familyNames[child.id] = child.name;
     game.births = game.births.filter((b) => b !== birth);
+    rememberBirth(child);
     changed();
     return null;
   }

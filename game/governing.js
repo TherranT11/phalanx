@@ -8,7 +8,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf
+    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf, remember
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -61,6 +61,7 @@
       c.wealth += skim;
       game.skims.push({ turn: game.turn, who: c.id, province, amount: skim });
     }
+    remember(c, 'Taxed ' + province + ' for ' + amount + ' Wealth' + (skim && isOwn(c) ? ', and kept ' + skim : '') + '.');
     return c.name + ' taxes ' + province + '. Its treasury receives ' + (amount - skim) + ' Wealth, and Unrest grows.';
   }
 
@@ -72,6 +73,7 @@
       v.monuments += 1;
       c.influence = Math.min(PEOPLE.MOST_INFLUENCE, c.influence + 1);
     }
+    remember(c, 'Built ' + RULES.works[work].name + ' in ' + province + '.');
     return c.name + ' has built ' + RULES.works[work].name + ' in ' + province + '.';
   }
 
@@ -80,13 +82,15 @@
   function carryOutRemit(c, order) {
     if (!PEOPLE.HAS_GOVERNORS) {
       const sum = order.provinces.reduce((n, name) => n + send(provinceNamed(name), Infinity), 0);
+      remember(c, 'Brought ' + sum + ' Wealth to the treasury from ' + order.provinces.join(', ') + '.');
       return c.name + ' brings ' + sum + ' Wealth to the treasury from ' + order.provinces.join(', ') + '.';
     }
+    remember(c, 'Asked for the taxes of ' + order.provinces.join(', ') + '.');
     for (const name of order.provinces) {
       const v = provinceNamed(name);
       if (!governorOf(v)) continue;
       if (isOwn(governorOf(v))) game.requests.push({ province: name, from: c.id });
-      else send(v, Math.round(v.treasury * (0.5 + Math.random() * 0.5)));
+      else remember(governorOf(v), 'Sent ' + send(v, Math.round(v.treasury * (0.5 + Math.random() * 0.5))) + ' Wealth from ' + name + ' to the treasury.');
     }
     return null;
   }
@@ -105,7 +109,8 @@
   }
 
   function answerRequest(request, amount) {
-    send(provinceNamed(request.province), amount);
+    const v = provinceNamed(request.province);
+    remember(governorOf(v), 'Sent ' + send(v, amount) + ' Wealth from ' + v.name + ' to the treasury.');
     game.requests = game.requests.filter((r) => r !== request);
     changed();
   }

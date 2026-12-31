@@ -5,7 +5,7 @@
  * nobody. An era without any has none, and nothing here runs.
  */
 (() => {
-  const { COURT, game, changed, provinces, provinceNamed, person, isOwn, lineageOf } = window.PHALANX;
+  const { COURT, game, changed, provinces, provinceNamed, person, isOwn, lineageOf, remember } = window.PHALANX;
   const { content } = window.EMPIRE_ASSETS;
   const RULES = COURT.RULES.assets;
   const between = ([least, most]) => least + Math.floor(Math.random() * (most - least + 1));
@@ -49,6 +49,7 @@
     if (!c || !isOwn(c)) return 'That is not yours to sell.';
     c.wealth += a.price;
     a.owner = null;
+    remember(c, 'Sold the ' + a.name + ' for ' + a.price + ' Wealth.');
     changed({ notice: [c.name + ' sells the ' + a.name + ' for ' + a.price + ' Wealth.'] });
     return null;
   }

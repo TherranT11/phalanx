@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace, rememberVictory
+    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace, rememberVictory, remember
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -214,6 +214,11 @@
     const fallen = [...charactersWith(beaten), ...soldiers.fallen];
     const you = yourself();
     const ours = SIDES.some((who) => isYours(b.armies[who]));
+    const leader = characterWith(victor);
+    for (const c of charactersWith(victor)) {
+      remember(c, (c === leader ? 'Commanded the ' : 'Fought in the ') + victor.name + ', which destroyed the ' + beaten.name + ' in ' + b.place + '.');
+    }
+    for (const c of soldiers.spared) remember(c, 'Survived the defeat of the ' + beaten.name + ' in ' + b.place + '.');
     destroy(beaten);
     bury(soldiers.fallen);
 

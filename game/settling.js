@@ -6,7 +6,7 @@
 (() => {
   const {
     CAMPAIGN, DIPLOMACY, PEOPLE, TRIBES, game, changed, isOwn, stewardOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
-    setLevel, rulerOfTribe, settledIn, hostOf, payFor, record, obeysYou
+    setLevel, rulerOfTribe, settledIn, hostOf, payFor, record, obeysYou, remember
   } = window.PHALANX;
 
   const { RULES, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -71,6 +71,7 @@
 
   function answerPetition(petition, welcome) {
     const { people, v } = parties(petition);
+    remember(stewardOf(v), (welcome ? 'Let the ' + people.name + ' settle in ' : 'Turned the ' + people.name + ' away from ') + v.name + '.');
     game.petitions = game.petitions.filter((p) => p !== petition);
     if (!welcome) {
       record('The ' + people.name + ' were turned away from ' + v.name + '.');

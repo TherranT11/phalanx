@@ -3,7 +3,7 @@
  * the empire is in a Succession Crisis for as long as it has no emperor.
  */
 (() => {
-  const { PEOPLE, game, isOwn, canAct } = window.PHALANX;
+  const { PEOPLE, game, isOwn, canAct, remember } = window.PHALANX;
 
   /** Who has a title: the player's own, if several do. */
   const holderOf = (office, power) =>
@@ -67,6 +67,7 @@
         .sort((a, b) => away(a) - away(b) || sits(b) - sits(a) || ready(b) - ready(a) || b.influence - a.influence);
       if (!next) break;
       PEOPLE.appoint(next, 'emperor');
+      remember(next, 'Chosen by the Senate as ' + next.title + '.');
       chosen.push(next);
     }
     return chosen;
@@ -79,7 +80,10 @@
   function succeed(power) {
     if (PEOPLE.IS_REPUBLIC) return electConsuls(power)[0] || null;
     const heir = holderOf('heir', power);
-    if (heir) PEOPLE.appoint(heir, 'emperor');
+    if (heir) {
+      PEOPLE.appoint(heir, 'emperor');
+      remember(heir, 'Became ' + heir.title + '.');
+    }
     return heir;
   }
 

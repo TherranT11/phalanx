@@ -16,7 +16,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, CAMPAIGN, game, changed, isOwn, canAct, armyById, freeSlots, isBeside, join, setJourney, travelTo, kinOf, lineageOf
+    COURT, PEOPLE, CAMPAIGN, game, changed, isOwn, canAct, armyById, freeSlots, isBeside, join, setJourney, travelTo, kinOf, lineageOf, remember
   } = window.PHALANX;
   const RULES = COURT.RULES.service;
   const d = (sides) => 1 + Math.floor(Math.random() * sides);
@@ -66,6 +66,7 @@
     c.rank = rank;
     payer.wealth -= RULES.cost;
     c.orders.push({ kind: 'done', cost: 0, done: true, what: 'Enlisted in the ' + army.name });
+    remember(c, 'Enlisted in the ' + army.name + ' as ' + rank + '.');
     changed({ notice: [c.name + ' is now ' + rank + ' in the ' + army.name + reportTo(c, army)] });
     return null;
   }
@@ -92,6 +93,7 @@
       changed();
       return;
     }
+    remember(who, 'Deserted from the army.');
     Object.assign(who, { deserted: true, influence: 0, enlisted: undefined, served: undefined, rank: undefined, service: undefined });
     const parents = kinOf(who, 'Parent');
     for (const p of parents) p.influence = Math.max(0, p.influence - RULES.shame);
@@ -115,10 +117,16 @@
     return { fallen, spared, promoted: promoted.filter((c) => !fallen.includes(c)) };
   }
 
+  function takeSeat(c) {
+    c.career = 'senator';
+    remember(c, 'Took a seat in the Senate.');
+  }
+
   // --- As a turn ends --------------------------------------------------------------------------
 
   function complete(c) {
     Object.assign(c, { enlisted: undefined, served: undefined, rank: undefined, service: undefined, career: 'served' });
+    remember(c, 'Completed ' + RULES.turns / 4 + ' years of military service.');
     return c.name + ' has completed ' + RULES.turns / 4 + ' years of military service, and is free to leave the army' +
       (mayAdopt(c) ? '. He may now become a Senator.' : '.');
   }
@@ -142,7 +150,7 @@
     if (!PEOPLE.IS_REPUBLIC) return news;
     game.characters.filter((c) => !isOwn(c)).forEach(guide);
     for (const c of game.characters.filter((o) => o.sex === 'm' && o.power.playable && !o.career && !o.enlisted && canAct(o) && !isYoung(o))) {
-      c.career = 'senator';
+      takeSeat(c);
       if (isOwn(c)) news.push(c.name + ' is ' + PEOPLE.VETERAN + ', and takes a seat in the Senate.');
     }
     return news;
@@ -150,11 +158,12 @@
 
   /** The computer's men of the Republic: to an army at 18, and then to the Senate. */
   function guide(c) {
-    if (mayAdopt(c)) c.career = 'senator';
+    if (mayAdopt(c)) takeSeat(c);
     if (mayEnlist(c) && isYoung(c) && assign(c)) {
       const payer = payerFor(c); // nobody is turned away for want of it
       if (payer) payer.wealth -= RULES.cost;
       c.rank = anyRank(c);
+      remember(c, 'Enlisted in the ' + armyById(c.enlisted).name + ' as ' + c.rank + '.');
     }
     if (c.enlisted && !c.served && !c.stops.length && armyById(c.enlisted)) travelTo(c, { army: armyById(c.enlisted) });
   }
@@ -177,7 +186,7 @@
 
   function becomeSenator(c) {
     if (!isOwn(c) || !mayAdopt(c)) return;
-    c.career = 'senator';
+    takeSeat(c);
     changed({ notice: [c.name + ' takes a seat in the Senate.'] });
   }
 
