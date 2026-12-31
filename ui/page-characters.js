@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    commands, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
+    commands, cardsOf, cardLimit, ACTIONS, isUnknown, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -78,7 +78,7 @@
     for (const [name, open, cost, kind, may] of ACTIONS) {
       if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
-      if (kind === 'patronage' && PEOPLE.IS_REPUBLIC) continue;
+      if (isUnknown(kind)) continue;
       if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'cohorts', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';

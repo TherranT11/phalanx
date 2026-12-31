@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, UNREST, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, isUnknown, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -96,7 +96,7 @@
   }
 
   /** Orders from before the Republic had offices of its own may name one it has not. */
-  const stillMakesSense = (o) => o.kind !== 'call' && (o.kind !== 'patronage' || !PEOPLE.IS_REPUBLIC) && (!o.office || Boolean(PEOPLE.officeNamed(o.office))) &&
+  const stillMakesSense = (o) => o.kind !== 'call' && !isUnknown(o.kind) && (!o.office || Boolean(PEOPLE.officeNamed(o.office))) &&
     (o.kind !== 'run' || Boolean(PEOPLE.officeNamed(o.office).elected));
 
   const powerWith = (id) => EVERYONE.find((p) => p.id === id);
@@ -137,6 +137,8 @@
         enlisted: was.enlisted, served: was.served, deserted: was.deserted, rank: was.rank, service: was.service, termEnds: was.termEnds,
         career: was.career === undefined ? PEOPLE.careerAt(c, game.turn) : was.career
       });
+      // An action the game no longer has is paid back
+      for (const o of was.orders || []) if (isUnknown(o.kind)) game.treasury[c.power.id] += o.cost;
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
     }

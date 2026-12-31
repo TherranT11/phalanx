@@ -6,7 +6,6 @@
 (() => {
   const RULES = {
     wealthPerMorale: 3,     // donative: Wealth paid for each point of Morale
-    wealthPerCard: 2,       // train army: Wealth paid for each battle card
     cohortsCost: 1,         // train cohorts: Wealth for 1 battle card or 1 Morale
     legionCost: 6,
     musterTurns: 2,         // turns until a legion raised is ready

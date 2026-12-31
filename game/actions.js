@@ -4,8 +4,7 @@
  *
  * An order is plain data in `c.orders`, paid for when given and refunded if
  * cancelled. It is carried out as the turn advances:
- *   { kind: 'donative', cost }
- *   { kind: 'train', cost }
+ *   { kind: 'donative', cost }                       an emperor's alone, or his regent's
  *   { kind: 'cohorts', cost, gain }                  a Legate's: gain is 'card' or 'morale'
  *   { kind: 'patronage', cost, to, office, place }   office null takes the title away. Not in the Republic
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
@@ -17,8 +16,8 @@
  *   { kind: 'done', cost: 0, done: true, what }       has enlisted; see game/service.js
  *   { kind: 'senate', cost: 0, done: true, what }     a speech or bribe already made; see game/senate.js
  *
- * An emperor, or his regent, gives any of these but the last three. A Legate or
- * Magister Militum may only train; governors and the Praefectus Aerarii have the rest.
+ * An emperor, or his regent, or a consul gives most of these. Legates train cohorts;
+ * governors and the Praefectus Aerarii have their own.
  * Who may do what is `does` in OFFICES, in rules/characters.js.
  * `place` is a province's name for a governor, or an army's id for a legate.
  */
@@ -35,10 +34,15 @@
 
   const OWN_WORK = ['tax', 'develop', 'remit', 'cohorts']; // not even an emperor does these for others
 
+  // Nor do consuls have these, as they are no emperors
+  const EMPERORS_ONLY = ['patronage', 'donative'];
+  /** Whether an era has no such order. Nobody trains a whole army any more, but older saves may ask it. */
+  const isUnknown = (kind) => kind === 'train' || (PEOPLE.IS_REPUBLIC && EMPERORS_ONLY.includes(kind));
+
   /** Whether a character's position, and age, let them give a kind of order. */
-  const mayOrder = (c, kind) => (kind === 'patronage' && PEOPLE.IS_REPUBLIC ? false : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
+  const mayOrder = (c, kind) => (isUnknown(kind) ? false : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
     : kind === 'run' ? mayRun(c) || mayRunForConsul(c) : canAct(c) &&
-    (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && !(kind === 'train' && c.power.civil) && rulersOf(c.power).includes(c))));
+    (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c))));
 
   const isTaxed = (name) => game.characters.some((c) => c.orders.some((o) => o.kind === 'tax' && o.province === name));
 
@@ -47,7 +51,6 @@
     if (game.battle) return 'Not during a battle.';
     if (!canAct(c)) return tooYoung(c);
     if (!mayOrder(c, order.kind)) return c.name + ' has no authority to do that.';
-    if (order.kind === 'train' && order.cost / RULES.wealthPerCard > cardsToDraw(c)) return c.name + ' cannot hold that many cards.';
     if (order.kind === 'cohorts' && order.gain === 'card' && cardsToDraw(c) < 1) return c.name + ' cannot hold another card.';
     if (order.kind === 'tax' && isTaxed(order.province)) return order.province + ' is already being taxed this turn.';
     if (order.kind === 'develop' && roomForWork(provinceNamed(order.province), order.work) <= 0) return 'There is no room for more.';
@@ -102,7 +105,7 @@
 
   /** Battle cards a character could still draw, beyond any they are already training for. */
   function cardsToDraw(c) {
-    const training = c.orders.reduce((n, o) => n + (o.kind === 'train' ? o.cost / RULES.wealthPerCard : o.kind === 'cohorts' && o.gain === 'card' ? 1 : 0), 0);
+    const training = c.orders.filter((o) => o.kind === 'cohorts' && o.gain === 'card').length;
     return Math.max(0, roomFor(c) - training);
   }
 
@@ -112,12 +115,6 @@
     const gain = cost / RULES.wealthPerMorale;
     game.sides[c.power.id].morale += gain;
     return 'A donative of ' + cost + ' Wealth raises Morale by ' + gain + '.';
-  }
-
-  function carryOutTraining(c, { cost }) {
-    const drawn = Array.from({ length: cost / RULES.wealthPerCard }, () => drawFor(c)).filter(Boolean);
-    return c.name + ' trains the army and draws ' + (drawn.length === 1 ? 'a card: ' : drawn.length + ' cards: ') +
-      (drawn.join(', ') || 'none') + '.';
   }
 
   function carryOutCohorts(c, { gain }) {
@@ -144,7 +141,6 @@
   const CARRY_OUT = {
     tax: carryOutTax,
     donative: carryOutDonative,
-    train: carryOutTraining,
     cohorts: carryOutCohorts,
     patronage: sendTitle,
     raise: beginMuster,
@@ -158,7 +154,7 @@
     senate: () => null // done already
   };
   const ORDER = { tax: -1, remit: 1 };
-  const ROUTINE = ['tax', 'develop', 'train', 'cohorts']; // not worth reporting when others do it
+  const ROUTINE = ['tax', 'develop', 'cohorts']; // not worth reporting when others do it
 
   /** Carry out every queued order as a turn begins. Returns lines of news. */
   function carryOutOrders() {
@@ -179,7 +175,6 @@
   /** An order in a few words, for its action slot. */
   function describeOrder(o) {
     if (o.kind === 'donative') return 'Donative of ' + o.cost + ' Wealth';
-    if (o.kind === 'train') return 'Train Army for ' + o.cost + ' Wealth';
     if (o.kind === 'cohorts') return 'Train Cohorts for 1 ' + (o.gain === 'morale' ? 'Morale' : 'Battle Card');
     if (o.kind === 'tax') return 'Tax ' + o.province + ' for ' + o.amount + ' Wealth';
     if (o.kind === 'develop') return 'Build ' + RULES.works[o.work].name + ' in ' + o.province;
@@ -197,6 +192,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, isTaxed, describeOrder, carryOutOrders
+    isUnknown, mayOrder, cardsToDraw, placeOrder, giveOrder, cancelOrder, isTaxed, describeOrder, carryOutOrders
   });
 })();
