@@ -48,7 +48,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
         let w = 0;
         while (!pass[0] || !pass[1]) {
           if (!pass[w]) {
-            const i = BATTLE.choose({ side: s[w], strength: S[w], played: P[w], foeStrength: S[1 - w], foeCards: P[1 - w].length, foeCanPlay: pass[1 - w] ? 0 : Math.min(s[1 - w].hand.length, s[1 - w].morale), winsTies: w === 1 });
+            const i = BATTLE.choose({ cards: s[w].hand.slice(), best: BATTLE.bestOf([{ hand: s[w].hand, left: 99 }], s[w].morale), strength: S[w], played: P[w], foeStrength: S[1 - w], foeCards: P[1 - w].length, foeCanPlay: pass[1 - w] ? 0 : Math.min(s[1 - w].hand.length, s[1 - w].morale), winsTies: w === 1 });
             if (i < 0) pass[w] = true; else P[w].push(BATTLE.play(s[w], i));
           }
           w = 1 - w;
@@ -126,13 +126,37 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await playCard(0);
     await playCard(0);
     ok('no third card with Command 2', (await vis('#btnLeaveBattle')) && await ev('game.battle.played.attacker.length === 2 && game.sides.east.morale === 13 && game.battle.side.attacker.hand.length === 1'));
-    ok('the computer is held to it too', await ev(`BATTLE.choose({ side: { hand: [5, 5, 5], morale: 9 }, command: 1, strength: 10, played: [5], foeStrength: 14, foeCards: 1, foeCanPlay: 0, winsTies: false }) === -1`));
+    ok('the computer is held to it too', await ev(`BATTLE.cardsLeft([{ hand: [5, 5, 5], left: 0 }], 9) === 0 && BATTLE.cardsLeft([{ hand: [5, 5], left: 1 }, { hand: [2, 3], left: 1 }], 9) === 2 && BATTLE.bestOf([{ hand: [4, 5], left: 1 }, { hand: [2, 3], left: 1 }], 9) === 8 && BATTLE.cardsLeft([{ hand: [5, 5], left: 2 }], 1) === 1`));
+    await pg.click('#btnLeaveBattle');
+
+    // Each Legate with him plays one of his own
+    await ev('sessionStorage.clear()');
+    await go('#campaign/east');
+    const foes = 'rebels-' + await placeRebels('east-III', 30);
+    await ev(`(() => { game.sides.east.morale = 15; const a = ${army('east-III')}, boss = characterWith(a); boss.command = 1; PEOPLE.appoint(boss, 'magister'); cardsOf(boss).hand = [1, 2];
+      const two = characters.filter((c) => c.power === player && c.office === 'legate' && c !== boss).slice(0, 2);
+      two.forEach((c, i) => { join(c, a); cardsOf(c).hand = i ? [3, 4] : [5]; }); window.two = two; cardsOf(characterWith(${army(foes)})).hand = [1]; })()`);
+    await ev(`select({ army: ${army('east-III')} })`);
+    ok('the map says how many', (await txt('#handOwner')).endsWith('In battle: up to 1, +2 from Legates'), await txt('#handOwner'));
+    await attack('east-III', foes);
+    await wait(1500);
+    ok('1 for his Command, and 1 for each Legate', (await txt('#battleStatus')).includes('You can play 3 more cards') && await pg.locator('.handOf').count() === 3, await txt('#battleHand'));
+    await shot('legates');
+    const from = async (n, i) => { await pg.locator('.handOf').nth(n).locator('button').nth(i).click(); await pg.click('#btnPlayCard'); };
+    await from(0, 1);
+    ok('the commander is done after one', await pg.locator('.handOf').nth(0).locator('button').first().isDisabled() && (await txt('#battleStatus')).includes('You can play 2 more cards'));
+    const which = await pg.locator('.handOf').nth(1).locator('button').count() === 2 ? 1 : 2;
+    await from(which, 1);
+    ok('a Legate has no second card', await pg.locator('.handOf').nth(which).locator('button').first().isDisabled());
+    await from(3 - which, 0);
+    ok('three cards, 3 Morale, each from its own hand', await ev(`Boolean(game.battle.result) && BATTLE.sum(game.battle.played.attacker) === 11 && game.sides.east.morale === 12`), await ev('[game.battle.played.attacker, game.sides.east.morale]'));
     await pg.click('#btnLeaveBattle');
     ok('an army without a commander plays none', await ev(`(() => { const a = ${army('east-II')}; characters.filter((c) => c.army === a).forEach((c) => { c.army = null; }); return commanderOf(a).command === 0; })()`));
 
     // Rebels keep half pace, and stay within reach
     const most = await ev(`(() => { armies = armies.filter((a) => !a.rising); const v = provinces.find((o) => o.name === 'Asiana'); const r = makeRebels(v, 3, project(30.4, 37.9)); armies.push(r); let far = 0; for (let i = 0; i < 60; i++) { const p = [r.x, r.y]; r.trail = null; moveRebels(); far = Math.max(far, Math.hypot(r.x - p[0], r.y - p[1])); } armies = armies.filter((a) => a !== r); return far; })()`);
-    ok('rebels move at most a quarter of a march', most > 10 && most <= 56, most);
+    const pace = 220; // marchPerTurn, over open ground
+    ok('rebels move at half an army’s pace at most', most > 10 && most <= pace * 0.51, [most, pace]);
 
     // Armies of the other empire and of Parthia go for rebels in their province
     await go('#campaign/east');

@@ -455,7 +455,11 @@ body[data-screen='campaign'] #empire {
 .played .none { font-size: 14px; color: #58422a; }
 .combatant .total { min-height: 22px; font-size: 15px; font-weight: 700; }
 #battleStatus { margin: 14px 0; font-size: 15px; font-weight: 500; text-align: center; }
-#battleHand { flex-wrap: wrap; justify-content: center; padding-top: 8px; }
+#battleHand { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 26px; }
+#battleHand[hidden] { display: none; }
+.handOf p { margin: 0 0 12px; font-size: 14px; font-weight: 600; text-align: center; }
+.handOf .cards { flex-wrap: wrap; justify-content: center; }
+#battleHand .battleCard:disabled { opacity: 0.45; filter: none; cursor: default; }
 #battleHand .battleCard { cursor: pointer; }
 #battleHand .battleCard:hover { filter: brightness(1.05); }
 #battleHand [aria-pressed="true"] { transform: translateY(-8px); outline: 3px solid #b03a2e; }
@@ -566,6 +570,7 @@ body[data-screen='campaign'] #empire {
 #handOwner { margin: 0 0 5px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 #provinceCard .tribe, #provinceCard.tribal .roman, #provinceCard.foreign .own { display: none; }
 #provinceCard.tribal .tribe { display: block; }
+#provinceCard:not(.breakaway) .retake { display: none; }
 #provinceCard:not(.settled) .settlers, #provinceCard.tribal .settlers { display: none; }
 #armyMerges .btn { margin-top: 8px; }
 .role.off { opacity: 0.55; cursor: default; }
@@ -724,8 +729,10 @@ body[data-screen='campaign'] #empire {
 #billList { display: grid; gap: 6px; margin-bottom: 12px; }
 #billList button { padding: 8px 10px; text-align: left; color: inherit; background: #ddd0b0; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 2px; }
 #billList b { display: block; font-size: 13.5px; }
-#billList span, #billList small { display: block; font: 400 15px/1.25 'Crimson Pro', Georgia, serif; color: var(--muted); }
+#billList span, #billList small, #billList em { display: block; font: 400 15px/1.25 'Crimson Pro', Georgia, serif; color: var(--muted); }
 #billList small { margin-top: 2px; font-weight: 600; color: #2a231d; }
+#billList em { margin-top: 2px; font-style: italic; }
+#billList .idle > * { opacity: 0.62; }
 :is(#partyKey, #billList) button:hover { background: #efe5ce; }
 #partyKey button[aria-pressed='true'] { background: #efe5ce; border-color: #1a1511; }
 #billList button[aria-pressed='true'] { background: #efe5ce; border-color: var(--crimson); }
@@ -764,3 +771,10 @@ body[data-screen='campaign'] #empire {
 .assets small { margin: 2px 0; color: #5d482d; }
 .assets li p { margin: 0; font-size: 14px; }
 #provinceCard.no-assets .assets { display: none; }
+
+/* Events */
+.events { max-width: 900px; margin-bottom: 14px; padding: 12px 18px; background: #e0d2b1; border: 1px solid #b9a679; border-radius: 3px; }
+.events h2 { margin: 0 0 6px; font-size: 18px; }
+.events ul { margin: 0; padding-left: 18px; line-height: 1.5; }
+
+#version { position: fixed; right: 8px; bottom: 5px; z-index: 5; font-size: 11px; font-weight: 600; color: #f6ecd2; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }

@@ -73,7 +73,7 @@
     });
     game.armies.push(made);
     const legate = m.legate && person(m.legate);
-    if (legate?.office === 'legate' && !legate.army) {
+    if (['legate', 'proconsul'].includes(legate?.office) && !legate.army) {
       if (isBeside(legate, made)) join(legate, made);
       else travelTo(legate, { army: made });
     }
@@ -82,6 +82,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    armiesIn, makeArmy, newArmyId, musterLegions
+    armiesIn, makeArmy, newArmyId, standingRoomNear, musterLegions
   });
 })();

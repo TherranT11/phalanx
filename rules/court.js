@@ -6,7 +6,7 @@
 (() => {
   const RULES = {
     wealthPerMorale: 3,     // donative: Wealth paid for each point of Morale
-    wealthPerCard: 2,       // train army: Wealth paid for each battle card
+    cohortsCost: 1,         // train cohorts: Wealth for 1 battle card or 1 Morale
     legionCost: 6,
     musterTurns: 2,         // turns until a legion raised is ready
     influenceLost: 2,       // by anyone whose title is taken away
@@ -23,7 +23,9 @@
       brideAge: 16,         // a man must be grown: ADULT, in rules/characters.js
       dice: 6,
       accept: 5,            // the roll her family needs
-      dowry: 2              // Wealth of his own, for +1 to the roll
+      dowry: 2,             // Wealth of his own, for +1 to the roll
+      oldestSuitor: 40,     // the computer's single men look for a wife from 18 until after this
+      seeks: 0.25           // how likely each of them is to ask someone, each turn
     },
     service: {            // in an army: see game/service.js
       cost: 1,              // of his own Wealth
@@ -33,9 +35,12 @@
       killedOn: 9,          // or more on 1D10 after a defeat
       shame: 1              // Influence each parent of a deserter loses
     },
-    elections: {          // for Quaestor, in the Republic
+    elections: {          // in the Republic
       first: 4,             // the turn of the first
       every: 20,            // turns, which is five years
+      consuls: 4,           // and for Consul, which also fills any other office that is empty
+      consulAge: 35,
+      rest: 20,             // turns after his year before a consul may stand again; a Roman is Proconsul for them
       votes: 100,
       perWealth: 2          // each Wealth put up counts as this much Influence
     },
@@ -49,9 +54,15 @@
       raidDice: 6,
       lostOn: 5             // or more, for each when raiders come
     },
-    births: {
+    oldAge: {
+      after: 65,            // past this age, everyone rolls on each birthday
       dice: 6,
-      conceive: 4,          // the roll a couple needs; 1 more if she is Elderly or he is scarred
+      diesOn: 6             // or more
+    },
+    births: {
+      oldestMother: 40,     // at the birth
+      dice: 6,
+      conceive: 4,          // the roll a couple needs; 1 more if he is scarred
       term: 3,              // turns
       most: 5,              // children to a couple
       restDice: 36,         // turns between rolls, once they have a child

@@ -5,7 +5,7 @@
  *   1. Patronage: fill empty posts, those that lead armies first.
  *   2. Raise Legions: against rebels, in restless provinces, or to match the other faction.
  *   3. Donative: when Morale is low.
- *   4. Train Army: when short of battle cards. His generals do the same.
+ *   4. Bribes. His Legates train cohorts, for Morale or when short of battle cards.
  * Governors tax quiet provinces, build estates and sometimes skim, and the
  * Praefectus Aerarii collects from the richest. In the Republic the Quaestor, Censor
  * and Aedile do that work for every province.
@@ -14,13 +14,13 @@
 (() => {
   const {
     BATTLE, COURT, PEOPLE, SUPPLY, EMPIRES, game, isOwn, holderOf, rulersOf, mayOrder, isTaxed, freeSlots, canAct, cardsToDraw, cardsOf, bribable, askPrice, levelOf, taxOf, roomForWork, governorOf, rebelsIn, isGuarded, placeOrder, vacancies,
-    canHold, newLegates, provincesOf, armiesIn, newArmyId, pending
+    canHold, newLegates, provincesOf, provinceAt, armiesIn, newArmyId, pending, isOverwhelmed, mainArmy
   } = window.PHALANX;
 
   const PLAN = {
     lowMorale: 10,      // a donative is worth it below this
     goodMorale: 15,     // and aims for this
-    reserve: 6,         // Wealth kept back, except when rebels are in the field
+    reserve: 6,         // Wealth kept back, except to match rebels
     collect: 3,         // provincial Wealth worth asking for
     enough: 150,        // imperial Wealth at which nothing is asked of the provinces
     provinceKeeps: 50,  // provincial Wealth at which a governor stops taxing
@@ -39,9 +39,10 @@
 
   /** The best person without a title for the most urgent empty post, or null. */
   function appointment(c) {
+    if (PEOPLE.IS_REPUBLIC) return null; // see fillPosts in game/titles.js
     const emperor = holderOf('emperor', c.power);
     const promised = pending().flatMap((o) => [o.to, o.legate]);
-    const idle = game.characters.filter((o) => o.power === c.power && !o.office && !promised.includes(o.id));
+    const idle = game.characters.filter((o) => o.power === c.power && (!o.office || o.office === 'proconsul') && !promised.includes(o.id));
     const posts = vacancies(c.power).sort((a, b) => URGENCY.indexOf(a.office) - URGENCY.indexOf(b.office));
     for (const post of posts) {
       const by = PEOPLE.OFFICES.find((o) => o.id === post.office).by || 'influence';
@@ -62,13 +63,19 @@
     const own = provincesOf(power);
     const wealth = game.treasury[power.id];
     const beingRaised = (v) => pending().some((o) => o.kind === 'raise' && o.province === v.name);
-    const danger = (v) => (rebelsIn(v) ? 100 : 0) + (!isGuarded(v) && v.unrest >= PLAN.restless ? v.unrest : 0);
+    // Against rebels no army is fit to face, its strongest is built up, not a lone legion raised
+    const main = isOverwhelmed(power) && mainArmy(power);
+    const base = main && provinceAt(main);
+    if (base && base.power === power && !beingRaised(base) && wealth >= COURT.RULES.legionCost) {
+      return { kind: 'raise', cost: COURT.RULES.legionCost, province: base.name, army: main.id, name: null, legate: null };
+    }
+    const danger = (v) => (!rebelsIn(v) && !isGuarded(v) && v.unrest >= PLAN.restless ? v.unrest : 0);
     const [worst] = own.filter((v) => danger(v) && !beingRaised(v)).sort((a, b) => danger(b) - danger(a));
     const spare = (v) => v.store - SUPPLY.provinceNeed(v);
     const [fullest] = own.filter((v) => armiesIn(v).length).sort((a, b) => spare(b) - spare(a));
     const outnumbered = legionsOf(power) < Math.min(legionsOf(rivalOf(power)), power.legions);
     const v = worst || (outnumbered && fullest && spare(fullest) > 0 ? fullest : null);
-    if (!v || wealth < COURT.RULES.legionCost + (rebelsIn(v) ? 0 : PLAN.reserve)) return null;
+    if (!v || wealth < COURT.RULES.legionCost + PLAN.reserve) return null;
 
     const order = { kind: 'raise', cost: COURT.RULES.legionCost, province: v.name, army: null, name: null, legate: null };
     const [army] = armiesIn(v);
@@ -80,8 +87,12 @@
     return name ? { ...order, army: newArmyId(power), name, legate: legate.id } : null;
   }
 
+  /** A side's Morale once every order already given for it is carried out. */
+  const moraleToCome = (power) => game.sides[power.id].morale + game.characters.filter((c) => c.power === power).flatMap((c) => c.orders)
+    .reduce((n, o) => n + (o.kind === 'donative' ? o.cost / COURT.RULES.wealthPerMorale : o.kind === 'cohorts' && o.gain === 'morale' ? 1 : 0), 0);
+
   function donative(c) {
-    const { morale } = game.sides[c.power.id];
+    const morale = moraleToCome(c.power);
     if (morale >= PLAN.lowMorale) return null;
     const { wealthPerMorale } = COURT.RULES;
     const points = Math.min(PLAN.goodMorale - morale, Math.floor(game.treasury[c.power.id] / wealthPerMorale));
@@ -89,17 +100,18 @@
       ? { kind: 'donative', cost: points * wealthPerMorale } : null;
   }
 
-  function training(c) {
-    const { wealthPerCard } = COURT.RULES;
-    const missing = BATTLE.RULES.hand - cardsOf(c).hand.length;
-    const cards = Math.min(missing, cardsToDraw(c),
-      Math.floor((game.treasury[c.power.id] - PLAN.reserve) / wealthPerCard));
-    return cards > 0 && !c.orders.some((o) => o.kind === 'train') ? { kind: 'train', cost: cards * wealthPerCard } : null;
+  /** A Legate's training: for Morale if it is low, or if he is short of cards. No consul pays donatives, so his keep Morale up. */
+  function cohorts(c) {
+    const cost = COURT.RULES.cohortsCost;
+    if (!mayOrder(c, 'cohorts') || game.treasury[c.power.id] - PLAN.reserve < cost) return null;
+    const gain = moraleToCome(c.power) < (PEOPLE.IS_REPUBLIC ? PLAN.goodMorale : PLAN.lowMorale) ? 'morale'
+      : cardsToDraw(c) >= 1 && cardsOf(c).hand.length < BATTLE.RULES.hand ? 'card' : null;
+    return gain && { kind: 'cohorts', cost, gain };
   }
 
   /** Buy off a people at war with him or raiding, if the price is right. */
   function bribe(c) {
-    const [tribe] = bribable(c.power).sort((a, b) => levelOf(a, c.power) - levelOf(b, c.power));
+    const [tribe] = bribable(c.power).filter((t) => !t.breakaway).sort((a, b) => levelOf(a, c.power) - levelOf(b, c.power));
     if (!tribe || Math.random() >= PLAN.bribeOdds) return null;
     const cost = askPrice(tribe, c.power);
     const spare = game.treasury[c.power.id] - PLAN.reserve;
@@ -141,7 +153,7 @@
       const rulers = rulersOf(power);
       for (const c of rulers.filter((o) => !isOwn(o))) {
         while (freeSlots(c)) {
-          const order = appointment(c) || levy(c) || donative(c) || training(c) || bribe(c);
+          const order = appointment(c) || levy(c) || donative(c) || bribe(c);
           if (!order || placeOrder(c, order)) break;
         }
       }
@@ -150,7 +162,7 @@
         if (mayOrder(c, 'remit')) collect(c);
         if (mayOrder(c, 'develop')) build(c, inCare);
         if (mayOrder(c, 'tax')) levyTax(c, inCare);
-        const drill = mayOrder(c, 'train') && training(c);
+        const drill = cohorts(c);
         if (drill) placeOrder(c, drill);
       }
     }

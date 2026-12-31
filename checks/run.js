@@ -13,20 +13,21 @@ const PARTS = {
   'governing': ['tax', 'develop', 'remit', 'merge'],
   'eras': ['choose', 'map', 'rome', 'carthage', 'saves'],
   'household': ['choose', 'legate', 'ruler', 'nobody', 'death', 'offices', 'old'],
-  'senate': ['page', 'votes', 'others'],
+  'senate': ['page', 'votes', 'honors', 'others'],
   'marriage': ['ask', 'answer'],
   'births': ['rules', 'spacing', 'naming'],
+  'aging': ['death', 'suitors', 'posts'],
   'assets': ['deal', 'yield'],
-  'career': ['enlist', 'desert', 'battle', 'elections'],
+  'career': ['enlist', 'desert', 'battle', 'elections', 'consuls', 'suffetes', 'events'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
-  'actions': ['limits', 'regent', 'train', 'rival', 'money', 'patronage', 'legions'],
+  'actions': ['limits', 'regent', 'cohorts', 'rival', 'money', 'patronage', 'legions'],
   'saves': ['heir', 'saves'],
   'characters': ['titles', 'people', 'west', 'farms'],
   'parthia': ['geo', 'ui'],
   'provinces-and-tabs': ['geo', 'bar', 'prov'],
   'supply': ['flow', 'starve', 'west'],
-  'unrest': ['hunger', 'revolt', 'join']
+  'unrest': ['hunger', 'revolt', 'breakaway', 'relief', 'join']
 };
 const AT_ONCE = 4;
 

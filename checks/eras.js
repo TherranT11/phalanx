@@ -111,10 +111,10 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     const next = await ev(`(() => {
       const c = rulerOf(player);
       characters.splice(characters.indexOf(c), 1);
-      const best = characters.filter((o) => o.power === player && o.sex === 'm' && o.office !== 'emperor' && !o.army).sort((a, b) => b.influence - a.influence)[0];
+      const best = characters.filter((o) => o.power === player && o.sex === 'm' && o.office !== 'emperor' && !o.army && !o.termEnds && PEOPLE.suits(o, PEOPLE.officeNamed('emperor'), game.turn)).sort((a, b) => (b.career === 'senator') - (a.career === 'senator') || PEOPLE.readyToRule(b) - PEOPLE.readyToRule(a) || b.influence - a.influence)[0];
       return succeed(player) === best && best.title;
     })()`);
-    ok('when one dies the Senate chooses the most influential man at home', next === (part === 'rome' ? 'Consul' : 'Suffete'), next);
+    ok('when one dies the Senate chooses the most influential man at home who is ready for it', next === (part === 'rome' ? 'Consul' : 'Suffete'), next);
   }
 
   if (part === 'saves') {

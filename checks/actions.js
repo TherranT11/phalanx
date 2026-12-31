@@ -1,5 +1,5 @@
 /* The emperor's actions, action slots, couriers and the treasury.
- * Parts: limits, regent, train, rival, money, patronage, legions */
+ * Parts: limits, regent, cohorts, rival, money, patronage, legions */
 const check = require('./helper');
 
 check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
@@ -72,7 +72,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await sheet();
     ok('says who acts for him', (await txt('.sheet')).includes('Until then Stilicho acts for Honorius as Regent.'), await txt('.sheet .panel:last-child'));
     await pg.click('.actions >> text=Open Stilicho');
-    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | Train Army'), await txt('.sheet header'));
+    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | ') && !(await txt('.actions')).includes('Train'), await txt('.sheet header'));
     await shot('f1');
     await pg.click('.actions >> text=Patronage');
     const names = await pg.locator('#actionForm option').allInnerTexts();
@@ -93,45 +93,38 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('Arcadius needs none', await ev(`regentOf(CAMPAIGN.powers[1]) === null && rulerOf(CAMPAIGN.powers[1]).id === 'arcadius'`));
   }
 
-  if (part === 'train') {
-    await ev(`characters.forEach((c) => { if (c.office === 'legate') c.command = 6; })`); // room for 12
-    await sheet();
-    await pg.click('.roster small:text-is("Legate")');
-    await pg.click('.actions >> text=Train Army');
-    await pg.selectOption('#actionForm select', '6');
-    await shot('f2');
+  if (part === 'cohorts') {
+    await go('#campaign/rome', { alone: true });
+    await ev(`(() => { UNREST.rollForRevolt = () => 0; const l = characters.find((o) => o.power === player && o.office === 'legate' && o.army); l.command = 6; game.you = l.id; changed(); openSheet(l); showTab('characters'); })()`);
+    const hand = () => ev('cardsOf(yourself()).hand.length');
+    const wealth = await ev('game.treasury.rome');
+    const open = () => pg.click('.actions >> text=Train Cohorts');
+    await open();
+    await shot('cohorts');
     await pg.click('#btnGiveOrder');
-    ok('a Legate pays from the treasury', (await txt('#treasuryBox')) === 'Treasury: 119' && (await txt('.slots')).includes('Train Army for 6 Wealth'), await txt('.slots'));
-    const trainee = await ev(`characters.find((c) => c.orders.some((o) => o.kind === 'train')).id`);
-    const hand = `cardsOf(${who('X')}).hand.length`.replace('X', trainee);
-    ok('no cards until the turn', await ev(hand) === 5);
-    await turn();
-    ok('three cards for 6 Wealth', await ev(hand) === 8 && /trains the army and draws 3 cards: \d, \d, \d\./.test(await txt('#notice')), await txt('#notice'));
-    ok('a governor may not', await ev(`giveOrder(${holder('governor')}, { kind: 'train', cost: 2 })`).then((t) => t.includes('no authority')));
-    ok('a Legate may do nothing else', await ev(`giveOrder(${holder('legate')}, { kind: 'donative', cost: 3 })`).then((t) => t.includes('no authority')));
-    // Never more than twice their Command
-    await ev(`${who(trainee)}.command = 6`);
-    ok('room for 12, holding 8', await ev(`cardLimit(${who(trainee)}) === 12 && cardsToDraw(${who(trainee)}) === 4 && giveOrder(${who(trainee)}, { kind: 'train', cost: 10 }).includes('cannot hold')`));
-    await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 6 })`);
-    ok('cards on order count too', await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 4 }).includes('cannot hold')`));
-    await turn();
-    await ev(`giveOrder(${who(trainee)}, { kind: 'train', cost: 2 })`);
-    await turn();
-    ok('full at 12, and no more', await ev(`${hand} === 12 && drawFor(${who(trainee)}) === null && ${hand} === 12 && cardsToDraw(${who(trainee)}) === 0`));
-    ok('nobody else drew', await ev(`characters.every((c) => c.id === '${trainee}' || c.power !== game.player || !c.cards || c.cards.hand.length <= 5)`));
+    ok('1 Wealth from the treasury, for a card', await ev('game.treasury.rome') === wealth - 1 && (await txt('.slots')).includes('Train Cohorts for 1 Battle Card'), await txt('.slots'));
+    await open();
+    await pg.selectOption('#actionForm select', 'morale');
+    await pg.click('#btnGiveOrder');
+    ok('or for Morale, in the other slot', await ev('game.treasury.rome') === wealth - 2 && (await txt('.slots')).includes('Train Cohorts for 1 Morale'));
+    const before = await ev('JSON.stringify(snapshot())');
     await pg.reload({ waitUntil: 'domcontentloaded' });
-    await wait(800);
-    ok('kept after a refresh', await ev(hand) === 12);
-    await sheet();
-    await pg.click(`.roster tr:has-text("${await ev(who(trainee) + '.name')}")`);
-    ok('their sheet shows them', /12 of \d+\. Nobody can hold more/.test(await txt('.sheet')), await txt('.sheet'));
-    // The largest hand possible: Command 10
-    await ev(`(() => { const c = ${who(trainee)}; c.command = 10; while (drawFor(c)); select({ character: c }); })()`);
-    ok('named under the hand', (await txt('#handOwner')).endsWith(': 20 of 20 cards'), await txt('#handOwner'));
-    await pg.click('#topBar nav >> text=Map');
-    await shot('f3');
-    const w = await pg.evaluate(() => { const b = document.querySelector('#handCards').getBoundingClientRect(); return [b.left, b.right]; });
-    ok('a huge hand still fits', w[0] > 240 && w[1] < 1260, w);
+    await wait(700);
+    ok('kept after a refresh', await ev('JSON.stringify(snapshot())') === before);
+    const had = [await hand(), await ev('game.sides.rome.morale')];
+    const news = await ev(`(() => { for (const o of characters) if (!isOwn(o)) o.orders = []; const l = carryOutOrders(); changed(); return l.join(' '); })()`);
+    ok('one card and one Morale', await hand() === had[0] + 1 && await ev('game.sides.rome.morale') === had[1] + 1 && /draws a card: \d\..* Morale rises by 1\./.test(news), news);
+    await ev(`(() => { while (drawFor(yourself())); openSheet(yourself()); changed(); showTab('characters'); })()`);
+    ok('with a full hand, only Morale', (await ev(`giveOrder(yourself(), { kind: 'cohorts', cost: 1, gain: 'card' })`)).includes('cannot hold another'));
+    await open();
+    ok('and nothing else is offered', await pg.locator('#actionForm option').count() === 1 && (await txt('#actionForm')).includes('can train for no more'));
+    await pg.click('#btnCancelAction');
+    ok('not for a Consul, who pays no Donative either', await ev(`['cohorts', 'donative', 'train'].every((k) => !mayOrder(rulersOf(player)[0], k))`));
+    await ev(`(() => { game.you = rulersOf(player)[0].id; openSheet(yourself()); changed(); showTab('characters'); })()`);
+    ok('nor sees a button for them', !/Donative|Train/.test(await txt('.sheet .actions')), await txt('.sheet .actions'));
+    ok('an older game’s orders for them are paid back', await ev(`(() => { const s = JSON.parse(JSON.stringify(snapshot())); const c = s.characters.find((o) => o.id === game.you); c.orders = [{ kind: 'train', cost: 4 }, { kind: 'donative', cost: 3 }]; const had = s.treasury.rome; const mine = game.you; resumeFrom(s); loadCampaign(); return game.treasury.rome === had + 7 && !person(mine).orders.length; })()`));
+    await ev(`(() => { for (const o of characters) o.orders = []; game.sides.carthage.morale = 0; game.treasury.carthage = 99; const busy = { kind: 'done', cost: 0, done: true, what: '' }; for (const o of rulersOf(EMPIRES.find((k) => k.id === 'carthage'))) o.orders = [busy, busy]; rivalsAct(); })()`);
+    ok('the computer’s use it when Morale is low and their rulers are busy', await ev(`characters.some((o) => o.power.id === 'carthage' && o.office === 'legate' && o.orders.some((k) => k.kind === 'cohorts' && k.gain === 'morale'))`));
   }
 
   if (part === 'rival') {
@@ -165,9 +158,9 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev('UNREST.rollForRevolt = () => 0');
     await turn();
     ok('Stilicho acts for Honorius', await ev(`game.couriers.some((k) => k.order.office === 'heir') || Boolean(holderOf('heir', CAMPAIGN.powers[0]))`));
-    await ev(`cardsOf(${who('stilicho')}).hand.length = 1`);
-    await turn();
-    ok('and trains when short of cards', await ev(`cardsOf(${who('stilicho')}).hand.length`) >= 5);
+    await ev(`(() => { const l = characters.find((o) => o.power.id === 'west' && o.office === 'legate' && o.command > 2); cardsOf(l).hand.length = 1; window.short = l; game.treasury.west = 60; })()`);
+    for (let i = 0; i < 5; i++) await turn();
+    ok('and his Legates train when short of cards', await ev('cardsOf(window.short).hand.length') >= 5);
   }
 
   if (part === 'money') {
@@ -175,12 +168,12 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('West has 30', await ev('game.treasury.west') === 30);
     await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
-    ok('emperor has six buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army Offer Bribe', await txt('.actions'));
+    ok('emperor has five buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Offer Bribe', await txt('.actions'));
     await pg.click('.roster tr:nth-child(3) button');
     const magister = await txt('.actions');
     await pg.click('.roster tr:has-text("Governor of")');
     const governor = await txt('.actions');
-    ok('generals can train, governors govern', /^Move \| Train Army( \| Seek to Marry)?$/.test(magister) && /^Move \| Tax \| Develop( \| Seek to Marry)?$/.test(governor), [magister, governor]);
+    ok('a Magister Militum has nothing to buy, governors govern', /^Move( \| Seek to Marry)?$/.test(magister) && /^Move \| Tax \| Develop( \| Seek to Marry)?$/.test(governor), [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');
     await pg.click('.actions >> text=Donative');
     await shot('d1');

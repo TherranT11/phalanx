@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinces, governs, cam, viewport,
+    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinces, provinceNamed, landName, governs, cam, viewport,
     minScale, toScreen, armyBox, onRoad, characterBox, storeTag
   } = window.PHALANX;
 
@@ -121,7 +121,7 @@
     const regionSize = Math.min(22, 12.5 + zoom * 1.8);
     const at = ([, lon, lat]) => toScreen(project(lon, lat));
     for (const r of CAMPAIGN.regions) {
-      placeLabel(r[0], at(r), {
+      placeLabel(landName(provinceNamed(r[0])), at(r), {
         font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
         size: regionSize,
         spacing: 1,
@@ -136,7 +136,7 @@
         color: '#c4e0e0'
       });
     }
-    const peoples = [...TRIBES.map((t) => t.region), ...CAMPAIGN.peoples].map((n) => [n[0], at(n)]);
+    const peoples = [...TRIBES.filter((t) => !t.breakaway).map((t) => t.region), ...CAMPAIGN.peoples].map((n) => [n[0], at(n)]);
     for (const { tribe, at: middle } of settlementsNow()) peoples.push([tribe.region[0], toScreen(middle)]);
     for (const [name, p] of peoples) {
       placeLabel(name, p, {

@@ -15,7 +15,7 @@
   function hearPetitions() {
     const news = [];
     if (!CAMPAIGN.settling) return news;
-    for (const tribe of TRIBES.filter(rulerOfTribe)) {
+    for (const tribe of TRIBES.filter((t) => rulerOfTribe(t) && !t.breakaway)) {
       for (const power of EMPIRES) {
         const r = relation(tribe, power);
         if (r.level !== CONCILIATORY || settledIn(tribe) || r.ask > game.turn) continue;

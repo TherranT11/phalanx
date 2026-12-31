@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, hearPetitions, keepAgreements, record
+    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
   const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
@@ -98,7 +98,7 @@
         ? 'Revolt in ' + name + '! ' + a.legions + (a.legions === 1 ? ' legion has' : ' legions have') + ' risen.'
         : 'Revolt in ' + name + ', in the ' + power.name + '.');
     }
-    const restless = hungry.filter((v) => v.power === game.player);
+    const restless = hungry.filter((v) => v.power === game.player && !rebelsIn(v));
     if (restless.length) {
       lines.push('Not enough grain for the people, so Unrest grows: ' +
         restless.map((v) => v.name + ' (' + v.unrest + ')').join(', ') + '.');
@@ -151,7 +151,7 @@
       const goal = a.resume || a.target;
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
     }
-    news.push(...takeOrders());
+    news.push(...landsChangeHands(), ...takeOrders());
     const fed = game.armies.filter((a) => !a.rising && !a.power.tribal); // the rest live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player
@@ -161,9 +161,9 @@
     const revolts = stirProvinces(hungry, raids);
     game.carting = loads.length && !reducedMotion ? { t: 0, loads: loads.map(withRoad) } : null;
     game.turn += 1;
-    news.push(...musterLegions());
+    news.push(...dieOfAge(), ...musterLegions());
     for (const { tribe, province: v } of raids.filter((r) => r.province.power === game.player)) {
-      const line = 'The ' + tribe.name + ' raid ' + v.name + '. Unrest there is now ' + v.unrest + '.';
+      const line = 'The ' + tribe.name + ' raid ' + v.name + (rebelsIn(v) ? ', which is in revolt.' : '. Unrest there is now ' + v.unrest + '.');
       record(line, 'bad');
       news.push(line);
     }
@@ -176,7 +176,7 @@
         if (power === game.player) news.push('The Senate chooses ' + c.name + ' as ' + roleOf(c) + '.');
       }
     }
-    news.push(...holdElections(), ...holdSessions(), ...reviewService(), ...growFamilies());
+    news.push(...holdElections(), ...fillPosts(), ...holdSessions(), ...reviewService(), ...courtship(), ...growFamilies());
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 

@@ -48,7 +48,8 @@
   /*
    * `cost` is Wealth from the state treasury, and `unrest` changes every province of the
    * power that passes it. `rates` is how a party leans: the part of it that votes for,
-   * and the part that has not decided. The rest are against.
+   * and the part that has not decided. The rest are against. One that `honors` a general
+   * needs a victory over enemies or rebels.
    */
   const bills = [
     {
@@ -67,8 +68,13 @@
       rates: { patricians: [0.78, 0.12], trad: [0.65, 0.2], plebeians: [0.2, 0.2] }
     },
     {
-      id: 'grant_triumph', title: 'Grant Triumph', cost: 10, unrest: 0, influence: 2,
-      about: 'A procession through the city for your most able general in the field.',
+      id: 'grant_triumph', title: 'Grant Triumph', cost: 10, unrest: 0, influence: 2, honors: 'enemies',
+      about: 'A procession through the city for a general who has destroyed an enemy army.',
+      rates: { patricians: [0.76, 0.14], trad: [0.8, 0.1], plebeians: [0.4, 0.2] }
+    },
+    {
+      id: 'grant_ovation', title: 'Grant Ovation', cost: 5, unrest: 0, influence: 1, honors: 'rebels',
+      about: 'A lesser honor, for a general who has put down a revolt.',
       rates: { patricians: [0.76, 0.14], trad: [0.8, 0.1], plebeians: [0.4, 0.2] }
     }
   ];

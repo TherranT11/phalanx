@@ -91,7 +91,13 @@
     });
   }
 
+  /** A name for whoever next rules a people, that nobody has. */
+  function rulerName({ people, sex, taken }) {
+    const names = NAMES[people][sex === 'f' ? 1 : 0];
+    return pick(names.filter((n) => !taken.includes(n))) || pick(names);
+  }
+
   window.EMPIRE_DIPLOMACY = {
-    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, raidUnrest, turnsToAsk, bribeAsked, bribeTurns, pay, settlers, pick
+    rulerName, LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, raidUnrest, turnsToAsk, bribeAsked, bribeTurns, pay, settlers, pick
   };
 })();

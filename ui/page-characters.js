@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidacyOf, nextElection, dateOf
+    commands, cardsOf, cardLimit, ACTIONS, isUnknown, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -46,9 +46,9 @@
     const queue = make('section', 'panel');
     queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
     if (serviceOf(c)) queue.append(make('p', 'note', serviceOf(c)));
-    const standing = candidacyOf(c);
-    if (standing) {
-      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(standing.office, c.power) + ' with ' + standing.wealth + ' Wealth. The election is in ' + dateOf(nextElection()) + '.'));
+    if (c.termEnds) queue.append(make('p', 'note', 'He may run for ' + PEOPLE.titleOf('emperor', c.power) + ' again after ' + dateOf(c.termEnds) + '.'));
+    for (const { office, wealth } of candidaciesOf(c)) {
+      queue.append(make('p', 'note', 'Standing for ' + PEOPLE.titleOf(office, c.power) + ' with ' + wealth + ' Wealth. The election is in ' + dateOf(nextElection(office, c.power)) + '.'));
     }
     if (!isOwn(c)) {
       queue.append(make('p', '', 'Only ' + c.name + ' decides what ' + c.name + ' does. You give orders for yourself, and for your spouse and children.'));
@@ -75,9 +75,11 @@
     move.disabled = young || (full && !c.stops.length);
     row.append(move);
     const treasury = game.treasury[c.power.id];
-    for (const [name, open, cost, kind] of ACTIONS) {
+    for (const [name, open, cost, kind, may] of ACTIONS) {
+      if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
+      if (isUnknown(kind)) continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'cohorts', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';
       const poor = own ? !payerFor(c) : treasury < cost;
@@ -139,12 +141,13 @@
     const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin);
     if (hasAssets(c.power)) sheet.append(assetsPanel(c));
-    if (COMMANDERS.includes(c.office)) {
+    if (commands(c)) {
       const cards = make('section', 'panel');
       const { hand } = cardsOf(c);
       cards.append(make('h3', 'display', 'Battle Cards'),
         make('p', '', hand.join(', ') || 'None'),
-        make('p', 'note', hand.length + ' of ' + cardLimit(c) + '. Nobody can hold more than twice their Command.'));
+        make('p', 'note', hand.length + ' of ' + cardLimit(c) + '. Nobody can hold more than twice their Command. In a battle the commander can play ' + c.command + ' of his, and a ' +
+          PEOPLE.titleOf('legate', c.power) + ' under him one.'));
       sheet.append(cards);
     }
     sheet.append(queue);

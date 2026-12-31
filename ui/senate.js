@@ -4,8 +4,8 @@
  */
 (() => {
   const {
-    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, ELECTED, nextElection, rulersOf, textButton: button, openSheet,
-    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, speaker, briber, presider, freeSlots,
+    $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, electedIn, nextElection, rulersOf, textButton: button, openSheet,
+    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, honorOf, victoryFor, speaker, briber, presider, freeSlots,
     speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
@@ -153,7 +153,9 @@
         fillSenatePage();
       });
       el.setAttribute('aria-pressed', String(b === bill));
-      el.append(make('b', '', billTitle(b, game.player)), make('span', '', b.about), make('small', '', effectsOf(b, game.player).join(' · ')));
+      const honor = honorOf(b, game.player);
+      el.classList.toggle('idle', Boolean(b.honors) && !victoryFor(b, game.player));
+      el.append(make('b', '', billTitle(b, game.player)), make('span', '', b.about), ...(honor ? [make('em', '', honor)] : []), make('small', '', effectsOf(b, game.player).join(' · ')));
       return el;
     }));
   }
@@ -186,7 +188,8 @@
     const lines = [
       ...problems.filter(([, , problem]) => problem).map(([, name, problem]) => '**' + name + ':** ' + problem),
       !presider() && 'The next vote is called in ' + dateOf(nextSession()) + '. The ' + PEOPLE.titleOf('emperor', game.player) + 's favor whatever has been spoken for, if it can pass.',
-      'The next election for ' + PEOPLE.titleOf(ELECTED.id, game.player) + ' is in ' + dateOf(nextElection()) + '.',
+      'Next elections: ' + electedIn(game.player)
+        .map((o) => PEOPLE.titleOf(o.id, game.player) + ' in ' + dateOf(nextElection(o.id, game.player))).join(', ') + '.',
       '**Bribe** wins ' + bribed.join('–') + ' votes for ' + bribe + ' Wealth. **Oration** wins ' + swayed.join('–') + '. Each takes one action. ' + actors.join(' ')
     ].filter(Boolean);
     $('senateHelp').replaceChildren(...lines.map((line) => withBold(make('p', ''), line)));

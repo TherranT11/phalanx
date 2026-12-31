@@ -27,6 +27,30 @@
   beyond.rect(-4000, -4000, 8000, 8000);
   beyond.addPath(empirePath);
 
+  /** Provinces that have broken away, or been taken since, in the colours of whoever holds them. */
+  function drawChangedHands(c, px) {
+    for (const v of provinces.filter((o) => o.power !== o.homeland)) {
+      c.save();
+      c.clip(v.homeland.path);
+      c.clip(v.path);
+      c.fillStyle = landFill();
+      c.fill(v.path);
+      c.fillStyle = TONES[v.power.tone].fill;
+      c.fill(v.path);
+      c.strokeStyle = '#4f7f8e';
+      c.lineWidth = Math.min(2.6, 0.7 + (1 / px) * 0.45) * px;
+      c.stroke(riverPath);
+      const yours = v.power === game.player;
+      for (const [colour, width] of [[yours ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)', yours ? 9 : 7], [TONES[v.power.tone].line, 4]]) {
+        c.strokeStyle = colour;
+        c.lineWidth = width * px; // half falls outside the clip
+        c.stroke(v.path);
+        c.stroke(v.homeland.path);
+      }
+      c.restore();
+    }
+  }
+
   function drawTerrain(c, view, w, h, ratio) {
     const px = 1 / view.scale; // one screen pixel, in world units
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -57,11 +81,12 @@
     c.fillStyle = 'rgba(52, 50, 40, 0.4)';
     c.fillRect(-4000, -4000, 8000, 8000);
     // Their peoples' outlines overrun the frontier, so they are drawn in here too.
-    for (const tribe of TRIBES) {
+    const foreign = TRIBES.filter((t) => !t.breakaway); // for those, see drawChangedHands
+    for (const tribe of foreign) {
       c.fillStyle = TONES[tribe.tone].fill;
       c.fill(tribe.path);
     }
-    for (const tribe of TRIBES) {
+    for (const tribe of foreign) {
       c.strokeStyle = 'rgba(38, 28, 16, 0.75)';
       c.lineWidth = 1.8 * px;
       c.setLineDash([6 * px, 5 * px]);
@@ -98,6 +123,7 @@
       c.lineWidth = 2.6 * px;
       c.stroke(power.path);
     }
+    drawChangedHands(c, px);
     c.restore();
 
     c.fillStyle = SEA;
@@ -167,7 +193,7 @@
     redraw();
   }
 
-  /** Redraw the ground if a people has settled, or left. */
+  /** Redraw the ground if a people has settled or left, or a province has changed hands. */
   function refreshSettlements() {
     if (surveySettlements(provinces)) refreshOverview();
   }
@@ -193,8 +219,8 @@
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x, -cam.y);
     ctx.clip(landPath);
-    ctx.clip(v.power.path);
-    if (v.power.tribal) ctx.clip(beyond, 'evenodd');
+    ctx.clip((v.homeland || v.power).path);
+    if (!v.homeland) ctx.clip(beyond, 'evenodd');
     ctx.fillStyle = fill;
     ctx.fill(v.path);
     if (edge) {
@@ -202,7 +228,7 @@
       ctx.strokeStyle = edge;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 7 / cam.scale; // half falls outside the clip
-      for (const path of [v.path, v.power.path, landPath]) ctx.stroke(path);
+      for (const path of [v.path, (v.homeland || v.power).path, landPath]) ctx.stroke(path);
     }
     ctx.restore();
   }

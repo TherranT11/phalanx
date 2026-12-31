@@ -1,9 +1,9 @@
 /*
- * The window for actions: Donative, Patronage, Raise Legions and Train Army.
+ * The window for actions: Donative, Patronage, Raise Legions and Train Cohorts.
  */
 (() => {
   const {
-    COURT, PEOPLE, $, game, make, dateOf, giveOrder, vacancies, canHold, roleName, newLegates, provincesOf,
+    COURT, PEOPLE, $, game, make, dateOf, giveOrder, armyById, vacancies, canHold, roleName, newLegates, provincesOf,
     courierTurns, armiesIn, newArmyId, pending, cardsToDraw, cardsOf, cardLimit
   } = window.PHALANX;
 
@@ -58,19 +58,15 @@
     });
   }
 
-  function train(c) {
-    openWindow('Train Army', 'Train', (ready) => {
-      const most = Math.min(Math.floor(treasuryOf(c) / RULES.wealthPerCard), cardsToDraw(c));
-      const amount = choice(Array.from({ length: most }, (_, i) => {
-        const cost = (i + 1) * RULES.wealthPerCard;
-        return [cost, cost + ' Wealth for ' + (i + 1) + (i ? ' cards' : ' card')];
-      }));
+  function trainCohorts(c) {
+    openWindow('Train Cohorts', 'Train', (ready) => {
+      const room = cardsToDraw(c) > 0;
+      const gain = choice([...(room ? [['card', 'Draw 1 Battle Card']] : []), ['morale', 'Raise Morale by 1']]);
       $('actionForm').replaceChildren(
-        make('p', '', 'Draw 1 Battle Card for every ' + RULES.wealthPerCard +
-          ' Wealth. ' + c.name + ' holds ' + cardsOf(c).hand.length + ', and with Command ' + c.command +
-          ' can hold no more than ' + cardLimit(c) + '. The treasury holds ' + treasuryOf(c) + '.'),
-        field('Spend', amount));
-      ready(most > 0 ? () => giveOrder(c, { kind: 'train', cost: Number(amount.value) }) : null);
+        make('p', '', 'Costs ' + RULES.cohortsCost + ' Wealth from the treasury, which holds ' + treasuryOf(c) + '. ' + c.name + ' holds ' +
+          cardsOf(c).hand.length + ' of ' + cardLimit(c) + ' cards' + (room ? '' : ', and can train for no more') + '. Morale is ' + game.sides[c.power.id].morale + '.'),
+        field('Train for', gain));
+      ready(() => giveOrder(c, { kind: 'cohorts', cost: RULES.cohortsCost, gain: gain.value }));
     });
   }
 
@@ -88,9 +84,9 @@
         const target = people.find((o) => o.id === who.value);
         const offers = free.filter((r) => canHold(target, r)).map((r) => {
           const gain = PEOPLE.gainFor(target, r.office);
-          return [r, 'Make ' + roleName(r, c.power), gain ? '+' + gain + ' Influence' : ''];
+          return [r, target.office === 'proconsul' ? 'Give command of the ' + armyById(r.place).name : 'Make ' + roleName(r, c.power), gain ? '+' + gain + ' Influence' : ''];
         });
-        if (target.office) {
+        if (target.office && target.office !== 'proconsul') {
           offers.unshift([{ office: null, place: null }, 'Remove as ' + target.title, '−' + RULES.influenceLost + ' Influence']);
         }
         roles.replaceChildren(...offers.map(([role, text, effect]) => {
@@ -141,7 +137,8 @@
         rest.replaceChildren(
           make('p', '', 'No army of yours is in ' + v.name + ', so this legion starts a new one.'),
           field('Name the army', name), field(PEOPLE.titleOf('legate', c.power), legate));
-        if (!men.length) rest.append(make('p', 'note', 'You can appoint a ' + PEOPLE.titleOf('legate', c.power) + ' later, through Patronage.'));
+        if (!men.length) rest.append(make('p', 'note', PEOPLE.IS_REPUBLIC ? 'A ' + PEOPLE.titleOf('legate', c.power) + ' will be named as soon as a man is free.'
+          : 'You can appoint a ' + PEOPLE.titleOf('legate', c.power) + ' later, through Patronage.'));
         ready(() => {
           const chosen = name.value.trim() || name.placeholder;
           const taken = [...game.armies, ...pending()].some((a) => a.name?.toLowerCase() === chosen.toLowerCase());
@@ -172,7 +169,7 @@
     ['Donative', donative, RULES.wealthPerMorale, 'donative'],
     ['Patronage', patronage, 0, 'patronage'],
     ['Raise Legions', raiseLegions, RULES.legionCost, 'raise'],
-    ['Train Army', train, RULES.wealthPerCard, 'train']
+    ['Train Cohorts', trainCohorts, RULES.cohortsCost, 'cohorts']
   ];
 
   Object.assign(window.PHALANX, { ACTIONS, openWindow, field, choice });

@@ -56,14 +56,20 @@
   }
 
   /**
-   * How many more cards a side can play: one for each in hand, for each point of
-   * Morale, and for each point of its commander's Command, less those `played`.
+   * Everyone who can play cards for a side is { hand, left }: the commander has `left` as many
+   * as his Command, and each Legate with him 1. Every card played, by anyone, costs 1 Morale.
    */
-  const cardsLeft = (side, command = Infinity, played = 0) =>
-    Math.max(0, Math.min(side.hand.length, side.morale, command - played));
+  const mayPlay = ({ hand, left }) => Math.min(hand.length, Math.max(0, left));
 
-  function play(side, index) {
-    const [card] = side.hand.splice(index, 1);
+  /** How many more cards they can play between them. */
+  const cardsLeft = (players, morale) => Math.max(0, Math.min(morale, sum(players.map(mayPlay))));
+
+  /** The most those cards could add up to. Hands are kept in order, the lowest first. */
+  const bestOf = (players, morale) => sum(players.flatMap((p) => p.hand.slice(p.hand.length - mayPlay(p)))
+    .sort((a, b) => b - a).slice(0, Math.max(0, morale)));
+
+  function play(side, index, hand = side.hand) {
+    const [card] = hand.splice(index, 1);
     side.morale -= 1;
     return card;
   }
@@ -72,28 +78,26 @@
   const strengthOf = (army) => Math.max(1, Math.round(army.men / RULES.menPerStrength));
 
   /**
-   * The computer's move: which card to play, or -1 to pass. It is told how many
-   * cards its enemy has played and could still play, but not what they are.
+   * The computer's move: which of `cards` to play, lowest first, or -1 to pass. `best` is
+   * the most it could still add. It is told how many cards its enemy has played and could still play, but not what they are.
    */
-  function choose({ side, command, strength, played, foeStrength, foeCards, foeCanPlay, winsTies }) {
-    const left = cardsLeft(side, command, played.length);
-    if (!left) return -1;
+  function choose({ cards, best, strength, played, foeStrength, foeCards, foeCanPlay, winsTies }) {
+    if (!cards.length) return -1;
     const mine = strength + sum(played);
     const theirs = foeStrength + foeCards * AVERAGE_CARD;
-    const best = sum(side.hand.slice(-left));
     if (mine + best + (winsTies ? 0.5 : 0) < theirs) return -1; // hopeless: save the cards
     // Aim to be ahead by enough to survive most of what may still come.
     const lead = mine - theirs;
     const wanted = (winsTies ? 0 : 1) + foeCards * 0.5 + foeCanPlay * AVERAGE_CARD * 0.8;
     if (lead >= wanted) return -1;
-    const enough = side.hand.findIndex((c) => lead + c >= wanted);
-    return enough === -1 ? side.hand.length - 1 : enough;
+    const enough = cards.findIndex((c) => lead + c >= wanted);
+    return enough === -1 ? cards.length - 1 : enough;
   }
 
   const winnersLoss = (legions) =>
     Math.min(legions - 1, 1 + Math.floor(Math.random() * RULES.winnerLoses));
 
   window.EMPIRE_BATTLE = {
-    RULES, CARD_NAMES, sum, fullDeck, draw, newCards, cardsLeft, play, strengthOf, choose, winnersLoss
+    RULES, CARD_NAMES, sum, fullDeck, draw, newCards, cardsLeft, bestOf, play, strengthOf, choose, winnersLoss
   };
 })();

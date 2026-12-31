@@ -42,25 +42,36 @@
 
   function canHold(c, { office }) {
     if (c.office === 'emperor' || c.enlisted) return false;
+    if (c.office === 'proconsul') return office === 'legate' && !c.army && !c.joining; // see lead
     if (c.office === office && office !== 'governor' && office !== 'legate') return false;
     return PEOPLE.suits(c, officeNamed(office), game.turn);
   }
 
-  /** Characters free to lead a new army: grown men with no title, and none on the way. */
-  const newLegates = (power) => game.characters.filter((c) => c.power === power && !c.office &&
+  /** Characters free to lead a new army: Proconsuls, and grown men with no title, but none on the way. */
+  const newLegates = (power) => game.characters.filter((c) => c.power === power && (!c.office || c.office === 'proconsul') &&
     canHold(c, { office: 'legate' }) && !pending().some((o) => o.to === c.id || o.legate === c.id));
 
   const addInfluence = (c, n) => {
     c.influence = Math.max(0, Math.min(PEOPLE.MOST_INFLUENCE, c.influence + n));
   };
 
+  /** Make someone a Legate. A Proconsul can lead an army as he is. */
+  function lead(c) {
+    if (c.office === 'proconsul') return;
+    addInfluence(c, PEOPLE.gainFor(c, 'legate'));
+    PEOPLE.appoint(c, 'legate');
+  }
+
   /** Give someone a title and send them to their post. */
   function grant(c, role) {
     const army = role.office === 'legate' ? armyById(role.place) : null;
     const province = role.office === 'governor' ? provinceNamed(role.place) : null;
-    const keepsArmy = role.office === 'magister' || role.office === 'heir' || (army && c.army === army);
-    addInfluence(c, PEOPLE.gainFor(c, role.office));
-    PEOPLE.appoint(c, role.office, province);
+    const keepsArmy = role.office === 'magister' || role.office === 'emperor' || role.office === 'heir' || (army && c.army === army);
+    if (army) lead(c);
+    else {
+      addInfluence(c, PEOPLE.gainFor(c, role.office));
+      PEOPLE.appoint(c, role.office, province);
+    }
     if (!keepsArmy) c.army = null;
     if (army && c.army !== army) {
       if (isBeside(c, army)) join(c, army);
@@ -71,8 +82,7 @@
 
   /** Name someone to lead an army now being raised, and send them to where it will gather. */
   function makeLegate(c, { capital }) {
-    addInfluence(c, PEOPLE.gainFor(c, 'legate'));
-    PEOPLE.appoint(c, 'legate');
+    lead(c);
     if (c.city !== capital) travelTo(c, { city: capital });
   }
 
@@ -100,7 +110,7 @@
     }
     const gain = PEOPLE.gainFor(c, order.office);
     grant(c, order);
-    const line = c.name + ' is now ' + roleName(order, c.power) + (gain ? ', and gains ' + gain + ' Influence.' : '.');
+    const line = c.name + (c.office === 'proconsul' ? ' now commands the ' + placeName(order) : ' is now ' + roleName(order, c.power)) + (gain ? ', and gains ' + gain + ' Influence.' : '.');
     // The Heir a dead emperor chose, told too late to have been crowned at once
     if (order.office === 'heir' && inCrisis(c.power)) {
       succeed(c.power);
@@ -109,7 +119,29 @@
     return line;
   }
 
+  // Posts that are neither elected nor given out by a ruler of the two factions. Parthia's
+  // are all filled so, since nobody gives orders for it.
+  const FILLED = PEOPLE.IS_REPUBLIC ? ['legate', 'censor'] : ['heir', 'legate', 'governor'];
+
+  /** As a turn ends, name the best man for each such post that is empty. Returns news for the player. */
+  function fillPosts() {
+    const news = [];
+    for (const power of CAMPAIGN.powers.filter((p) => PEOPLE.IS_REPUBLIC || !p.playable)) {
+      for (const role of vacancies(power).filter((r) => FILLED.includes(r.office))) {
+        const by = officeNamed(role.office).by || 'influence';
+        const promised = pending().flatMap((o) => [o.to, o.legate]);
+        const [best] = game.characters.filter((c) => c.power === power && (!c.office || c.office === 'proconsul') && canHold(c, role) && !promised.includes(c.id))
+          .sort((a, b) => b[by] - a[by]);
+        if (!best) continue;
+        const name = roleName(role, power);
+        grant(best, role);
+        if (power === game.player) news.push(best.name + ' is named ' + name + '.');
+      }
+    }
+    return news;
+  }
+
   Object.assign(window.PHALANX, {
-    roleName, vacancies, canHold, newLegates, makeLegate, grant, addInfluence, deliver
+    fillPosts, roleName, vacancies, canHold, newLegates, makeLegate, grant, addInfluence, deliver
   });
 })();

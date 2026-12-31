@@ -91,14 +91,14 @@
       vacant: 'With nobody at the head of the state'
     },
     ...window.EMPIRE_REPUBLIC,
-    // Carthage had two heads of state as well, and offices much like Rome's
+    // Carthage had two heads of state as well, but they governed and left war to others. It has
+    // fewer offices than Rome: see `without` and `civil` below.
     titles: {
       emperor: punic('Consul', 'Suffete'),
       censor: punic('Censor', 'Judge of the Hundred and Four'),
-      prefect: punic('Praetor', 'Rab'),
       aedile: punic('Aedile', 'Market Overseer'),
       aerarii: punic('Quaestor', 'Treasurer'),
-      legate: punic('Legate', 'General')
+      legate: punic('Legate', 'Commander')
     },
     // What a man may be when he enlists, by lineage
     service: {
@@ -135,6 +135,8 @@
       },
       {
         id: 'carthage',
+        without: ['proconsul', 'prefect', 'tribune'], // offices of Rome's that it has not
+        civil: true, // its heads of state never lead armies
         name: 'Carthage',
         adjective: 'Carthaginian', short: 'Carthage', kind: 'Punic', envoysFrom: 'The Council of Elders · Carthago',
         ruler: 'Hanno and Abdmelqart',
@@ -183,6 +185,15 @@
      * a real one of this time had about 4,200.
      */
     menPerLegion: 1000,
+    // What a province calls itself, and its people, if rebels take its capital, and its colour then
+    breakaways: {
+      Latium: ['Nomen Latinum', 'Latins', '#3d6fa8'], Campania: ['Opicia', 'Campanians', '#2f8577'],
+      Marsica: ['Viteliu', 'Marsi', '#b8862b'], Frentania: ['Frentrum', 'Frentani', '#3f8a4c'],
+      Daunia: ['Apulia', 'Daunians', '#3a86b0'], Africa: ['Libya', 'Libyans', '#c9a227'],
+      Byzacium: ['Byzacia', 'Byzacians', '#4d8a45'], Emporia: ['Syrtica', 'Syrticans', '#3f8294'],
+      Sicilia: ['Sikania', 'Sicans', '#c28a2c'], Sardinia: ['Ichnusa', 'Sards', '#2f7f6d'],
+      Iberia: ['Tartessos', 'Tartessians', '#b57a2e']
+    },
     rebelLeaders: {
       rome: ['Vitruvius Vaccus', 'Oppius', 'Mettius', 'Numisius', 'Ovius Calavius', 'Herdonius', 'Pacuvius'],
       carthage: ['Bodashtart', 'Zarzas', 'Mathos', 'Ailymas', 'Baalyaton', 'Hampsicora', 'Autaritus']

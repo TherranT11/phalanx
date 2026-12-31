@@ -5,8 +5,9 @@
 (() => {
   const { PEOPLE, game, isOwn, canAct } = window.PHALANX;
 
+  /** Who has a title: the player's own, if several do. */
   const holderOf = (office, power) =>
-    game.characters.find((c) => c.office === office && c.power === power) || null;
+    game.characters.filter((c) => c.office === office && c.power === power).sort((a, b) => isOwn(b) - isOwn(a))[0] || null;
   const inCrisis = (power) => power.playable && !holderOf('emperor', power);
 
   /**
@@ -51,17 +52,19 @@
 
   /**
    * The Senate chooses consuls until there are two: the most influential senators who
-   * are not away with an army, or failing them anyone. Returns those chosen.
+   * are not away with an army, those ready for it first, or failing them anyone
+   * who has not just been one. Returns those chosen.
    */
   function electConsuls(power) {
     const away = (c) => PEOPLE.leads(c) || Boolean(c.enlisted);
+    const ready = (c) => PEOPLE.readyToRule(c);
     const sits = (c) => c.career === 'senator';
     const chosen = [];
     const seated = () => game.characters.filter((c) => c.office === 'emperor' && c.power === power).length;
     while (PEOPLE.IS_REPUBLIC && seated() < PEOPLE.CONSULS) {
       const [next] = game.characters
-        .filter((c) => c.power === power && c.office !== 'emperor' && PEOPLE.suits(c, PEOPLE.officeNamed('emperor'), game.turn))
-        .sort((a, b) => away(a) - away(b) || sits(b) - sits(a) || b.influence - a.influence);
+        .filter((c) => c.power === power && c.office !== 'emperor' && !c.termEnds && PEOPLE.suits(c, PEOPLE.officeNamed('emperor'), game.turn))
+        .sort((a, b) => away(a) - away(b) || sits(b) - sits(a) || ready(b) - ready(a) || b.influence - a.influence);
       if (!next) break;
       PEOPLE.appoint(next, 'emperor');
       chosen.push(next);

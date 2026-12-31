@@ -69,10 +69,11 @@
   let known = '';
   let settlements = [];
 
-  /** Look again at who has settled where. True if anything has changed. */
+  /** Look again at who has settled where, and who holds each province. True if anything has changed. */
   function surveySettlements(provinces) {
     const settled = provinces.map((v) => ({ v, tribes: settlersIn(v) })).filter(({ tribes }) => tribes.length);
-    const now = settled.map(({ v, tribes }) => v.name + ':' + tribes.map((t) => t.id)).join(';');
+    const now = [...settled.map(({ v, tribes }) => v.name + ':' + tribes.map((t) => t.id)),
+      ...provinces.filter((v) => v.power !== v.homeland).map((v) => v.name + '=' + v.power.id)].join(';');
     if (now === known) return false;
     known = now;
     settlements = survey(settled);
@@ -85,7 +86,7 @@
   function drawSettlements(c, px, land) {
     for (const { tribe, province, path } of settlements) {
       c.save();
-      c.clip(province.power.path);
+      c.clip(province.homeland.path);
       c.clip(province.path);
       c.fillStyle = land;
       c.fill(path);

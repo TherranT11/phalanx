@@ -8,6 +8,7 @@
  *   c.rank       what he is in it
  *   c.served     true once he has reached it
  *   c.service    turns served so far, kept if his army is lost
+ *   c.deserted   true for good once he has deserted: he can never enlist again
  *   c.career     'served' once he has done all twelve years; then, in the Republic, 'senator'
  * In the Republic the computer's young men enlist too, and all go on to the Senate. Men of
  * 18 to 31 have begun their service as the campaign opens, and anyone who reaches 32
@@ -32,7 +33,7 @@
     return ranks[lineageOf(c)] || ranks.other;
   }
 
-  const mayEnlist = (c) => canAct(c) && c.sex === 'm' && Boolean(c.power.playable) && !c.office && !c.army && !c.enlisted && !c.career;
+  const mayEnlist = (c) => canAct(c) && c.sex === 'm' && Boolean(c.power.playable) && !c.office && !c.army && !c.enlisted && !c.career && !c.deserted;
 
   /** Whoever can pay for him to enlist: himself, or else a parent. */
   const payerFor = (c) => [c, ...kinOf(c, 'Parent')].find((o) => o.wealth >= RULES.cost) || null;
@@ -73,6 +74,7 @@
 
   /** Where he serves, in words, or null. */
   function serviceOf(c) {
+    if (c.deserted) return 'Deserted from the army, and can never enlist again.';
     const army = c.enlisted && armyById(c.enlisted);
     if (!army) return null;
     if (!isServing(c)) return 'Assigned to the ' + army.name + '. He must travel there before he can go anywhere else.';
@@ -90,11 +92,11 @@
       changed();
       return;
     }
-    Object.assign(who, { influence: 0, enlisted: undefined, served: undefined, rank: undefined, service: undefined });
+    Object.assign(who, { deserted: true, influence: 0, enlisted: undefined, served: undefined, rank: undefined, service: undefined });
     const parents = kinOf(who, 'Parent');
     for (const p of parents) p.influence = Math.max(0, p.influence - RULES.shame);
     then();
-    changed({ notice: [who.name + ' has deserted, and loses all Influence.' +
+    changed({ notice: [who.name + ' has deserted, loses all Influence, and can never enlist again.' +
       (parents.length ? ' ' + parents.map((p) => p.name).join(' and ') + (parents.length > 1 ? ' each lose ' : ' loses ') + RULES.shame + '.' : '')] });
   }
 

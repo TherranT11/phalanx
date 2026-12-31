@@ -8,7 +8,9 @@
     bribe: 15,         // Wealth from the treasury
     bribed: [4, 6],    // seats a bribe wins over, at least and at most
     swayed: [3, 5],    // and a speech
-    rest: 4            // turns before a bill can be voted on again
+    rest: 4,           // turns before a bill can be voted on again
+    worthy: 5,         // legions a general must destroy in one battle to be honored for it
+    remembered: 4      // turns the Senate then has to do so
   };
 
   const { content } = window.EMPIRE_SENATE;

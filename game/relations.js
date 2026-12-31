@@ -168,6 +168,7 @@
 
   /** A people whose host is destroyed can fight no longer. Returns news, or null. */
   function sueForPeace(tribe) {
+    if (tribe.breakaway) return null; // their city still holds out
     let news = null;
     for (const power of EMPIRES) {
       if (levelOf(tribe, power) >= NEUTRAL) continue;
@@ -191,7 +192,7 @@
     for (const tribe of TRIBES.filter(rulerOfTribe)) {
       for (const power of EMPIRES) {
         if (levelOf(tribe, power) !== RAIDS) continue;
-        const near = tribe.relations[power.id].near.map(provinceNamed);
+        const near = tribe.relations[power.id].near.map(provinceNamed).filter((v) => v.power === power);
         if (!near.length) continue;
         const province = DIPLOMACY.pick(near);
         if (DIPLOMACY.raidSucceeds()) raids.push({ tribe, province });

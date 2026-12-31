@@ -50,7 +50,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('the others stay put', await ev('army.stops.length === 0 && !game.couriers.length') && (await txt('#armyHint')).startsWith('It does not take your orders, only those of '), await txt('#armyHint'));
     await shot('h-legate');
     await open(await ev('yourself().name'));
-    ok('he can move and train', (await buttons()) === 'Move, Train Army' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : ''), await buttons());
+    ok('he can move and train', (await buttons()) === 'Move, Train Cohorts' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : ''), await buttons());
     await pg.click('[data-tab="diplomacy"]');
     ok('and sends no envoys', (await ev(`envoyProblem(TRIBES[0], 'war')`)) === 'Only Arcadius can send envoys.');
     // The Emperor and governors carry on without him
@@ -139,7 +139,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     for (const [id, consul] of [['rome', 'Consul'], ['carthage', 'Suffete']]) {
       await go('#campaign/' + id, alone);
       ok(id + ': two heads of state', (await ev(`characters.filter((c) => c.power === player && c.title === '${consul}').length`)) === 2);
-      ok(id + ': each leads one of the largest armies', await ev(`armies.filter((a) => a.power === player).sort((a, b) => b.legions - a.legions).slice(0, 2).every((a) => characterWith(a).office === 'emperor' && hasCommand(a))`));
+      ok(id + ': who leads the armies', id === 'carthage' ? await ev(`armies.filter((a) => a.power === player).every((a) => hasCommand(a) && characterWith(a).title === 'Commander') && rulersOf(player).every((c) => !c.army && !PEOPLE.leads(c) && !mayOrder(c, 'donative') && mayOrder(c, 'raise'))`) : await ev(`armies.filter((a) => a.power === player).sort((a, b) => b.legions - a.legions).slice(0, 2).every((a) => characterWith(a).office === 'emperor' && hasCommand(a))`));
       ok(id + ': a censor who is Infirm and has been one of them', await ev(`(() => { const c = holderOf('censor', player); return c && c.consular && PEOPLE.ageOf(c, 0).name === 'Infirm'; })()`));
       ok(id + ': nobody else would do', await ev(`characters.filter((c) => c.power === player && canHold(c, { office: 'censor' })).every((c) => c.consular && PEOPLE.ageOf(c, 0).years >= 60)`));
       ok(id + ': no governors, heirs or matrons', await ev(`!characters.some((c) => ['governor', 'heir', 'magister', 'domina'].includes(c.office))`));
@@ -159,7 +159,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     // The officers' work
     await ev(`(() => { const q = holderOf('aerarii', player) || characters.find((c) => c.power === player && c.sex === 'm' && !c.office); PEOPLE.appoint(q, 'aerarii'); game.you = q.id; for (const v of provinces) { v.unrest = 0; v.treasury = 0; } changed(); })()`);
     await open(await ev('yourself().name'));
-    ok('a Quaestor taxes and remits', (await buttons()) === 'Move, Tax, Remit' + (await ev('maySeek(yourself())') ? ', Seek to Marry' : '') + ', Run for Quaestor', await buttons());
+    ok('a Quaestor taxes and remits', /^Move, Tax, Remit(, Seek to Marry)?(, Run for Office)?(, Run for Consul)?$/.test(await buttons()), await buttons());
     await pg.click('.actions >> text=Tax');
     await pg.selectOption('#actionForm select', 'Campania');
     await shot('h-tax');

@@ -56,6 +56,7 @@
     petitions: [],
     diplomacyLog: [],
     assets: [], // see game/assets.js
+    events: [], // see game/events.js
     candidates: [], // see game/elections.js
     desertion: null, // someone about to desert: { who, then }; see game/service.js
     births: [], // children for the player to name; see game/births.js

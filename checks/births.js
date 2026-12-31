@@ -27,12 +27,11 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('his sheet says what is needed', (await hopes()) === 'They are in the same city. Each turn, a roll of 4 or more brings a child.', await hopes());
     await ev(`${c('barbatus')}.scarred = true`);
     ok('nor 4 if he is scarred', (await phase(4)) === '' && (await hopes()).includes('roll of 5'));
-    await ev(`${c('cornelia')}.years = 52`);
-    ok('nor 5 if she is Elderly as well', (await phase(5)) === '' && (await hopes()).includes('roll of 6'));
-    await ev(`${c('cornelia')}.years = 64; ${c('barbatus')}.years = 66`);
-    ok('nor 6 if both are Infirm', (await phase(6)) === '' && (await hopes()).startsWith('Both are Infirm'));
+    await ev(`${c('cornelia')}.years = 40.5`);
+    ok('nor 6 if she would be past 40 at the birth', (await phase(6)) === '' && (await hopes()) === 'Cornelia is too old to have children.', await hopes());
+    await ev(`${c('cornelia')}.years = 40; ${c('barbatus')}.years = 70`);
+    ok('at 40 she still may, and he may be of any age', (await hopes()).includes('roll of 5'), await hopes());
     await ev(`${c('barbatus')}.years = 38`);
-    ok('but one may be', (await hopes()).includes('roll of 6'));
     await ev(`${c('cornelia')}.years = 17; ${c('barbatus')}.scarred = false`);
     ok('nor before both are 18', (await phase(6)) === '' && (await hopes()) === 'No children until both are 18.');
     await ev(`(() => { ${c('cornelia')}.years = 31; ${c('barbatus')}.city = DATA.cities.find((o) => o.name === 'Capua'); })()`);
