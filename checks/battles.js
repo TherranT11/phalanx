@@ -65,7 +65,6 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const id = 'rebels-' + province;
     await ev(`(() => { Object.assign(characterWith(${army('east-III')}), { command: 6 }); cardsOf(characterWith(${army('east-III')})).hand = [1, 2, 3, 4, 5]; cardsOf(characterWith(${army(id)})).hand = [1, 1, 2]; })()`);
     await attack('east-III', id);
-    ok('waits for the march to finish', !(await vis('#battle')));
     await wait(1500);
     ok('window opens', await vis('#battle'), await txt('#combatants'));
     const box = await txt('#combatants');

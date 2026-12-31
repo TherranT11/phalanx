@@ -30,7 +30,7 @@
    * The order goes by courier if the army has to wait for one.
    */
   function orderMarch(p, target = null) {
-    if (game.battle || !picked.army || !obeysYou(picked.army)) return;
+    if (game.battle || game.marching || !picked.army || !obeysYou(picked.army)) return;
     const { army } = picked;
     if (!hasCommand(army)) {
       changed({ problem: noCommand() });
@@ -41,7 +41,6 @@
       changed({ problem: 'Nobody is left who can send it orders.' });
       return;
     }
-    game.marching = null;
     let problem = ground.problemAt(p);
     if (!problem) {
       const route = ground.findRoute(army, p);
@@ -116,9 +115,12 @@
     return lines;
   }
 
-  /** Everyone marches; opposing armies that meet fight; then the season ends. */
-  function advanceTurn() {
-    if (game.battle) return;
+  /**
+   * Everyone marches; opposing armies that meet fight; then the season ends. `play`, if given,
+   * shows the marches, and is told what to do once they are over.
+   */
+  function advanceTurn(play = null) {
+    if (game.battle || game.marching) return;
     rivalsAct();
     const tidings = carryOutOrders();
     for (const a of game.armies) {
@@ -143,8 +145,9 @@
     const meetings = findMeetings();
     moveCharacters();
     tidings.push(...moveCouriers());
-    if (!reducedMotion && [...game.armies, ...game.characters, ...game.couriers].some((a) => a.trail)) game.marching = { t: 0 };
-    fightAll(meetings, (battleNews) => endTurn([...battleNews, ...tidings]));
+    const carryOn = () => fightAll(meetings, (battleNews) => endTurn([...battleNews, ...tidings]));
+    if (play && [...game.armies, ...game.characters, ...game.couriers].some((a) => a.trail)) play(carryOn);
+    else carryOn();
   }
 
   /** Once every battle is over: feed everyone, bring in the harvest, roll for revolts. */

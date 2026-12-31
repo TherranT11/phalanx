@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    CAMPAIGN, TRIBES, ctx, INK, SEA, TONES, game, redraw, project, landPath, lakePath, riverPath,
+    CAMPAIGN, TRIBES, ctx, INK, SEA, toneOf, game, redraw, project, landPath, lakePath, riverPath,
     empirePath, peaks, WORLD, cam, viewport, MARGIN, minScale, wholeEmpire, provinces,
     onChange, surveySettlements, drawSettlements
   } = window.PHALANX;
@@ -35,13 +35,13 @@
       c.clip(v.path);
       c.fillStyle = landFill();
       c.fill(v.path);
-      c.fillStyle = TONES[v.power.tone].fill;
+      c.fillStyle = toneOf(v.power).fill;
       c.fill(v.path);
       c.strokeStyle = '#4f7f8e';
       c.lineWidth = Math.min(2.6, 0.7 + (1 / px) * 0.45) * px;
       c.stroke(riverPath);
       const yours = v.power === game.player;
-      for (const [colour, width] of [[yours ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)', yours ? 9 : 7], [TONES[v.power.tone].line, 4]]) {
+      for (const [colour, width] of [[yours ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)', yours ? 9 : 7], [toneOf(v.power).line, 4]]) {
         c.strokeStyle = colour;
         c.lineWidth = width * px; // half falls outside the clip
         c.stroke(v.path);
@@ -83,7 +83,7 @@
     // Their peoples' outlines overrun the frontier, so they are drawn in here too.
     const foreign = TRIBES.filter((t) => !t.breakaway); // for those, see drawChangedHands
     for (const tribe of foreign) {
-      c.fillStyle = TONES[tribe.tone].fill;
+      c.fillStyle = toneOf(tribe).fill;
       c.fill(tribe.path);
     }
     for (const tribe of foreign) {
@@ -96,7 +96,7 @@
     c.restore();
 
     for (const power of CAMPAIGN.powers) {
-      c.fillStyle = TONES[power.tone].fill;
+      c.fillStyle = toneOf(power).fill;
       c.fill(power.path);
     }
     drawSettlements(c, px, landFill());
@@ -119,7 +119,7 @@
       c.strokeStyle = power === game.player ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
       c.lineWidth = (power === game.player ? 7 : 5) * px;
       c.stroke(power.path);
-      c.strokeStyle = TONES[power.tone].line;
+      c.strokeStyle = toneOf(power).line;
       c.lineWidth = 2.6 * px;
       c.stroke(power.path);
     }

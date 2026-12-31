@@ -2,7 +2,7 @@
  * Parts: people, west, farms */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go, turn }) => {
   const city = (n) => ev(`toScreen(DATA.cities.find(c=>c.name==='${n}'))`);
   if (part === 'people') {
     await go('#campaign/east');
@@ -44,7 +44,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       await txt('#characterAction')
     );
     const n = await ev('character.stops.length');
-    await pg.click('#btnTurn');
+    await turn();
     await wait(1500);
     ok(
       'leaves city; sprite shows',
@@ -67,7 +67,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('#btnDetails');
     ok('action shown in queue', (await txt('.slots')).includes('Travel to Antiochia'), await txt('.slots'));
     await shot('c4');
-    for (let i = 1; i < n; i++) await pg.click('#btnTurn');
+    for (let i = 1; i < n; i++) await turn();
     ok(
       'sheet updates on arrival',
       (await txt('.sheet .facts >> nth=0')).includes('Antiochia') &&

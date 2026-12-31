@@ -2,11 +2,8 @@
  * Parts: flow, starve, west */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go, turn }) => {
   await go('#campaign/' + (part === 'west' ? 'west' : 'east'));
-  const turn = async () => {
-    await pg.click('#btnTurn');
-  };
   const clickArmy = async (id) => {
     await ev('select()');
     const q = await ev(

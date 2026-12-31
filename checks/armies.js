@@ -2,7 +2,7 @@
  * Parts: nav, ui, look */
 const check = require('./helper');
 
-check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go, turn }) => {
   const at = (lon, lat) => ev(`toScreen(project(${lon},${lat}))`);
   const box = (id) =>
     ev(`(()=>{const b=armyBox(armies.find(a=>a.id==='${id}'));return{x:b.p.x,y:b.y+b.h*.6}})()`);
@@ -87,7 +87,7 @@ check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('order', (await ev('army.stops.length')) > 0 && (await vis('#btnHalt')), await txt('#armyOrders'));
     await shot('a2');
     const n = await ev('army.stops.length');
-    await pg.click('#btnTurn');
+    await turn();
     ok(
       'date & moved',
       (await txt('#date')) === 'Summer, 395 AD' &&

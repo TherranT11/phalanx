@@ -69,7 +69,7 @@
   const markSaved = () => { unsaved = false; };
 
   function save() {
-    if (game.battle || !game.player) return; // a turn is saved once its battles are over
+    if (game.battle || game.marching || !game.player) return; // a turn is saved once its marches and battles are over
     try {
       window.sessionStorage.setItem(saveKey(game.player), JSON.stringify(snapshot()));
     } catch { /* not saved */ }

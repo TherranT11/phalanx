@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, TRIBES, ctx, INK, TONES, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
+    ARMIES, SUPPLY, PEOPLE, CAMPAIGN, TRIBES, ctx, INK, toneOf, game, REBELS, characterWith, picked, hovered, redraw, cam, ground,
     viewport, minScale, toScreen, soughtBy
   } = window.PHALANX;
 
@@ -20,8 +20,11 @@
   /** Where an army is drawn: its place, or somewhere along this turn's march. */
   function armyPoint(a) {
     if (!game.marching || !a.trail) return a;
-    const e = game.marching.t * game.marching.t * (3 - 2 * game.marching.t);
-    return a.trail[Math.round(e * (a.trail.length - 1))];
+    const { t } = game.marching;
+    const along = t * t * (3 - 2 * t) * (a.trail.length - 1);
+    const [p, q] = [a.trail[Math.floor(along)], a.trail[Math.ceil(along)]];
+    const part = along % 1;
+    return { x: p.x + (q.x - p.x) * part, y: p.y + (q.y - p.y) * part };
   }
 
   /** Screen box of an army, banner included. Its feet are at the army's place. */
@@ -90,7 +93,7 @@
     if (a.rising) for (const [i, j] of [[0.8, 0.78], [0.62, 1], [0.4, 0.8], [0.22, 0.96]]) ctx.lineTo(x + w * i, y + s * j);
     ctx.lineTo(x, y + s);
     ctx.closePath();
-    ctx.fillStyle = TONES[a.power.tone].banner;
+    ctx.fillStyle = toneOf(a.power).banner;
     ctx.fill();
     ctx.lineJoin = 'round';
     ctx.strokeStyle = INK;

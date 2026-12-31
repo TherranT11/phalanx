@@ -2,7 +2,7 @@
  * Parts: geo, bar, prov */
 const check = require('./helper');
 
-check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go, turn }) => {
   const at = (lon, lat) => ev(`toScreen(project(${lon},${lat}))`);
   if (part === 'geo') {
     await go('#campaign/east');
@@ -51,7 +51,7 @@ check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await shot('t1');
     const seen = [];
     for (let i = 0; i < 5; i++) {
-      await pg.click('#btnTurn');
+      await turn();
       seen.push(await txt('#date'));
     }
     ok(
