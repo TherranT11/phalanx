@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, PEOPLE, TRIBES, CAMPAIGN, game, dateOf, isOwn, stewardOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
-    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn, remember, inGreatWar, endOfWar, isThreatening
+    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn, remember, isToTheEnd, endOfWar, isThreatening
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, NEUTRAL, WARM, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -17,9 +17,9 @@
     .flatMap((c) => c.orders.map((order) => ({ c, order })))
     .find(({ order }) => ['bribe', 'envoy'].includes(order.kind) && order.tribe === tribe.id) || null;
 
-  /** Peoples an empire could bribe now: at War, raiding or about to go to War, with nobody sent to them already. */
+  /** Peoples an empire could bribe now: at War (where a war can be bought off), raiding or about to go to War, with nobody sent to them already. */
   const bribable = (power) => TRIBES.filter((t) => rulerOfTribe(t) && (levelOf(t, power) <= RAIDS || isThreatening(t, power)) &&
-    !relation(t, power).bribe && !inGreatWar(t, power) && !missionTo(t, power));
+    !relation(t, power).bribe && !isToTheEnd(t, power) && !missionTo(t, power));
 
   /** What a people asks for. It keeps to its price for the rest of the turn. */
   function askPrice(tribe, power) {
@@ -123,7 +123,7 @@
   }
 
   /** Why an errand would come to nothing, or null. */
-  const errandProblem = (tribe, errand) => (inGreatWar(tribe, game.player) ? endOfWar(tribe) : rulerOfTribe(tribe) ? ENVOYS[errand].problem(tribe)
+  const errandProblem = (tribe, errand) => (game.conquered[tribe.id] ? 'They have been conquered.' : isToTheEnd(tribe, game.player) ? endOfWar(tribe) : rulerOfTribe(tribe) ? ENVOYS[errand].problem(tribe)
     : 'They have no ruler to receive an envoy.');
 
   /** Why the player cannot send an envoy on this errand now, or null. */

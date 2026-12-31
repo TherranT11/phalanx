@@ -5,7 +5,7 @@
 (() => {
   const {
     UNREST, BATTLE, DIPLOMACY, CAMPAIGN, TRIBES, game, provinceNamed, provinceAt, ground, rebelsIn, invaderIn, hasCommand, obeysYou,
-    levelOf, courierTo, standingRoomNear, territories, hasAnnals
+    levelOf, courierTo, standingRoomNear, territories, hasAnnals, atTheGates, capitalOf, isToTheEnd
   } = window.PHALANX;
 
   const FAIR = 0.9;    // of the enemy's strength, which cards can make up for
@@ -20,18 +20,29 @@
     }));
   }
 
-  /** Everything a power has to put right: { v, foe }, where foe is null if only the city is left to take. */
+  /** In a war to the end somebody has to stay by the player's capital, fit to face the strongest host that could come. */
+  function garrison(power) {
+    if (power !== game.player || atTheGates(power).length) return [];
+    const [against] = game.armies.filter((a) => isToTheEnd(a.power, power) && !a.power.breakaway).sort((a, b) => b.men - a.men);
+    return against ? [{ v: capitalOf(power), foe: null, against }] : [];
+  }
+
+  /** Everything a power has to put right: { v, foe }, where foe is null if only the city is left to take or hold. */
   const troubles = (power) => [
+    // While the capital is being lost, everyone goes, whatever the odds
+    ...atTheGates(power).map((foe) => ({ v: capitalOf(power), foe, last: power === game.player && Boolean(game.siege) })),
     ...game.armies.filter((a) => a.rising?.power === power).map((foe) => ({ v: foe.rising, foe })),
     ...TRIBES.filter((t) => t.breakaway?.from === power.id && (!power.playable || levelOf(t, power) === DIPLOMACY.WAR))
       .map((t) => provinceNamed(t.breakaway.province))
       .map((v) => ({ v, foe: game.armies.find((a) => a.power === v.power && provinceAt(a) === v) || null })),
-    ...greatWar(power)
+    ...greatWar(power),
+    ...garrison(power)
   ];
 
   /** Whether an army stands a fair chance against rebels, or has nobody to fight. */
-  function isFit(a, { v, foe }) {
-    if (!foe) return true;
+  function isFit(a, { v, foe: enemy, against, last }) {
+    const foe = enemy || against;
+    if (!foe || last) return true;
     const legions = foe.rising ? UNREST.swell(foe.legions, provinceAt(a) === v ? 1 : MEANWHILE) : foe.legions;
     const strength = (men) => BATTLE.strengthOf({ men });
     return strength(a.men) >= FAIR * strength(legions * CAMPAIGN.menPerLegion);
@@ -57,8 +68,8 @@
         }).sort((a, b) => onIt(b) - onIt(a) || far(a) - far(b));
         // All that are there already join in; failing that one comes from elsewhere
         const there = fit.filter((a) => provinceAt(a) === v);
-        const [sent] = there.length ? [] : [fit.find((a) => ground.findRoute(a, goal))];
-        for (const a of sent ? [sent] : there) plan.set(a, { foe, city });
+        const able = there.length && !trouble.last ? there : fit.filter((a) => ground.findRoute(a, goal));
+        for (const a of there.length || trouble.last ? able : able.slice(0, 1)) plan.set(a, { foe, city });
       }
     }
     return plan;

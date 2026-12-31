@@ -115,6 +115,8 @@ check(async ({ part, pg, ev, ok, txt, vis, wait, shot, go }) => {
     const gained = (await nums()).w - w;
     ok('with 4D6 Wealth', gained >= 4 && gained <= 24, gained);
 
+    ok('they are conquered', await ev(`!hostOf(tribeNamed('samnites')) && !rulerOfTribe(tribeNamed('samnites')) && game.conquered.samnites.by`) === 'rome');
+    await ev(`(resumeFrom(JSON.parse(${JSON.stringify(kept)})), loadCampaign(), changed())`);
     await ev(`game.annals.done = []; game.annals.wars = [{ tribe: 'samnites', since: 8 }]`);
     await jump(20);
     ok('the coalition, 5 legions from each', await ev(`armyById('coalition').legions`) === 20, await txt('#eventLines'));

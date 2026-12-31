@@ -84,7 +84,7 @@ module.exports = async function check(steps) {
           });
         }, [alone, process.argv[1].endsWith('births.js'), process.argv[1].endsWith('aging.js')]);
         // The year's events would hold up the turn as well
-        if (!/annals\.js$/.test(process.argv[1])) {
+        if (!/(annals|wars)\.js$/.test(process.argv[1])) {
           await pg.addInitScript(() => {
             let annals;
             Object.defineProperty(window, 'EMPIRE_ANNALS', { configurable: true, get: () => annals, set: (value) => { annals = value; value.content = null; } });

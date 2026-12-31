@@ -44,7 +44,7 @@
   const LINE_ENDED = {}; // the question put to a player who is nobody
 
   /** Asked when the player must choose someone new to be, or null. */
-  const lineEnded = () => (COURT.RULES.onlyYourself && game.player && !yourself() && successors().length ? LINE_ENDED : null);
+  const lineEnded = () => (COURT.RULES.onlyYourself && game.player && !game.fallen && !yourself() && successors().length ? LINE_ENDED : null);
 
   /** Anyone in the faction, the most influential first. */
   const successors = () => game.characters.filter((c) => c.power === game.player).sort((a, b) => b.influence - a.influence);

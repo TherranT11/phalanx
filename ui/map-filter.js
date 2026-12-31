@@ -12,7 +12,7 @@
 
   /** Every level that somebody is at, the worst first, and how many are. */
   function levelKeys() {
-    const peoples = TRIBES.filter((t) => hostOf(t) || rulerOfTribe(t) || !t.breakaway);
+    const peoples = TRIBES.filter((t) => !game.conquered[t.id] && (hostOf(t) || rulerOfTribe(t) || !t.breakaway));
     return DIPLOMACY.LEVELS.flatMap(({ name, mapColour }, level) => {
       const n = peoples.filter((t) => levelOf(t, game.player) === level).length;
       return n ? [key(name + ' (' + n + ')', mapColour)] : [];
@@ -54,7 +54,7 @@
 
   /** A campaign opens: what was painted before was another's. */
   function fillMapKey() {
-    painted = '';
+    painted = null;
     keepUp();
   }
 

@@ -6,7 +6,7 @@
   const {
     DIPLOMACY, TRIBES, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest, roleOf, lineEnded,
     nextPetition, answerPetition, petitioners, mustAnswer, rivalOf, nearTo, textButton: button,
-    relationBadge: badge, termsWith, openEnvoy, conflicts
+    relationBadge: badge, termsWith, openEnvoy, conflicts, openWars
   } = window.PHALANX;
 
   const { LEVELS, WAR, RAIDS, AGGRESSIVE, CONCILIATORY, ALLIED, RULES } = DIPLOMACY;
@@ -46,7 +46,7 @@
 
   /** Wars and raids the year's events have brought, and what a Consul can do about them. */
   function fillConflicts() {
-    const list = conflicts();
+    const list = [...openWars(), ...conflicts()];
     $('conflicts').hidden = !list.length;
     const header = make('header', '');
     header.append(make('h2', '', 'Ongoing Conflict'));

@@ -31,6 +31,7 @@
   const rulerOfTribe = (tribe) => game.characters.find((c) => c.power === tribe && c.office === 'ruler') || null;
 
   function setLevel(tribe, power, level) {
+    if (game.conquered[tribe.id]) return; // there is nobody left to think anything
     const r = relation(tribe, power);
     const was = r.level;
     r.level = Math.max(WAR, Math.min(ALLIED, level));
@@ -92,7 +93,10 @@
 
   // Peoples do not fight each other unless told to.
   const isHostile = (tribe, power) => (power.playable ? levelOf(tribe, power) <= AGGRESSIVE : !power.tribal);
-  const isAtWar = (tribe, power) => power.playable && levelOf(tribe, power) === WAR;
+  const isAtWar = (tribe, power) => Boolean(tribe.tribal && power.playable) && levelOf(tribe, power) === WAR;
+
+  /** Whether a power is in a war it cannot talk or buy its way out of. */
+  const isToTheEnd = (tribe, power) => isAtWar(tribe, power) && (Boolean(CAMPAIGN.warsToTheEnd) || inGreatWar(tribe, power));
 
   /** The empire an army takes orders from: its own, or the one its people are settled in. */
   const masterOf = (a) => (a.power.tribal ? EMPIRES.find((p) => levelOf(a.power, p) === ALLIED && relation(a.power, p).home)
@@ -166,6 +170,8 @@
     return line;
   }
 
+  const CONCEDE = CAMPAIGN.warsToTheEnd ? ' concede. The war is won.' : ' sue for peace.';
+
   /** A people whose host is destroyed can fight no longer. Returns news, or null. */
   function sueForPeace(tribe) {
     if (tribe.breakaway || hostOf(tribe)) return null; // their city still holds out, or another army
@@ -180,7 +186,7 @@
       const { bribe } = relation(tribe, power);
       if (bribe) bribe.falls = false;
       if (power !== game.player) continue;
-      news = 'With their host destroyed, the ' + tribe.name + ' sue for peace.';
+      news = 'With their host destroyed, the ' + tribe.name + CONCEDE;
       record(news, 'good');
     }
     return news;
@@ -207,7 +213,7 @@
 
   Object.assign(window.PHALANX, {
     EMPIRES, tribeNamed, relation, levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, hostOf, payFor, record,
-    loadRelations, isHostile, isAtWar, masterOf, isYours, obeysYou, leadsIt, flagOf, mustWait, willPass,
+    loadRelations, isHostile, isAtWar, isToTheEnd, masterOf, isYours, obeysYou, leadsIt, flagOf, mustWait, willPass,
     breaksPeace, takeOffence, sueForPeace, rollRaids
   });
 })();

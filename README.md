@@ -46,6 +46,8 @@ install or build. (The code still uses the game's first name, PHALANX.)
   `service` in `data/rise-of-the-republic/world.js`.
 - **Senate votes:** `rules/senate.js`; its parties and bills are in
   `data/rise-of-the-republic/senate.js`.
+- **Whether wars can be talked out of:** `warsToTheEnd` in an era's `world.js`; how they end is in
+  `game/wars.js`.
 - **The event of each year:** what is said, and when, in `data/rise-of-the-republic/annals.js`;
   costs and odds in `rules/annals.js`; what each does in `game/year-events.js`.
 - **Offices, who may hold them and what they do:** `EMPIRE` and `REPUBLIC` in

@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record, characterWith, provinceAt, remember, openYear, tendMissions, tendAnnals, guardByColony, sack, settleLaw, endWar, endPush, blightOn
+    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record, characterWith, provinceAt, remember, openYear, tendMissions, tendAnnals, guardByColony, sack, settleLaw, endWar, endPush, blightOn, settleWars, watchCapital
   } = window.PHALANX;
 
   const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
@@ -120,7 +120,7 @@
    * shows the marches, and is told what to do once they are over.
    */
   function advanceTurn(play = null) {
-    if (game.battle || game.marching) return;
+    if (game.battle || game.marching || game.fallen) return;
     rivalsAct();
     const tidings = carryOutOrders();
     for (const a of game.armies) {
@@ -157,7 +157,13 @@
       if (goal) setRoute(a, ground.findRoute(a, goal) || []);
     }
     const missions = tendMissions();
-    news.push(...landsChangeHands(), ...endWar(), ...endPush(), ...takeOrders(), ...missions.news);
+    news.push(...landsChangeHands(), ...endWar(), ...endPush(), ...settleWars(), ...takeOrders(), ...missions.news);
+    const capital = watchCapital();
+    if (game.fallen) {
+      changed({ notice: capital });
+      return;
+    }
+    news.unshift(...capital);
     const fed = game.armies.filter((a) => !a.rising && !a.power.tribal); // the rest live off the land
     const { loads, losses, hungry } = SUPPLY.endSeason({
       season: game.turn % 4, armies: fed, provinces, farms, player: game.player, blightOn

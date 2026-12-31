@@ -78,7 +78,7 @@
     if (province.power.tribal) {
       const ruler = game.characters.find((c) => c.power === province.power);
       $('provinceRuler').replaceChildren(ruler ? linkTo(ruler) : 'None');
-      $('provinceRelations').replaceChildren(relationBadge(levelOf(province.power, game.player)));
+      $('provinceRelations').replaceChildren(game.conquered[province.power.id] ? 'Conquered' : relationBadge(levelOf(province.power, game.player)));
       $('provinceRetake').textContent = province.power.breakaway ? historyOf(province.power) : '';
       return;
     }

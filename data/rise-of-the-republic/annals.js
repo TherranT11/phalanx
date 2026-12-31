@@ -26,7 +26,7 @@
     {
       id: 'samnite_war', trigger: { season: 'Spring', year: -298 }, title: 'Third Samnite War', type: 'ADVERSARY', check: 'samnites_exist',
       description: 'Gellius Egnatius rallies the Samnite confederacy across Campania and Daunia, turning border friction into an existential struggle for central Italy.',
-      effect: 'You are at War with the Samnites until an army of yours stands in Bovianum, with none of theirs left in Samnium. That brings 4D6 Wealth. Until then they may raise more legions each turn.'
+      effect: 'You are at War with the Samnites until an army of yours stands in Bovianum, with none of theirs left in Samnium. That conquers them, and brings 4D6 Wealth. Until then they may raise more legions each turn, and there is no truce: if they hold Rome for two seasons, the Republic falls.'
     },
     {
       id: 'etruscan_coalition', trigger: { season: 'Summer', year: -297 }, title: 'Etruscan Coalition Moves', type: 'CONFLICT', check: 'etruscans_exist_and_hostile',

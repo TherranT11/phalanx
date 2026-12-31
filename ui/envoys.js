@@ -32,6 +32,7 @@
     const r = relation(t, game.player);
     return [
       t.breakaway && historyOf(t),
+      game.conquered[t.id] && 'Conquered in ' + dateOf(game.conquered[t.id].since) + ', by ' + CAMPAIGN.powers.find((p) => p.id === game.conquered[t.id].by).short + '.',
       r.bribe && 'Bribed until ' + dateOf(r.bribe.until) + '.',
       r.home && 'Settled in ' + r.home + '.',
       r.home && payFor(t) > 0 && payFor(t) + ' Wealth due ' + dateOf(r.due) + '.',
@@ -64,9 +65,9 @@
         ready(cost > held ? null : () => giveOrder(c, { kind: 'bribe', cost, tribe: tribe.id }));
       });
       $('actionForm').replaceChildren(
-        make('p', '', list.children.length ? 'A people at War or raiding names a price of up to ' + RULES.bribeDice +
+        make('p', '', list.children.length ? 'A people ' + (CAMPAIGN.warsToTheEnd ? '' : 'at War or ') + 'raiding names a price of up to ' + RULES.bribeDice +
           ' Wealth. If you pay, relations improve by 1 for up to ' + RULES.bribeLasts + ' turns, then fall back.'
-          : 'No people that is at War with you or raiding can be bribed now.'),
+          : 'No people that is ' + (CAMPAIGN.warsToTheEnd ? '' : 'at War with you or ') + 'raiding can be bribed now.'),
         list, ...(list.children.length ? [offer, answer] : []));
       ready(null);
     });
@@ -80,9 +81,9 @@
 
   const CHOICES = [
     ['gift', 'Send Gift', (level) => 'Improves relations by 1: ' + LEVELS[level].name + ' → ' + LEVELS[level + 1].name + '.'],
-    ['truce', 'Propose Truce', () => 'Ends War or Open Raids. Relations become Neutral.'],
+    ['truce', 'Propose Truce', () => 'Ends ' + (CAMPAIGN.warsToTheEnd ? '' : 'War or ') + 'Open Raids. Relations become Neutral.'],
     ['foederati', CAMPAIGN.words.settle, () => 'They settle in a province near them for a yearly payment, and you command their host.'],
-    ['war', 'Declare War', (level, t) => (t.breakaway ? 'Their army stays in its own land.' : 'Their host will march on you.') + ' You can attack them from the turn after.']
+    ['war', 'Declare War', (level, t) => (t.breakaway ? 'Their army stays in its own land.' : 'Their host will march on you.') + ' You can attack them from the turn after.' + (CAMPAIGN.warsToTheEnd ? ' No envoy can end it: win, or fall.' : '')]
   ].filter(([errand]) => CAMPAIGN.settling || errand !== 'foederati');
 
   let envoyTo = null; // the people whose window is open

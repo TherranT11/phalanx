@@ -47,10 +47,11 @@
 
   /** Whether a power is in a war with a people that no envoy can end. */
   const inGreatWar = (tribe, power) => hasAnnals(power) && game.annals.wars.some((w) => w.tribe === tribe.id);
-  /** What would end it, in words. */
+  /** What would end a war there is no talking out of, in words. */
   const endOfWar = (tribe) => {
-    const { base } = RULES.wars[tribe.id];
-    return base ? 'This war only ends when their army is destroyed, or ' + base + ' is taken.' : 'This war can only end in ' + tribe.seat[0] + '.';
+    const great = game.annals.wars.some((w) => w.tribe === tribe.id) && RULES.wars[tribe.id];
+    if (tribe.breakaway || (great && !great.base)) return 'This war can only end in ' + tribe.seat[0] + '.';
+    return 'This war only ends when their army is destroyed, or ' + (great?.base || tribe.seat[0]) + ' is taken.';
   };
   /** Whether a people will go to war with a power unless it is bribed. */
   const isThreatening = (tribe, power) => hasAnnals(power) && game.annals.ultimatum?.tribe === tribe.id;

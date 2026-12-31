@@ -9,7 +9,7 @@
 
   // Worst to best. Their place in this list is the number the game keeps.
   const LEVELS = [
-    { name: 'War', mapColour: '#c21f1f', colour: '#8b2424', effect: 'Their host marches into your lands to destroy your armies.' },
+    { name: 'War', mapColour: '#c21f1f', colour: '#8b2424', effect: 'Their host marches into your lands to destroy your armies' + (window.EMPIRE_DATA.campaign.warsToTheEnd ? ', and on your capital if you leave it open. It ends only when one side is beaten.' : '.') },
     { name: 'Open Raids', mapColour: '#e0632b', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one of your provinces: a 5 or 6 adds 1 Unrest' + (harder.length ? ', or 2 in ' + harder.join(' and ') : '') + '.' },
     { name: 'Aggressive', mapColour: '#e3a02f', colour: '#b87333', effect: 'They attack your armies that enter their land.' },
     { name: 'Neutral', mapColour: '#8b8577', colour: '#7a7368', effect: 'They leave your armies alone, even in their land.' },
@@ -37,6 +37,7 @@
     foederatiMorale: 1, // Morale lost by inviting a people to settle
     warMorale: 1,    // and by declaring war
     ambushMorale: 5, // or by attacking anyone but rebels without declaring it
+    holdsOut: 2,     // turns a capital can be in enemy hands before all is lost, where wars go to the end
     logged: 60,      // entries kept in the diplomatic log
     welcome: 0.75    // how often the computer's governors agree
   };

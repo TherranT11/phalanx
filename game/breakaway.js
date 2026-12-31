@@ -130,9 +130,8 @@
       !within.some((o) => (o.power === people && provinceAt(o) === v) || (flagOf(o) !== a.power && !willPass(a, o)))) || null;
   }
 
-  /** Returns a line of news. */
-  function retake(people, army) {
-    const v = provinceNamed(people.breakaway.province);
+  /** A people's armies, its ruler and all its leaders are gone. */
+  function disbandAll(people) {
     const gone = game.armies.filter((a) => a.power === people); // any of theirs still elsewhere go home
     game.armies = game.armies.filter((a) => !gone.includes(a));
     game.characters = game.characters.filter((c) => c.power !== people);
@@ -142,6 +141,12 @@
       if (gone.includes(held.army)) held.army = null;
       if (held.character?.power === people) held.character = null;
     }
+  }
+
+  /** Returns a line of news. */
+  function retake(people, army) {
+    const v = provinceNamed(people.breakaway.province);
+    disbandAll(people);
     strikeOut(people);
     delete game.relations[people.id];
     delete game.sides[people.id];
@@ -190,6 +195,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    landName, personal, landsChangeHands, historyOf, saveLands, loadLands
+    landName, personal, disbandAll, landsChangeHands, historyOf, saveLands, loadLands
   });
 })();

@@ -25,6 +25,7 @@ const PARTS = {
   'saves': ['heir', 'saves'],
   'characters': ['titles', 'people', 'west', 'farms'],
   'history': ['page', 'deeds'],
+  'wars': ['envoys', 'conquest', 'fall', 'fallEra'],
   'turn': ['idle', 'march', 'filter'],
   'annals': ['laws', 'raids', 'war', 'omens', 'others', 'statutes', 'north', 'south'],
   'parthia': ['geo', 'ui'],

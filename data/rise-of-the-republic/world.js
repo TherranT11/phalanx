@@ -185,6 +185,7 @@
      * a real one of this time had about 4,200.
      */
     menPerLegion: 1000,
+    warsToTheEnd: true, // no envoy or bribe ends a war; see game/wars.js
     // What a province calls itself, and its people, if rebels take its capital, and its colour then
     breakaways: {
       Latium: ['Nomen Latinum', 'Latins', '#3d6fa8'], Campania: ['Opicia', 'Campanians', '#2f8577'],

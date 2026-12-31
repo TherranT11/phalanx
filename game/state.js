@@ -63,6 +63,9 @@
     familyNames: {}, // of everyone born since the campaign began, living or not, by id
     senates: {}, // see game/senate.js
     sides: null, // each faction's morale, and the cards settlers have brought it
+    conquered: {}, // peoples who have lost a war for good, who is besieging the capital,
+    siege: null, // and who took it, which ends the game; see game/wars.js
+    fallen: null,
     battle: null, // the battle being fought, which pauses the turn
     view: 'factions', // what the map's colours mean, or 'relations'; see map/tones.js
     marching: null, // marches being played: { t, lasts, then }, `t` from 0 to 1; see ui/turn.js
@@ -101,6 +104,8 @@
 
   function holderName(power) {
     if (!power) return 'Unclaimed land';
+    const { by } = game.conquered[power.id] || {};
+    if (by) return holderName(CAMPAIGN.powers.find((p) => p.id === by)) + ', by conquest';
     return power.name + (power === game.player ? ' (yours)' : '');
   }
 

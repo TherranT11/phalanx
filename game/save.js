@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, UNREST, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, isUnknown, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal, loadAnnals, openYear
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, isUnknown, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal, loadAnnals, openYear, loadWars
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -46,6 +46,9 @@
       candidates: game.candidates,
       events: game.events,
       annals: game.annals,
+      conquered: game.conquered,
+      siege: game.siege,
+      fallen: game.fallen,
       assets: game.assets,
       births: game.births,
       familyNames: game.familyNames,
@@ -185,6 +188,7 @@
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
     loadAnnals(state?.annals);
+    loadWars(state);
     loadLands(state); // before anything else asks who there is
     game.sides = newSides();
     for (const [id, was] of Object.entries(state?.sides || {})) if (game.sides[id]) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
