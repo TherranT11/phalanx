@@ -18,12 +18,12 @@
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, scarred, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, province: province && province.name,
+          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, scarred, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
-          settler: rest.heritage && settlerFrom({ id, ...rest })
+          settler: (rest.heritage || rest.born) && settlerFrom({ id, ...rest })
         }
       )),
       armies: game.armies.filter((a) => !a.rising).map(
@@ -42,6 +42,8 @@
       petitions: game.petitions,
       diplomacyLog: game.diplomacyLog,
       senates: game.senates,
+      births: game.births,
+      familyNames: game.familyNames,
       tribes: true, // older saves have none, and are given them
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
@@ -58,9 +60,9 @@
     wealth: c.wealth, command: c.command, influence: c.influence, relationships: c.relationships, cards: c.cards
   };
 
-  /** Those born of a people's settling are in no data file either. */
-  const settlerFrom = ({ id, name, sex, years, command, heritage, home, power }) => (
-    { id, name, sex, years, command, heritage, home, relationships: [], power: power.id });
+  /** Those born since, or come of a people's settling, are in no data file either. */
+  const settlerFrom = ({ id, name, sex, years, command, heritage, lineage, born, home, power }) => (
+    { id, name, sex, years, command, heritage, lineage, born, home, relationships: [], power: power.id });
 
   let unsaved = false; // changed since the player last chose Save Game
   const isUnsaved = () => unsaved;
@@ -128,7 +130,7 @@
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
-        relationships: was.relationships || c.relationships
+        relationships: was.relationships || c.relationships, expecting: was.expecting, scarred: was.scarred
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });
@@ -183,6 +185,8 @@
     loadRelations(state?.relations, state?.diplomacyLog);
     loadWorks(state?.works);
     loadSenates(state?.senates);
+    game.births = state?.births || [];
+    game.familyNames = state?.familyNames || {};
     game.marching = null;
     game.carting = null;
     provinces.forEach((v, i) => {

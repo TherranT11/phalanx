@@ -15,6 +15,7 @@ const PARTS = {
   'household': ['choose', 'legate', 'ruler', 'nobody', 'death', 'offices', 'old'],
   'senate': ['page', 'votes', 'others'],
   'marriage': ['ask', 'answer'],
+  'births': ['rules', 'naming'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
   'actions': ['limits', 'regent', 'train', 'rival', 'money', 'patronage', 'legions'],

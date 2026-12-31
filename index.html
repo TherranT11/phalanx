@@ -333,6 +333,16 @@
       </form>
     </dialog>
 
+    <dialog id="birthWindow" class="parchment window" aria-labelledby="birthTitle">
+      <form method="dialog">
+        <h2 id="birthTitle" class="display">Congratulations!</h2>
+        <p id="birthText"></p>
+        <label class="field"><span>Name</span><span class="naming"><input id="birthName" type="text" maxlength="20" autocomplete="off" /><b id="birthSurname"></b></span></label>
+        <div class="choices"><button class="btn" type="submit">Name the child</button><button id="btnRandomName" class="btn" type="button">Random Name</button></div>
+        <p id="birthProblem" class="problem" role="status"></p>
+      </form>
+    </dialog>
+
     <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
       <h2 id="quitTitle" class="display">Quit this game?</h2>
       <p>You have changes since your last save.</p>
@@ -410,6 +420,7 @@
   <script src="game/legions.js"></script>
   <script src="game/senate.js"></script>
   <script src="game/marriage.js"></script>
+  <script src="game/births.js"></script>
   <script src="game/actions.js"></script>
   <script src="game/dispatches.js"></script>
   <script src="game/merging.js"></script>
@@ -436,6 +447,7 @@
   <script src="ui/envoys.js"></script>
   <script src="ui/marriage.js"></script>
   <script src="ui/diplomacy.js"></script>
+  <script src="ui/births.js"></script>
   <script src="ui/page-characters.js"></script>
   <script src="ui/senate.js"></script>
   <script src="ui/cards.js"></script>

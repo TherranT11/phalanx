@@ -25,6 +25,14 @@
       accept: 5,            // the roll her family needs
       dowry: 2              // Wealth of his own, for +1 to the roll
     },
+    births: {
+      dice: 6,
+      conceive: 4,          // the roll a couple needs; 1 more if she is Elderly or he is scarred
+      term: 3,              // turns
+      talentDice: 6,        // a child's Command is midway between this and the father's
+      influence: 0.25,      // of what the parents have between them, on average
+      longestName: 20
+    },
     works: {                // paid for from the province's own treasury
       farm: { name: 'a farm', cost: 40, most: 2, effect: 'grain, and +1 Wealth when taxed' },
       estate: { name: 'an estate', cost: 10, effect: '+1 Wealth when taxed' },

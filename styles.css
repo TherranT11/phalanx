@@ -747,3 +747,9 @@ body[data-screen='campaign'] #empire {
 /* Seek to Marry */
 #actionForm .brides { max-height: 38vh; overflow-y: auto; }
 #actionForm .brides b { flex: none; }
+
+/* Naming a child */
+#birthText { font-size: 17px; line-height: 1.5; }
+.naming { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.naming input { flex: 1; min-width: 120px; padding: 8px 10px; font: inherit; color: inherit; background: #fff8e6; border: 1px solid #8c7a5b; border-radius: 4px; }
+#birthProblem { min-height: 1.3em; margin: 8px 0 0; }

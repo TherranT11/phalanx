@@ -74,6 +74,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    familyOf, standingOf, maySeek, brides, bonusFor, rollNeeded, proposalProblem, carryOutProposal
+    kinOf, isMarried, familyOf, standingOf, maySeek, brides, bonusFor, rollNeeded, proposalProblem, carryOutProposal
   });
 })();

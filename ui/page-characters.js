@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -30,6 +30,7 @@
     const alive = game.characters.find((c) => c.id === relative);
     if (alive) return alive.name;
     const person = PEOPLE.PEOPLE.find((p) => p.id === relative);
+    if (game.familyNames[relative]) return game.familyNames[relative] + ' (deceased)';
     return person ? person.name + ' (deceased)' : relative.startsWith('settler-') ? 'One of the settlers (deceased)' : relative;
   }
 
@@ -104,7 +105,7 @@
     const facts = make('dl', 'facts');
     facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
     facts.append(make('dt', '', 'Sex'), make('dd', '', c.sex === 'f' ? 'Female' : 'Male'));
-    facts.append(make('dt', '', 'Lineage'), make('dd', '', c.heritage || lineageOf(c)));
+    facts.append(make('dt', '', 'Lineage'), make('dd', '', lineageOf(c)));
     if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
 
     const age = PEOPLE.ageOf(c, game.turn);
@@ -125,6 +126,7 @@
       list.append(make('dt', '', relation), make('dd', '', nameOf(name)));
     }
     kin.append(c.relationships.length ? list : make('p', 'note', 'None'));
+    if (hopesOf(c)) kin.append(make('p', 'note', hopesOf(c)));
 
     const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin);
@@ -139,9 +141,6 @@
     sheet.append(queue);
     return sheet;
   }
-
-  /** Roman, Half Roman or Barbarian. Those of a settled people have a longer `heritage`. */
-  const lineageOf = (c) => c.lineage || (c.heritage ? 'Half ' + c.power.kind : c.power.tribal ? 'Barbarian' : c.power.kind);
 
   let openId = null; // whose box is showing
 
@@ -164,7 +163,7 @@
       const title = make('td', '');
       title.append(make('small', '', roleOf(c) || 'None'));
       row.append(cell, title);
-      for (const value of [lineageOf(c), whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
+      for (const value of [c.heritage ? 'Half ' + c.power.kind : lineageOf(c), whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
         row.append(make('td', '', value));
       }
       row.addEventListener('click', () => {

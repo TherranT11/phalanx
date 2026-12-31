@@ -6,7 +6,7 @@
     ERA, eraInAddress, CAMPAIGN, $, TONES, game, make, advanceTurn, yourself, symbolOf, fillChooser, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, picked, openSheet, closeMenus
+    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, clearBirth, showBirth, picked, openSheet, closeMenus
   } = window.PHALANX;
 
   function setPlayer(power) {
@@ -48,6 +48,7 @@
     clearRequest();
     clearPetition();
     clearLineEnded();
+    clearBirth();
     closeMenus();
     stopFlight();
     keys.clear();
@@ -64,6 +65,7 @@
       showRequest();
       showPetition();
       showLineEnded();
+      showBirth();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {

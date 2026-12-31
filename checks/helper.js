@@ -67,15 +67,16 @@ module.exports = async function check(steps) {
       async go(hash, { couriers = false, alone = false } = {}) {
         await pg.goto('about:blank');
         // Most give orders to a whole faction, not one character and their family. Set as the
-        // rules load, so that it outlasts a refresh.
-        await pg.addInitScript((only) => {
+        // rules load, so that it outlasts a refresh. Nor do most want a birth, whose window
+        // would cover the page.
+        await pg.addInitScript(([only, births]) => {
           let court;
           Object.defineProperty(window, 'EMPIRE_COURT', {
             configurable: true,
             get: () => court,
-            set: (value) => { court = value; court.RULES.onlyYourself = only; }
+            set: (value) => { court = value; court.RULES.onlyYourself = only; if (!births) court.RULES.births.conceive = 99; }
           });
-        }, alone);
+        }, [alone, process.argv[1].endsWith('births.js')]);
         await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
         await wait(800);
         // Most checks want armies to set out at once

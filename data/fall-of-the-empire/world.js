@@ -348,6 +348,21 @@
       ['parthia', '5', 'Army of Persis', 53.4, 29.2, 9],
       ['parthia', '6', 'Army of the Eastern March', 56.6, 36.4, 15]
     ],
+    // First names for children born during the game
+    babyNames: {
+      west: {
+        m: ['Valentinian', 'Gratian', 'Maximus', 'Petronius', 'Avitus', 'Majorian', 'Severus', 'Anthemius', 'Glycerius', 'Romulus', 'Ambrosius', 'Paulinus', 'Ausonius', 'Decentius', 'Felix', 'Lucius', 'Marcus', 'Julianus'],
+        f: ['Justina', 'Constantia', 'Eudocia', 'Honoria', 'Marcella', 'Paula', 'Melania', 'Fabiola', 'Lucilla', 'Aurelia', 'Flavia', 'Julia', 'Valeria', 'Severa', 'Justa', 'Clementia']
+      },
+      east: {
+        m: ['Theodosius', 'Marcian', 'Leo', 'Zeno', 'Basil', 'Gregory', 'Constantine', 'Procopius', 'Themistius', 'Alexander', 'Priscus', 'Nestor', 'Eusebius', 'Hermias', 'Isidore', 'Demetrius', 'Theon', 'Cyrus'],
+        f: ['Pulcheria', 'Flaccilla', 'Marina', 'Arcadia', 'Athenais', 'Macrina', 'Euphemia', 'Ariadne', 'Verina', 'Helena', 'Theodora', 'Sophia', 'Irene', 'Anastasia', 'Thekla', 'Zoe']
+      },
+      parthia: {
+        m: ['Ardashir', 'Shapur', 'Narseh', 'Bahram', 'Yazdegerd', 'Peroz', 'Kavad', 'Khosrow', 'Mithridates', 'Vologases', 'Artabanus', 'Orodes', 'Pacorus', 'Farrukh'],
+        f: ['Shirin', 'Purandokht', 'Azarmidokht', 'Anahita', 'Mihrdokht', 'Narsedokht', 'Roxana', 'Rodogune', 'Ifra', 'Musa', 'Yazdandokht']
+      }
+    },
     regions: [
       ['Britanniae', -1.6, 52.6], ['Galliae', 3.2, 48.0], ['Viennensis', 1.4, 44.6],
       ['Hispaniae', -4.0, 40.7], ['Italia', 11.6, 43.3], ['Africa', 7.4, 35.9],
