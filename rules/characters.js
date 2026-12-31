@@ -45,25 +45,25 @@
     { id: 'emperor', title: named('Emperor'), duties: 'Gives out titles, raises legions, pays Donatives, sends envoys and bribes, and sends the armies their orders.' },
     { id: 'heir', seat: true, gain: 3, age: 0, title: ({ power }) => 'Heir to the ' + power.name, duties: 'Takes the throne when the Emperor dies.' },
     { id: 'pretender', title: named('Pretender') },
-    { id: 'magister', seat: true, gain: 3, title: named('Magister Militum'), count: one, by: 'command', leads: true, duties: 'Commands the largest army.' },
+    { id: 'magister', seat: true, gain: 3, title: named('Magister Militum'), count: one, by: 'command', leads: true, duties: 'Commands the largest army, and trains its cohorts for a card or for Morale.' },
     { id: 'prefect', seat: true, gain: 2, title: named('Praetorian Prefect'), count: one, by: 'influence', duties: 'A chief officer of the court. Acts for a child Emperor if nobody else can.' },
     { id: 'aerarii', seat: true, gain: 2, title: named('Praefectus Aerarii'), count: one, by: 'influence', does: ['remit'], duties: 'Asks the Governors to send taxes to the treasury.' },
     { id: 'domina', seat: true, gain: 2, age: 16, title: named('Domina'), count: one, by: 'influence', sex: 'f', duties: 'The first lady of the court. An honour, with no orders to give.' },
     // Parthia has generals instead, one for every army
-    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - one({ power }), by: 'command', leads: true, does: ['cohorts'], duties: 'Commands one army, and trains its cohorts for a card or for Morale.' },
+    { id: 'legate', gain: 1, title: ({ power }) => (power.playable ? 'Legate' : 'General'), count: ({ armies, power }) => armies.length - one({ power }), by: 'command', leads: true, duties: 'Commands one army, and trains its cohorts for a card or for Morale.' },
     { id: 'governor', gain: 1, title: ({ province }) => 'Governor of ' + province.name, count: ({ provinces }) => provinces.length, by: 'influence', does: ['tax', 'develop'], duties: 'Taxes and develops one province.' }
   ];
   const CONSULS = 2;
   // The same ids are used where the work is the same, so the rest of the game need not care
   const REPUBLIC = [
     { id: 'emperor', elected: 2, gain: 3, title: named('Consul'), leads: true, duties: 'One of two. Raises legions, sends envoys and bribes, sends the armies their orders, and calls votes.' },
-    { id: 'proconsul', title: named('Proconsul'), leads: true, duties: 'Has just been head of state, and cannot be again until this term is over. Can lead an army.' },
+    { id: 'proconsul', title: named('Proconsul'), leads: true, duties: 'Has just been head of state, and cannot be again until this term is over. Can lead an army and train its cohorts.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
     { id: 'prefect', elected: 3, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Second only to the consuls. Calls votes in the Senate.' },
     { id: 'tribune', elected: 2, gain: 2, title: named('Tribune of the Plebs'), count: () => 2, by: 'influence', lineage: 'Plebeian', duties: 'Speaks for the common people. Calls votes in the Senate.' },
     { id: 'aedile', elected: 5, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
     { id: 'aerarii', elected: 5, gain: 1, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
-    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies, power }) => armies.length - (power.civil ? 0 : CONSULS), by: 'command', leads: true, does: ['cohorts'], duties: 'Commands one army, and trains its cohorts for a card or for Morale.' }
+    { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies, power }) => armies.length - (power.civil ? 0 : CONSULS), by: 'command', leads: true, duties: 'Commands one army, and trains its cohorts for a card or for Morale.' }
   ];
   const { campaign } = window.EMPIRE_DATA;
   const IS_REPUBLIC = Boolean(campaign.republic);
@@ -105,7 +105,7 @@
   const isSenator = (c) => IS_REPUBLIC && c.career === 'senator' && !c.office;
 
   /** What someone can do, in words. */
-  const dutiesOf = (c) => (officeOf(c)?.duties ? officeOf(c).duties + (IS_REPUBLIC && c.office === 'emperor' && leads(c) ? ' Can lead an army in person.' : '') : isSenator(c)
+  const dutiesOf = (c) => (officeOf(c)?.duties ? officeOf(c).duties + (IS_REPUBLIC && c.office === 'emperor' && leads(c) ? ' Can lead an army in person and train its cohorts.' : '') : isSenator(c)
     ? 'Speaks in the Senate, and may be chosen for an office. Can travel, and join armies.'
     : 'Holds no office. Can travel, and join armies.');
 

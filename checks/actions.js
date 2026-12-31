@@ -72,7 +72,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await sheet();
     ok('says who acts for him', (await txt('.sheet')).includes('Until then Stilicho acts for Honorius as Regent.'), await txt('.sheet .panel:last-child'));
     await pg.click('.actions >> text=Open Stilicho');
-    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | ') && !(await txt('.actions')).includes('Train'), await txt('.sheet header'));
+    ok('regent has every action', (await txt('.sheet header')).includes(', Regent') && (await txt('.actions')).startsWith('Move | Donative | Patronage | Raise Legions | Train Cohorts'), await txt('.sheet header'));
     await shot('f1');
     await pg.click('.actions >> text=Patronage');
     const names = await pg.locator('#actionForm option').allInnerTexts();
@@ -119,9 +119,10 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await open();
     ok('and nothing else is offered', await pg.locator('#actionForm option').count() === 1 && (await txt('#actionForm')).includes('can train for no more'));
     await pg.click('#btnCancelAction');
-    ok('not for a Consul, who pays no Donative either', await ev(`['cohorts', 'donative', 'train'].every((k) => !mayOrder(rulersOf(player)[0], k))`));
+    ok('for a Consul as well, and a Proconsul, but not a Suffete or a Praetor', await ev(`(() => { const [con] = rulersOf(player); const suf = characters.find((o) => o.power.id === 'carthage' && o.office === 'emperor'); const pro = characters.find((o) => o.power === player && !o.office && o.career === 'senator'); PEOPLE.appoint(pro, 'proconsul'); const l = [con, pro, suf, holderOf('prefect', player)].map((o) => mayOrder(o, 'cohorts')); PEOPLE.appoint(pro, null); return l.join(); })()`) === 'true,true,false,false');
+    ok('but no Donative', await ev(`['donative', 'train'].every((k) => !mayOrder(rulersOf(player)[0], k))`));
     await ev(`(() => { game.you = rulersOf(player)[0].id; openSheet(yourself()); changed(); showTab('characters'); })()`);
-    ok('nor sees a button for them', !/Donative|Train/.test(await txt('.sheet .actions')), await txt('.sheet .actions'));
+    ok('nor sees a button for them', (await txt('.sheet .actions')).includes('Train Cohorts') && !/Donative|Train Army/.test(await txt('.sheet .actions')), await txt('.sheet .actions'));
     ok('an older game’s orders for them are paid back', await ev(`(() => { const s = JSON.parse(JSON.stringify(snapshot())); const c = s.characters.find((o) => o.id === game.you); c.orders = [{ kind: 'train', cost: 4 }, { kind: 'donative', cost: 3 }]; const had = s.treasury.rome; const mine = game.you; resumeFrom(s); loadCampaign(); return game.treasury.rome === had + 7 && !person(mine).orders.length; })()`));
     await ev(`(() => { for (const o of characters) o.orders = []; game.sides.carthage.morale = 0; game.treasury.carthage = 99; const busy = { kind: 'done', cost: 0, done: true, what: '' }; for (const o of rulersOf(EMPIRES.find((k) => k.id === 'carthage'))) o.orders = [busy, busy]; rivalsAct(); })()`);
     ok('the computer’s use it when Morale is low and their rulers are busy', await ev(`characters.some((o) => o.power.id === 'carthage' && o.office === 'legate' && o.orders.some((k) => k.kind === 'cohorts' && k.gain === 'morale'))`));
@@ -169,11 +170,12 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
     ok('emperor has five buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Offer Bribe', await txt('.actions'));
+    ok('an Emperor trains only while with an army', await ev(`(() => { const c = ${who('arcadius')}; const a = mayOrder(c, 'cohorts'); c.army = armies.find((k) => k.power === player); const b = mayOrder(c, 'cohorts'); c.army = null; return !a && b; })()`));
     await pg.click('.roster tr:nth-child(3) button');
     const magister = await txt('.actions');
     await pg.click('.roster tr:has-text("Governor of")');
     const governor = await txt('.actions');
-    ok('a Magister Militum has nothing to buy, governors govern', /^Move( \| Seek to Marry)?$/.test(magister) && /^Move \| Tax \| Develop( \| Seek to Marry)?$/.test(governor), [magister, governor]);
+    ok('a Magister Militum trains, governors govern', /^Move \| Train Cohorts( \| Seek to Marry)?$/.test(magister) && /^Move \| Tax \| Develop( \| Seek to Marry)?$/.test(governor), [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');
     await pg.click('.actions >> text=Donative');
     await shot('d1');

@@ -5,7 +5,7 @@
  *   1. Patronage: fill empty posts, those that lead armies first.
  *   2. Raise Legions: against rebels, in restless provinces, or to match the other faction.
  *   3. Donative: when Morale is low.
- *   4. Bribes. His Legates train cohorts, for Morale or when short of battle cards.
+ *   4. Bribes. His commanders train cohorts, for Morale or when short of battle cards.
  * Governors tax quiet provinces, build estates and sometimes skim, and the
  * Praefectus Aerarii collects from the richest. In the Republic the Quaestor, Censor
  * and Aedile do that work for every province.
@@ -100,7 +100,7 @@
       ? { kind: 'donative', cost: points * wealthPerMorale } : null;
   }
 
-  /** A Legate's training: for Morale if it is low, or if he is short of cards. No consul pays donatives, so his keep Morale up. */
+  /** A commander's training: for Morale if it is low, or if he is short of cards. No consul pays donatives, so his keep Morale up. */
   function cohorts(c) {
     const cost = COURT.RULES.cohortsCost;
     if (!mayOrder(c, 'cohorts') || game.treasury[c.power.id] - PLAN.reserve < cost) return null;
@@ -153,7 +153,7 @@
       const rulers = rulersOf(power);
       for (const c of rulers.filter((o) => !isOwn(o))) {
         while (freeSlots(c)) {
-          const order = appointment(c) || levy(c) || donative(c) || bribe(c);
+          const order = appointment(c) || levy(c) || donative(c) || bribe(c) || cohorts(c);
           if (!order || placeOrder(c, order)) break;
         }
       }
