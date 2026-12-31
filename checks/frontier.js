@@ -56,7 +56,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await ev(`(() => { const k = 'phalanx-campaign-4-west', s = JSON.parse(sessionStorage.getItem(k)); for (const key of ['tribes', 'works', 'skims', 'requests']) delete s[key]; s.armies = s.armies.filter((a) => !TRIBES.some((t) => a.id === t.id + '-1')); s.characters = s.characters.filter((c) => !c.id.startsWith('ruler-')); for (const c of s.characters) { delete c.cards; delete c.wealth; } s.sides = Object.fromEntries(['west', 'east', 'parthia'].map((id) => [id, { morale: 11, hand: [1], deck: [2], discard: [] }])); sessionStorage.setItem(k, JSON.stringify(s)); })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });
     await wait(700);
-    ok('opens, with every people in place', await ev(`turn === 1 && armies.length === 35 && characters.length === 90 && armies.every((a) => characterWith(a) && sideOf(a).morale >= 11)`));
+    ok('opens, with every people in place', await ev(`turn === 1 && armies.length === 35 && characters.length === 92 && armies.every((a) => characterWith(a) && sideOf(a).morale >= 11)`));
     ok('Morale kept, cards dealt', await ev(`game.sides.west.morale === 11 && cardsOf(characterWith(${army('west-I')})).hand.length === 5 && provinces.every((v) => v.treasury === 0 && v.estates === 0)`));
     await ev('advanceTurn()');
     await wait(900);

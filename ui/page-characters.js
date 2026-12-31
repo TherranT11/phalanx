@@ -27,9 +27,10 @@
 
   /** A relative's name: they are listed by id if they are characters themselves. */
   function nameOf(relative) {
+    const alive = game.characters.find((c) => c.id === relative);
+    if (alive) return alive.name;
     const person = PEOPLE.PEOPLE.find((p) => p.id === relative);
-    if (!person) return relative;
-    return person.name + (game.characters.some((c) => c.id === relative) ? '' : ' (deceased)');
+    return person ? person.name + ' (deceased)' : relative.startsWith('settler-') ? 'One of the settlers (deceased)' : relative;
   }
 
   function button(text, act) {
@@ -70,7 +71,7 @@
     const treasury = game.treasury[c.power.id];
     for (const [name, open, cost, kind] of ACTIONS) {
       // A child emperor's are shown, but greyed out
-      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit'].includes(kind))) continue;
+      if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry'].includes(kind))) continue;
       const b = button(name, () => open(c));
       b.disabled = young || full || treasury < cost;
       if (treasury < cost) b.title = 'Needs ' + cost + ' Wealth in the treasury';

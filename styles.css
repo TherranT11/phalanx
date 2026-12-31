@@ -743,3 +743,7 @@ body[data-screen='campaign'] #empire {
   #senatePage .columns { grid-template-columns: minmax(0, 1fr); }
   #senateCounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Seek to Marry */
+#actionForm .brides { max-height: 38vh; overflow-y: auto; }
+#actionForm .brides b { flex: none; }

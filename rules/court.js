@@ -19,6 +19,12 @@
     taxUnrest: 1,           // Unrest added by taxing; nor does it fall that season
     mostSkimmed: 3,
     mostRemitted: 3,        // provinces asked at once
+    marriage: {
+      brideAge: 16,         // a man must be grown: ADULT, in rules/characters.js
+      dice: 6,
+      accept: 5,            // the roll her family needs
+      dowry: 2              // Wealth of his own, for +1 to the roll
+    },
     works: {                // paid for from the province's own treasury
       farm: { name: 'a farm', cost: 40, most: 2, effect: 'grain, and +1 Wealth when taxed' },
       estate: { name: 'an estate', cost: 10, effect: '+1 Wealth when taxed' },

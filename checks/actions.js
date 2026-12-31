@@ -180,7 +180,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const magister = await txt('.actions');
     await pg.click('.roster tr:has-text("Governor of")');
     const governor = await txt('.actions');
-    ok('generals can train, governors govern', magister === 'Move | Train Army' && governor === 'Move | Tax | Develop', [magister, governor]);
+    ok('generals can train, governors govern', /^Move \| Train Army( \| Seek to Marry)?$/.test(magister) && /^Move \| Tax \| Develop( \| Seek to Marry)?$/.test(governor), [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');
     await pg.click('.actions >> text=Donative');
     await shot('d1');

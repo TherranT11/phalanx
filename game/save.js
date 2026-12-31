@@ -18,9 +18,9 @@
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, consular, province: province && province.name,
+          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
           settler: rest.heritage && settlerFrom({ id, ...rest })
@@ -127,7 +127,8 @@
       PEOPLE.appoint(c, office, provinces.find((v) => v.name === was.province) || null);
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
-        cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular
+        cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
+        relationships: was.relationships || c.relationships
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });

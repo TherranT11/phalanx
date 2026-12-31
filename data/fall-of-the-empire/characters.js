@@ -11,14 +11,14 @@
   // id, name, sex, age, command, influence, wealth, home, [[relative's id, relation]]
   const west = [
     ['stilicho', 'Stilicho', 'm', 36, 9, 15, 4, 'Mediolanum', [['serena', 'Spouse'], ['maria', 'Child'], ['eucherius', 'Child']]],
-    ['symmachus', 'Symmachus', 'm', 50, 1, 14, 4, 'Roma', []],
+    ['symmachus', 'Symmachus', 'm', 50, 1, 14, 4, 'Roma', [['galla', 'Child']]],
     ['theodorus', 'Theodorus', 'm', 45, 2, 11, 3, 'Mediolanum', []],
     ['flavianus', 'Flavianus', 'm', 37, 4, 9, 3, 'Roma', []],
     ['gildo', 'Gildo', 'm', 60, 5, 9, 4, 'Carthago', [['salvina', 'Child']]],
     ['constantius', 'Constantius', 'm', 25, 7, 4, 1, 'Arelate', []],
     ['olybrius', 'Olybrius', 'm', 19, 2, 8, 4, 'Roma', [['proba', 'Parent'], ['probinus', 'Sibling']]],
     ['probinus', 'Probinus', 'm', 18, 1, 7, 4, 'Roma', [['proba', 'Parent'], ['olybrius', 'Sibling']]],
-    ['florentinus', 'Florentinus', 'm', 41, 2, 10, 3, 'Augusta Treverorum', []],
+    ['florentinus', 'Florentinus', 'm', 41, 2, 10, 3, 'Augusta Treverorum', [['florentina', 'Child']]],
     ['gaudentius', 'Gaudentius', 'm', 33, 6, 5, 2, 'Aquileia', [['aetius', 'Child']]],
     ['jovius', 'Jovius', 'm', 35, 3, 8, 2, 'Ravenna', []],
     ['macrobius', 'Macrobius', 'm', 28, 0, 7, 2, 'Carthago', []],
@@ -35,7 +35,9 @@
     ['proba', 'Proba', 'f', 44, 0, 11, 4, 'Roma', [['olybrius', 'Child'], ['probinus', 'Child']]],
     ['laeta', 'Laeta', 'f', 34, 0, 9, 4, 'Roma', []],
     ['placidia', 'Galla Placidia', 'f', 5, 1, 6, 3, 'Mediolanum', [['honorius', 'Sibling'], ['arcadius', 'Sibling']]],
-    ['maria', 'Maria', 'f', 10, 0, 4, 2, 'Mediolanum', [['stilicho', 'Parent'], ['serena', 'Parent'], ['eucherius', 'Sibling']]]
+    ['maria', 'Maria', 'f', 10, 0, 4, 2, 'Mediolanum', [['stilicho', 'Parent'], ['serena', 'Parent'], ['eucherius', 'Sibling']]],
+    ['galla', 'Galla', 'f', 20, 0, 7, 3, 'Roma', [['symmachus', 'Parent']]],
+    ['florentina', 'Florentina', 'f', 19, 0, 5, 2, 'Emerita Augusta', [['florentinus', 'Parent']]]
   ];
   const east = [
     ['rufinus', 'Rufinus', 'm', 60, 3, 17, 4, 'Constantinopolis', []],

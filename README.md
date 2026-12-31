@@ -37,6 +37,7 @@ install or build. (The code still uses the game's first name, PHALANX.)
   in its `world.js`.
 - **Which eras can be chosen:** `data/eras.js`. To add one, fill a folder like the other
   two, list its files in `index.html`, and mark it `ready`.
+- **Marriage:** the odds and the dowry are `marriage` in `rules/court.js`.
 - **Senate votes:** `rules/senate.js`; its parties and bills are in
   `data/rise-of-the-republic/senate.js`.
 - **Offices, who may hold them and what they do:** `EMPIRE` and `REPUBLIC` in
