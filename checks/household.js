@@ -143,7 +143,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
       ok(id + ': a censor who is Infirm and has been one of them', await ev(`(() => { const c = holderOf('censor', player); return c && c.consular && PEOPLE.ageOf(c, 0).name === 'Infirm'; })()`));
       ok(id + ': nobody else would do', await ev(`characters.filter((c) => c.power === player && canHold(c, { office: 'censor' })).every((c) => c.consular && PEOPLE.ageOf(c, 0).years >= 60)`));
       ok(id + ': no governors, heirs or matrons', await ev(`!characters.some((c) => ['governor', 'heir', 'magister', 'domina'].includes(c.office))`));
-      ok(id + ': every other man of 30 is a Senator', await ev(`characters.filter((c) => c.power === player && !c.office).every((c) => roleOf(c) === (c.sex === 'm' && c.years >= 30 ? 'Senator' : ''))`));
+      ok(id + ': every other man of 32 is a Senator', await ev(`characters.filter((c) => c.power === player && !c.office).every((c) => roleOf(c) === (c.sex !== 'm' || c.years < 18 ? '' : c.years >= 32 ? 'Senator' : c.rank))`));
     }
     await go('#campaign/rome', alone);
     ok('Senate, not Court', (await txt('[data-tab="court"]')) === 'Senate');
@@ -182,10 +182,12 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('no governors on the Treasury page', !(await txt('#treasuryPage')).includes('Governor'));
     await ev(`(() => { showTab('map'); select({ province: provinceNamed('Latium') }); })()`);
     ok('nor in a province’s box', !(await txt('#provinceCard')).includes('Governor'));
-    // Those who ask to settle
-    await ev(`(() => { const t = tribeNamed('picentes'); setLevel(t, player, 5); relation(t, player).ask = 0; const p = holderOf('prefect', player) || characters.find((c) => c.power === player && c.sex === 'm' && !c.office); PEOPLE.appoint(p, 'prefect'); game.you = p.id; hearPetitions(); changed(); })()`);
-    await wait(200);
-    ok('the Praetor answers them', (await vis('#petitionWindow')) && (await txt('#petitionText')).startsWith('Praetor '), await txt('#petitionText'));
+    // Nobody settles in the Republic
+    await ev(`(() => { const t = tribeNamed('picentes'); setLevel(t, player, 5); relation(t, player).ask = 0; const p = holderOf('prefect', player) || rulerOf(player); game.you = p.id; hearPetitions(); changed(); })()`);
+    ok('no people asks to settle', !(await vis('#petitionWindow')) && await ev(`!game.petitions.length && relation(tribeNamed('picentes'), player).level === 5`));
+    ok('nor can be asked, or won over by gifts', await ev(`['gift', 'foederati'].every((k) => (ENVOYS[k].problem(tribeNamed('picentes')) || '').includes('no people may settle'))`));
+    await ev(`showTab('diplomacy')`);
+    ok('nor does the page speak of it', !/settle|Allied/i.test(await txt('#diplomacyPage')), ((await txt('#diplomacyPage')).match(/.{40}(settle|Allied).{20}/i) || [])[0]);
   }
 
   if (part === 'old') {

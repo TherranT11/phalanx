@@ -87,7 +87,7 @@
     bounds: [[-9.8, 38], [25.6, 36], [8, 47.4], [8, 31.2]],
     mapScale: 2.2, // Rome is still small, so the map is drawn larger
     words: {
-      ruler: 'Consul or Suffete', heir: 'successor', treasury: 'state treasury', settle: 'Offer Treaty and Land', pacts: 'settlement',
+      ruler: 'Consul or Suffete', heir: 'successor', treasury: 'state treasury',
       vacant: 'With nobody at the head of the state'
     },
     ...window.EMPIRE_REPUBLIC,

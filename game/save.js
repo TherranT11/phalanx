@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -18,12 +18,12 @@
     return {
       turn: game.turn,
       you: game.you,
-      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career, ...rest }) => (
+      characters: game.characters.filter((c) => c.power !== REBELS).map(({ id, x, y, route, city, bound, army, joining, office, province, influence, wealth, cards, orders, consular, peak, command, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career, ...rest }) => (
         {
-          id, x, y, route, office, influence, wealth, cards, orders, consular, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career: career || null, province: province && province.name,
+          id, x, y, route, office, influence, wealth, command, cards, orders, consular, peak, relationships, expecting, nextRoll, scarred, enlisted, served, rank, service, career: career || null, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
-          settler: (rest.heritage || rest.born) && settlerFrom({ id, ...rest })
+          settler: (rest.heritage || rest.born) && settlerFrom({ id, command, ...rest })
         }
       )),
       armies: game.armies.filter((a) => !a.rising).map(
@@ -43,6 +43,7 @@
       diplomacyLog: game.diplomacyLog,
       senates: game.senates,
       candidates: game.candidates,
+      assets: game.assets,
       births: game.births,
       familyNames: game.familyNames,
       tribes: true, // older saves have none, and are given them
@@ -131,7 +132,8 @@
       const office = PEOPLE.officeNamed(was.office) ? was.office : was.office === 'magister' ? 'legate' : null;
       PEOPLE.appoint(c, office, provinces.find((v) => v.name === was.province) || null);
       Object.assign(c, {
-        influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
+        influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth, command: was.command ?? c.command,
+        peak: was.peak ?? c.peak,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
         relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred,
         enlisted: was.enlisted, served: was.served, rank: was.rank, service: was.service,
@@ -152,6 +154,7 @@
   /** A new game: hand out the titles, and send their holders to their posts. */
   function castCharacters() {
     for (const c of game.characters.filter((o) => !o.power.tribal)) PEOPLE.appoint(c, c.office);
+    enlistYouths();
     for (const power of CAMPAIGN.powers) {
       const people = game.characters.filter((c) => c.power === power);
       PEOPLE.handOutTitles(people, {
@@ -186,7 +189,7 @@
     game.musters = state?.musters || [];
     game.skims = state?.skims || [];
     game.requests = state?.requests || [];
-    game.petitions = state?.petitions || [];
+    game.petitions = (CAMPAIGN.settling && state?.petitions) || [];
     loadRelations(state?.relations, state?.diplomacyLog);
     loadWorks(state?.works);
     loadSenates(state?.senates);
@@ -221,6 +224,7 @@
       }), ...(state.tribes ? [] : tribal)];
     }
     loadCharacters(state?.characters, Boolean(state?.tribes));
+    loadAssets(state?.assets);
     for (const r of state?.rebels || []) {
       const rebels = makeRebels(provinces.find((v) => v.name === r.province), r.legions, r, r.leader);
       rebels.side = r.side && { morale: r.side.morale };

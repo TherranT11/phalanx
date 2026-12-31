@@ -348,6 +348,7 @@
       ['parthia', '5', 'Army of Persis', 53.4, 29.2, 9],
       ['parthia', '6', 'Army of the Eastern March', 56.6, 36.4, 15]
     ],
+    settling: true, // peoples may be let in to settle
     // First names for children born during the game
     babyNames: {
       west: {

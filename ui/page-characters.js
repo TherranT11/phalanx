@@ -5,7 +5,7 @@
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, serviceOf, candidacyOf, nextElection, dateOf
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidacyOf, nextElection, dateOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -80,9 +80,9 @@
       if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';
-      const poor = (own ? c.wealth : treasury) < cost;
+      const poor = own ? !payerFor(c) : treasury < cost;
       b.disabled = young || (full && kind !== 'senator') || poor;
-      if (poor) b.title = 'Needs ' + cost + ' Wealth ' + (own ? 'of his own' : 'in the treasury');
+      if (poor) b.title = 'Needs ' + cost + ' Wealth ' + (own ? 'of his own, or a parent’s' : 'in the treasury');
       row.append(b);
     }
     const regent = c.office === 'emperor' ? regentOf(c.power) : null;
@@ -138,6 +138,7 @@
 
     const queue = actionQueue(c);
     sheet.append(head, facts, stats, kin);
+    if (hasAssets(c.power)) sheet.append(assetsPanel(c));
     if (COMMANDERS.includes(c.office)) {
       const cards = make('section', 'panel');
       const { hand } = cardsOf(c);

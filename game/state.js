@@ -55,6 +55,7 @@
     relations: {}, // see game/relations.js; petitions are in game/settling.js
     petitions: [],
     diplomacyLog: [],
+    assets: [], // see game/assets.js
     candidates: [], // see game/elections.js
     desertion: null, // someone about to desert: { who, then }; see game/service.js
     births: [], // children for the player to name; see game/births.js

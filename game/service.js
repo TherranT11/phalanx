@@ -1,5 +1,6 @@
 /*
- * Military service. A man of 18 with no title can enlist, for 1 of his own Wealth: he is
+ * Military service. A man of 18 with no title can enlist, for 1 Wealth of his own, or of a
+ * parent's if he has none: he is
  * assigned to one of his side's armies by lot, and can travel nowhere else until he has
  * reported to it. He then goes wherever it goes, for twelve years. To leave sooner is to
  * desert, which costs him all his Influence and his parents 1 each.
@@ -8,7 +9,9 @@
  *   c.served     true once he has reached it
  *   c.service    turns served so far, kept if his army is lost
  *   c.career     'served' once he has done all twelve years; then, in the Republic, 'senator'
- * In the Republic the computer's young men enlist too, and all go on to the Senate.
+ * In the Republic the computer's young men enlist too, and all go on to the Senate. Men of
+ * 18 to 31 have begun their service as the campaign opens, and anyone who reaches 32
+ * with no career becomes a senator.
  */
 (() => {
   const {
@@ -31,6 +34,11 @@
 
   const mayEnlist = (c) => canAct(c) && c.sex === 'm' && Boolean(c.power.playable) && !c.office && !c.army && !c.enlisted && !c.career;
 
+  /** Whoever can pay for him to enlist: himself, or else a parent. */
+  const payerFor = (c) => [c, ...kinOf(c, 'Parent')].find((o) => o.wealth >= RULES.cost) || null;
+  const anyRank = (c) => ranksFor(c)[Math.floor(Math.random() * ranksFor(c).length)];
+  const isYoung = (c) => canAct(c) && PEOPLE.ageOf(c, game.turn).years < PEOPLE.VETERAN;
+
   /** Give him an army, by lot. Returns it, or null if there is none. */
   function assign(c) {
     const armies = game.armies.filter((a) => a.power === c.power && !a.rising);
@@ -49,12 +57,13 @@
     if (game.battle) return 'Not during a battle.';
     if (!isOwn(c)) return c.name + ' does not take your orders.';
     if (!mayEnlist(c)) return c.name + ' cannot enlist now.';
-    if (c.wealth < RULES.cost) return c.name + ' cannot pay the ' + RULES.cost + ' Wealth it takes.';
+    const payer = payerFor(c);
+    if (!payer) return c.name + ' cannot pay the ' + RULES.cost + ' Wealth it takes.';
     if (!freeSlots(c)) return 'Both action slots are taken this turn.';
     const army = assign(c);
     if (!army) return 'There is no army to join.';
     c.rank = rank;
-    c.wealth -= RULES.cost;
+    payer.wealth -= RULES.cost;
     c.orders.push({ kind: 'done', cost: 0, done: true, what: 'Enlisted in the ' + army.name });
     changed({ notice: [c.name + ' is now ' + rank + ' in the ' + army.name + reportTo(c, army)] });
     return null;
@@ -128,19 +137,36 @@
       }
       if (line && isOwn(c)) news.push(line);
     }
-    if (PEOPLE.IS_REPUBLIC) game.characters.filter((c) => !isOwn(c)).forEach(guide);
+    if (!PEOPLE.IS_REPUBLIC) return news;
+    game.characters.filter((c) => !isOwn(c)).forEach(guide);
+    for (const c of game.characters.filter((o) => o.sex === 'm' && o.power.playable && !o.career && !o.enlisted && canAct(o) && !isYoung(o))) {
+      c.career = 'senator';
+      if (isOwn(c)) news.push(c.name + ' is ' + PEOPLE.VETERAN + ', and takes a seat in the Senate.');
+    }
     return news;
   }
 
   /** The computer's men of the Republic: to an army at 18, and then to the Senate. */
   function guide(c) {
     if (mayAdopt(c)) c.career = 'senator';
-    if (mayEnlist(c) && c.wealth >= RULES.cost && assign(c)) {
-      c.wealth -= RULES.cost;
-      const ranks = ranksFor(c);
-      c.rank = ranks[Math.floor(Math.random() * ranks.length)];
+    if (mayEnlist(c) && isYoung(c) && assign(c)) {
+      const payer = payerFor(c); // nobody is turned away for want of it
+      if (payer) payer.wealth -= RULES.cost;
+      c.rank = anyRank(c);
     }
     if (c.enlisted && !c.served && !c.stops.length && armyById(c.enlisted)) travelTo(c, { army: armyById(c.enlisted) });
+  }
+
+  /** As a campaign opens: the young men of the Republic are some way through their service. */
+  function enlistYouths() {
+    if (!PEOPLE.IS_REPUBLIC) return;
+    for (const c of game.characters.filter((o) => mayEnlist(o) && isYoung(o))) {
+      const army = assign(c);
+      if (!army) continue;
+      join(c, army);
+      const done = (PEOPLE.ageOf(c, game.turn).years - PEOPLE.ADULT) * 4;
+      Object.assign(c, { rank: anyRank(c), service: Math.min(RULES.turns - 4, done) });
+    }
   }
 
   // --- The Senate -------------------------------------------------------------------------------
@@ -154,6 +180,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    enlistName, ranksFor, mayEnlist, enlist, serviceOf, answerDesertion, rollForSoldiers, reviewService, mayAdopt, becomeSenator
+    enlistYouths, enlistName, ranksFor, payerFor, mayEnlist, enlist, serviceOf, answerDesertion, rollForSoldiers, reviewService, mayAdopt, becomeSenator
   });
 })();

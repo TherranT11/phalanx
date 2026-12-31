@@ -7,7 +7,7 @@
  * which is how many can hold it.
  */
 (() => {
-  const { COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, addInfluence, HAS_SENATE, note } = window.PHALANX;
+  const { COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, HAS_SENATE, note } = window.PHALANX;
   const RULES = COURT.RULES.elections;
   const ELECTED = PEOPLE.OFFICES.find((o) => o.elected) || null;
 
@@ -75,8 +75,7 @@
     const winners = shares.slice(0, ELECTED.elected);
     for (const c of holders) if (!winners.some((o) => o.c === c)) PEOPLE.appoint(c, null); // his term is over
     for (const { c } of winners) {
-      if (holders.includes(c)) addInfluence(c, ELECTED.gain);
-      else grant(c, { office: ELECTED.id, place: null });
+      if (!holders.includes(c)) grant(c, { office: ELECTED.id, place: null });
     }
     if (!winners.length) return null;
     const lost = shares.filter((o) => isOwn(o.c) && !winners.includes(o));

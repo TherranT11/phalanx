@@ -16,6 +16,7 @@ const PARTS = {
   'senate': ['page', 'votes', 'others'],
   'marriage': ['ask', 'answer'],
   'births': ['rules', 'spacing', 'naming'],
+  'assets': ['deal', 'yield'],
   'career': ['enlist', 'desert', 'battle', 'elections'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],

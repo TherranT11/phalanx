@@ -59,8 +59,8 @@
     const army = role.office === 'legate' ? armyById(role.place) : null;
     const province = role.office === 'governor' ? provinceNamed(role.place) : null;
     const keepsArmy = role.office === 'magister' || role.office === 'heir' || (army && c.army === army);
+    addInfluence(c, PEOPLE.gainFor(c, role.office));
     PEOPLE.appoint(c, role.office, province);
-    addInfluence(c, officeNamed(role.office).gain);
     if (!keepsArmy) c.army = null;
     if (army && c.army !== army) {
       if (isBeside(c, army)) join(c, army);
@@ -71,8 +71,8 @@
 
   /** Name someone to lead an army now being raised, and send them to where it will gather. */
   function makeLegate(c, { capital }) {
+    addInfluence(c, PEOPLE.gainFor(c, 'legate'));
     PEOPLE.appoint(c, 'legate');
-    addInfluence(c, officeNamed('legate').gain);
     if (c.city !== capital) travelTo(c, { city: capital });
   }
 
@@ -98,8 +98,9 @@
     if (!canHold(c, order) || !vacancies(c.power, others).some((r) => sameRole(r, order))) {
       return 'The courier reached ' + c.name + ', but the title was no longer free.';
     }
+    const gain = PEOPLE.gainFor(c, order.office);
     grant(c, order);
-    const line = c.name + ' is now ' + roleName(order, c.power) + ', and gains ' + officeNamed(order.office).gain + ' Influence.';
+    const line = c.name + ' is now ' + roleName(order, c.power) + (gain ? ', and gains ' + gain + ' Influence.' : '.');
     // The Heir a dead emperor chose, told too late to have been crowned at once
     if (order.office === 'heir' && inCrisis(c.power)) {
       succeed(c.power);

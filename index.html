@@ -72,7 +72,7 @@
       <div class="left">
         <div id="faction" class="display">
           <span id="factionSymbol"></span>
-          <span class="names"><span id="factionName"></span><button id="youName" type="button" title="Open your character"></button></span>
+          <span class="names"><span id="factionName"></span><button id="youName" type="button" title="Open your character"></button><span id="youCareer"></span></span>
         </div>
         <nav aria-label="Campaign">
           <button type="button" data-tab="map">Map</button>
@@ -163,7 +163,7 @@
             <section class="ledger">
               <header><h2>Relations</h2><button id="btnClearLevel" class="small" type="button">Clear</button></header>
               <div id="levelKey"></div>
-              <p class="aside">Attacking a people means war. A people whose host is destroyed sues for peace. Those who settle are paid 1 Wealth a year for each legion in their host. Miss a payment and relations fall by 1; each one made restores 1. If it comes to war, they revolt where they settled.</p>
+              <p class="aside">Attacking a people means war. A people whose host is destroyed sues for peace.<span id="settlingNote"> Those who settle are paid 1 Wealth a year for each legion in their host. Miss a payment and relations fall by 1; each one made restores 1. If it comes to war, they revolt where they settled.</span></p>
             </section>
             <section class="ledger">
               <header><h2>Diplomatic Log</h2><button id="btnClearLog" class="small" type="button">Clear</button></header>
@@ -209,6 +209,7 @@
           <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
           <dt class="roman">Eats</dt><dd class="roman"><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
           <dt class="roman">Farms</dt><dd class="roman" id="provinceFarms"></dd>
+          <dt class="roman assets">Assets</dt><dd class="roman assets" id="provinceAssets"></dd>
           <dt class="roman">Unrest</dt><dd class="roman"><span id="provinceUnrest"></span><small id="provinceOdds"></small></dd>
           <dt class="roman own">Treasury</dt><dd class="roman own" id="provinceTreasury"></dd>
           <dt class="roman own">Tax yields</dt><dd class="roman own" id="provinceTax"></dd>
@@ -401,6 +402,7 @@
   <script src="data/rise-of-the-republic/characters.js"></script>
   <script src="data/rise-of-the-republic/peoples.js"></script>
   <script src="data/rise-of-the-republic/senate.js"></script>
+  <script src="data/rise-of-the-republic/assets.js"></script>
   <script src="data/choose-era.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
@@ -434,6 +436,7 @@
   <script src="game/marriage.js"></script>
   <script src="game/births.js"></script>
   <script src="game/service.js"></script>
+  <script src="game/assets.js"></script>
   <script src="game/actions.js"></script>
   <script src="game/dispatches.js"></script>
   <script src="game/merging.js"></script>
@@ -462,6 +465,7 @@
   <script src="ui/career.js"></script>
   <script src="ui/diplomacy.js"></script>
   <script src="ui/births.js"></script>
+  <script src="ui/assets.js"></script>
   <script src="ui/page-characters.js"></script>
   <script src="ui/senate.js"></script>
   <script src="ui/cards.js"></script>

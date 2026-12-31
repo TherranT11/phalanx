@@ -108,6 +108,7 @@
   };
 
   function homeProblem(tribe) {
+    if (!CAMPAIGN.settling) return 'Relations can go no higher: no people may settle in your lands.';
     const home = settledIn(tribe);
     if (home && home !== game.player) return 'They have settled in the ' + home.name + '.';
     return home || placeFor(tribe) ? null : PEOPLE.HAS_GOVERNORS

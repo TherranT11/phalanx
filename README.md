@@ -38,6 +38,8 @@ install or build. (The code still uses the game's first name, PHALANX.)
 - **Which eras can be chosen:** `data/eras.js`. To add one, fill a folder like the other
   two, list its files in `index.html`, and mark it `ready`.
 - **Marriage:** the odds and the dowry are `marriage` in `rules/court.js`.
+- **Assets:** `assets` in `rules/court.js`; names and descriptions in
+  `data/rise-of-the-republic/assets.js`.
 - **Pregnancy and birth:** `births` in `rules/court.js`. First names are `babyNames` in
   each era's `world.js`.
 - **Military service and elections:** `service` and `elections` in `rules/court.js`. Ranks are

@@ -28,8 +28,13 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     await ev(`${me}.years = 18`);
     ok('nor a woman, nor a man with a title, nor a Senator', await ev(`mayEnlist(${me}) && !characters.some((o) => (o.sex === 'f' || o.office || o.career) && mayEnlist(o))`));
     ok('he is no Senator yet', await ev(`roleOf(${me}) === '' && !seatsOf(player).some((s) => s.c === ${me})`));
-    ok('men of 30 are', await ev(`characters.filter((o) => o.power === player && o.sex === 'm' && o.years >= 30).every((o) => o.career === 'senator') && !characters.find((o) => o.id === 'gurges').career`));
+    ok('men of 32 are, and those of 18 to 31 are serving', await ev(`characters.filter((o) => EMPIRES.includes(o.power) && o.sex === 'm').every((o) => (o.id === 'cursor' || (o.years >= 32 ? o.career === 'senator' && !o.enlisted
+      : !o.career && (o.years < 18 ? !o.enlisted : Boolean(o.enlisted && o.served && o.army?.id === o.enlisted && o.rank)))))`), await ev(`characters.filter((o) => o.power === player && o.years < 34 && o.sex === 'm').map((o) => [o.id, o.years, o.career, o.rank, o.service].join(' ')).join()`));
+    ok('some way through', await ev(`characters.find((o) => o.id === 'gurges').service === 36 && characters.find((o) => o.id === 'mus').service === 0 && characters.find((o) => o.id === 'fabricius').service === 44`));
     await ev(`${me}.wealth = 0`);
+    await ev(`${me}.relationships = [['corvus', 'Parent']]`);
+    ok('a parent pays for a son with nothing', await ev(`payerFor(${me}).id`) === 'corvus');
+    await ev(`${me}.relationships = []`);
     await sheet('cursor');
     ok('not without Wealth', await button('Enlist in Tres Militiae').isDisabled() && !(await button('Run for Office').count()) && !(await button('Run for Quaestor').count()));
     await ev(`${me}.wealth = 3`);
@@ -62,8 +67,8 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     await pg.locator('#btnGiveOrder').click();
     ok('as chosen', await ev(`${me}.rank`) === 'Praefectus Alae');
     // The computer's sons do the same
-    await ev(`reviewService()`);
-    ok('others enlist by themselves', await ev(`(() => { const o = characters.find((k) => k.id === 'gurges'); return Boolean(o.enlisted) && o.wealth === 2 && Boolean(o.stops.length || o.army); })()`));
+    ok('others enlist at 18, whether or not they can pay', await ev(`(() => { const o = characters.find((k) => k.id === 'clepsina'); o.years = 18; o.wealth = 0; ${c('aventinensis')}.wealth = 0; reviewService(); return Boolean(o.enlisted) && o.wealth === 0 && Boolean(o.stops.length || o.army); })()`));
+    ok('at 32 with no career, he takes a seat', (await ev(`(() => { Object.assign(${me}, { years: 32, enlisted: undefined, career: null }); return reviewService().join(' '); })()`)).includes('Cursor is 32, and takes a seat in the Senate') && await ev(`${me}.career`) === 'senator');
     await go('#campaign/west', { alone: true });
     ok('the Empire enlists as well, but has no Senate', await ev(`characters.some((o) => mayEnlist(o)) && !characters.some((o) => mayRun(o) || mayAdopt(o) || o.career) && enlistName(characters[0]) === 'Enlist'`));
   }
@@ -104,7 +109,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     // A whole battle, lost
     await young();
     await serving(8);
-    await ev(`(() => { const a = ${me}.army; a.legions = 1; const foe = armies.find((o) => o.power !== player && o.power.playable); foe.legions = 60; Object.assign(foe, { x: a.x, y: a.y }); window.lostArmy = a.id; window.realRandom = Math.random; Math.random = () => 0.5; fightAll([{ attacker: foe, defender: a }], () => {}); })()`);
+    await ev(`(() => { const a = ${me}.army; a.legions = 1; a.men = 1000; const foe = armies.find((o) => o.power !== player && o.power.playable); foe.legions = 60; Object.assign(foe, { men: 300000, x: a.x, y: a.y }); window.lostArmy = a.id; window.realRandom = Math.random; Math.random = () => 0.5; fightAll([{ attacker: foe, defender: a }], () => {}); })()`);
     for (let i = 0; i < 40 && await ev('Boolean(game.battle && !game.battle.result)'); i++) await ev('playerMove(-1)');
     ok('his army is lost', !(await ev('Boolean(armyById(window.lostArmy))')));
     await ev('leaveBattle()');
@@ -160,6 +165,10 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     const won = await hold(15);
     ok('five win, he among them', eligible > 5 && await ev(`${quaestors}.length`) === 5 && won.startsWith('Elected Quaestor: ') && await ev(`${me}.office`) === 'aerarii', [eligible, won]);
     ok('for 1 Influence', await ev(`${me}.influence`) === 16);
+    ok('but none if he has been one before, or higher', await ev(`PEOPLE.gainFor(${me}, 'aerarii') === 0 && PEOPLE.gainFor(${me}, 'aedile') === 2 && PEOPLE.gainFor(${me}, 'legate') === 0 && PEOPLE.gainFor(${c('tremulus')}, 'prefect') === 0 && PEOPLE.gainFor(${c('tremulus')}, 'censor') === 3`));
+    await ev(`(() => { game.candidates = [{ who: 'cursor', office: 'aerarii', wealth: 9 }]; })()`);
+    await hold(16);
+    ok('winning again brings none', await ev(`${me}.office === 'aerarii' && ${me}.influence === 16`));
     ok('nobody stands any longer', await ev('game.candidates.length') === 0 && await ev('game.turn = 4, nextElection()') === 24);
     ok('the Senate hears of it', await ev(`senateOf(player).log.some((o) => o.text.includes('Elected Quaestor'))`));
     await ev(`(() => { game.candidates = [{ who: 'cursor', office: 'aerarii', wealth: 0 }]; })()`);
