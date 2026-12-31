@@ -37,7 +37,7 @@
     for (const [label, value] of [
       ['Commander', name],
       ['Command', command ?? 'Unknown'],
-      ['Strength', hidden ? 'Unknown' : b.strength[who]],
+      ['Strength', hidden ? 'Unknown' : b.strength[who] + b.edges[who].map((e) => ' (' + (e.n > 0 ? '+' : '−') + Math.abs(e.n) + ' ' + e.why + ')').join('')],
       ['Morale', b.side[who].morale]
     ]) facts.append(make('dt', '', label), make('dd', '', value));
     box.append(facts);

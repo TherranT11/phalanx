@@ -4,6 +4,7 @@
  *   held     by bill, the turn it was last voted on
  *   roll     the last vote: { bill, turn, votes }
  *   victories  what generals may still be honored for: { who, foe, legions, rebels, turn }
+ *   seats    each party's, by id, and `moods`, how many more or fewer of it favor every bill
  *   log      what has happened, newest first: { turn, text, tone }; **names** are bold
  *
  * A speech or a bribe takes one of a character's two actions and works at once. Whoever
@@ -13,7 +14,7 @@
 (() => {
   const {
     PEOPLE, EMPIRES, UNREST, game, person, characterWith, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
-    CAMPAIGN, rulersOf, provincesOf, remember
+    CAMPAIGN, rulersOf, provincesOf, remember, hasAnnals, provinceNamed
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
   const { RULES, content } = SENATE;
@@ -22,14 +23,20 @@
   const LOG_KEPT = 40;
   const WINTER = 3;
 
-  const billNamed = (id) => BILLS.find((b) => b.id === id) || null;
+  const { laws } = window.EMPIRE_ANNALS;
+  const billNamed = (id) => [...BILLS, ...laws].find((b) => b.id === id) || null;
   const senateOf = (power) => game.senates[power.id];
-  const houseOf = (power) => content.powers[power.id];
+  /** Its names, and its parties with the seats they hold now. */
+  function houseOf(power) {
+    const house = content.powers[power.id];
+    return { ...house, parties: house.parties.map((p) => ({ ...p, seats: senateOf(power)?.seats[p.id] ?? p.seats })) };
+  }
   const billTitle = (bill, power) => houseOf(power).titles[bill.id] || bill.title;
 
   function loadSenates(saved) {
     game.senates = Object.fromEntries((HAS_SENATE ? EMPIRES : []).map((p) => [p.id, {
-      swayed: {}, held: {}, roll: null, victories: [],
+      swayed: {}, held: {}, roll: null, victories: [], moods: {},
+      seats: Object.fromEntries(content.powers[p.id].parties.map((o) => [o.id, o.seats])),
       log: [{ turn: 0, text: 'The ' + houseOf(p).house + ' is convened, with **100 Senators** seated.', tone: 'plain' }],
       ...saved?.[p.id]
     }]));
@@ -48,10 +55,10 @@
   function seatsOf(power) {
     const men = game.characters.filter((c) => c.power === power && sits(c));
     const first = PEOPLE.PEOPLE.filter((c) => c.power === power.id && c.sex === 'm').map((c) => c.id);
-    return SENATE.seatsOf(power.id, [...first, ...men.map((c) => c.id).filter((id) => !first.includes(id))], men);
+    return SENATE.seatsOf(power.id, [...first, ...men.map((c) => c.id).filter((id) => !first.includes(id))], men, senateOf(power).seats);
   }
 
-  const votesOn = (bill, power) => SENATE.votesOn(bill, seatsOf(power), senateOf(power).swayed[bill.id]);
+  const votesOn = (bill, power) => SENATE.votesOn(bill, seatsOf(power), senateOf(power).swayed[bill.id], senateOf(power).moods);
   const tallyOn = (bill, power) => SENATE.tally(votesOn(bill, power));
 
   /** Win over up to `n` of the seats that would not vote for a bill. Returns how many. */
@@ -107,6 +114,9 @@
 
   /** What a bill would do now, in a few words each. */
   function effectsOf(bill, power) {
+    if (bill.law) {
+      return [bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(bill.passed, power), 'If it fails: ' + outcomeOf(bill.failed, power).join(', ')].filter(Boolean);
+    }
     const general = bill.honors && person(victoryFor(bill, power)?.who);
     return [
       '−' + bill.cost + ' Wealth',
@@ -114,6 +124,62 @@
       bill.legions && armyFor(power) && '+' + bill.legions + ' legions for the ' + armyFor(power).name,
       general && '+' + bill.influence + ' Influence for ' + general.name
     ].filter(Boolean);
+  }
+
+  // --- The laws the year's events bring ---------------------------------------------
+
+  /** The law that must be voted on before this turn ends, or null. */
+  const lawBefore = (power) => (hasAnnals(power) && game.annals.law ? billNamed(game.annals.law) : null);
+
+  /** What follows a vote on a law, in a few words each. */
+  function outcomeOf({ seats, morale, mood, unrest, colony }, power) {
+    const called = (id) => houseOf(power).parties.find((p) => p.id === id).name;
+    return [
+      seats && seats[2] + (seats[2] === 1 ? ' seat' : ' seats') + ' from the ' + called(seats[0]) + ' to the ' + called(seats[1]),
+      morale && '+' + morale + ' Morale',
+      mood && -mood[1] + ' fewer ' + called(mood[0]) + ' for every bill',
+      unrest && '+' + unrest[1] + ' Unrest in ' + unrest[0],
+      colony && 'a colony at ' + colony + ': each year −1 Unrest in the provinces near it, and one raid on them stopped'
+    ].filter(Boolean);
+  }
+
+  function follow({ seats, morale, mood, unrest, colony }, power) {
+    const senate = senateOf(power);
+    if (seats) {
+      const [from, to, n] = seats;
+      senate.seats = { ...senate.seats, [from]: senate.seats[from] - n, [to]: senate.seats[to] + n };
+    }
+    if (morale) game.sides[power.id].morale += morale;
+    if (mood) senate.moods[mood[0]] = (senate.moods[mood[0]] || 0) + mood[1];
+    if (unrest && provinceNamed(unrest[0]).power === power) UNREST.stir(provinceNamed(unrest[0]), unrest[1]);
+    if (colony) game.annals.colony = { city: colony, since: game.turn, guards: 0 };
+  }
+
+  /** Put a law before the Senate. Those who back it speak at once, but for the player's own. Returns lines of news. */
+  function introduceLaw(law, power) {
+    game.annals.law = law.id;
+    note(power, 'The Senate is to vote on **' + law.title + '** before the season ends.');
+    const lines = [];
+    for (const c of game.characters.filter((o) => o.power === power && o.office === law.backers && !isOwn(o) && canAct(o))) {
+      if (Math.random() >= window.EMPIRE_ANNALS.RULES.backerSpeaks) continue;
+      const n = sway(law, power, SENATE.roll(RULES.swayed), { speaker: c });
+      remember(c, 'Spoke for ' + law.title + '.');
+      note(power, '**' + c.name + '** speaks for ' + law.title + ': +' + n + ' Aye.');
+      lines.push(PEOPLE.titleOf(c.office, power) + ' ' + c.name + ' speaks for it, and wins ' + n + ' votes.');
+    }
+    const { aye } = tallyOn(law, power);
+    return [...lines, 'As the Senate stands, ' + aye + ' of the ' + RULES.majority + ' needed are for it.'];
+  }
+
+  /** The turn ends: a law nobody called a vote on is voted on now. Returns news. */
+  function settleLaw() {
+    for (const power of HAS_SENATE ? EMPIRES : []) {
+      const law = lawBefore(power);
+      if (!law) continue;
+      const { line } = hold(law, power, null);
+      return power === game.player ? [line] : [];
+    }
+    return [];
   }
 
   function enact(bill, power) {
@@ -132,6 +198,7 @@
 
   /** Why a bill cannot be put to a vote now, whoever asks, or null. */
   function billProblem(bill, power) {
+    if (bill.law) return game.treasury[power.id] < bill.cost ? 'The treasury cannot pay for it. It needs ' + bill.cost + ' Wealth, or it fails as the turn ends.' : null;
     if (bill.honors && !victoryFor(bill, power)) return unearned(bill);
     const last = bill.honors ? undefined : senateOf(power).held[bill.id]; // each victory is asked about once instead
     if (last !== undefined && game.turn < last + RULES.rest) return 'Voted on already. It can return in ' + dateOf(last + RULES.rest) + '.';
@@ -146,9 +213,15 @@
     const senate = senateOf(power);
     const votes = votesOn(bill, power);
     const { aye, nay, abstain } = SENATE.tally(votes);
-    const passed = aye >= RULES.majority;
-    const effects = effectsOf(bill, power).join(', ');
+    const unpaid = game.treasury[power.id] < bill.cost; // only a law can come to a vote like this
+    const passed = aye >= RULES.majority && !unpaid;
+    const effects = (bill.law ? [passed && bill.cost && '−' + bill.cost + ' Wealth', ...outcomeOf(passed ? bill.passed : bill.failed, power)].filter(Boolean)
+      : passed ? effectsOf(bill, power) : []).join(', ');
     if (passed) enact(bill, power);
+    if (bill.law) {
+      follow(passed ? bill.passed : bill.failed, power);
+      game.annals.law = null;
+    }
     if (bill.honors) {
       const honored = victoryFor(bill, power);
       senate.victories = senate.victories.filter((w) => w !== honored); // win or lose
@@ -158,9 +231,9 @@
     delete senate.swayed[bill.id];
     const title = billTitle(bill, power);
     note(power, '**' + (passed ? 'Passed' : 'Defeated') + ':** ' + title + ' (' + aye + ' Aye, ' + nay + ' Nay, ' + abstain + ' Abstain).' +
-      (passed ? ' ' + effects + '.' : ''), passed ? 'good' : 'bad');
+      (unpaid ? ' The treasury could not pay for it.' : '') + (effects ? ' ' + effects + '.' : ''), passed ? 'good' : 'bad');
     remember(chair, 'Called a vote on ' + title + ': ' + (passed ? 'passed' : 'rejected') + ', ' + aye + ' to ' + nay + '.');
-    return { passed, line: 'The ' + houseOf(power).body + (passed ? ' passes ' : ' rejects ') + title + ', ' + aye + ' to ' + nay + '.' + (passed ? ' ' + effects + '.' : '') };
+    return { passed, line: 'The ' + houseOf(power).body + (passed ? ' passes ' : ' rejects ') + title + ', ' + aye + ' to ' + nay + '.' + (unpaid ? ' The treasury could not pay for it.' : '') + (effects ? ' ' + effects + '.' : '') };
   }
 
   // --- The player ---------------------------------------------------------------------
@@ -287,6 +360,6 @@
 
   Object.assign(window.PHALANX, {
     HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, loadSenates, note, seatsOf, votesOn, tallyOn, effectsOf, honorOf, victoryFor, rememberVictory,
-    speaker, briber, presider, speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, holdSessions
+    speaker, briber, presider, speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, holdSessions, lawBefore, introduceLaw, settleLaw
   });
 })();

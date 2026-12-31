@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, UNREST, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, isUnknown, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, commands, isUnknown, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates, enlistYouths, loadAssets, saveLands, loadLands, personal, loadAnnals, openYear
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -45,6 +45,7 @@
       senates: game.senates,
       candidates: game.candidates,
       events: game.events,
+      annals: game.annals,
       assets: game.assets,
       births: game.births,
       familyNames: game.familyNames,
@@ -183,6 +184,7 @@
     } catch { /* start afresh */ }
     unsaved = Boolean(state) && !opened;
     game.turn = state ? state.turn : 0;
+    loadAnnals(state?.annals);
     loadLands(state); // before anything else asks who there is
     game.sides = newSides();
     for (const [id, was] of Object.entries(state?.sides || {})) if (game.sides[id]) Object.assign(game.sides[id], { morale: was.morale, settlers: was.settlers || [] });
@@ -241,6 +243,7 @@
     game.you = undefined;
     // Saved before the player was anyone: they become whoever rules
     if (game.player) game.you = state?.you !== undefined ? state.you : rulerOf(game.player)?.id ?? null;
+    if (game.player) for (const text of openYear()) game.events = [...game.events, { turn: game.turn, text }];
     if (opened) save(); // so that Refresh resumes it
   }
 

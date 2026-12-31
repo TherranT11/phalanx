@@ -75,7 +75,8 @@
     move.disabled = young || (full && !c.stops.length);
     row.append(move);
     const treasury = game.treasury[c.power.id];
-    for (const [name, open, cost, kind, may] of ACTIONS) {
+    for (const [name, open, least, kind, may] of ACTIONS) {
+      const cost = typeof least === 'function' ? least(c.power) : least;
       if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
       if (isUnknown(kind)) continue;

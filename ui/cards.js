@@ -48,7 +48,7 @@
     const v = governs.get(city);
     $('cityName').textContent = city.name;
     $('cityModern').textContent = city.modern;
-    $('cityHolder').textContent = holderName(powerAt(city.lon, city.lat));
+    $('cityHolder').textContent = game.annals.colony?.city === city.name ? 'Roman colony' : holderName(powerAt(city.lon, city.lat));
     $('cityPopulation').textContent = city.population.toLocaleString('en-US');
     $('cityAccess').textContent = city.port ? 'Sea and road' : 'Road';
     $('cityCard').classList.toggle('governs', Boolean(v));

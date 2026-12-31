@@ -168,7 +168,7 @@
   const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
 
   Object.assign(window.PHALANX, {
-    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, provincesOf, governs, farms,
+    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, territories, provincesOf, governs, farms,
     farmsOf, provinceAt, peaks, WORLD, ground
   });
 })();

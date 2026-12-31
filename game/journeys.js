@@ -91,7 +91,7 @@
     changed();
   }
 
-  const COMMANDERS = ['emperor', 'proconsul', 'magister', 'legate', 'ruler', 'rebel'];
+  const COMMANDERS = ['emperor', 'proconsul', 'magister', 'legate', 'ruler', 'captain', 'rebel'];
 
   /** Whether someone's title puts him in command of an army he is with, and gives him battle cards. */
   const commands = (c) => COMMANDERS.includes(c.office) && !(c.power.civil && c.office === 'emperor');

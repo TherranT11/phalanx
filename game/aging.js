@@ -55,5 +55,5 @@
     return news;
   }
 
-  Object.assign(window.PHALANX, { dieOfAge });
+  Object.assign(window.PHALANX, { dieOfAge, enthroneHeir });
 })();

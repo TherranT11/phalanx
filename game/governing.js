@@ -8,14 +8,14 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf, remember
+    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf, remember, canBeTaxed
   } = window.PHALANX;
 
   const { RULES } = COURT;
   const provinceNamed = (name) => provinces.find((v) => v.name === name) || null;
 
   /** Wealth a province would yield if taxed now. */
-  const taxOf = (v) => (rebelsIn(v) ? 0 : COURT.tax({ farms: farmsOf(v).length, unrest: v.unrest, estates: v.estates }));
+  const taxOf = (v) => (rebelsIn(v) || !canBeTaxed(v) ? 0 : COURT.tax({ farms: farmsOf(v).length, unrest: v.unrest, estates: v.estates }));
 
   // --- Building -----------------------------------------------------------------
 

@@ -10,7 +10,7 @@
 (() => {
   const {
     game, provinceAt, ground, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
-    senderFor, isHostile, isAtWar, isYours, obeysYou, flagOf, alliedFoe, invaderIn, planRelief
+    senderFor, isHostile, isAtWar, isYours, obeysYou, flagOf, alliedFoe, invaderIn, planRelief, directMission
   } = window.PHALANX;
 
   const homeward = (a) => (Math.hypot(a.x - a.post.x, a.y - a.post.y) > 1 ? a.post : null);
@@ -36,6 +36,7 @@
     const news = [];
     const relief = planRelief();
     for (const a of game.armies.filter((o) => !obeysYou(o) && !o.rising && hasCommand(o))) {
+      if (directMission(a)) continue; // the year's events sent it
       const here = provinceAt(a);
       const foe = a.power.breakaway ? intruder(a) : a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
         : (here && here.power === a.power && invaderIn(here)) || relief.get(a)?.foe;

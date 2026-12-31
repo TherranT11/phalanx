@@ -5,14 +5,14 @@
 (() => {
   const {
     DIPLOMACY, TRIBES, game, provinceNamed, provinceAt, rebelsIn, EMPIRES, relation,
-    levelOf, levelName, shift, rulerOfTribe, payFor, isAtWar, record
+    levelOf, levelName, shift, rulerOfTribe, payFor, isAtWar, record, isRaiding
   } = window.PHALANX;
 
   const { RULES, ALLIED } = DIPLOMACY;
 
-  /** A host at war with an empire, in one of its provinces. */
+  /** A host at war with an empire, or out raiding, in one of its provinces. */
   const invaderIn = (v) => game.armies.find((o) =>
-    o.power.tribal && isAtWar(o.power, v.power) && provinceAt(o) === v) || null;
+    o.power.tribal && (isAtWar(o.power, v.power) || isRaiding(o)) && provinceAt(o) === v) || null;
 
   /** The army an allied host should fight: any in the provinces near its land. */
   function alliedFoe(host) {

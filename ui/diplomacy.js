@@ -6,7 +6,7 @@
   const {
     DIPLOMACY, TRIBES, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest, roleOf, lineEnded,
     nextPetition, answerPetition, petitioners, mustAnswer, rivalOf, nearTo, textButton: button,
-    relationBadge: badge, termsWith, openEnvoy
+    relationBadge: badge, termsWith, openEnvoy, conflicts
   } = window.PHALANX;
 
   const { LEVELS, WAR, RAIDS, AGGRESSIVE, CONCILIATORY, ALLIED, RULES } = DIPLOMACY;
@@ -41,6 +41,30 @@
       card.style.setProperty('--tone', LEVELS[level].colour);
       card.append(make('h3', '', label), make('b', '', String(n)), make('span', '', note));
       return card;
+    }));
+  }
+
+  /** Wars and raids the year's events have brought, and what a Consul can do about them. */
+  function fillConflicts() {
+    const list = conflicts();
+    $('conflicts').hidden = !list.length;
+    const header = make('header', '');
+    header.append(make('h2', '', 'Ongoing Conflict'));
+    $('conflicts').replaceChildren(header, ...list.map(({ title, kind, text, actions }) => {
+      const row = make('div', 'conflict');
+      const words = make('div', '');
+      const name = make('h3', '', title);
+      name.append(make('small', '', kind));
+      words.append(name, make('p', '', text));
+      row.append(words);
+      for (const { label, problem, act } of actions) {
+        const el = button('small', label, act);
+        el.disabled = Boolean(problem);
+        el.title = problem || '';
+        if (problem) words.append(make('p', 'why', label + ': ' + problem));
+        row.append(el);
+      }
+      return row;
     }));
   }
 
@@ -118,6 +142,7 @@
     $('withRival').textContent = 'With ' + rivalOf().short;
     $('diplomacySubtitle').textContent = 'External peoples, frontier posture and ' + (CAMPAIGN.words.pacts || 'treaty') + ' relations';
     fillCounts();
+    fillConflicts();
     fillFilters();
     fillKey();
     fillRows();

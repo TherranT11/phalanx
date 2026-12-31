@@ -18,7 +18,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, COURT, game, isOwn, kinship, provinceNamed, characterWith, rulersOf, sendersFor, raiseRevolt
+    DIPLOMACY, TRIBES, CAMPAIGN, UNREST, COURT, game, isOwn, kinship, provinceNamed, characterWith, rulersOf, sendersFor, raiseRevolt, isRaiding, inGreatWar
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -137,7 +137,7 @@
    * Whether an empire's army would break the peace by attacking another. War cannot be
    * declared on the other empire or on Parthia, so attacking them always does.
    */
-  const breaksPeace = (a, foe) => Boolean(masterOf(a) && !foe.rising &&
+  const breaksPeace = (a, foe) => Boolean(masterOf(a) && !foe.rising && !isRaiding(foe) &&
     (!foe.power.tribal || levelOf(foe.power, masterOf(a)) !== WAR));
 
   /**
@@ -168,10 +168,14 @@
 
   /** A people whose host is destroyed can fight no longer. Returns news, or null. */
   function sueForPeace(tribe) {
-    if (tribe.breakaway) return null; // their city still holds out
+    if (tribe.breakaway || hostOf(tribe)) return null; // their city still holds out, or another army
     let news = null;
     for (const power of EMPIRES) {
       if (levelOf(tribe, power) >= NEUTRAL) continue;
+      if (inGreatWar(tribe, power)) {
+        if (power === game.player) news = 'The host of the ' + tribe.name + ' is destroyed, but the war goes on until ' + tribe.seat[0] + ' is taken.';
+        continue;
+      }
       setLevel(tribe, power, NEUTRAL);
       const { bribe } = relation(tribe, power);
       if (bribe) bribe.falls = false;

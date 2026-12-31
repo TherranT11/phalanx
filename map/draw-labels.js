@@ -42,7 +42,10 @@
   }
 
   // Second-rank cities always show a dot, so the full map is not empty.
-  const cityShown = (city) => city.tier <= Math.max(2, visibleTier()) || city === picked.city || governs.has(city);
+  const cityShown = (city) => city.tier <= Math.max(2, visibleTier()) || city === picked.city || governs.has(city) || isColony(city);
+
+  /** Whether Rome has settled a colony there; see game/annals.js. */
+  const isColony = (city) => game.annals.colony?.city === city.name;
 
   function drawCityDot(city, p) {
     const active = city === picked.city || city === hovered.city;
@@ -59,7 +62,7 @@
     ctx.beginPath();
     if (isSquare) ctx.rect(p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = isImperial ? '#f4cf5e' : active ? '#ffe89a' : '#f6ead0';
+    ctx.fillStyle = isImperial ? '#f4cf5e' : isColony(city) ? '#d8442f' : active ? '#ffe89a' : '#f6ead0';
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.5;
@@ -68,7 +71,7 @@
 
   function drawCityLabel(city, p) {
     const size = city.tier === 1 ? 14 : 12.5;
-    const text = city.name;
+    const text = city.name + (isColony(city) ? ' (colony)' : '');
     ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
     const w = ctx.measureText(text).width;
     const active = city === picked.city || city === hovered.city;
@@ -108,7 +111,7 @@
     const priority = (c) => {
       if (c === picked.city || c === hovered.city) return 0;
       if (CAMPAIGN.capitals.includes(c.name)) return 1;
-      return governs.has(c) ? 2 : c.tier + 1;
+      return governs.has(c) || isColony(c) ? 2 : c.tier + 1;
     };
     shown.sort((a, b) => priority(a.city) - priority(b.city));
 

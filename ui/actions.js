@@ -4,7 +4,7 @@
 (() => {
   const {
     COURT, PEOPLE, $, game, make, dateOf, giveOrder, armyById, vacancies, canHold, roleName, newLegates, provincesOf,
-    courierTurns, armiesIn, newArmyId, pending, cardsToDraw, cardsOf, cardLimit
+    courierTurns, armiesIn, newArmyId, pending, cardsToDraw, cardsOf, cardLimit, legionCost, cohortsCost
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -63,10 +63,10 @@
       const room = cardsToDraw(c) > 0;
       const gain = choice([...(room ? [['card', 'Draw 1 Battle Card']] : []), ['morale', 'Raise Morale by 1']]);
       $('actionForm').replaceChildren(
-        make('p', '', 'Costs ' + RULES.cohortsCost + ' Wealth from the treasury, which holds ' + treasuryOf(c) + '. ' + c.name + ' holds ' +
+        make('p', '', 'Costs ' + cohortsCost(c.power) + ' Wealth from the treasury, which holds ' + treasuryOf(c) + '. ' + c.name + ' holds ' +
           cardsOf(c).hand.length + ' of ' + cardLimit(c) + ' cards' + (room ? '' : ', and can train for no more') + '. Morale is ' + game.sides[c.power.id].morale + '.'),
         field('Train for', gain));
-      ready(() => giveOrder(c, { kind: 'cohorts', cost: RULES.cohortsCost, gain: gain.value }));
+      ready(() => giveOrder(c, { kind: 'cohorts', cost: cohortsCost(c.power), gain: gain.value }));
     });
   }
 
@@ -112,14 +112,14 @@
   }
 
   function raiseLegions(c) {
-    openWindow('Raise Legions', 'Raise for ' + RULES.legionCost + ' Wealth', (ready) => {
+    openWindow('Raise Legions', 'Raise for ' + legionCost(c.power) + ' Wealth', (ready) => {
       const region = choice(provincesOf(c.power).map((v) => [v.name, v.name]));
       const rest = make('div', '');
 
       function showArmies() {
         const v = provincesOf(c.power).find((o) => o.name === region.value);
         const armies = armiesIn(v);
-        const order = { kind: 'raise', cost: RULES.legionCost, province: v.name, army: null, name: null, legate: null };
+        const order = { kind: 'raise', cost: legionCost(c.power), province: v.name, army: null, name: null, legate: null };
         if (armies.length) {
           const army = choice(armies.map((a) => [a.id, a.name + (a.raising ? ' (being raised)' : '')]));
           rest.replaceChildren(field('Add to', army));
@@ -164,12 +164,12 @@
   $('actionForm').addEventListener('input', () => { $('actionProblem').textContent = ''; });
   $('btnCancelAction').addEventListener('click', () => $('actionWindow').close());
 
-  /** Each action: its name, how to open it, the least it costs, and its kind of order. */
+  /** Each action: its name, how to open it, the least it costs or a way to work that out for a power, and its kind of order. */
   const ACTIONS = [
     ['Donative', donative, RULES.wealthPerMorale, 'donative'],
     ['Patronage', patronage, 0, 'patronage'],
-    ['Raise Legions', raiseLegions, RULES.legionCost, 'raise'],
-    ['Train Cohorts', trainCohorts, RULES.cohortsCost, 'cohorts']
+    ['Raise Legions', raiseLegions, legionCost, 'raise'],
+    ['Train Cohorts', trainCohorts, cohortsCost, 'cohorts']
   ];
 
   Object.assign(window.PHALANX, { ACTIONS, openWindow, field, choice });

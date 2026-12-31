@@ -149,6 +149,7 @@
       <div id="diplomacyPage" hidden>
         <p id="diplomacySubtitle"></p>
         <section id="diplomacyCounts" aria-label="Summary"></section>
+        <section id="conflicts" class="ledger" aria-label="Ongoing conflicts" hidden></section>
         <section class="toolbar" aria-label="Filter and search">
           <div id="peopleFilters"></div>
           <input id="peopleSearch" type="search" placeholder="Search people, ruler, province…" aria-label="Search peoples" />
@@ -347,6 +348,20 @@
       </form>
     </dialog>
 
+    <dialog id="eventWindow" class="parchment window" aria-labelledby="eventTitle">
+      <form method="dialog">
+        <header>
+          <p id="eventKind"></p>
+          <h2 id="eventTitle" class="display"></h2>
+        </header>
+        <p id="eventText"></p>
+        <p id="eventEffect"></p>
+        <ul id="eventLines"></ul>
+        <p id="eventAsk"></p>
+        <div id="eventChoices" class="choices"></div>
+      </form>
+    </dialog>
+
     <dialog id="desertWindow" class="parchment window" aria-labelledby="desertTitle">
       <form method="dialog">
         <h2 id="desertTitle" class="display">Desertion</h2>
@@ -408,6 +423,7 @@
   <script src="data/rise-of-the-republic/peoples.js"></script>
   <script src="data/rise-of-the-republic/senate.js"></script>
   <script src="data/rise-of-the-republic/assets.js"></script>
+  <script src="data/rise-of-the-republic/annals.js"></script>
   <script src="data/choose-era.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
@@ -419,6 +435,7 @@
   <script src="rules/characters.js"></script>
   <script src="rules/diplomacy.js"></script>
   <script src="rules/senate.js"></script>
+  <script src="rules/annals.js"></script>
 
   <!-- The game itself: state, orders and turns -->
   <script src="game/state.js"></script>
@@ -426,6 +443,7 @@
   <script src="game/unrest.js"></script>
   <script src="game/household.js"></script>
   <script src="game/history.js"></script>
+  <script src="game/annals.js"></script>
   <script src="game/journeys.js"></script>
   <script src="game/succession.js"></script>
   <script src="game/hands.js"></script>
@@ -450,6 +468,7 @@
   <script src="game/relief.js"></script>
   <script src="game/rival.js"></script>
   <script src="game/aging.js"></script>
+  <script src="game/year-events.js"></script>
   <script src="game/battles.js"></script>
   <script src="game/foraging.js"></script>
   <script src="game/hunting.js"></script>
@@ -482,6 +501,7 @@
   <script src="ui/input.js"></script>
   <script src="ui/events.js"></script>
   <script src="ui/tabs.js"></script>
+  <script src="ui/year-event.js"></script>
   <script src="ui/battle.js"></script>
   <script src="ui/game-menu.js"></script>
   <script src="ui/chooser.js"></script>

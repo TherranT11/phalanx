@@ -70,6 +70,7 @@
   const OFFICES = [
     ...(IS_REPUBLIC ? REPUBLIC : EMPIRE),
     { id: 'ruler', title: ({ power }) => power.rulerTitle, leads: true },
+    { id: 'captain', title: named('War Leader'), leads: true }, // of a force the year's events raise
     { id: 'rebel', title: named('Rebel Leader') }
   ];
   // An era may call them something else
@@ -86,7 +87,7 @@
   const leadsIn = (id, power) => Boolean(officeNamed(id)?.leads) && hasOffice(id, power) && !(power.civil && id === 'emperor');
   const leads = (c) => leadsIn(c.office, c.power);
   /** Who can lead a power's armies: 'Legate or Magister Militum'. */
-  const leadersOf = (power) => OFFICES.filter((o) => leadsIn(o.id, power) && o.id !== 'ruler').reverse().map((o) => o.title({ power })).join(' or ');
+  const leadersOf = (power) => OFFICES.filter((o) => leadsIn(o.id, power) && !['ruler', 'captain'].includes(o.id)).reverse().map((o) => o.title({ power })).join(' or ');
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
 
   /** Whether someone may hold an office, `turn` seasons into the campaign. */
