@@ -96,7 +96,8 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('a revolt clears Unrest', await ev(`(() => { const v = provinces.find((o) => o.name === 'Asiana'); return Boolean(rebelsIn(v)) && v.unrest === 0; })()`));
     ok('no income of its own accord', await ev('game.treasury.east') === JSON.parse(rich).east, rich);
     await ev('UNREST.rollForRevolt = () => 0');
-    // A quiet empire that strips no farms is fed
+    // A quiet empire that strips no farms is fed, if harvests are average: 6 or 7 grain from each farm
+    await ev('let n = 0; Math.random = () => (n++ % 2 ? 0.55 : 0.45)');
     let hungry = 0;
     for (let i = 0; i < 7; i++) { await turn(); if ((await txt('#notice')).includes('Not enough grain for the people')) hungry++; }
     ok('the people are fed for the first two years', hungry <= 1, hungry);

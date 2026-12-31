@@ -118,12 +118,16 @@
     return Boolean((p.tribal && q.tribal) || (p.playable && q.playable));
   }
 
-  /** Whether an empire's army would break the peace by attacking another. */
-  const breaksPeace = (a, foe) => Boolean(foe.power.tribal && masterOf(a) && levelOf(foe.power, masterOf(a)) !== WAR);
+  /**
+   * Whether an empire's army would break the peace by attacking another. War cannot be
+   * declared on the other empire or on Parthia, so attacking them always does.
+   */
+  const breaksPeace = (a, foe) => Boolean(masterOf(a) && !foe.rising &&
+    (!foe.power.tribal || levelOf(foe.power, masterOf(a)) !== WAR));
 
   /**
    * A battle begins. An empire that sought it without declaring war loses Morale, and
-   * is at war with that people. Returns news, or null.
+   * is at war with that people, if it is one. Returns news, or null.
    */
   function takeOffence(a, b) {
     const [by, foe] = a.target === b && masterOf(a) ? [a, b] : [b, a];
@@ -131,10 +135,14 @@
     const power = masterOf(by);
     if (by.power.tribal && foe.power.playable && power) setLevel(by.power, foe.power, WAR); // that empire will not forget
     if (!breaksPeace(by, foe)) return null;
-    const { bribe } = relation(foe.power, power);
-    if (bribe) bribe.falls = false; // it has bought nothing
     const side = game.sides[power.id];
     side.morale = Math.max(0, side.morale - RULES.ambushMorale);
+    if (!foe.power.tribal) {
+      return power === game.player ? 'Attacking the ' + foe.power.name + ' without a declaration of war costs ' +
+        RULES.ambushMorale + ' Morale.' : null;
+    }
+    const { bribe } = relation(foe.power, power);
+    if (bribe) bribe.falls = false; // it has bought nothing
     const news = shift(foe.power, power, WAR);
     if (power !== game.player) return null;
     const line = ['The ' + foe.power.name + ' are now at war with you. Attacking without declaring it costs ' +

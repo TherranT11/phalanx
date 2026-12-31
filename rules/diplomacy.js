@@ -33,7 +33,7 @@
     truce: 25,       // Wealth, to end War or Open Raids
     foederatiMorale: 1, // Morale lost by inviting a people to settle
     warMorale: 1,    // and by declaring war
-    ambushMorale: 5, // or by attacking a people without declaring it
+    ambushMorale: 5, // or by attacking anyone but rebels without declaring it
     logged: 60,      // entries kept in the diplomatic log
     welcome: 0.75    // how often the computer's governors agree
   };

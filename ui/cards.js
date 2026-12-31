@@ -188,8 +188,8 @@
   function attackWarning(army) {
     const sent = courierTo(army)?.order;
     const foe = sent ? armyById(sent.target) : army.target;
-    if (!foe || !foe.power.tribal) return null;
-    const declaring = missionTo(foe.power, game.player)?.order.errand === 'war';
+    if (!foe) return null;
+    const declaring = foe.power.tribal && missionTo(foe.power, game.player)?.order.errand === 'war';
     if (declaring) return 'You declare war on the ' + foe.power.name + ' as this turn begins. No army of yours can attack them until the turn after.';
     return breaksPeace(army, foe) ? 'You are not at war with the ' + foe.power.name + '. Attacking without declaring war will cost ' +
       DIPLOMACY.RULES.ambushMorale + ' Morale.' : null;
