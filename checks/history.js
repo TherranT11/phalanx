@@ -39,7 +39,7 @@ check(async ({ part, pg, ev, ok, txt, wait, shot, go }) => {
   if (part === 'deeds') {
     await go('#campaign/rome');
     await ev('UNREST.rollForRevolt = () => 0');
-    await ev(`(() => { const random = Math.random; Math.random = () => 0.95; const m = ${c('cursor')}; m.wealth = 9; giveOrder(m, { kind: 'marry', cost: 0, to: 'junia' }); giveOrder(m, { kind: 'run', cost: 2, office: 'aerarii' }); const [con] = rulersOf(player); game.treasury.rome = 99; giveOrder(con, { kind: 'raise', cost: 6, province: 'Latium', army: null, name: null, legate: null }); carryOutOrders(); Math.random = random; })()`);
+    await ev(`(() => { const random = Math.random; Math.random = () => 0.95; const m = ${c('cursor')}; m.wealth = 9; PEOPLE.appoint(m, null); m.peak = null; giveOrder(m, { kind: 'marry', cost: 0, to: 'junia' }); giveOrder(m, { kind: 'run', cost: 2, office: 'aerarii' }); const [con] = rulersOf(player); game.treasury.rome = 99; giveOrder(con, { kind: 'raise', cost: 6, province: 'Latium', army: null, name: null, legate: null }); carryOutOrders(); Math.random = random; })()`);
     ok('a wedding is in both histories', (await past('cursor')).includes('0 Married Junia.') && (await past('junia')).includes('0 Married Lucius Papirius Cursor.'), await past('cursor'));
     ok('standing for office', (await past('cursor')).includes('0 Stood for Quaestor, with 2 Wealth.'));
     ok('a legion raised', (await ev(`rulersOf(player)[0].history.map((h) => h[1])`)).includes('Raised a legion in Latium.'));
