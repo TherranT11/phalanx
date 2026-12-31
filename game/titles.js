@@ -119,7 +119,29 @@
     return line;
   }
 
+  // Posts that are neither elected nor given out by a ruler of the two factions. Parthia's
+  // are all filled so, since nobody gives orders for it.
+  const FILLED = PEOPLE.IS_REPUBLIC ? ['legate', 'censor'] : ['heir', 'legate', 'governor'];
+
+  /** As a turn ends, name the best man for each such post that is empty. Returns news for the player. */
+  function fillPosts() {
+    const news = [];
+    for (const power of CAMPAIGN.powers.filter((p) => PEOPLE.IS_REPUBLIC || !p.playable)) {
+      for (const role of vacancies(power).filter((r) => FILLED.includes(r.office))) {
+        const by = officeNamed(role.office).by || 'influence';
+        const promised = pending().flatMap((o) => [o.to, o.legate]);
+        const [best] = game.characters.filter((c) => c.power === power && (!c.office || c.office === 'proconsul') && canHold(c, role) && !promised.includes(c.id))
+          .sort((a, b) => b[by] - a[by]);
+        if (!best) continue;
+        const name = roleName(role, power);
+        grant(best, role);
+        if (power === game.player) news.push(best.name + ' is named ' + name + '.');
+      }
+    }
+    return news;
+  }
+
   Object.assign(window.PHALANX, {
-    roleName, vacancies, canHold, newLegates, makeLegate, grant, addInfluence, deliver
+    fillPosts, roleName, vacancies, canHold, newLegates, makeLegate, grant, addInfluence, deliver
   });
 })();

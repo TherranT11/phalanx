@@ -181,7 +181,7 @@
     $('btnHalt').hidden = !obeys || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
     $('btnHalt').textContent = recall ? 'Recall courier' : own && awaitsCourier(army) ? 'Send order to halt' : 'Cancel march';
     $('armyHint').hidden = !own;
-    const orderless = hasCommand(army) ? null : noCommand() + (rulerOf(game.player) && isOwn(rulerOf(game.player))
+    const orderless = hasCommand(army) ? null : noCommand() + (PEOPLE.IS_REPUBLIC ? ' One is named as soon as a man is free.' : rulerOf(game.player) && isOwn(rulerOf(game.player))
       ? ' ' + rulerOf(game.player).name + ' can appoint a ' + PEOPLE.titleOf('legate', game.player) + ' through Patronage.' : '');
     const warning = own && attackWarning(army);
     if (own && !obeys) {

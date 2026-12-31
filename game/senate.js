@@ -3,6 +3,7 @@
  *   swayed   by bill, the seats won over since it was last voted on
  *   held     by bill, the turn it was last voted on
  *   roll     the last vote: { bill, turn, votes }
+ *   victories  what generals may still be honored for: { who, foe, legions, rebels, turn }
  *   log      what has happened, newest first: { turn, text, tone }; **names** are bold
  *
  * A speech or a bribe takes one of a character's two actions and works at once. Whoever
@@ -11,7 +12,7 @@
  */
 (() => {
   const {
-    PEOPLE, EMPIRES, UNREST, game, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
+    PEOPLE, EMPIRES, UNREST, game, person, characterWith, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
     CAMPAIGN, rulersOf, provincesOf
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
@@ -28,7 +29,7 @@
 
   function loadSenates(saved) {
     game.senates = Object.fromEntries((HAS_SENATE ? EMPIRES : []).map((p) => [p.id, {
-      swayed: {}, held: {}, roll: null,
+      swayed: {}, held: {}, roll: null, victories: [],
       log: [{ turn: 0, text: 'The ' + houseOf(p).house + ' is convened, with **100 Senators** seated.', tone: 'plain' }],
       ...saved?.[p.id]
     }]));
@@ -69,12 +70,44 @@
   const armyFor = (power) => game.armies.filter((a) => a.power === power)
     .sort((a, b) => (provinceAt(b)?.power === power) - (provinceAt(a)?.power === power) || b.legions - a.legions)[0] || null;
 
-  const generalOf = (power) => game.characters.filter((c) => c.power === power && c.army && PEOPLE.leads(c) && canAct(c))
-    .sort((a, b) => b.command - a.command || b.influence - a.influence)[0] || null;
+  /** The victory a bill would honor, the greatest first, or null. */
+  const victoryFor = (bill, power) => senateOf(power).victories
+    .filter((w) => w.rebels === (bill.honors === 'rebels') && game.turn <= w.turn + RULES.remembered && person(w.who)?.power === power)
+    .sort((a, b) => b.legions - a.legions || b.turn - a.turn)[0] || null;
+
+  const unearned = (bill) => 'No general has destroyed ' + RULES.worthy + ' or more legions of ' + (bill.honors === 'rebels' ? 'rebels' : 'an enemy') +
+    ' in one battle in the last year.';
+
+  /** Whom a bill would honor and for what, or why nobody; null if it honors no one. */
+  function honorOf(bill, power) {
+    if (!bill.honors) return null;
+    const w = victoryFor(bill, power);
+    return w ? 'For ' + person(w.who).name + ', who destroyed the ' + w.foe + ' (' + w.legions + ' legions). To be voted on by ' +
+      dateOf(w.turn + RULES.remembered) + '.' : unearned(bill);
+  }
+
+  /** A battle is won. Returns a line of news if the player's Senate could honor it, or null. */
+  function rememberVictory(victor, beaten) {
+    const general = characterWith(victor);
+    if (!HAS_SENATE || !general || !senateOf(victor.power) || beaten.legions < RULES.worthy) return null;
+    const rebels = Boolean(beaten.rising);
+    senateOf(victor.power).victories.push({ who: general.id, foe: beaten.name, legions: beaten.legions, rebels, turn: game.turn });
+    return victor.power === game.player ? general.name + ' has earned the right to ask for ' + (rebels ? 'an Ovation' : 'a Triumph') + ', until ' +
+      dateOf(game.turn + RULES.remembered) + '.' : null;
+  }
+
+  /** Forget victories too old to honor, and whatever was said for generals who have none left. */
+  function forgetVictories() {
+    for (const power of EMPIRES) {
+      const senate = senateOf(power);
+      senate.victories = senate.victories.filter((w) => game.turn <= w.turn + RULES.remembered && person(w.who));
+      for (const bill of BILLS) if (bill.honors && !victoryFor(bill, power)) delete senate.swayed[bill.id];
+    }
+  }
 
   /** What a bill would do now, in a few words each. */
   function effectsOf(bill, power) {
-    const general = bill.influence && generalOf(power);
+    const general = bill.honors && person(victoryFor(bill, power)?.who);
     return [
       '−' + bill.cost + ' Wealth',
       bill.unrest && (bill.unrest > 0 ? '+' : '−') + Math.abs(bill.unrest) + ' Unrest in every province',
@@ -92,19 +125,19 @@
       army.men += bill.legions * CAMPAIGN.menPerLegion;
     }
     if (bill.influence) {
-      const general = generalOf(power);
+      const general = person(victoryFor(bill, power).who);
       general.influence = Math.min(PEOPLE.MOST_INFLUENCE, general.influence + bill.influence);
     }
   }
 
   /** Why a bill cannot be put to a vote now, whoever asks, or null. */
   function billProblem(bill, power) {
-    const last = senateOf(power).held[bill.id];
+    if (bill.honors && !victoryFor(bill, power)) return unearned(bill);
+    const last = bill.honors ? undefined : senateOf(power).held[bill.id]; // each victory is asked about once instead
     if (last !== undefined && game.turn < last + RULES.rest) return 'Voted on already. It can return in ' + dateOf(last + RULES.rest) + '.';
     if (senateOf(power).roll?.turn === game.turn) return 'The ' + houseOf(power).body + ' votes only once a turn.';
     if (game.treasury[power.id] < bill.cost) return 'The treasury cannot pay for it. It needs ' + bill.cost + ' Wealth.';
     if (bill.legions && !armyFor(power)) return 'There is no army for the legions to join.';
-    if (bill.influence && !generalOf(power)) return 'There is no general in the field to honor.';
     return null;
   }
 
@@ -116,6 +149,10 @@
     const passed = aye >= RULES.majority;
     const effects = effectsOf(bill, power).join(', ');
     if (passed) enact(bill, power);
+    if (bill.honors) {
+      const honored = victoryFor(bill, power);
+      senate.victories = senate.victories.filter((w) => w !== honored); // win or lose
+    }
     senate.roll = { bill: bill.id, turn: game.turn, votes };
     senate.held[bill.id] = game.turn;
     delete senate.swayed[bill.id];
@@ -144,6 +181,7 @@
     if (game.battle) return 'Not during a battle.';
     const c = speaker();
     if (!c) return 'Nobody in your family sits here.';
+    if (bill.honors && !victoryFor(bill, game.player)) return unearned(bill);
     return noAction(c) || (tallyOn(bill, game.player).aye === 100 ? 'Everyone is for it already.' : null);
   }
 
@@ -151,6 +189,7 @@
     if (game.battle) return 'Not during a battle.';
     const c = briber();
     if (!c) return lacks(consul());
+    if (bill.honors && !victoryFor(bill, game.player)) return unearned(bill);
     if (noAction(c)) return noAction(c);
     if (game.treasury[game.player.id] < RULES.bribe) return 'The treasury needs ' + RULES.bribe + ' Wealth.';
     const votes = votesOn(bill, game.player);
@@ -214,14 +253,16 @@
     const restless = provincesOf(power).reduce((n, v) => n + v.unrest, 0) >= 3;
     const rival = EMPIRES.find((p) => p !== power);
     const needed = [...(restless ? ['grain_dole', 'lex_agraria'] : []),
-      ...(legionsOf(power) < legionsOf(rival) ? ['emergency_levy'] : []), 'grant_triumph'].map(billNamed);
+      ...(legionsOf(power) < legionsOf(rival) ? ['emergency_levy'] : []), 'grant_triumph', 'grant_ovation'].map(billNamed);
     const urged = BILLS.filter((b) => swayed[b.id]?.length).sort((a, b) => swayed[b.id].length - swayed[a.id].length);
     return [...urged, ...needed];
   }
 
   /** Each Winter the consuls who are not the player's call a vote. Returns news for the player. */
   function holdSessions() {
-    if (!HAS_SENATE || game.turn % 4 !== WINTER) return [];
+    if (!HAS_SENATE) return [];
+    forgetVictories();
+    if (game.turn % 4 !== WINTER) return [];
     const news = [];
     for (const power of EMPIRES) {
       const [chair] = rulersOf(power);
@@ -240,7 +281,7 @@
   }
 
   Object.assign(window.PHALANX, {
-    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, loadSenates, note, seatsOf, votesOn, tallyOn, effectsOf,
+    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, loadSenates, note, seatsOf, votesOn, tallyOn, effectsOf, honorOf, victoryFor, rememberVictory,
     speaker, briber, presider, speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession, holdSessions
   });
 })();

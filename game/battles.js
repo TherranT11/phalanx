@@ -5,17 +5,32 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace
+    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace, rememberVictory
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
   const otherSide = (who) => (who === 'attacker' ? 'defender' : 'attacker');
 
   /** How many more cards the attacker or defender can play in this battle. */
-  const cardsLeftFor = (who) => {
-    const b = game.battle;
-    return BATTLE.cardsLeft(b.side[who], b.commander[who].command, b.played[who].length);
-  };
+  const cardsLeftFor = (who) => BATTLE.cardsLeft(game.battle.players[who], game.battle.side[who].morale);
+
+  /** Every card they could play now, the lowest first: [{ value, by, index }], `index` being its place in that hand. */
+  function playable(who) {
+    const { players, side } = game.battle;
+    if (side[who].morale <= 0) return [];
+    return players[who].filter((p) => p.left > 0)
+      .flatMap((by) => by.hand.map((value, index) => ({ value, by, index })))
+      .sort((a, b) => a.value - b.value);
+  }
+
+  /** Who plays cards for an army: its commander, as many as his Command, and each Legate with him, one of his own. */
+  function playersOf(a) {
+    const leader = characterWith(a);
+    if (!leader) return [];
+    const legates = charactersWith(a).filter((c) => c !== leader && c.office === 'legate');
+    return [{ c: leader, left: leader.command }, ...legates.map((c) => ({ c, left: 1 }))]
+      .map((p) => ({ ...p, hand: cardsOf(p.c).hand }));
+  }
 
   /** Every faction's Morale, and any cards settlers have brought it, for a new game. */
   function newSides() {
@@ -117,6 +132,7 @@
       strength: each(BATTLE.strengthOf),
       commander: each(commanderOf),
       side: each(sideOf),
+      players: each(playersOf),
       played: each(() => []),
       passed: each(() => false),
       turn: 'attacker',
@@ -145,8 +161,8 @@
       }
       if (who === b.player) return;
       move(who, BATTLE.choose({
-        side: b.side[who],
-        command: b.commander[who].command,
+        cards: playable(who).map((o) => o.value),
+        best: BATTLE.bestOf(b.players[who], b.side[who].morale),
         strength: b.strength[who],
         played: b.played[who],
         foeStrength: b.strength[foe],
@@ -157,19 +173,21 @@
     }
   }
 
-  /** Play the card at `index` in the hand, or pass if it is -1. */
+  /** Play the card at `index` of those `playable`, or pass if it is -1. */
   function move(who, index) {
     const b = game.battle;
     if (index < 0) b.passed[who] = true;
     else {
-      const card = BATTLE.play(b.side[who], index);
+      const { by, index: place } = playable(who)[index];
+      const card = BATTLE.play(b.side[who], place, by.hand);
+      by.left -= 1;
       b.played[who].push(card);
-      cardsOf(characterWith(b.armies[who])).discard.push(card);
+      cardsOf(by.c).discard.push(card);
     }
     b.turn = otherSide(who);
   }
 
-  /** The player's choice: a card's place in the hand, or -1 to pass. */
+  /** The player's choice: a place among those `playable`, or -1 to pass. */
   function playerMove(index) {
     const b = game.battle;
     if (!b || b.result || b.turn !== b.player) return;
@@ -190,6 +208,7 @@
     victor.legions -= lost;
     victor.men = Math.max(CAMPAIGN.menPerLegion, victor.men - lost * CAMPAIGN.menPerLegion);
     if (!victor.rising) victor.food = Math.min(victor.food, SUPPLY.capacity(victor));
+    const honor = rememberVictory(victor, beaten);
     const soldiers = rollForSoldiers(charactersWith(victor), charactersWith(beaten));
     for (const c of soldiers.spared) c.army = null; // given another as the turn ends
     const fallen = [...charactersWith(beaten), ...soldiers.fallen];
@@ -209,6 +228,7 @@
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
       (ours ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
+    if (honor) news.push(honor);
     const peace = beaten.power.tribal && sueForPeace(beaten.power);
     if (peace) news.push(peace);
     for (const c of fallen) {
@@ -251,6 +271,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    newSides, cardsLeftFor, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
+    newSides, cardsLeftFor, playable, playersOf, commanderOf, findMeetings, fightAll, playerMove, leaveBattle, abandonBattles
   });
 })();

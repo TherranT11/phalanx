@@ -3,11 +3,11 @@
  */
 (() => {
   const {
-    BATTLE, PEOPLE, CAMPAIGN, $, TONES, game, make, onChange, holderName, card, playerMove, cardsLeftFor, leaveBattle, abandonBattles,
+    BATTLE, PEOPLE, CAMPAIGN, $, TONES, game, make, onChange, holderName, card, playerMove, cardsLeftFor, playable, leaveBattle, abandonBattles,
     cam, flyTo, showTab
   } = window.PHALANX;
 
-  let chosen = null; // place in the hand of the card about to be played
+  let chosen = null; // place among those `playable` of the card about to be played
 
   function cardBack() {
     const el = make('span', 'battleCard back');
@@ -81,7 +81,32 @@
     const enemy = b.passed[foe] ? 'The enemy has passed.'
       : count ? 'The enemy has played ' + count + (count === 1 ? ' card.' : ' cards.') : '';
     return (enemy + ' Your move: play a card, or pass. You can play ' + left + ' more ' +
-      (left === 1 ? 'card' : 'cards') + ', limited by Command, Morale and your hand. Once you pass, you cannot play again.').trim();
+      (left === 1 ? 'card' : 'cards') + ', and each costs 1 Morale. Once you pass, you cannot play again.').trim();
+  }
+
+  /** One man's hand: the commander's, or that of a Legate with him, who plays a single card. */
+  function showPlayer({ c, hand, left }, n) {
+    const options = playable(game.battle.player);
+    const box = make('section', 'handOf');
+    box.append(make('p', '', c.name + (n ? ', ' + c.title + ': ' : ', in command: ') +
+      (left > 0 ? 'can play ' + left + (n ? '' : ' more') : n ? 'has played his card' : 'has played as many as his Command')));
+    const cards = make('div', 'cards');
+    cards.append(...hand.map((value, index) => {
+      const i = options.findIndex((o) => o.by.c === c && o.index === index);
+      const el = card(value, 'button');
+      el.type = 'button';
+      el.disabled = i < 0;
+      el.setAttribute('aria-pressed', String(i >= 0 && i === chosen));
+      el.addEventListener('click', () => {
+        chosen = i === chosen ? null : i;
+        fillBattle();
+        $('battleHand').children[n].querySelectorAll('button')[index].focus();
+      });
+      return el;
+    }));
+    if (!hand.length) cards.append(make('span', 'none', 'No cards'));
+    box.append(cards);
+    return box;
   }
 
   function fillBattle() {
@@ -95,17 +120,7 @@
     $('btnPass').hidden = over;
     $('btnLeaveBattle').hidden = !over;
     $('btnPlayCard').disabled = chosen === null;
-    $('battleHand').replaceChildren(...b.side[b.player].hand.map((value, i) => {
-      const el = card(value, 'button');
-      el.type = 'button';
-      el.setAttribute('aria-pressed', String(i === chosen));
-      el.addEventListener('click', () => {
-        chosen = i === chosen ? null : i;
-        fillBattle();
-        $('battleHand').children[i].focus();
-      });
-      return el;
-    }));
+    $('battleHand').replaceChildren(...(over ? [] : b.players[b.player].map(showPlayer)));
   }
 
   let waiting = 0;

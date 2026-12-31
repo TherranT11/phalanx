@@ -127,7 +127,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('their sheet shows them', /12 of \d+\. Nobody can hold more/.test(await txt('.sheet')), await txt('.sheet'));
     // The largest hand possible: Command 10
     await ev(`(() => { const c = ${who(trainee)}; c.command = 10; while (drawFor(c)); select({ character: c }); })()`);
-    ok('named under the hand', (await txt('#handOwner')).endsWith(': 20 of 20 cards'), await txt('#handOwner'));
+    ok('named under the hand', (await txt('#handOwner')).endsWith(': 20 of 20 cards. In battle: up to 10'), await txt('#handOwner'));
     await pg.click('#topBar nav >> text=Map');
     await shot('f3');
     const w = await pg.evaluate(() => { const b = document.querySelector('#handCards').getBoundingClientRect(); return [b.left, b.right]; });

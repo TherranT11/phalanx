@@ -91,6 +91,12 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go, begin }) => {
     ok('Yes sends him on his way, in disgrace', await ev(`!${me}.army && ${me}.bound?.name === 'Capua' && ${me}.influence === 0 && !${me}.enlisted && !${me}.service && ${c('corvus')}.influence === 16 && ${c('verginia')}.influence === 11`) &&
       (await txt('#notice')).includes('has deserted'), await txt('#notice'));
     await ev(`(() => { setJourney(${me}, []); join(${me}, armies.find((a) => a.power === player)); leaveArmy(${me}); })()`);
+    ok('he can never enlist again', await ev(`${me}.deserted && !mayEnlist(${me}) && !mayOrder(${me}, 'enlist')`));
+    const kept = await ev('JSON.stringify(snapshot())');
+    await pg.reload({ waitUntil: 'domcontentloaded' });
+    await wait(700);
+    ok('not even after a refresh', await ev('JSON.stringify(snapshot())') === kept && await ev(`${me}.deserted && !mayEnlist(${me})`));
+    await ev(`(() => { setJourney(${me}, []); leaveArmy(${me}); })()`);
     ok('others leave freely', !(await vis('#desertWindow')) && await ev(`!${me}.army`));
   }
 

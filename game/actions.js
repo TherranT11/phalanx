@@ -6,7 +6,7 @@
  * cancelled. It is carried out as the turn advances:
  *   { kind: 'donative', cost }
  *   { kind: 'train', cost }
- *   { kind: 'patronage', cost, to, office, place }   office null takes the title away
+ *   { kind: 'patronage', cost, to, office, place }   office null takes the title away. Not in the Republic
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
  *   { kind: 'bribe', cost, tribe }                   see game/envoys.js
  *   { kind: 'envoy', cost, morale, tribe, errand }   the same
@@ -35,7 +35,7 @@
   const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
 
   /** Whether a character's position, and age, let them give a kind of order. */
-  const mayOrder = (c, kind) => (kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
+  const mayOrder = (c, kind) => (kind === 'patronage' && PEOPLE.IS_REPUBLIC ? false : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
     : kind === 'run' ? mayRun(c) || mayRunForConsul(c) : canAct(c) &&
     (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && !(kind === 'train' && c.power.civil) && rulersOf(c.power).includes(c))));
 

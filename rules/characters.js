@@ -56,7 +56,7 @@
   const CONSULS = 2;
   // The same ids are used where the work is the same, so the rest of the game need not care
   const REPUBLIC = [
-    { id: 'emperor', elected: 2, gain: 3, title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, and calls votes.' },
+    { id: 'emperor', elected: 2, gain: 3, title: named('Consul'), leads: true, duties: 'One of two. Raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, and calls votes.' },
     { id: 'proconsul', title: named('Proconsul'), leads: true, does: ['train'], duties: 'Has just been head of state, and cannot be again until this term is over. Can lead and train an army.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
     { id: 'prefect', elected: 3, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Second only to the consuls. Calls votes in the Senate.' },

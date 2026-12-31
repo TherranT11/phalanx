@@ -3,7 +3,7 @@
  * yours is selected, or commands the army selected.
  */
 (() => {
-  const { BATTLE, $, game, picked, make, commands, isYours, characterWith, cardsOf, cardLimit } = window.PHALANX;
+  const { BATTLE, PEOPLE, playersOf, $, game, picked, make, commands, isYours, characterWith, cardsOf, cardLimit } = window.PHALANX;
 
   function card(value, tag = 'span') {
     const el = make(tag, 'battleCard value' + value);
@@ -19,7 +19,9 @@
     $('hand').hidden = !shown;
     if (!shown) return;
     const { hand } = cardsOf(c);
-    $('handOwner').textContent = c.name + ': ' + hand.length + ' of ' + cardLimit(c) + ' cards';
+    const legates = c.army && characterWith(c.army) === c ? playersOf(c.army).length - 1 : 0;
+    $('handOwner').textContent = c.name + ': ' + hand.length + ' of ' + cardLimit(c) + ' cards. In battle: up to ' + c.command +
+      (legates ? ', +' + legates + ' from ' + PEOPLE.titleOf('legate', c.power) + (legates > 1 ? 's' : '') : '');
     $('handCards').replaceChildren(...hand.map((value) => card(value)));
   }
 

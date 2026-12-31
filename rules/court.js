@@ -23,7 +23,9 @@
       brideAge: 16,         // a man must be grown: ADULT, in rules/characters.js
       dice: 6,
       accept: 5,            // the roll her family needs
-      dowry: 2              // Wealth of his own, for +1 to the roll
+      dowry: 2,             // Wealth of his own, for +1 to the roll
+      oldestSuitor: 40,     // the computer's single men look for a wife from 18 until after this
+      seeks: 0.25           // how likely each of them is to ask someone, each turn
     },
     service: {            // in an army: see game/service.js
       cost: 1,              // of his own Wealth
@@ -52,9 +54,15 @@
       raidDice: 6,
       lostOn: 5             // or more, for each when raiders come
     },
-    births: {
+    oldAge: {
+      after: 65,            // past this age, everyone rolls on each birthday
       dice: 6,
-      conceive: 4,          // the roll a couple needs; 1 more if she is Elderly or he is scarred
+      diesOn: 6             // or more
+    },
+    births: {
+      oldestMother: 40,     // at the birth
+      dice: 6,
+      conceive: 4,          // the roll a couple needs; 1 more if he is scarred
       term: 3,              // turns
       most: 5,              // children to a couple
       restDice: 36,         // turns between rolls, once they have a child

@@ -78,6 +78,7 @@
     for (const [name, open, cost, kind, may] of ACTIONS) {
       if (may && !may(c)) continue;
       // A child emperor's are shown, but greyed out
+      if (kind === 'patronage' && PEOPLE.IS_REPUBLIC) continue;
       if (!mayOrder(c, kind) && (c.office !== 'emperor' || ['tax', 'develop', 'remit', 'marry', 'enlist', 'senator', 'run'].includes(kind))) continue;
       const b = button(typeof name === 'function' ? name(c) : name, () => open(c));
       const own = kind === 'enlist';
@@ -145,7 +146,8 @@
       const { hand } = cardsOf(c);
       cards.append(make('h3', 'display', 'Battle Cards'),
         make('p', '', hand.join(', ') || 'None'),
-        make('p', 'note', hand.length + ' of ' + cardLimit(c) + '. Nobody can hold more than twice their Command.'));
+        make('p', 'note', hand.length + ' of ' + cardLimit(c) + '. Nobody can hold more than twice their Command. In a battle the commander can play ' + c.command + ' of his, and a ' +
+          PEOPLE.titleOf('legate', c.power) + ' under him one.'));
       sheet.append(cards);
     }
     sheet.append(queue);

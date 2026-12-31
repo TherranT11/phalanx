@@ -3,7 +3,7 @@
  * rolls 1D6, and on 4 or more she is with child:
  *   c.expecting = { due, father, name, lineage }
  * The father is noted down in case he dies first. The child is born on `due`, named at
- * random. A couple with none rolls every turn; after their first child they wait 1D36
+ * random. No woman bears a child after 40. A couple with none rolls every turn; after their first child they wait 1D36
  * turns between rolls (`wife.nextRoll`), and they stop at five. If it is of the player's family it joins `game.births`, for them to name.
  *
  * `c.scarred` makes a husband less likely to father a child. Nothing sets it yet.
@@ -13,16 +13,16 @@
   const RULES = COURT.RULES.births;
 
   const stageOf = (c) => PEOPLE.ageOf(c, game.turn);
-  const isInfirm = (c) => stageOf(c).name === 'Infirm';
+  /** Whether a woman would still be young enough when the child came. */
+  const canBear = (wife) => PEOPLE.ageOf(wife, game.turn + RULES.term).years <= RULES.oldestMother;
   const isGrown = (c) => stageOf(c).years >= PEOPLE.ADULT;
 
   /** Roman, Half Roman or Barbarian; in the Republic, Patrician or Plebeian. Those of a settled people have a longer `heritage`. */
   const lineageOf = (c) => c.heritage || c.lineage || (c.power.breakaway ? 'Provincial' : c.power.tribal ? 'Barbarian' : c.power.kind);
 
-  /** Whether a couple may conceive now: both grown, together, and not both Infirm. */
+  /** Whether a couple may conceive now: both grown, together, and she not too old. */
   const together = (wife, husband) => Boolean(wife.city) && wife.city === husband.city;
-  const mayConceive = (wife, husband) => !wife.expecting && isGrown(wife) && isGrown(husband) && together(wife, husband) &&
-    !(isInfirm(wife) && isInfirm(husband));
+  const mayConceive = (wife, husband) => !wife.expecting && isGrown(wife) && isGrown(husband) && together(wife, husband) && canBear(wife);
 
   /** How many children a couple has had together, living or not. */
   const childrenOf = (wife, husband) => wife.relationships.filter(([id, r]) => r === 'Child' &&
@@ -30,9 +30,8 @@
 
   const rest = () => 1 + Math.floor(Math.random() * RULES.restDice);
 
-  /** The lowest roll that brings a child. A wife past Elderly counts as Elderly. */
-  const conceivesOn = (wife, husband) => RULES.conceive +
-    (stageOf(wife).stage >= PEOPLE.AGES.indexOf('Elderly') ? 1 : 0) + (husband.scarred ? 1 : 0);
+  /** The lowest roll that brings a child. */
+  const conceivesOn = (husband) => RULES.conceive + (husband.scarred ? 1 : 0);
 
   // --- Names --------------------------------------------------------------------------
 
@@ -109,7 +108,7 @@
       const children = childrenOf(wife, husband);
       if (children && wife.nextRoll === undefined) wife.nextRoll = game.turn + rest();
       if (children >= RULES.most || (children && game.turn < wife.nextRoll) || !mayConceive(wife, husband)) continue;
-      if (1 + Math.floor(Math.random() * RULES.dice) < conceivesOn(wife, husband)) {
+      if (1 + Math.floor(Math.random() * RULES.dice) < conceivesOn(husband)) {
         wife.nextRoll = game.turn + rest(); // which a childless couple ignores
         continue;
       }
@@ -128,15 +127,15 @@
     if (wife?.expecting) return wife.name + ' is with child, due in ' + dateOf(wife.expecting.due) + '.';
     if (!spouse) return null;
     if (!isGrown(wife) || !isGrown(husband)) return 'No children until both are ' + PEOPLE.ADULT + '.';
-    if (isInfirm(wife) && isInfirm(husband)) return 'Both are Infirm, so there will be no more children.';
+    if (!canBear(wife)) return wife.name + ' is too old to have ' + (childrenOf(wife, husband) ? 'more ' : '') + 'children.';
     if (!together(wife, husband)) return 'No children while they are not in the same city. An army’s camp does not count.';
     const children = childrenOf(wife, husband);
     if (children >= RULES.most) return 'They have ' + children + ' children, and will have no more.';
     if (children) {
       return 'They are in the same city. ' + (wife.nextRoll > game.turn ? 'In ' + dateOf(wife.nextRoll) : 'Soon') + ', a roll of ' +
-        conceivesOn(wife, husband) + ' or more brings another child.';
+        conceivesOn(husband) + ' or more brings another child.';
     }
-    return 'They are in the same city. Each turn, a roll of ' + conceivesOn(wife, husband) + ' or more brings a child.';
+    return 'They are in the same city. Each turn, a roll of ' + conceivesOn(husband) + ' or more brings a child.';
   }
 
   // --- Naming -------------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 (() => {
   const {
     $, PEOPLE, game, changed, make, dateOf, roleOf, kinNote, lineageOf, electedIn, nextElection, rulersOf, textButton: button, openSheet,
-    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, speaker, briber, presider, freeSlots,
+    HAS_SENATE, BILLS, billNamed, billTitle, senateOf, houseOf, seatsOf, votesOn, effectsOf, honorOf, victoryFor, speaker, briber, presider, freeSlots,
     speechProblem, bribeProblem, voteProblem, giveSpeech, bribeParty, callVote, nextSession
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
@@ -153,7 +153,9 @@
         fillSenatePage();
       });
       el.setAttribute('aria-pressed', String(b === bill));
-      el.append(make('b', '', billTitle(b, game.player)), make('span', '', b.about), make('small', '', effectsOf(b, game.player).join(' · ')));
+      const honor = honorOf(b, game.player);
+      el.classList.toggle('idle', Boolean(b.honors) && !victoryFor(b, game.player));
+      el.append(make('b', '', billTitle(b, game.player)), make('span', '', b.about), ...(honor ? [make('em', '', honor)] : []), make('small', '', effectsOf(b, game.player).join(' · ')));
       return el;
     }));
   }

@@ -39,6 +39,7 @@
 
   /** The best person without a title for the most urgent empty post, or null. */
   function appointment(c) {
+    if (PEOPLE.IS_REPUBLIC) return null; // see fillPosts in game/titles.js
     const emperor = holderOf('emperor', c.power);
     const promised = pending().flatMap((o) => [o.to, o.legate]);
     const idle = game.characters.filter((o) => o.power === c.power && (!o.office || o.office === 'proconsul') && !promised.includes(o.id));
