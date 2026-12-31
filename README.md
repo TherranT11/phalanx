@@ -4,8 +4,11 @@ A turn-based strategy game of supply, war and diplomacy in the Roman world. Feed
 legions, govern the provinces, and choose which peoples beyond the frontier to fight,
 to pay and to settle. Two of its four eras can be played so far:
 
-- **Rise of the Republic**, from 300 BC, as Rome or Carthage
-- **Fall of the Empire**, from 395 AD, as the Western or the Eastern Empire
+- **Rise of the Republic**, from 300 BC, in Rome or Carthage
+- **Fall of the Empire**, from 395 AD, in the Western or the Eastern Empire
+
+You are one character, such as a consul, a legate or a senator. You give orders for
+yourself, your spouse and your children, and the computer decides for everyone else.
 
 **Play it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
@@ -34,7 +37,13 @@ install or build. (The code still uses the game's first name, PHALANX.)
   in its `world.js`.
 - **Which eras can be chosen:** `data/eras.js`. To add one, fill a folder like the other
   two, list its files in `index.html`, and mark it `ready`.
-- **How the computer's ruler plays:** `PLAN` in `game/rival.js`.
+- **Senate votes:** `rules/senate.js`; its parties and bills are in
+  `data/rise-of-the-republic/senate.js`.
+- **Offices, who may hold them and what they do:** `EMPIRE` and `REPUBLIC` in
+  `rules/characters.js`.
+- **How everyone but you decides:** `PLAN` in `game/rival.js`.
+- **To command a whole faction again,** as when testing: `onlyYourself: false` in
+  `rules/court.js`. The checks do this, except those in `checks/household.js`.
 
 ## How it fits together
 

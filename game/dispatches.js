@@ -1,6 +1,6 @@
 /*
- * How armies get their marching orders. One led by the Magister Militum, or with
- * the emperor or his regent beside it, sets out at once. Any other waits for a
+ * How armies get their marching orders. One led by the Magister Militum, or by the
+ * player or their family, or with a ruler beside it, sets out at once. Any other waits for a
  * courier, who leaves from wherever the emperor or regent is, and marches on the
  * turn after he arrives. Until then it carries on with its last orders.
  *
@@ -9,7 +9,7 @@
  */
 (() => {
   const {
-    COURT, SUPPLY, game, ground, masterOf, isBeside, rulerOf, holderOf, inCrisis, hasCommand, courierTurns
+    COURT, SUPPLY, game, ground, masterOf, isBeside, isOwn, kinship, sendersFor, characterWith, hasCommand, courierTurns
   } = window.PHALANX;
 
   /** Point an army along a route, and work out where each turn will bring it. */
@@ -18,17 +18,17 @@
     a.stops = ground.plan(a, route, SUPPLY.isSlow(a) ? SUPPLY.RULES.hungrySpeed : 1);
   }
 
-  /** Who sends orders for an empire. With no emperor, its chief officers do. */
-  const senderFor = (power) => rulerOf(power) ||
-    (inCrisis(power) ? holderOf('magister', power) || holderOf('prefect', power) : null);
+  /** The one who sends a power's orders to its armies: the player's own, if there is one. */
+  const senderFor = (power) => sendersFor(power).find(isOwn) || sendersFor(power)[0] || null;
 
   /** Whether an army must wait for a courier. Only the two empires send them,
    *  to their own armies and to the hosts of peoples settled in them. */
   function awaitsCourier(a) {
     if (!COURT.RULES.ordersByCourier || !masterOf(a)) return false;
     if (game.characters.some((c) => c.army === a && c.office === 'magister')) return false;
-    const sender = senderFor(masterOf(a));
-    return !sender || !(sender.army === a || isBeside(sender, a));
+    const leader = characterWith(a);
+    if (leader && kinship(leader)) return false; // you, or your family, are there to give them
+    return !sendersFor(masterOf(a)).some((sender) => sender.army === a || isBeside(sender, a));
   }
 
   const couriersTo = (a) => game.couriers.filter((k) =>

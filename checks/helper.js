@@ -59,8 +59,23 @@ module.exports = async function check(steps) {
       vis: (selector) => pg.isVisible(selector),
       txt: async (selector) => (await pg.innerText(selector)).replace(/\s*\n+\s*/g, ' | '),
       shot: (name) => pg.screenshot({ path: path.join(SHOTS, name + '.png') }),
-      async go(hash, { couriers = false } = {}) {
+      /** On the character screen, begin as someone. */
+      async begin(name) {
+        await pg.click('.person:has-text("' + name + '")');
+        await pg.click('#btnBegin');
+      },
+      async go(hash, { couriers = false, alone = false } = {}) {
         await pg.goto('about:blank');
+        // Most give orders to a whole faction, not one character and their family. Set as the
+        // rules load, so that it outlasts a refresh.
+        await pg.addInitScript((only) => {
+          let court;
+          Object.defineProperty(window, 'EMPIRE_COURT', {
+            configurable: true,
+            get: () => court,
+            set: (value) => { court = value; court.RULES.onlyYourself = only; }
+          });
+        }, alone);
         await pg.goto(PAGE + hash, { waitUntil: 'domcontentloaded' });
         await wait(800);
         // Most checks want armies to set out at once

@@ -24,7 +24,7 @@
 
   function quit() {
     $('quitWindow').close();
-    window.location.hash = 'factions/' + ERA.id;
+    window.location.hash = 'choose/' + ERA.id;
   }
 
   $('btnGear').addEventListener('click', () => openMenu($('gearMenu').hidden));
@@ -58,7 +58,7 @@
   function saveRow(saved) {
     const row = make('li', '');
     const about = make('div', '');
-    about.append(make('b', '', titleOfSave(saved)), make('small', '', 'Saved ' + when(saved.savedAt)));
+    about.append(make('b', '', titleOfSave(saved)), make('small', '', 'Saved ' + when(saved.savedAt) + (saved.name ? ', as ' + saved.name : '')));
     const load = make('button', 'btn', 'Load');
     load.addEventListener('click', () => {
       $('loadWindow').close();

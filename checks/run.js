@@ -12,6 +12,8 @@ const PARTS = {
   'diplomacy': ['page', 'raids', 'war', 'settle', 'bribe', 'allies', 'envoys'],
   'governing': ['tax', 'develop', 'remit', 'merge'],
   'eras': ['choose', 'map', 'rome', 'carthage', 'saves'],
+  'household': ['choose', 'legate', 'ruler', 'nobody', 'death', 'offices', 'old'],
+  'senate': ['page', 'votes', 'others'],
   'frontier': ['lands', 'defend', 'old'],
   'battles': ['rules', 'fight', 'command', 'chase', 'others'],
   'actions': ['limits', 'regent', 'train', 'rival', 'money', 'patronage', 'legions'],

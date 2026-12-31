@@ -12,6 +12,8 @@
     influenceLost: 2,       // by anyone whose title is taken away
     courierSpeed: 2,        // times the pace of a marching army
     ordersByCourier: true,  // armies without the Magister Militum wait for one
+    onlyYourself: true,     // you give orders for yourself, your spouse and your children alone;
+                            // false lets you give them for everyone in your faction
     taxPerFarm: 1,          // Wealth from taxing a province, less its Unrest
     taxPerEstate: 1,        // Unrest does not touch this
     taxUnrest: 1,           // Unrest added by taxing; nor does it fall that season
@@ -20,7 +22,7 @@
     works: {                // paid for from the province's own treasury
       farm: { name: 'a farm', cost: 40, most: 2, effect: 'grain, and +1 Wealth when taxed' },
       estate: { name: 'an estate', cost: 10, effect: '+1 Wealth when taxed' },
-      monument: { name: 'a monument', cost: 6, effect: '+1 Influence for the Governor' }
+      monument: { name: 'a monument', cost: 6, effect: '+1 Influence for its builder' }
     }
   };
 

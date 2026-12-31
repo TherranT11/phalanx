@@ -40,9 +40,10 @@
   const TOP_BAR = 56;
 
   const game = {
-    screen: 'home', // 'home', 'factions' or 'campaign'
+    screen: 'home', // 'home', 'eras', 'chooser' or 'campaign'
     tab: 'map',
     player: null, // the power being played, once chosen
+    you: undefined, // the id of the character being played; see game/household.js
     turn: 0, // seasons since the campaign began
     armies: [],
     characters: [],
@@ -54,6 +55,7 @@
     relations: {}, // see game/relations.js; petitions are in game/settling.js
     petitions: [],
     diplomacyLog: [],
+    senates: {}, // see game/senate.js
     sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1
@@ -92,7 +94,7 @@
 
   function holderName(power) {
     if (!power) return 'Unclaimed land';
-    return power.name + (power === game.player ? ' (you)' : '');
+    return power.name + (power === game.player ? ' (yours)' : '');
   }
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];

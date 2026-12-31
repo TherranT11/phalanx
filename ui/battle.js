@@ -68,7 +68,10 @@
       lines.push((won ? 'The enemy is destroyed. You lose ' : 'Your army is destroyed. The enemy loses ') +
         result.lost + (result.lost === 1 ? ' legion.' : ' legions.'));
       if (result.fallen.length) lines.push('Fallen: ' + result.fallen.map(PEOPLE.styled).join('; ') + '.');
-      if (result.emperor) lines.push(result.successor ? result.successor.name + ' is now ' + result.successor.title + '.' : 'There is no ' + CAMPAIGN.words.heir + ': a Succession Crisis begins.');
+      for (const { successor } of result.emperors) {
+        lines.push(successor ? successor.name + ' is now ' + successor.title + '.' : 'There is no ' + CAMPAIGN.words.heir + ': a Succession Crisis begins.');
+      }
+      if (result.heritage) lines.push(result.heritage);
       if (result.drew[b.player]) lines.push(b.commander[b.player].name.split(',')[0] + ' draws a ' + result.drew[b.player] + '.');
       return lines.join(' ');
     }

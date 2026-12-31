@@ -69,7 +69,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(1500);
     ok('window opens', await vis('#battle'), await txt('#combatants'));
     const box = await txt('#combatants');
-    ok('both sides named, with commander and Command', /Attacker \| Eastern Roman Empire \(you\) \| Army of Dacia \| Commander \| \w+, (Legate|Magister Militum) \| Command \| \d+ \| Strength \| 15 .*vs \| Defender \| Rebels \| Rebels of/.test(box));
+    ok('both sides named, with commander and Command', /Attacker \| Eastern Roman Empire \(yours\) \| Army of Dacia \| Commander \| \w+, (Legate|Magister Militum) \| Command \| \d+ \| Strength \| 15 .*vs \| Defender \| Rebels \| Rebels of/.test(box));
     ok('turn is paused', (await txt('#date')) === 'Spring, 395 AD');
     ok('cannot play before choosing a card', await pg.isDisabled('#btnPlayCard'));
     await shot('b1');

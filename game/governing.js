@@ -8,7 +8,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, game, changed, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf
+    COURT, PEOPLE, game, changed, isOwn, provinces, farms, farmsOf, provinceAt, ground, rebelsIn, governorOf
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -75,12 +75,17 @@
     return c.name + ' has built ' + RULES.works[work].name + ' in ' + province + '.';
   }
 
-  /** Ask each governor for taxes. The player answers for their own; others decide here. */
+  /** Ask each governor for taxes. The player answers for themselves and their family.
+   *  In the Republic there are none to ask, and all of it comes. */
   function carryOutRemit(c, order) {
+    if (!PEOPLE.HAS_GOVERNORS) {
+      const sum = order.provinces.reduce((n, name) => n + send(provinceNamed(name), Infinity), 0);
+      return c.name + ' brings ' + sum + ' Wealth to the treasury from ' + order.provinces.join(', ') + '.';
+    }
     for (const name of order.provinces) {
       const v = provinceNamed(name);
       if (!governorOf(v)) continue;
-      if (c.power === game.player) game.requests.push({ province: name, from: c.id });
+      if (isOwn(governorOf(v))) game.requests.push({ province: name, from: c.id });
       else send(v, Math.round(v.treasury * (0.5 + Math.random() * 0.5)));
     }
     return null;
@@ -95,7 +100,7 @@
 
   /** The next request a governor of the player's must answer, or null. */
   function nextRequest() {
-    game.requests = game.requests.filter((r) => governorOf(provinceNamed(r.province)));
+    game.requests = game.requests.filter((r) => { const c = governorOf(provinceNamed(r.province)); return c && isOwn(c); });
     return game.requests[0] || null;
   }
 

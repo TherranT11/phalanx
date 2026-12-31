@@ -1,8 +1,8 @@
 /*
- * The tabs in the top bar: Map, Characters, Court, Treasury and Diplomacy.
+ * The tabs in the top bar: Map, Characters, Court (or Senate), Treasury and Diplomacy.
  */
 (() => {
-  const { $, game, keys, fillCharactersPage, fillTreasuryPage, fillDiplomacyPage } = window.PHALANX;
+  const { CAMPAIGN, $, game, keys, fillCharactersPage, fillTreasuryPage, fillDiplomacyPage, HAS_SENATE, fillSenatePage } = window.PHALANX;
 
   function showTab(name) {
     game.tab = name;
@@ -16,15 +16,18 @@
     $('sheets').hidden = name !== 'characters';
     $('treasuryPage').hidden = name !== 'treasury';
     $('diplomacyPage').hidden = name !== 'diplomacy';
-    $('pageEmpty').hidden = name !== 'court';
+    $('senatePage').hidden = name !== 'court' || !HAS_SENATE;
+    $('pageEmpty').hidden = name !== 'court' || HAS_SENATE;
     if (name === 'characters') fillCharactersPage();
     if (name === 'treasury') fillTreasuryPage();
     if (name === 'diplomacy') fillDiplomacyPage();
+    if (name === 'court' && HAS_SENATE) fillSenatePage();
     if (name !== 'map') {
       $('pageTitle').textContent = document.querySelector('[data-tab="' + name + '"]').textContent;
     }
   }
 
+  document.querySelector('[data-tab="court"]').textContent = CAMPAIGN.courtName || 'Court';
   for (const b of document.querySelectorAll('[data-tab]')) {
     b.addEventListener('click', () => showTab(b.dataset.tab));
   }

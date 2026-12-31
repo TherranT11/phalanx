@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest,
+    DIPLOMACY, TRIBES, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, payFor, nextRequest, roleOf, lineEnded,
     nextPetition, answerPetition, petitioners, mustAnswer, rivalOf, nearTo, textButton: button,
     relationBadge: badge, termsWith, openEnvoy
   } = window.PHALANX;
@@ -130,10 +130,10 @@
     changed();
   });
 
-  const { show, clear } = mustAnswer('petitionWindow', () => (nextRequest() ? null : nextPetition()), (petition) => {
-    const { people, v, ruler, governor } = petitioners(petition);
+  const { show, clear } = mustAnswer('petitionWindow', () => (nextRequest() || lineEnded() ? null : nextPetition()), (petition) => {
+    const { people, v, ruler, steward } = petitioners(petition);
     $('petitionTitle').textContent = 'The ' + people.name + ' ask to settle';
-    $('petitionText').textContent = 'Governor ' + governor.name + ': ' + ruler.name + ', ' + ruler.title + ', has asked to migrate into ' + v.name + '.';
+    $('petitionText').textContent = (steward.office === 'governor' ? 'Governor' : roleOf(steward)) + ' ' + steward.name + ': ' + ruler.name + ', ' + ruler.title + ', has asked to migrate into ' + v.name + '.';
     $('petitionNote').textContent = 'If you agree, relations become ' + LEVELS[CONCILIATORY + 1].name + ', you gain ' +
       RULES.cards.length + ' strong battle cards and their host fights for you, for ' + payFor(people) + ' Wealth a year. Up to ' + RULES.settlers + ' young people of both nations will appear in ' + v.capital.name + '.';
   }, (petition, button) => answerPetition(petition, button.value === 'yes'));

@@ -1,64 +1,13 @@
 /*
- * Moving between screens: home, choice of era and faction, the campaign and its tabs.
+ * Moving between screens: home, choice of era and character, the campaign and its tabs.
  */
 (() => {
   const {
-    ERAS, ERA, eraInAddress, CAMPAIGN, $, TONES, game, make, provinces, advanceTurn, clearSave, loadCampaign, cam,
+    ERA, eraInAddress, CAMPAIGN, $, TONES, game, make, advanceTurn, yourself, symbolOf, fillChooser, loadCampaign, cam,
     viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
     homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, clearRequest, showRequest, clearPetition, showPetition, picked, openSheet, closeMenus
+    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, picked, openSheet, closeMenus
   } = window.PHALANX;
-
-  function symbolOf(power) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    svg.setAttribute('class', 'symbol');
-    svg.setAttribute('aria-hidden', 'true');
-    use.setAttribute('href', '#symbol-' + power.id);
-    svg.append(use);
-    return svg;
-  }
-
-  function buildEraCards() {
-    $('eraList').replaceChildren(...ERAS.map((era) => {
-      const card = make('button', 'era parchment');
-      card.type = 'button';
-      card.disabled = !era.ready;
-      card.append(make('span', 'name display', era.name), make('span', 'years', era.years), make('span', 'note', era.note || 'Not yet playable'));
-      card.addEventListener('click', () => { window.location.hash = 'factions/' + era.id; });
-      return card;
-    }));
-  }
-
-  function buildFactionCards() {
-    $('factionEra').textContent = ERA.name + ', ' + ERA.years;
-    $('factionList').replaceChildren(...CAMPAIGN.powers.filter((p) => p.playable).map((power) => {
-      const names = provinces.filter((v) => v.power === power).map((v) => v.name);
-      const card = make('button', 'faction parchment');
-      card.type = 'button';
-      card.style.setProperty('--tone', TONES[power.tone].banner);
-      const facts = make('span', 'facts');
-      for (const [label, value, note] of [
-        ['Ruler', power.ruler, power.rulerNote],
-        ['Provinces', names.length, names.join(', ')],
-        ['Legions available', power.legions],
-        ['Difficulty', power.difficulty, power.difficultyNote]
-      ]) {
-        const fact = make('span', 'fact');
-        fact.append(make('span', 'label', label), make('span', 'value', value));
-        if (note) fact.append(make('span', 'note', note));
-        facts.append(fact);
-      }
-      const banner = make('span', 'name display');
-      banner.append(symbolOf(power), power.name);
-      card.append(banner, facts);
-      card.addEventListener('click', () => {
-        clearSave(power); // choosing a faction always starts afresh
-        window.location.hash = 'campaign/' + power.id;
-      });
-      return card;
-    }));
-  }
 
   function setPlayer(power) {
     if (power === game.player) return;
@@ -69,7 +18,7 @@
       $('factionSymbol').replaceChildren(symbolOf(power));
       $('topBar').style.setProperty('--tone', TONES[power.tone].banner);
       $('legend').replaceChildren(...CAMPAIGN.powers.map((p) => {
-        const item = make('span', '', p.name + (p === power ? ' (you)' : ''));
+        const item = make('span', '', p.name + (p === power ? ' (yours)' : ''));
         item.style.setProperty('--swatch', TONES[p.tone].swatch);
         return item;
       }), make('span', 'frontier', 'Frontier peoples'));
@@ -84,8 +33,8 @@
   }
 
   // The address decides the screen, so Back and Refresh both work:
-  // nothing = home, #eras = choice of era, #factions/<era> = choice of faction,
-  // #campaign/west = playing the West.
+  // nothing = home, #eras = choice of era, #choose/<era> = choice of character,
+  // #campaign/west = playing someone in the West.
   function syncScreen(first) {
     if ((eraInAddress() || ERA) !== ERA) {
       window.location.reload(); // each era has a map of its own
@@ -93,11 +42,12 @@
     }
     const [name, id] = window.location.hash.slice(1).split('/');
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
-    game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'factions';
+    game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'chooser';
     document.body.dataset.screen = game.screen;
     clearBattle();
     clearRequest();
     clearPetition();
+    clearLineEnded();
     closeMenus();
     stopFlight();
     keys.clear();
@@ -113,14 +63,19 @@
       showHand();
       showRequest();
       showPetition();
+      showLineEnded();
       if (first) Object.assign(cam, viewOf(power));
       else flyTo(viewOf(power), 1.4);
     } else {
       Object.assign(cam, homeView());
+      if (game.screen === 'chooser') {
+        loadCampaign();
+        fillChooser();
+      }
     }
     clampCamera();
     // The button just pressed is now hidden, so hand keyboard focus on.
-    if (!first && game.screen === 'factions') $('factionList').firstChild.focus();
+    if (!first && game.screen === 'chooser') $('btnBegin').focus({ preventScroll: true });
     if (!first && game.screen === 'eras') $('eraList').querySelector('button:enabled').focus();
   }
 
@@ -133,6 +88,10 @@
     openSheet(picked.character);
     showTab('characters');
   });
+  $('youName').addEventListener('click', () => {
+    openSheet(yourself());
+    showTab('characters');
+  });
   $('sheets').addEventListener('click', (e) => {
     const go = e.target.closest('[data-go-to]');
     if (go) goToOnMap(game.characters.find((c) => c.id === go.dataset.goTo));
@@ -141,5 +100,5 @@
 
   window.addEventListener('hashchange', () => syncScreen(false));
 
-  Object.assign(window.PHALANX, { buildEraCards, buildFactionCards, syncScreen });
+  Object.assign(window.PHALANX, { syncScreen });
 })();

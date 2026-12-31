@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, relation, bribable,
-    askPrice, payFor, hostOf, isYours, openWindow, radioList, giveOrder, cancelOrder,
+    askPrice, payFor, hostOf, isYours, obeysYou, openWindow, radioList, giveOrder, cancelOrder,
     describeOrder, freeSlots, rulerOf, ACTIONS, ENVOYS, envoyProblem, envoyOrder, missionTo
   } = window.PHALANX;
 
@@ -34,7 +34,7 @@
       r.bribe && 'Bribed until ' + dateOf(r.bribe.until) + '.',
       r.home && 'Settled in ' + r.home + '.',
       r.home && payFor(t) > 0 && payFor(t) + ' Wealth due ' + dateOf(r.due) + '.',
-      hostOf(t) && isYours(hostOf(t)) && 'Their host is yours to command.'
+      hostOf(t) && isYours(hostOf(t)) && (obeysYou(hostOf(t)) ? 'Their host is yours to command.' : 'Their host fights for you.')
     ].filter(Boolean).join(' ');
   }
 

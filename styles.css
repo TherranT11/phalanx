@@ -56,7 +56,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #f7dc7e; outline-offs
 }
 body[data-screen='home'] #home,
 body[data-screen='eras'] #eras,
-body[data-screen='factions'] #factions,
+body[data-screen='chooser'] #chooser,
 body[data-screen='campaign'] #empire {
   opacity: 1;
   visibility: visible;
@@ -129,42 +129,36 @@ body[data-screen='campaign'] #empire {
 .era:disabled { cursor: not-allowed; filter: grayscale(1); opacity: 0.55; }
 .era:disabled .years { color: inherit; }
 
-/* Faction choice */
-#factionEra { margin: -18px 0 26px; font-size: 17px; color: #e4d3ab; }
-#factions { justify-content: safe center; overflow-y: auto; }
-#factions h1 { margin: 0 0 28px; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
-#factionList {
+/* Character choice */
+#chooser { justify-content: flex-start; gap: 14px; padding-block: 26px 18px; }
+#chooser h1 { margin: 0; font-size: clamp(26px, 3.4vw, 40px); line-height: 1.15; }
+#chooserEra { margin: 0; font-size: 16px; color: #e4d3ab; }
+#sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; flex: 1; min-height: 0; width: min(1240px, 100%); }
+.side { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; text-align: left; color: #2a2118; }
+.side .name { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 16px; font-size: 18px; font-weight: 700; text-transform: uppercase; color: #fff3d8; background: var(--tone); }
+.side > .note { margin: 0; padding: 9px 16px; font-size: 13.5px; line-height: 1.4; color: #4a3823; }
+.side .people { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid #b19c6d; }
+.side .heads, .person {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 24px;
-  width: min(940px, 100%);
-}
-.faction {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  text-align: left;
-  color: inherit;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.faction:hover, .faction:focus-visible { border-color: #f0c95c; transform: translateY(-4px); }
-.faction .name {
-  display: flex;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 34px 66px 66px;
   align-items: center;
-  gap: 12px;
-  padding: 15px 20px;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-transform: uppercase;
-  color: #fff3d8;
-  background: var(--tone);
+  gap: 8px;
+  width: 100%;
+  padding: 6px 16px;
+  font-size: 14px;
+  text-align: left;
 }
-.faction .facts { display: grid; gap: 14px; padding: 18px 20px 20px; }
-.faction .label { display: block; font-size: 13px; color: #6a5236; }
-.faction .value { display: block; color: #2a2118; font-size: 18px; font-weight: 700; line-height: 1.3; }
-.faction .note { display: block; font-size: 14px; color: #4a3823; }
+.side .heads { position: sticky; top: 0; font-size: 12.5px; font-weight: 600; color: #5d482d; background: #d8c7a2; }
+.person { color: #2a2118; background: none; border: 0; border-bottom: 1px solid #c8b68a; }
+.person:hover { background: #eadfc4; }
+.person[aria-pressed='true'] { background: #f7edd2; box-shadow: inset 5px 0 var(--tone); }
+.person:focus-visible { outline-offset: -3px; }
+.person small { font-weight: 500; font-size: 12.5px; color: #741c16; }
+:is(.heads, .person) > :nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+#chosen { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(1240px, 100%); padding: 14px 20px; text-align: left; color: #2a2118; }
+#chosen h2 { margin: 0; font-size: 20px; }
+#chosen p { margin: 3px 0 0; font-size: 14.5px; color: #3d2f20; }
+#btnBegin { flex: none; padding: 12px 22px; font-size: 16px; }
 
 /* Empire view */
 
@@ -197,6 +191,10 @@ body[data-screen='campaign'] #empire {
 }
 .symbol { flex: none; width: 36px; height: 36px; color: #f4cf5e; }
 #factionSymbol { display: flex; }
+#faction .names { display: grid; line-height: 1.2; }
+#youName { padding: 0; font: 600 12.5px/1.3 inherit; font-family: inherit; text-align: left; color: #ffe3a0; background: none; border: 0; }
+#youName:hover { text-decoration: underline; }
+#provinceCard:not(.governed) .steward { display: none; }
 #topBar nav { display: flex; }
 #topBar nav button {
   padding: 2px 13px 0;
@@ -235,7 +233,7 @@ body[data-screen='campaign'] #empire {
   #moraleBox, #treasuryBox { font-size: 14px; }
 }
 @media (max-width: 1080px) {
-  #factionName { display: none; }
+  #faction .names { display: none; }
   #faction { padding: 0 12px; }
 }
 
@@ -382,7 +380,7 @@ body[data-screen='campaign'] #empire {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen, .faction, #hand { transition: none !important; }
+  .screen, .era, #hand { transition: none !important; }
 }
 
 /* Battle cards */
@@ -581,7 +579,7 @@ body[data-screen='campaign'] #empire {
 
 /* --- Diplomacy ------------------------------------------------------------- */
 
-#diplomacyPage, #envoyWindow {
+#diplomacyPage, #senatePage, #envoyWindow {
   --panel: #d6c6a1;
   --panel-head: #cebc93;
   --line: #b8a47c;
@@ -592,7 +590,7 @@ body[data-screen='campaign'] #empire {
   --crimson: #8b2e2e;
   font: 400 16px/1.35 'Crimson Pro', Georgia, serif;
 }
-#diplomacyPage h2, #diplomacyPage h3, #diplomacyPage th, #diplomacyPage .people, #diplomacyPage .small, #diplomacyPage time,
+:is(#diplomacyPage, #senatePage) :is(h2, h3, .small, time), #diplomacyPage th, #diplomacyPage .people,
 #diplomacyPage .relation, #envoyWindow .relation, #envoyWindow b, #envoyWindow i, #envoyFrom {
   font-family: 'Cinzel', Georgia, serif;
   font-weight: 700;
@@ -608,11 +606,11 @@ body[data-screen='campaign'] #empire {
   text-align: center;
   text-transform: uppercase;
 }
-#diplomacySubtitle { margin: -6px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 17px; font-style: italic; color: var(--muted); }
+#diplomacySubtitle, #senateSubtitle { margin: -6px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); font-size: 17px; font-style: italic; color: var(--muted); }
 
-#diplomacyCounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+#diplomacyCounts, #senateCounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
 .count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--tone); border-radius: 2px; }
-#diplomacyPage .count h3 { flex: 1 0 100%; margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+:is(#diplomacyPage, #senatePage) .count h3 { flex: 1 0 100%; margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .count b { font: 700 26px/1.1 'Cinzel', Georgia, serif; }
 .count span { font-size: 15px; color: var(--muted); }
 
@@ -624,8 +622,8 @@ body[data-screen='campaign'] #empire {
 #peopleSearch { width: 250px; padding: 4px 10px; font: inherit; color: inherit; background: #f2e8d5; border: 1px solid var(--line-dark); border-radius: 2px; }
 #peopleSearch::placeholder { color: #6d5f4c; opacity: 1; }
 
-#diplomacyPage .columns { display: grid; grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); gap: 18px; align-items: start; }
-#diplomacyPage aside { position: sticky; top: 0; display: grid; gap: 16px; }
+:is(#diplomacyPage, #senatePage) .columns { display: grid; grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); gap: 18px; align-items: start; }
+:is(#diplomacyPage, #senatePage) aside { position: sticky; top: 0; display: grid; gap: 16px; }
 .ledger { overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; }
 .ledger header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 6px 14px; background: var(--panel-head); border-bottom: 1px solid var(--line); }
 .ledger header h2 { margin: 0; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -649,13 +647,13 @@ body[data-screen='campaign'] #empire {
 #levelKey button:hover { background: rgba(255, 248, 230, 0.35); }
 #levelKey button[aria-pressed='true'] { background: rgba(91, 59, 107, 0.14); border-color: var(--purple); }
 .ledger .aside { margin: 0 14px 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; font-style: italic; color: var(--muted); }
-#diplomacyLog { max-height: 260px; margin: 0; padding: 8px 14px; overflow-y: auto; list-style: none; font-size: 15px; line-height: 1.3; }
-#diplomacyLog li { padding: 6px 0; border-bottom: 1px dashed rgba(140, 122, 91, 0.45); }
-#diplomacyLog li:last-child { border-bottom: 0; }
-#diplomacyLog time { margin-right: 7px; font-size: 11px; text-transform: uppercase; color: var(--muted); }
-#diplomacyLog strong { color: var(--purple); }
-#diplomacyLog .good strong { color: #265938; }
-#diplomacyLog .bad strong { color: var(--crimson); }
+:is(#diplomacyLog, #senateLog) { max-height: 260px; margin: 0; padding: 8px 14px; overflow-y: auto; list-style: none; font-size: 15px; line-height: 1.3; }
+:is(#diplomacyLog, #senateLog) li { padding: 6px 0; border-bottom: 1px dashed rgba(140, 122, 91, 0.45); }
+:is(#diplomacyLog, #senateLog) li:last-child { border-bottom: 0; }
+:is(#diplomacyLog, #senateLog) time { margin-right: 7px; font-size: 11px; text-transform: uppercase; color: var(--muted); }
+:is(#diplomacyLog, #senateLog) strong { color: var(--purple); }
+:is(#diplomacyLog, #senateLog) .good strong { color: #265938; }
+:is(#diplomacyLog, #senateLog) .bad strong { color: var(--crimson); }
 
 #envoyWindow { width: 520px; color: #2a231d; background: var(--page); border: 1px solid var(--line-dark); border-radius: 2px; }
 #envoyWindow header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
@@ -681,7 +679,67 @@ body[data-screen='campaign'] #empire {
 #envoyActions i { flex: none; padding: 2px 7px; font-size: 12px; background: var(--page); border: 1px solid var(--line-dark); border-radius: 2px; }
 
 @media (max-width: 1060px) {
-  #diplomacyPage .columns { grid-template-columns: minmax(0, 1fr); }
-  #diplomacyPage aside { position: static; }
-  #diplomacyCounts { grid-template-columns: repeat(2, 1fr); }
+  :is(#diplomacyPage, #senatePage) .columns { grid-template-columns: minmax(0, 1fr); }
+  :is(#diplomacyPage, #senatePage) aside { position: static; }
+  #diplomacyCounts, #senateCounts { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* --- Senate ------------------------------------------------------------------ */
+
+#senateCounts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#senateCounts .count b { flex: 1 0 100%; font-size: 18px; line-height: 1.25; }
+#senatePage .columns { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); }
+#senatePage aside { position: static; }
+#chamberView { margin-right: 8px; }
+#senatePage .inside { padding: 14px; }
+#senatePage .inside b, #senatePage .inside button, #partyKey strong, #voteCounts, #dossier .vote { font-family: 'Cinzel', Georgia, serif; font-weight: 700; }
+#chamber { display: block; width: 100%; max-height: 62vh; padding: 10px; background: #ddd0b0; border: 1px solid var(--line); border-radius: 2px; }
+#chamber .arcs { fill: none; stroke: #b8a47c; stroke-width: 0.8; stroke-dasharray: 3 3; opacity: 0.7; }
+#chamber .podium path { fill: #cbb991; stroke: #8c7a5b; stroke-width: 1.2; }
+#chamber .podium rect { fill: #8b2e2e; stroke: #5e1b1b; }
+#chamber text { font: 700 9.5px 'Cinzel', Georgia, serif; letter-spacing: 1.2px; text-anchor: middle; text-transform: uppercase; fill: #f2e8d5; }
+#chamber text.below { font-size: 9px; fill: #2a231d; }
+#chamber .seat { cursor: pointer; }
+#chamber .seat > g { transition: transform 0.15s ease; }
+#chamber .seat:hover > g { transform: scale(1.22); }
+#chamber .ring { stroke: #f2e8d5; stroke-width: 1.2; }
+#chamber .known .ring { stroke: #dfae3c; stroke-width: 2.6; }
+#chamber .chosen .ring { stroke: #1a1511; stroke-width: 2.6; }
+#chamber .bust { fill: #f2e8d5; opacity: 0.92; }
+#chamber .dimmed { opacity: 0.18; }
+#dossier { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 66px; margin-top: 12px; padding: 9px 12px; background: var(--page); border: 1px solid var(--line-dark); border-radius: 2px; }
+#dossier p { margin: 2px 0 0; color: var(--muted); }
+#dossier .right { display: flex; align-items: center; gap: 8px; }
+#dossier .vote { padding: 4px 9px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: #f2e8d5; background: var(--tone); border-radius: 2px; }
+.pips { display: inline-flex; gap: 3px; margin-left: 2px; }
+.pips i { width: 9px; height: 9px; border: 1px solid var(--line-dark); border-radius: 1px; }
+.pips .full { background: var(--purple); }
+#partyKey { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+#partyKey button { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 10px; text-align: left; color: inherit; background: #ddd0b0; border: 1px solid var(--line); border-radius: 2px; }
+#partyKey i { width: 12px; height: 12px; background: var(--tone); border-radius: 2px; }
+#partyKey b { display: block; font-size: 12.5px; }
+#partyKey small { font: 400 14px/1.15 'Crimson Pro', Georgia, serif; color: var(--muted); }
+#billList { display: grid; gap: 6px; margin-bottom: 12px; }
+#billList button { padding: 8px 10px; text-align: left; color: inherit; background: #ddd0b0; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 2px; }
+#billList b { display: block; font-size: 13.5px; }
+#billList span, #billList small { display: block; font: 400 15px/1.25 'Crimson Pro', Georgia, serif; color: var(--muted); }
+#billList small { margin-top: 2px; font-weight: 600; color: #2a231d; }
+:is(#partyKey, #billList) button:hover { background: #efe5ce; }
+#partyKey button[aria-pressed='true'] { background: #efe5ce; border-color: #1a1511; }
+#billList button[aria-pressed='true'] { background: #efe5ce; border-color: var(--crimson); }
+#voteCounts { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 13px; }
+#voteBar { display: flex; height: 11px; margin-bottom: 12px; overflow: hidden; border: 1px solid var(--line-dark); border-radius: 2px; }
+#voteBar i { transition: width 0.25s ease; }
+#bribeRow, #voteRow { display: flex; gap: 8px; margin-bottom: 8px; }
+#bribeRow select, #voteRow button { flex: 1; min-width: 0; }
+#bribeRow select { padding: 6px 8px; font: inherit; color: inherit; background: #f2e8d5; border: 1px solid var(--line-dark); border-radius: 2px; }
+:is(#bribeRow, #voteRow) button { padding: 8px 12px; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: #fff9ee; background: #8b2e2e; border: 1px solid #5e1b1b; border-radius: 2px; }
+#bribeRow #btnBribe { background: #83601f; border-color: #5f4515; }
+#voteRow #btnSpeech { color: #1a1511; background: var(--page); border-color: var(--line-dark); }
+:is(#bribeRow, #voteRow) button:hover:not(:disabled) { filter: brightness(1.12); }
+:is(#bribeRow, #voteRow) button:disabled { cursor: not-allowed; opacity: 0.45; }
+#senateHelp p { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
+@media (max-width: 1060px) {
+  #senatePage .columns { grid-template-columns: minmax(0, 1fr); }
+  #senateCounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

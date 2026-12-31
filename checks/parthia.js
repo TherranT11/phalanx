@@ -2,7 +2,7 @@
  * Parts: geo, ui */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   await go('#campaign/east');
   if (part === 'geo') {
     const g = await ev(
@@ -104,8 +104,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await ev(`select({army:armies.find(a=>a.id==='east-IV')});orderMarch(project(44.0,33.6))`);
     ok('can march into Parthia', (await ev('army.stops.length')) > 0, await txt('#armyOrders'));
     await go('#campaign/parthia');
-    ok('not playable', (await vis('#factions')) && (await pg.locator('.faction').count()) === 2);
-    await pg.locator('.faction').nth(1).click();
+    ok('not playable', (await vis('#chooser')) && (await pg.locator('.side').count()) === 2);
+    await begin('Arcadius');
     await wait(1800);
     await shot('p5');
     for (const w of [1100, 2560]) {

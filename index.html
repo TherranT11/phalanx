@@ -52,10 +52,18 @@
     <a href="#">Back</a>
   </main>
 
-  <main id="factions" class="screen menu">
-    <h1 class="display">Select Your Faction</h1>
-    <p id="factionEra"></p>
-    <div id="factionList"></div>
+  <main id="chooser" class="screen menu">
+    <h1 class="display">Choose Your Character</h1>
+    <p id="chooserEra"></p>
+    <div id="sides"></div>
+    <section id="chosen" class="parchment" aria-live="polite">
+      <div>
+        <h2 id="chosenName" class="display"></h2>
+        <p id="chosenDuties"></p>
+        <p id="chosenFamily" class="note"></p>
+      </div>
+      <button id="btnBegin" class="btn" type="button">Begin</button>
+    </section>
     <a href="#eras">Back</a>
   </main>
 
@@ -64,7 +72,7 @@
       <div class="left">
         <div id="faction" class="display">
           <span id="factionSymbol"></span>
-          <span id="factionName"></span>
+          <span class="names"><span id="factionName"></span><button id="youName" type="button" title="Open your character"></button></span>
         </div>
         <nav aria-label="Campaign">
           <button type="button" data-tab="map">Map</button>
@@ -102,6 +110,40 @@
       <p id="pageEmpty">Nothing here yet.</p>
       <div id="sheets" hidden></div>
       <div id="treasuryPage" hidden></div>
+      <div id="senatePage" hidden>
+        <p id="senateSubtitle"></p>
+        <section id="senateCounts" aria-label="Summary"></section>
+        <div class="columns">
+          <section class="ledger" aria-label="The chamber">
+            <header>
+              <h2 id="chamberTitle"></h2>
+              <span><i id="chamberView"></i> <button id="btnChamberView" class="small" type="button"></button></span>
+            </header>
+            <div class="inside">
+              <svg id="chamber" viewBox="0 0 700 360" role="img" aria-label="The chamber, with a seat for each senator"></svg>
+              <div id="dossier"></div>
+              <div id="partyKey"></div>
+            </div>
+          </section>
+          <aside>
+            <section class="ledger" aria-label="Bills">
+              <header><h2>Motions &amp; Legislation</h2><i>Majority: 51</i></header>
+              <div class="inside">
+                <div id="billList"></div>
+                <div id="voteCounts"></div>
+                <div id="voteBar"></div>
+                <div id="bribeRow"><select id="bribeParty" aria-label="Party to bribe"></select><button id="btnBribe" type="button">Bribe (−15)</button></div>
+                <div id="voteRow"><button id="btnSpeech" type="button">Deliver Oration</button><button id="btnVote" type="button">Call Vote</button></div>
+                <div id="senateHelp"></div>
+              </div>
+            </section>
+            <section class="ledger">
+              <header><h2 id="recordTitle"></h2><button id="btnClearRecord" class="small" type="button">Clear</button></header>
+              <ol id="senateLog"></ol>
+            </section>
+          </aside>
+        </div>
+      </div>
       <div id="diplomacyPage" hidden>
         <p id="diplomacySubtitle"></p>
         <section id="diplomacyCounts" aria-label="Summary"></section>
@@ -161,7 +203,7 @@
         <dl>
           <dt>Held by</dt><dd id="provinceHolder"></dd>
           <dt>Capital</dt><dd id="provinceCapital"></dd>
-          <dt class="roman">Governor</dt><dd class="roman" id="provinceGovernor"></dd>
+          <dt class="roman steward">Governor</dt><dd class="roman steward" id="provinceGovernor"></dd>
           <dt class="roman">People</dt><dd class="roman" id="provincePopulation"></dd>
           <dt class="settlers">Settled by</dt><dd class="settlers" id="provinceSettlers"></dd>
           <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
@@ -282,6 +324,15 @@
       </form>
     </dialog>
 
+    <dialog id="lineWindow" class="parchment window" aria-labelledby="lineTitle">
+      <form method="dialog">
+        <h2 id="lineTitle" class="display">Your line has ended</h2>
+        <p>You have died, and leave no wife, husband or child to follow you. Who will you be now?</p>
+        <div id="lineForm"></div>
+        <div class="choices"><button class="btn" type="submit">Continue</button></div>
+      </form>
+    </dialog>
+
     <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
       <h2 id="quitTitle" class="display">Quit this game?</h2>
       <p>You have changes since your last save.</p>
@@ -323,10 +374,12 @@
   <script src="data/fall-of-the-empire/provinces.js"></script>
   <script src="data/fall-of-the-empire/characters.js"></script>
   <script src="data/fall-of-the-empire/peoples.js"></script>
+  <script src="data/republic.js"></script>
   <script src="data/rise-of-the-republic/world.js"></script>
   <script src="data/rise-of-the-republic/provinces.js"></script>
   <script src="data/rise-of-the-republic/characters.js"></script>
   <script src="data/rise-of-the-republic/peoples.js"></script>
+  <script src="data/rise-of-the-republic/senate.js"></script>
   <script src="data/choose-era.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
@@ -337,11 +390,13 @@
   <script src="rules/court.js"></script>
   <script src="rules/characters.js"></script>
   <script src="rules/diplomacy.js"></script>
+  <script src="rules/senate.js"></script>
 
   <!-- The game itself: state, orders and turns -->
   <script src="game/state.js"></script>
   <script src="game/world.js"></script>
   <script src="game/unrest.js"></script>
+  <script src="game/household.js"></script>
   <script src="game/journeys.js"></script>
   <script src="game/succession.js"></script>
   <script src="game/hands.js"></script>
@@ -353,6 +408,7 @@
   <script src="game/titles.js"></script>
   <script src="game/couriers.js"></script>
   <script src="game/legions.js"></script>
+  <script src="game/senate.js"></script>
   <script src="game/actions.js"></script>
   <script src="game/dispatches.js"></script>
   <script src="game/merging.js"></script>
@@ -379,11 +435,13 @@
   <script src="ui/envoys.js"></script>
   <script src="ui/diplomacy.js"></script>
   <script src="ui/page-characters.js"></script>
+  <script src="ui/senate.js"></script>
   <script src="ui/cards.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/tabs.js"></script>
   <script src="ui/battle.js"></script>
   <script src="ui/game-menu.js"></script>
+  <script src="ui/chooser.js"></script>
   <script src="ui/screens.js"></script>
 
   <!-- Starts it all -->

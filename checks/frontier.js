@@ -50,8 +50,8 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
   }
 
   if (part === 'old') {
-    // A game saved before they existed
-    await ev('advanceTurn()');
+    // A game saved before they existed. Nobody settles meanwhile, which would add characters.
+    await ev('DIPLOMACY.RULES.welcome = 0; advanceTurn()');
     await wait(900);
     await ev(`(() => { const k = 'phalanx-campaign-4-west', s = JSON.parse(sessionStorage.getItem(k)); for (const key of ['tribes', 'works', 'skims', 'requests']) delete s[key]; s.armies = s.armies.filter((a) => !TRIBES.some((t) => a.id === t.id + '-1')); s.characters = s.characters.filter((c) => !c.id.startsWith('ruler-')); for (const c of s.characters) { delete c.cards; delete c.wealth; } s.sides = Object.fromEntries(['west', 'east', 'parthia'].map((id) => [id, { morale: 11, hand: [1], deck: [2], discard: [] }])); sessionStorage.setItem(k, JSON.stringify(s)); })()`);
     await pg.reload({ waitUntil: 'domcontentloaded' });

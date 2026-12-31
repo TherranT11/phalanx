@@ -2,7 +2,7 @@
  * Parts: heir, saves */
 const check = require('./helper');
 
-check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
+check(async ({ begin, part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   await go('#campaign/east');
   if (part === 'heir') {
     ok('no crisis at the start', !(await vis('#crisis')) && !(await ev('inCrisis(game.player)')));
@@ -58,10 +58,10 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     const saved = await all();
     await pg.click('#btnQuitGame');
     await pg.waitForSelector('#topBar', { state: 'hidden' }).catch(() => {}); // the fade takes longer when busy
-    ok('quit goes straight to faction choice when saved', (await vis('#factions')) && !(await vis('#topBar')));
+    ok('quit goes straight to choosing when saved', (await vis('#chooser')) && !(await vis('#topBar')));
 
     // Start another game, change it, and quit without saving
-    await pg.click('.faction:has-text("Western")');
+    await begin('Stilicho');
     await wait(500);
     ok('new game starts afresh', (await txt('#date')) === 'Spring, 395 AD' && (await vis('#map')));
     await ev('advanceTurn()');
@@ -75,7 +75,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await pg.click('#btnQuitGame');
     await pg.click('#btnSaveAndQuit');
     await wait(300);
-    ok('save and quit', (await vis('#factions')) && (await ev('savedGames().length')) === 2);
+    ok('save and quit', (await vis('#chooser')) && (await ev('savedGames().length')) === 2);
 
     // Load from home, in a new tab as after closing the browser
     await pg.evaluate(() => sessionStorage.clear());

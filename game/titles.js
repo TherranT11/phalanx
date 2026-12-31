@@ -11,8 +11,7 @@
 
   const { RULES } = COURT;
 
-  const FIELD_ROLES = ['legate', 'magister'];
-  const officeNamed = (id) => PEOPLE.OFFICES.find((o) => o.id === id);
+  const { officeNamed } = PEOPLE;
 
   const placeName = ({ office, place }) => (office === 'legate' ? armyById(place)?.name || 'a lost army' : place);
 
@@ -26,15 +25,15 @@
 
   /** Titles nobody holds, as { office, place }, leaving out any already promised. */
   function vacancies(power, promised = pending()) {
-    const roles = ['heir', 'magister', 'prefect', 'aerarii', 'domina']
+    const roles = PEOPLE.OFFICES.filter((o) => o.seat).map((o) => o.id)
       .filter((office) => !holderOf(office, power)).map((office) => ({ office, place: null }));
-    for (const v of provincesOf(power)) {
+    for (const v of PEOPLE.HAS_GOVERNORS ? provincesOf(power) : []) {
       if (!game.characters.some((c) => c.office === 'governor' && c.province === v)) {
         roles.push({ office: 'governor', place: v.name });
       }
     }
     for (const a of game.armies.filter((o) => o.power === power)) {
-      const led = game.characters.some((c) => FIELD_ROLES.includes(c.office) && (c.army === a || c.joining === a));
+      const led = game.characters.some((c) => PEOPLE.leads(c) && (c.army === a || c.joining === a));
       if (!led) roles.push({ office: 'legate', place: a.id });
     }
     return roles.filter((r) => !promised.some((o) => o.kind === 'patronage' && o.office && sameRole(o, r) &&
@@ -42,9 +41,9 @@
   }
 
   function canHold(c, { office }) {
-    if (c.office === 'emperor' || c.sex !== (officeNamed(office).sex || 'm')) return false;
+    if (c.office === 'emperor') return false;
     if (c.office === office && office !== 'governor' && office !== 'legate') return false;
-    return PEOPLE.oldEnough(officeNamed(office), PEOPLE.ageOf(c, game.turn).years);
+    return PEOPLE.suits(c, officeNamed(office), game.turn);
   }
 
   /** Characters free to lead a new army: grown men with no title, and none on the way. */
@@ -78,7 +77,7 @@
   }
 
   function takeTitle(c) {
-    if (FIELD_ROLES.includes(c.office)) {
+    if (PEOPLE.leads(c)) {
       c.army = null;
       if (c.joining) setJourney(c, []);
     }
@@ -110,6 +109,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    FIELD_ROLES, roleName, vacancies, canHold, newLegates, makeLegate, deliver
+    roleName, vacancies, canHold, newLegates, makeLegate, deliver
   });
 })();

@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, isYours, willPass, takeOffence, sueForPeace
+    charactersWith, characterWith, succeed, PEOPLE, isYours, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -113,7 +113,7 @@
     game.battle = {
       armies,
       place: provinceAt(defender)?.name || 'the lands beyond the frontier',
-      player: SIDES.find((who) => isYours(armies[who])) || null,
+      player: SIDES.find((who) => leadsIt(armies[who])) || null, // others fight their own
       strength: each(BATTLE.strengthOf),
       commander: each(commanderOf),
       side: each(sideOf),
@@ -191,27 +191,31 @@
     victor.men = Math.max(CAMPAIGN.menPerLegion, victor.men - lost * CAMPAIGN.menPerLegion);
     if (!victor.rising) victor.food = Math.min(victor.food, SUPPLY.capacity(victor));
     const fallen = charactersWith(beaten);
+    const you = yourself();
+    const ours = SIDES.some((who) => isYours(b.armies[who]));
     destroy(beaten);
 
     const drew = {};
     const learner = victor.rising ? null : characterWith(victor);
     for (const who of SIDES) drew[who] = who === winner && learner ? drawFor(learner) : null;
-    const emperor = fallen.find((c) => c.office === 'emperor');
-    const successor = emperor ? succeed(emperor.power) : null;
-    b.result = { total, winner, lost, drew, fallen, emperor, successor };
+    const emperors = fallen.filter((c) => c.office === 'emperor').map((emperor) => ({ emperor, successor: succeed(emperor.power) }));
+    const heritage = you && fallen.includes(you) ? inherit(you) : null;
+    b.result = { total, winner, lost, drew, fallen, emperors, heritage };
 
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
-      (b.player ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
+      (ours ? ', ' + score + ', losing ' + lost + (lost === 1 ? ' legion.' : ' legions.') : '.'));
     const peace = beaten.power.tribal && sueForPeace(beaten.power);
     if (peace) news.push(peace);
     for (const c of fallen) {
       if (c.office === 'emperor') {
+        const { successor } = emperors.find((e) => e.emperor === c);
         news.push(PEOPLE.styled(c) + ' has fallen in battle. ' + (successor
           ? successor.name + ' is now ' + successor.title + '.'
           : 'With no ' + CAMPAIGN.words.heir + ', the ' + c.power.name + ' is in a Succession Crisis.'));
       } else if (c.power === game.player) news.push(PEOPLE.styled(c) + ' has fallen in battle.');
     }
+    if (heritage) news.push(heritage);
   }
 
   /** Remove a beaten army. Everyone with it dies, an emperor included. */

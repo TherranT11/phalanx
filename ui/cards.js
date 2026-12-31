@@ -9,8 +9,8 @@
     journeyOf, canAct, tooYoung, hasCommand, noCommand, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
-    fillDiplomacyPage, relationBadge, levelOf,
-    isYours, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
+    fillDiplomacyPage, HAS_SENATE, fillSenatePage, relationBadge, levelOf,
+    isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
   } = window.PHALANX;
 
   /** Select one thing on the map, such as { city } or { army }; nothing clears it. */
@@ -32,6 +32,7 @@
     if (game.tab === 'characters') fillCharactersPage();
     if (game.tab === 'treasury') fillTreasuryPage();
     if (game.tab === 'diplomacy') fillDiplomacyPage();
+    if (game.tab === 'court' && HAS_SENATE) fillSenatePage();
   }
 
   /** A character's name, which selects them when clicked. */
@@ -88,6 +89,7 @@
     $('provinceSettlers').textContent = settled.join(', ');
     $('provinceStore').textContent = storeText(province);
     const governor = governorOf(province);
+    $('provinceCard').classList.toggle('governed', PEOPLE.HAS_GOVERNORS);
     $('provinceGovernor').replaceChildren(governor ? linkTo(governor, governor.name) : 'None');
     const need = SUPPLY.provinceNeed(province);
     const short = province.power.playable && province.store < need;
@@ -122,12 +124,12 @@
     $('armyCard').classList.toggle('unknown', !known);
     $('armyCard').classList.toggle('host', Boolean(host));
     $('armyCard').classList.toggle('rebels', Boolean(army.rising));
-    $('armyCard').classList.toggle('other', !own);
+    $('armyCard').classList.toggle('other', !obeysYou(army));
     const leader = characterWith(army);
     $('armyCommander').replaceChildren(leader ? linkTo(leader) : 'No commander');
     $('armyLegions').textContent = known ? army.legions : '';
     $('armyMen').textContent = known ? 'About ' + army.men.toLocaleString('en-US') + ' men' : '';
-    $('armyMerges').replaceChildren(...(own ? armiesToMerge(army) : []).map((a) => {
+    $('armyMerges').replaceChildren(...(obeysYou(army) ? armiesToMerge(army) : []).map((a) => {
       const b = make('button', 'btn', 'Merge with ' + a.name);
       b.type = 'button';
       b.addEventListener('click', () => mergeArmies(army, a));
@@ -159,6 +161,7 @@
   }
 
   function fillOrders(army, own, problem) {
+    const obeys = obeysYou(army);
     const turns = army.stops.length;
     $('armyOrders').textContent = turns
       ? (army.target ? 'Attacking ' + army.target.name + '. ' : '') + 'Arrives ' + dateOf(game.turn + turns) + ' (' + turns + (turns === 1 ? ' turn)' : ' turns)')
@@ -166,12 +169,20 @@
     const courier = own && courierTo(army);
     $('armyCourier').textContent = courier ? courierText(courier, army) : '';
     const recall = Boolean(courier && !courier.sent);
-    $('btnHalt').hidden = !own || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
+    $('btnHalt').hidden = !obeys || !(turns || recall) || Boolean(courier && !courier.order.goal && !recall);
     $('btnHalt').textContent = recall ? 'Recall courier' : own && awaitsCourier(army) ? 'Send order to halt' : 'Cancel march';
     $('armyHint').hidden = !own;
-    const orderless = hasCommand(army) ? null : noCommand() + (rulerOf(game.player)
+    const orderless = hasCommand(army) ? null : noCommand() + (rulerOf(game.player) && isOwn(rulerOf(game.player))
       ? ' ' + rulerOf(game.player).name + ' can appoint a ' + PEOPLE.titleOf('legate', game.player) + ' through Patronage.' : '');
     const warning = own && attackWarning(army);
+    if (own && !obeys) {
+      const giver = senderFor(game.player);
+      const leader = characterWith(army);
+      const names = [...new Set([leader, giver])].filter(Boolean).map((c) => c.name);
+      $('armyHint').textContent = 'It does not take your orders' + (names.length ? ', only those of ' + names.join(' or ') : '') + '.';
+      $('armyHint').classList.remove('problem');
+      return;
+    }
     $('armyHint').textContent = orderless || problem || warning || 'Right-click the map to march there, an enemy to attack, or another army of yours to meet it.' + orderDelay(army);
     $('armyHint').classList.toggle('problem', Boolean(orderless || problem || warning));
   }
@@ -201,7 +212,7 @@
     const sender = senderFor(masterOf(army));
     if (!sender) return ' Nobody is left who can send it orders.';
     const turns = turnsToReach(army);
-    return ' Without the ' + PEOPLE.titleOf('magister', game.player) + ' it waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
+    return ' It waits for a courier from ' + sender.name + ': ' + turns + (turns === 1 ? ' turn.' : ' turns.');
   }
 
   function fillFarmCard() {
@@ -234,7 +245,7 @@
     const c = picked.character;
     const going = c.stops.length > 0;
     $('characterCard').classList.toggle('other', !isOwn(c));
-    $('characterName').textContent = c.name;
+    $('characterName').textContent = c.name + kinNote(c);
     $('characterTitle').textContent = roleOf(c);
     $('characterTitle').hidden = !roleOf(c);
     $('characterPlace').textContent = whereIs(c);
@@ -249,7 +260,7 @@
       b.addEventListener('click', () => joinArmy(c, a));
       return b;
     }));
-    $('btnDetails').hidden = !isOwn(c);
+    $('btnDetails').hidden = c.power !== game.player;
     $('characterHint').hidden = !isOwn(c);
     const young = canAct(c) ? null : tooYoung(c);
     $('characterHint').textContent = young || problem || 'Right-click a city, an army of yours, or anywhere on land to travel there.';
@@ -264,6 +275,7 @@
 
   function showDate() {
     $('date').textContent = dateOf(game.turn);
+    $('youName').textContent = yourself()?.name || '';
     $('treasury').textContent = game.treasury[game.player.id];
     const crisis = inCrisis(game.player);
     $('crisis').hidden = !crisis;

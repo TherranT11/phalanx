@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, CAMPAIGN, game, dateOf, governorOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
+    DIPLOMACY, PEOPLE, TRIBES, CAMPAIGN, game, dateOf, isOwn, stewardOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
     levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn
   } = window.PHALANX;
 
@@ -44,7 +44,7 @@
   // action slots, and arrives as the turn begins.
 
   /** Where a people could settle in the player's empire, or null. */
-  const placeFor = (tribe) => tribe.relations[game.player.id].near.map(provinceNamed).filter(governorOf)[0] || null;
+  const placeFor = (tribe) => tribe.relations[game.player.id].near.map(provinceNamed).filter(stewardOf)[0] || null;
 
   /** Bring a people into the empire. If they have settled already, they are allies again. */
   function ally(tribe) {
@@ -110,7 +110,8 @@
   function homeProblem(tribe) {
     const home = settledIn(tribe);
     if (home && home !== game.player) return 'They have settled in the ' + home.name + '.';
-    return home || placeFor(tribe) ? null : 'You have no governor in a province near them to take them in.';
+    return home || placeFor(tribe) ? null : PEOPLE.HAS_GOVERNORS
+      ? 'You have no governor in a province near them to take them in.' : 'You have no province near them to take them in.';
   }
 
   function endBribe(tribe) {
@@ -128,6 +129,7 @@
     if (why) return why;
     const sender = rulerOf(game.player);
     if (!sender) return 'There is no ' + CAMPAIGN.words.ruler + ' to send one.';
+    if (!isOwn(sender)) return 'Only ' + sender.name + ' can send envoys.';
     if (missionTo(tribe, game.player)) return 'Someone is already being sent to them this turn.';
     if (!freeSlots(sender)) return sender.name + ' has no action left this turn.';
     const { cost } = ENVOYS[errand];

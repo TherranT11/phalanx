@@ -5,11 +5,12 @@
 (() => {
   const { ERAS, eraInAddress } = window.EMPIRE_ERAS;
   const era = eraInAddress() || ERAS.find((e) => e.id === 'fall-of-the-empire');
-  const { data, provinces, people, tribes } = window.EMPIRE_CONTENT[era.id];
+  const { data, provinces, people, tribes, senate = null } = window.EMPIRE_CONTENT[era.id];
   window.EMPIRE_ERAS.era = era;
   data.campaign.year = era.year;
   window.EMPIRE_DATA = { ...window.EMPIRE_GEOGRAPHY, ...data };
   window.EMPIRE_PROVINCES = provinces;
   window.EMPIRE_PEOPLE = people;
   window.EMPIRE_TRIBES = tribes;
+  window.EMPIRE_SENATE = { content: senate }; // null where there is none
 })();

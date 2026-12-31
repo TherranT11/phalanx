@@ -1,11 +1,11 @@
 /*
- * The Characters page: a list of the player's characters, and the box of the one
+ * The Characters page: a list of everyone in the player's faction, and the box of the one
  * chosen from it.
  */
 (() => {
   const {
-    PEOPLE, $, game, make, isOwn, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf
+    PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
+    COMMANDERS, cardsOf, cardLimit, ACTIONS, mayOrder, regentOf, roleOf, dutiesOf
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -42,13 +42,17 @@
   /** The two action slots, and buttons for filling them. */
   function actionQueue(c) {
     const queue = make('section', 'panel');
-    queue.append(make('h3', 'display', 'Action Queue'));
+    queue.append(make('h3', 'display', 'Action Queue'), make('p', 'note', dutiesOf(c)));
+    if (!isOwn(c)) {
+      queue.append(make('p', '', 'Only ' + c.name + ' decides what ' + c.name + ' does. You give orders for yourself, and for your spouse and children.'));
+      return queue;
+    }
     const slots = make('ol', 'slots');
-    const taken = c.orders.map((o) => [describeOrder(o), () => cancelOrder(c, o)]);
+    const taken = c.orders.map((o) => [describeOrder(o), !o.done && (() => cancelOrder(c, o))]);
     if (journeyOf(c)) taken.unshift([journeyOf(c), () => cancelTravel(c)]);
     for (let i = 0; i < PEOPLE.ACTION_SLOTS; i++) {
       const [text, cancel] = taken[i] || ['None'];
-      const slot = make('li', cancel ? 'filled' : '');
+      const slot = make('li', taken[i] ? 'filled' : '');
       slot.append(make('span', '', 'Action ' + (i + 1)), make('b', '', text));
       if (cancel) slot.append(button('Cancel', cancel));
       slots.append(slot);
@@ -92,7 +96,7 @@
     const go = make('button', 'btn', 'Go to on Map');
     go.type = 'button';
     go.dataset.goTo = c.id; // screens.js listens for this
-    head.append(make('h2', 'display', c.name));
+    head.append(make('h2', 'display', c.name + kinNote(c)));
     if (roleOf(c)) head.append(make('span', 'title', roleOf(c)));
     head.append(go);
 
@@ -151,7 +155,7 @@
     table.append(head);
     for (const c of people) {
       const row = make('tr', c === open ? 'open' : '');
-      const name = make('button', '', c.name);
+      const name = make('button', '', c.name + kinNote(c));
       name.type = 'button';
       name.setAttribute('aria-pressed', String(c === open));
       const cell = make('td', '');
@@ -177,7 +181,8 @@
   }
 
   function fillCharactersPage() {
-    const people = game.characters.filter(isOwn).sort((a, b) =>
+    const family = (c) => (kinship(c) === 'you' ? 2 : kinship(c) ? 1 : 0); // yours come first
+    const people = game.characters.filter((c) => c.power === game.player).sort((a, b) => family(b) - family(a) ||
       PEOPLE.rankOf(a) - PEOPLE.rankOf(b) || b.influence - a.influence);
     const open = people.find((c) => c.id === openId) || people[0];
     $('sheets').replaceChildren(...(open ? [roster(people, open), characterSheet(open)] : []));

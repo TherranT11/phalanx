@@ -8,7 +8,7 @@
 (() => {
   const {
     game, provinceAt, ground, rebelsIn, hasCommand, supplyGoal, awaitsCourier, courierTo, sendOrders,
-    senderFor, isHostile, isAtWar, isYours, flagOf, alliedFoe, invaderIn
+    senderFor, isHostile, isAtWar, isYours, obeysYou, flagOf, alliedFoe, invaderIn
   } = window.PHALANX;
 
   const homeward = (a) => (Math.hypot(a.x - a.post.x, a.y - a.post.y) > 1 ? a.post : null);
@@ -30,7 +30,7 @@
    */
   function directArmies() {
     const news = [];
-    for (const a of game.armies.filter((o) => !isYours(o) && !o.rising && hasCommand(o))) {
+    for (const a of game.armies.filter((o) => !obeysYou(o) && !o.rising && hasCommand(o))) {
       const here = provinceAt(a);
       const foe = a.power.tribal ? intruder(a) || alliedFoe(a) || prey(a)
         : here && here.power === a.power && (invaderIn(here) || rebelsIn(here));
