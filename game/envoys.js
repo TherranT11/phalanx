@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    DIPLOMACY, TRIBES, game, dateOf, governorOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
+    DIPLOMACY, TRIBES, CAMPAIGN, game, dateOf, governorOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
     levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn
   } = window.PHALANX;
 
@@ -127,7 +127,7 @@
     const why = errandProblem(tribe, errand);
     if (why) return why;
     const sender = rulerOf(game.player);
-    if (!sender) return 'There is no Emperor to send one.';
+    if (!sender) return 'There is no ' + CAMPAIGN.words.ruler + ' to send one.';
     if (missionTo(tribe, game.player)) return 'Someone is already being sent to them this turn.';
     if (!freeSlots(sender)) return sender.name + ' has no action left this turn.';
     const { cost } = ENVOYS[errand];

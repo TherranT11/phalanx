@@ -140,8 +140,8 @@
           : [['', 'Nobody is free']]);
         rest.replaceChildren(
           make('p', '', 'No army of yours is in ' + v.name + ', so this legion starts a new one.'),
-          field('Name the army', name), field('Legate', legate));
-        if (!men.length) rest.append(make('p', 'note', 'You can appoint a Legate later, through Patronage.'));
+          field('Name the army', name), field(PEOPLE.titleOf('legate', c.power), legate));
+        if (!men.length) rest.append(make('p', 'note', 'You can appoint a ' + PEOPLE.titleOf('legate', c.power) + ' later, through Patronage.'));
         ready(() => {
           const chosen = name.value.trim() || name.placeholder;
           const taken = [...game.armies, ...pending()].some((a) => a.name?.toLowerCase() === chosen.toLowerCase());

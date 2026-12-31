@@ -4,7 +4,7 @@
  * rules/supply.js). Ancient figures are uncertain; these are rounded for play.
  */
 (() => {
-  window.EMPIRE_POPULATION = {
+  window.EMPIRE_CONTENT['fall-of-the-empire'].population = {
     // Italia and the islands
     Roma: 500, Mediolanum: 100, Aquileia: 60, Ravenna: 40, Genua: 15, Pisae: 15, Neapolis: 40,
     Brundisium: 20, Tarentum: 20, Rhegium: 10, Messana: 20, Syracusae: 45, Aleria: 5, Caralis: 10,

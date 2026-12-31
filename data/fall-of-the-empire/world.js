@@ -162,7 +162,7 @@
     {
       name, modern, lon, lat, tier,
       port: Boolean(port),
-      population: window.EMPIRE_POPULATION[name] * 1000
+      population: window.EMPIRE_CONTENT['fall-of-the-empire'].population[name] * 1000
     }
   ));
 
@@ -194,7 +194,15 @@
   ];
 
   const campaign = {
-    year: 395, // the campaign opens in spring
+    // The area the camera may show: Atlantic to eastern Persia, Caledonia to Nubia. The
+    // four are where its left, right, top and bottom are measured.
+    bounds: [[-11.5, 38], [60, 29], [19, 57.5], [33, 22.4]],
+    mapScale: 1,
+    // What things are called in this era
+    words: {
+      ruler: 'Emperor', heir: 'Heir', treasury: 'Roman Treasury', settle: 'Offer Foederati Settlement', pacts: 'foederati',
+      vacant: 'With the throne empty'
+    },
     /*
      * Rome's two halves can be played; Parthia cannot, and its strength is hidden.
      * Provinces are not listed here: they are the
@@ -213,6 +221,7 @@
         difficulty: 'Hard',
         difficultyNote: 'A long Rhine and Danube frontier, fed by African grain.',
         tone: 'west',
+        adjective: 'Western', short: 'the West', kind: 'Roman', envoysFrom: 'Imperial Chancellery · Mediolanum',
         playable: true,
         outline: [
           ...BRITAIN_TO_RHINE,
@@ -232,6 +241,7 @@
         difficulty: 'Medium',
         difficultyNote: 'Rich Egyptian grain, but Goths, Huns and Parthians to face.',
         tone: 'east',
+        adjective: 'Eastern', short: 'the East', kind: 'Roman', envoysFrom: 'Imperial Chancellery · Constantinople',
         playable: true,
         outline: [
           alongDanube([20.2, 45.1], [28.7, 45.2]),
@@ -349,7 +359,7 @@
       ['Babylonia', 45.2, 32.0], ['Media', 50.3, 33.9], ['Susiana', 49.0, 31.4],
       ['Persis', 52.6, 30.9], ['Parthia', 58.0, 34.4], ['Carmania', 57.4, 31.5]
     ],
-    // Peoples with no part in the game yet. The rest are in data/empire-tribes.js.
+    // Peoples with no part in the game yet. The rest are in peoples.js.
     peoples: [
       ['Burgundiones', 12.2, 49.9], ['Thuringi', 12.0, 51.7], ['Langobardi', 15.4, 51.8],
       ['Albania', 47.6, 41.0], ['Chionitae', 58.5, 40.6]
@@ -365,36 +375,5 @@
     ['Sinus Persicus', 51.2, 27.6]
   ];
 
-  const rivers = [
-    ['Rhenus', 7.9, 49.2], ['Danubius', 18.9, 46.7], ['Rhodanus', 4.8, 44.6],
-    ['Liger', 0.6, 47.4], ['Padus', 10.6, 45.05], ['Iberus', -0.4, 41.4],
-    ['Tagus', -5.4, 39.8], ['Nilus', 31.0, 28.0], ['Euphrates', 40.2, 34.9],
-    ['Tigris', 43.3, 35.6]
-  ];
-
-  // Ridge lines, drawn as small peaks.
-  const mountains = [
-    { size: 1.3, line: [[6.6, 44.2], [6.9, 45.6], [8.4, 46.3], [10.5, 46.8], [12.6, 47.0], [14.4, 46.7]] },
-    { size: 1.0, line: [[-1.2, 42.9], [0.4, 42.7], [2.2, 42.5]] },
-    { size: 0.7, line: [[-6.8, 42.9], [-4.6, 43.0], [-3.2, 43.0]] },
-    { size: 0.8, line: [[-4.2, 37.0], [-3.0, 37.1], [-2.2, 37.9]] },
-    { size: 0.8, line: [[9.6, 44.4], [11.2, 44.0], [12.9, 43.1], [13.7, 42.2], [14.8, 41.3], [15.9, 40.4], [16.3, 39.3]] },
-    { size: 0.9, line: [[14.8, 45.2], [16.4, 44.2], [18.0, 43.4], [19.8, 42.5]] },
-    { size: 0.8, line: [[20.6, 41.2], [21.1, 40.0], [21.6, 38.9]] },
-    { size: 0.8, line: [[23.2, 43.0], [24.8, 42.75], [26.6, 42.8]] },
-    { size: 1.0, line: [[19.6, 49.2], [21.8, 49.0], [24.0, 48.2], [25.3, 47.2], [26.2, 46.0], [25.2, 45.55], [23.2, 45.4]] },
-    { size: 1.1, line: [[-7.0, 31.4], [-5.2, 32.4], [-3.6, 33.6]] },
-    { size: 0.8, line: [[1.2, 35.6], [3.8, 36.2], [6.2, 35.5]] },
-    { size: 1.0, line: [[29.8, 36.9], [31.8, 37.0], [33.6, 37.0], [35.3, 37.7], [37.4, 38.1], [39.6, 38.5], [42.0, 38.1]] },
-    { size: 0.8, line: [[36.2, 40.6], [38.4, 40.5], [40.6, 40.7]] },
-    { size: 1.4, line: [[40.4, 43.5], [42.6, 43.0], [44.6, 42.7], [46.6, 42.1], [48.0, 41.4]] },
-    { size: 1.2, line: [[45.0, 36.6], [46.4, 35.2], [48.0, 33.6], [50.2, 32.0], [51.8, 30.6]] },
-    { size: 0.6, line: [[35.9, 33.6], [36.2, 34.4]] },
-    { size: 1.1, line: [[52.2, 30.5], [53.9, 28.9], [55.6, 28.0]] },
-    { size: 1.2, line: [[48.9, 36.9], [50.4, 36.4], [52.2, 36.0], [53.7, 36.4]] },
-    { size: 0.9, line: [[56.0, 38.0], [57.8, 37.5], [59.2, 37.0]] },
-    { size: 0.8, line: [[55.4, 31.4], [56.6, 30.0], [58.0, 28.9]] }
-  ];
-
-  window.EMPIRE_DATA = { campaign, cities, seas, rivers, mountains };
+  window.EMPIRE_CONTENT['fall-of-the-empire'].data = { campaign, cities, seas };
 })();

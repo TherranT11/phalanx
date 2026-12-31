@@ -1,6 +1,7 @@
 /*
  * Characters: their titles, how they age, and how they look on the map.
- * The people themselves are in data/empire-characters.js.
+ * The people themselves are in each era's folder in data/, as characters.js, and so are any titles
+ * of its own, in world.js.
  */
 (() => {
   // Everyone moves on one stage every 40 turns (ten years), so Middle Age,
@@ -44,6 +45,12 @@
     { id: 'ruler', title: ({ power }) => power.rulerTitle },
     { id: 'rebel', title: () => 'Rebel Leader' }
   ];
+  // An era may call them something else
+  for (const [id, title] of Object.entries(window.EMPIRE_DATA.campaign.titles || {})) {
+    OFFICES.find((o) => o.id === id).title = title;
+  }
+  /** What an office is called: 'Magister Militum'. Not for a governor, who needs a province. */
+  const titleOf = (id, power) => OFFICES.find((o) => o.id === id).title({ power });
   const oldEnough = (office, years) => years >= (office.age ?? ADULT);
   const officeOf = (c) => OFFICES.find((o) => o.id === c.office) || null;
   const rankOf = (c) => (c.office ? OFFICES.findIndex((o) => o.id === c.office) : OFFICES.length);
@@ -188,7 +195,7 @@
   }
 
   window.EMPIRE_CHARACTERS = {
-    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, rankOf, oldEnough, ADULT, MOST_INFLUENCE,
+    AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, titleOf, rankOf, oldEnough, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

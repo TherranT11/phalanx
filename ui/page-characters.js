@@ -136,7 +136,7 @@
   }
 
   /** Roman, Half Roman or Barbarian. Those of a settled people have a longer `heritage`. */
-  const lineageOf = (c) => c.lineage || (c.heritage ? 'Half Roman' : c.power.tribal ? 'Barbarian' : 'Roman');
+  const lineageOf = (c) => c.lineage || (c.heritage ? 'Half ' + c.power.kind : c.power.tribal ? 'Barbarian' : c.power.kind);
 
   let openId = null; // whose box is showing
 

@@ -41,6 +41,8 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await go('');
     await pg.click('#btnStart');
     await wait(800);
+    await pg.click('.era:has-text("Fall of the Empire")');
+    await wait(800);
     await shot('t0');
     await pg.locator('.faction').nth(1).click();
     await wait(2300);

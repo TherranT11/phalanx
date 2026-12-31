@@ -1,9 +1,11 @@
-# Foederati
+# ROME: Rise and Fall
 
-A turn-based strategy game of supply, war and diplomacy across the whole Roman
-Empire, starting in 395 AD. You play the Western or the Eastern Empire: feed the
-legions, govern the provinces, and choose which peoples beyond the frontier to
-fight, to pay and to settle.
+A turn-based strategy game of supply, war and diplomacy in the Roman world. Feed the
+legions, govern the provinces, and choose which peoples beyond the frontier to fight,
+to pay and to settle. Two of its four eras can be played so far:
+
+- **Rise of the Republic**, from 300 BC, as Rome or Carthage
+- **Fall of the Empire**, from 395 AD, as the Western or the Eastern Empire
 
 **Play it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
@@ -14,7 +16,7 @@ install or build. (The code still uses the game's first name, PHALANX.)
 
 | Folder | What is in it |
 |---|---|
-| `data/` | Content: the map, provinces, armies, characters, frontier peoples and their starting relations |
+| `data/` | Content. A folder for each era has its provinces, cities, armies, characters, peoples and their starting relations; coastlines, rivers and mountains are shared |
 | `rules/` | The numbers and dice, one file for each subject. They know nothing of the map or the page |
 | `game/` | The state of a campaign and everything that changes it: orders, turns, battles, saving |
 | `map/` | The camera, and drawing the map |
@@ -27,14 +29,20 @@ install or build. (The code still uses the game's first name, PHALANX.)
 ### To change how the game plays
 
 - **Costs, odds and limits:** the `RULES` at the top of each file in `rules/`.
-- **Who starts where, and with what:** `data/`. Starting relations are in `data/empire-tribes.js`.
-- **How the computer's emperor plays:** `PLAN` in `game/rival.js`.
+- **Who starts where, and with what:** the era's folder in `data/`. Starting relations are in its `peoples.js`.
+- **What things are called in an era** (titles, "Emperor" or "Consul"): `titles` and `words`
+  in its `world.js`.
+- **Which eras can be chosen:** `data/eras.js`. To add one, fill a folder like the other
+  two, list its files in `index.html`, and mark it `ready`.
+- **How the computer's ruler plays:** `PLAN` in `game/rival.js`.
 
 ## How it fits together
 
 - The files are plain scripts, loaded in the order listed at the bottom of
   `index.html`. Each adds its functions to `window.PHALANX`, and can use only those
   of files loaded before it. A new file must be added to that list.
+- The map is built from one era's content as the page loads (`data/choose-era.js`), so
+  changing era loads the page again.
 - Nothing in `game/` touches the page. It changes the campaign, then calls
   `changed()`, and the files in `ui/` update what they show.
 - What a character is told to do is an order: plain data in their action slots. It is

@@ -107,8 +107,16 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await turn();
     ok('the empires pass each other by', await ev(`!game.battle && Boolean(${army('west-III')}) && Boolean(${army('east-III')})`));
     await ev(`select({ army: ${army('west-III')} }); orderMarch(${army('east-III')}, ${army('east-III')})`);
+    ok('warned of that as well', (await txt('#armyHint')).includes('not at war with the Eastern Roman Empire') && (await txt('#armyHint')).includes('5 Morale'), await txt('#armyHint'));
+    const spirits = await ev('game.sides.west.morale');
     await turn();
     ok('unless ordered to attack', await ev(`game.battle?.armies.defender.id === 'east-III'`));
+    ok('which costs 5 Morale', await ev('game.sides.west.morale') === spirits - 5);
+    const cost = (foe) => ev(`(() => { const a = ${army('west-I')}, f = ${foe}; const was = game.sides.west.morale = 15; a.target = f; const line = takeOffence(a, f); a.target = null; return [was - game.sides.west.morale, line]; })()`);
+    const parthia = await cost(`armies.find((a) => a.power.id === 'parthia')`);
+    ok('Parthia too', parthia[0] === 5 && parthia[1].includes('Attacking the Parthian Empire'), parthia);
+    const rebels = await cost(`makeRebels(provinceNamed('Italia'), 1, provinceNamed('Italia').capital)`);
+    ok('but not rebels', rebels[0] === 0 && rebels[1] === null, rebels);
     // The computer's empire defends itself against one
     await go('#campaign/west');
     await calm();

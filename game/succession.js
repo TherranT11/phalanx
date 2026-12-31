@@ -11,7 +11,7 @@
 
   /**
    * Who acts for an emperor too young to: the regent named for that empire in
-   * data/empire-data.js, or failing him the Magister Militum, then the prefect.
+   * the era's world.js, in data/, or failing him the Magister Militum, then the prefect.
    */
   function regentOf(power) {
     const emperor = holderOf('emperor', power);

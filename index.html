@@ -3,20 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FOEDERATI</title>
+  <title>ROME: Rise and Fall</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="styles.css" rel="stylesheet" />
 </head>
-<body data-screen="home">
-  <!-- Faction symbols: the legionary eagle for the West, the Chi-Rho for the East -->
+<body>
+  <!-- Faction symbols: the legionary eagle for the West, the Chi-Rho for the East,
+       a legion's standard for the Republic -->
   <svg width="0" height="0" style="position: absolute" aria-hidden="true">
     <symbol id="symbol-west" viewBox="0 0 48 48">
       <g fill="currentColor">
         <path d="M24 19C20 19 17 16 14 11 11 7 7 6 3 6c1 4 3 6 5 7-2 0-3 0-4-.4C5 16 7 18 10 19c-1 .4-2 .4-3 .2C9 24 14 27 20 27l1 5-4 5 7-2 7 2-4-5 1-5c6 0 11-3 13-7.800-1 .2-2 .2-3-.2 3-1 5-3 6-6.400-1 .4-2 .4-4 .4 2-1 4-3 5-7-4 0-8 1-11 5-3 5-6 8-10 8z"/>
         <path d="M24 18.500c-2.200 0-3.200-1.800-3.200-3.700 0-2.300 1.500-3.800 3.500-3.800 1.900 0 3 1 3.300 2.500l2.400 1.600-2.600.5c-.2 1.700-1.400 2.900-3.400 2.900z"/>
         <path d="M14 39h20v2.500H14zM22.700 41h2.600v6h-2.600z"/>
+      </g>
+    </symbol>
+    <symbol id="symbol-rome" viewBox="0 0 48 48">
+      <path fill="currentColor" d="M22.500 3h3v4h12v10.500h-12V20h3.500v2.500h-3.500V29a5 5 0 0 1 0 9.500V46h-3v-7.500a5 5 0 0 1 0-9.500v-6.500H19V20h3.500v-2.500h-12V7h12z"/>
+    </symbol>
+    <!-- The sign of Tanit -->
+    <symbol id="symbol-carthage" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor" stroke-width="3.400" stroke-linejoin="round" stroke-linecap="round">
+        <circle cx="24" cy="11" r="7"/><path d="M8 15v6h32v-6M24 21 10 44h28z"/>
       </g>
     </symbol>
     <symbol id="symbol-east" viewBox="0 0 48 48">
@@ -27,19 +37,26 @@
     </symbol>
   </svg>
 
-  <canvas id="map" aria-label="Map of the Roman Empire"></canvas>
+  <canvas id="map" aria-label="Map of the Roman world"></canvas>
 
   <main id="home" class="screen menu">
-    <h1 class="display">FOEDERATI</h1>
-    <p>Rome no longer stands alone. Feed the legions, hold the frontiers, and choose which peoples to fight, to pay and to settle.</p>
+    <h1 class="display">ROME: <span>Rise and Fall</span></h1>
+    <p>From a city on the Tiber to an empire coming apart. Feed the legions, hold the frontiers, and choose which peoples to fight, to pay and to settle.</p>
     <button id="btnStart" type="button">Start Campaign</button>
     <button id="btnLoad" type="button">Load Game</button>
   </main>
 
+  <main id="eras" class="screen menu">
+    <h1 class="display">Select Era</h1>
+    <div id="eraList"></div>
+    <a href="#">Back</a>
+  </main>
+
   <main id="factions" class="screen menu">
     <h1 class="display">Select Your Faction</h1>
+    <p id="factionEra"></p>
     <div id="factionList"></div>
-    <a href="#">Back</a>
+    <a href="#eras">Back</a>
   </main>
 
   <div id="empire" class="screen">
@@ -77,7 +94,7 @@
 
     <div id="crisis" role="status" hidden>
       <b class="display">Succession Crisis</b>
-      <span>The Emperor is dead and there is no Heir.</span>
+      <span id="crisisText"></span>
     </div>
 
     <main id="page" hidden>
@@ -86,7 +103,7 @@
       <div id="sheets" hidden></div>
       <div id="treasuryPage" hidden></div>
       <div id="diplomacyPage" hidden>
-        <p id="diplomacySubtitle">External peoples, frontier posture and foederati relations</p>
+        <p id="diplomacySubtitle"></p>
         <section id="diplomacyCounts" aria-label="Summary"></section>
         <section class="toolbar" aria-label="Filter and search">
           <div id="peopleFilters"></div>
@@ -119,7 +136,7 @@
       <div id="tools" class="parchment">
         <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
         <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
-        <button class="btn" type="button" id="btnWhole">Whole Empire</button>
+        <button class="btn" type="button" id="btnWhole">Whole Map</button>
         <span class="gap"></span>
         <button class="btn" type="button" id="btnHome">Home</button>
       </div>
@@ -298,12 +315,19 @@
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
-  <script src="data/empire-geo.js"></script>
-  <script src="data/empire-population.js"></script>
-  <script src="data/empire-data.js"></script>
-  <script src="data/empire-provinces.js"></script>
-  <script src="data/empire-characters.js"></script>
-  <script src="data/empire-tribes.js"></script>
+  <script src="data/eras.js"></script>
+  <script src="data/coastlines.js"></script>
+  <script src="data/geography.js"></script>
+  <script src="data/fall-of-the-empire/population.js"></script>
+  <script src="data/fall-of-the-empire/world.js"></script>
+  <script src="data/fall-of-the-empire/provinces.js"></script>
+  <script src="data/fall-of-the-empire/characters.js"></script>
+  <script src="data/fall-of-the-empire/peoples.js"></script>
+  <script src="data/rise-of-the-republic/world.js"></script>
+  <script src="data/rise-of-the-republic/provinces.js"></script>
+  <script src="data/rise-of-the-republic/characters.js"></script>
+  <script src="data/rise-of-the-republic/peoples.js"></script>
+  <script src="data/choose-era.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->
   <script src="rules/armies.js"></script>

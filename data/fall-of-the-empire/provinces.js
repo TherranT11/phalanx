@@ -138,5 +138,5 @@
   // Drawn only inside their own power, so lines may overrun its frontier.
   const borders = { west: roman, east: roman, parthia: parthian };
 
-  window.EMPIRE_PROVINCES = { outlines, borders };
+  window.EMPIRE_CONTENT['fall-of-the-empire'].provinces = { outlines, borders };
 })();

@@ -4,14 +4,14 @@
  */
 (() => {
   const {
-    SUPPLY, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
+    SUPPLY, PEOPLE, reducedMotion, game, picked, changed, isSummer, provinces, farms, ground,
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
     masterOf, isYours, rollRaids, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
-  const NO_COMMAND = 'This army has no Legate or Magister Militum, so it takes no orders.';
+  const noCommand = () => 'This army has no ' + PEOPLE.titleOf('legate', game.player) + ' or ' + PEOPLE.titleOf('magister', game.player) + ', so it takes no orders.';
 
   const canRequisition = (a, f) =>
     isSummer() && a.power === game.player && hasCommand(a) && !f.stripped && SUPPLY.room(a) > 0;
@@ -32,7 +32,7 @@
     if (game.battle || !picked.army || !isYours(picked.army)) return;
     const { army } = picked;
     if (!hasCommand(army)) {
-      changed({ problem: NO_COMMAND });
+      changed({ problem: noCommand() });
       return;
     }
     const byCourier = awaitsCourier(army);
@@ -173,6 +173,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    NO_COMMAND, canRequisition, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
+    noCommand, canRequisition, requisition, orderMarch, cancelMarch, reportTurn, advanceTurn
   });
 })();

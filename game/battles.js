@@ -208,8 +208,8 @@
     for (const c of fallen) {
       if (c.office === 'emperor') {
         news.push(PEOPLE.styled(c) + ' has fallen in battle. ' + (successor
-          ? successor.name + ' is now Emperor.'
-          : 'With no Heir, the ' + c.power.name + ' is in a Succession Crisis.'));
+          ? successor.name + ' is now ' + successor.title + '.'
+          : 'With no ' + CAMPAIGN.words.heir + ', the ' + c.power.name + ' is in a Succession Crisis.'));
       } else if (c.power === game.player) news.push(PEOPLE.styled(c) + ' has fallen in battle.');
     }
   }

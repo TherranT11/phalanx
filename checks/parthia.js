@@ -67,7 +67,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
       'unknown strength only',
       t.includes('Unknown Strength') &&
         t.includes('Parthian Empire') &&
-        t.includes('Surena') &&
+        t.includes(await ev(`characterWith(armies.find((a) => a.id === 'parthia-1')).name`)) &&
         !/Legions|Food|men\b|Orders|march/i.test(t),
       t
     );
