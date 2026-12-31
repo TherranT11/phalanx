@@ -203,7 +203,7 @@
         : 'The ' + called('aerarii') + ' and the ' + called('censor') + ' tax the provinces into the treasuries below, and the ' + called('aedile') +
           ' builds with what is there. It comes here when the ' + called('aerarii') + ' Remits it.'),
       make('p', '', (rulersOf(player).map((c) => c.name).join(' and ') || 'The ' + CAMPAIGN.words.ruler) +
-        ' can spend it on ' + (governors ? 'Donatives and ' : '') + 'Raise Legions. ' + called('legate') + 's can Train Cohorts.'),
+        ' can spend it on ' + (governors ? 'Donatives and ' : '') + 'Raise Legions. Whoever commands an army can Train Cohorts.'),
       table);
   }
 

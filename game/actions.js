@@ -5,7 +5,7 @@
  * An order is plain data in `c.orders`, paid for when given and refunded if
  * cancelled. It is carried out as the turn advances:
  *   { kind: 'donative', cost }                       an emperor's alone, or his regent's
- *   { kind: 'cohorts', cost, gain }                  a Legate's: gain is 'card' or 'morale'
+ *   { kind: 'cohorts', cost, gain }                  a commander's: gain is 'card' or 'morale'
  *   { kind: 'patronage', cost, to, office, place }   office null takes the title away. Not in the Republic
  *   { kind: 'raise', cost, province, army, name, legate }   name only for a new army
  *   { kind: 'bribe', cost, tribe }                   see game/envoys.js
@@ -16,14 +16,14 @@
  *   { kind: 'done', cost: 0, done: true, what }       has enlisted; see game/service.js
  *   { kind: 'senate', cost: 0, done: true, what }     a speech or bribe already made; see game/senate.js
  *
- * An emperor, or his regent, or a consul gives most of these. Legates train cohorts;
- * governors and the Praefectus Aerarii have their own.
+ * An emperor, or his regent, or a consul gives most of these. Whoever commands an army
+ * trains cohorts; governors and the Praefectus Aerarii have their own.
  * Who may do what is `does` in OFFICES, in rules/characters.js.
  * `place` is a province's name for a governor, or an army's id for a legate.
  */
 (() => {
   const {
-    COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, tooYoung, rulersOf, roomForWork,
+    COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, commands, tooYoung, rulersOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
     envoyProblem, carryOutEnvoy, mayEnlist, mayAdopt, mayRun, mayRunForConsul, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
   } = window.PHALANX;
@@ -32,15 +32,18 @@
 
   // --- Giving orders ----------------------------------------------------------
 
-  const OWN_WORK = ['tax', 'develop', 'remit', 'cohorts']; // not even an emperor does these for others
+  const OWN_WORK = ['tax', 'develop', 'remit']; // not even an emperor does these for others
 
   // Nor do consuls have these, as they are no emperors
   const EMPERORS_ONLY = ['patronage', 'donative'];
   /** Whether an era has no such order. Nobody trains a whole army any more, but older saves may ask it. */
   const isUnknown = (kind) => kind === 'train' || (PEOPLE.IS_REPUBLIC && EMPERORS_ONLY.includes(kind));
 
+  /** Whether someone trains cohorts: whoever leads armies, or an emperor while he is with one. */
+  const drills = (c) => canAct(c) && (PEOPLE.leads(c) || (commands(c) && Boolean(c.army)));
+
   /** Whether a character's position, and age, let them give a kind of order. */
-  const mayOrder = (c, kind) => (isUnknown(kind) ? false : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
+  const mayOrder = (c, kind) => (isUnknown(kind) ? false : kind === 'cohorts' ? drills(c) : kind === 'marry' ? maySeek(c) : kind === 'enlist' ? mayEnlist(c) : kind === 'senator' ? mayAdopt(c)
     : kind === 'run' ? mayRun(c) || mayRunForConsul(c) : canAct(c) &&
     (Boolean(PEOPLE.officeNamed(c.office)?.does?.includes(kind)) || (!OWN_WORK.includes(kind) && rulersOf(c.power).includes(c))));
 
