@@ -99,7 +99,7 @@
     const facts = make('dl', 'facts');
     facts.append(make('dt', '', 'Location'), make('dd', '', whereIs(c)));
     facts.append(make('dt', '', 'Sex'), make('dd', '', c.sex === 'f' ? 'Female' : 'Male'));
-    if (c.heritage) facts.append(make('dt', '', 'Descent'), make('dd', '', c.heritage));
+    facts.append(make('dt', '', 'Lineage'), make('dd', '', c.heritage || lineageOf(c)));
     if (c.personality) facts.append(make('dt', '', 'Personality'), make('dd', '', c.personality));
 
     const age = PEOPLE.ageOf(c, game.turn);
@@ -135,12 +135,15 @@
     return sheet;
   }
 
+  /** Roman, Half Roman or Barbarian. Those of a settled people have a longer `heritage`. */
+  const lineageOf = (c) => c.lineage || (c.heritage ? 'Half Roman' : c.power.tribal ? 'Barbarian' : 'Roman');
+
   let openId = null; // whose box is showing
 
   function roster(people, open) {
     const table = make('table', 'roster');
     const head = make('tr', '');
-    for (const label of ['Name', 'Location', 'Age', 'Command', 'Influence', 'Wealth']) {
+    for (const label of ['Name', 'Title', 'Lineage', 'Location', 'Age', 'Command', 'Influence', 'Wealth']) {
       const th = make('th', '', label);
       th.scope = 'col';
       head.append(th);
@@ -151,11 +154,12 @@
       const name = make('button', '', c.name);
       name.type = 'button';
       name.setAttribute('aria-pressed', String(c === open));
-      if (roleOf(c)) name.append(make('small', '', roleOf(c)));
       const cell = make('td', '');
       cell.append(name);
-      row.append(cell);
-      for (const value of [whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
+      const title = make('td', '');
+      title.append(make('small', '', roleOf(c) || 'None'));
+      row.append(cell, title);
+      for (const value of [lineageOf(c), whereIs(c), PEOPLE.ageOf(c, game.turn).years, c.command, c.influence, c.wealth]) {
         row.append(make('td', '', value));
       }
       row.addEventListener('click', () => {

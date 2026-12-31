@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    DATA, canvas, game, NOTHING, picked, hovered, redraw, provinceAt, orderMarch, orderTravel,
+    DATA, canvas, game, NOTHING, picked, hovered, redraw, provinceAt, orderMarch, isYours, orderTravel,
     cam, viewport, stopFlight, clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, armiesAt, rebelsBeside,
     charactersAt, farmAt, cityShown, select
   } = window.PHALANX;
@@ -96,9 +96,9 @@
       const army = armiesAt(e.clientX, e.clientY).find((a) => a.power === game.player);
       orderTravel(p, army ? { army } : { city: cityAt(e.clientX, e.clientY) });
     } else {
-      const enemy = armiesAt(e.clientX, e.clientY).find((a) => a.power !== game.player) ||
+      const enemy = armiesAt(e.clientX, e.clientY).find((a) => !isYours(a)) ||
         rebelsBeside(e.clientX, e.clientY);
-      const friend = armiesAt(e.clientX, e.clientY).find((a) => a.power === game.player && a !== picked.army);
+      const friend = armiesAt(e.clientX, e.clientY).find((a) => isYours(a) && a !== picked.army);
       orderMarch(enemy || friend || p, enemy);
     }
   });

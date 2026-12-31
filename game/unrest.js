@@ -88,7 +88,7 @@
     for (const v of provinces) {
       UNREST.settle(v, hungry.includes(v), v.taxed ? COURT.RULES.taxUnrest : 0);
       v.taxed = false;
-      v.unrest += raids.filter((r) => r.province === v).length * DIPLOMACY.RULES.raidUnrest;
+      v.unrest += raids.filter((r) => r.province === v).length * DIPLOMACY.raidUnrest(v);
       if (rebelsIn(v)) continue;
       const legions = UNREST.rollForRevolt(v, isGuarded(v));
       if (!legions) continue;

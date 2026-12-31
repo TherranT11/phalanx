@@ -52,14 +52,14 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
 
   if (part === 'raids') {
     await calm();
-    await ev(`UNREST.settle = () => {}; setLevel(${tribe('blemmyes')}, CAMPAIGN.powers[1], 1); setLevel(${tribe('picti')}, game.player, 1)`);
+    await ev(`game.treasury.east = 0; UNREST.settle = () => {}; setLevel(${tribe('blemmyes')}, CAMPAIGN.powers[1], 1); setLevel(${tribe('picti')}, game.player, 1)`);
     const odds = await ev(`(() => { let n = 0; for (let i = 0; i < 6000; i++) n += rollRaids().filter((r) => r.tribe.id === 'picti').length; return n / 6000; })()`);
     ok('1D6: a 5 or 6 succeeds', Math.abs(odds - 1 / 3) < 0.03, odds);
     await ev('DIPLOMACY.raidSucceeds = () => true');
     const before = await ev(`provinceNamed('Britanniae').unrest`);
     await turn();
-    ok('adds 1 Unrest', await ev(`provinceNamed('Britanniae').unrest`) === before + 1 && (await txt('#notice')).includes('The Picts raid Britanniae. Unrest there is now ' + (before + 1)), await txt('#notice'));
-    ok('the other empire suffers as well, unreported', await ev(`provinceNamed('Aegyptus').unrest`) >= 1 && !(await txt('#notice')).includes('Aegyptus'));
+    ok('adds 2 Unrest in Britain', await ev(`provinceNamed('Britanniae').unrest`) === before + 2 && (await txt('#notice')).includes('The Picts raid Britanniae. Unrest there is now ' + (before + 2)), await txt('#notice'));
+    ok('the other empire suffers as well, unreported', await ev(`provinceNamed('Aegyptus').unrest`) >= 1 && await ev(`DIPLOMACY.raidUnrest(provinceNamed('Aegyptus'))`) === 1 && !(await txt('#notice')).includes('Aegyptus'));
     await ev(`setLevel(${tribe('picti')}, game.player, 3); setLevel(${tribe('scotti')}, game.player, 0)`);
     ok('those at war march, and do not raid', await ev(`!rollRaids().some((r) => r.tribe.id === 'scotti') && Boolean(ground.findRoute(${army('scotti-1')}, ${army('west-IV')}))`));
   }
@@ -72,12 +72,28 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await put('west-II', 8.1, 51.3, 60);
     await turn();
     ok('a neutral people lets an army pass', await ev(`!game.battle && Boolean(${army('franci-1')}) && Boolean(${army('west-II')})`));
-    await ev(`(() => { const f = ${army('franci-1')}; select({ army: ${army('west-II')} }); orderMarch(f, f); advanceTurn(); })()`);
+    await ev(`(() => { const f = ${army('franci-1')}; select({ army: ${army('west-II')} }); orderMarch(f, f); })()`);
+    ok('warned what it will cost', (await txt('#armyHint')).includes('not at war with the Franks') && (await txt('#armyHint')).includes('5 Morale'), await txt('#armyHint'));
+    const morale = await ev('game.sides.west.morale');
+    await ev('advanceTurn()');
     await wait(1400);
     ok('attacking them is war', await ev(`Boolean(game.battle) && levelOf(${tribe('franci')}, game.player) === 0`));
+    ok('and costs 5 Morale if not declared', await ev('game.sides.west.morale') === morale - 5 && await ev(`game.battle.side[game.battle.player].morale`) === morale - 5);
     if (await vis('#btnPass')) await pg.click('#btnPass');
     await pg.click('#btnLeaveBattle');
     ok('said, and beaten they sue for peace', /Franks are now at war with you/.test(await txt('#notice')) && /Franks sue for peace/.test(await txt('#notice')) && await ev(`levelOf(${tribe('franci')}, game.player) === 3`), await txt('#notice'));
+    // Declaring it: no attack that turn, but the next, and no 5 Morale
+    await put('west-I', 10.2, 48.9, 60);
+    await ev(`(() => { game.sides.west.morale = 15; const f = ${army('alamanni-1')}, a = ${army('west-I')}; Object.assign(f, { x: a.x + 10, y: a.y, post: { x: a.x + 10, y: a.y } }); giveOrder(rulerOf(game.player), envoyOrder(f.power, 'war')); select({ army: a }); orderMarch(f, f); })()`);
+    ok('told to wait', (await txt('#armyHint')).includes('until the turn after'), await txt('#armyHint'));
+    ok('held back that turn, even beside them', await ev(`(() => { const a = ${army('west-I')}, f = ${army('alamanni-1')}; setLevel(f.power, game.player, 0); game.relations.alamanni.west.declared = turn; f.target = null; const now = willPass(a, f); game.turn += 1; const next = willPass(a, f); game.turn -= 1; setLevel(f.power, game.player, 3); return now && !next; })()`));
+    await ev(`EMPIRE_BATTLE.RULES.meet = -1`);
+    await turn();
+    await ev(`EMPIRE_BATTLE.RULES.meet = 25`);
+    await turn();
+    ok('then they fight, for the 1 Morale it took to declare', await ev(`Boolean(game.battle) && game.sides.west.morale`) === 14 && await ev(`Object.values(game.battle.armies).some((a) => a.id === 'alamanni-1')`), await ev('game.sides.west.morale'));
+    if (await vis('#btnPass')) await pg.click('#btnPass');
+    await pg.click('#btnLeaveBattle');
     // A people at war comes looking for a fight
     await ev(`setLevel(${tribe('marcomanni')}, game.player, 0)`);
     let n = 0;
@@ -110,7 +126,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('they ask for 1D20', prices === '1,20', prices);
     const open = async () => {
       await pg.click('#topBar nav >> text=Characters');
-      await pg.click('.roster button:has-text("Regent")');
+      await pg.click('.roster tr:has-text("Regent")');
       await pg.click('.actions >> text=Offer Bribe');
     };
     await open();
@@ -172,35 +188,60 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await turn();
     ok('pay again and they rise by 1', await level() === 6, await txt('#notice'));
 
-    // Their host fights rebels near its land, and those it is called against
-    // The player's own armies keep well away, or the rebels may stumble on one first
+    // Their host takes the player's orders
+    const host = army('marcomanni-1');
     await ev(`for (const o of armies) if (o.power === game.player) { Object.assign(o, project(-5, 40)); for (const c of charactersWith(o)) Object.assign(c, { x: o.x, y: o.y }); }`);
-    await ev(`(() => { UNREST.growth = () => 0; const v = provinceNamed('Pannonia'), a = ${army('marcomanni-1')}; armies.push(makeRebels(v, 1, farmsOf(v).find((f) => ground.findRoute(a, f)))); EMPIRE_BATTLE.RULES.meet = 25; ${people('marcomanni')}.due = 999; Object.assign(a, { legions: 40, men: 40000 }); })()`);
-    let n = 0;
-    while (n < 8 && await ev(`Boolean(rebelsIn(provinceNamed('Pannonia')))`)) { await turn(); n++; }
-    ok('it destroys rebels in Pannonia', n < 8 && await ev(`Boolean(${army('marcomanni-1')})`), n);
-    await ev(`(() => { const v = provinceNamed('Italia'), a = ${army('marcomanni-1')}; armies.push(makeRebels(v, 1, farmsOf(v).find((f) => ground.findRoute(a, f)))); for (const o of armies) if (o.power === game.player) o.post = o.post; })()`);
-    ok('Italia is not theirs to guard', await ev(`alliedFoe(${army('marcomanni-1')}) === null`));
-    await pg.click('#topBar nav >> text=Characters');
-    await pg.click('.roster button:has-text("Regent")');
-    await pg.click('.actions >> text=Call Allies');
-    await shot('n-call');
-    ok('call them against rebels', (await txt('#actionForm')).includes('Marcomanni') && (await txt('#actionForm')).includes('Rebels of Italia'));
-    await pg.click('#btnGiveOrder');
-    ok('in a slot', (await txt('.slots')).includes('Call the Marcomanni to fight Rebels of Italia'), await txt('.slots'));
-    n = 0;
-    while (n < 10 && await ev(`Boolean(rebelsIn(provinceNamed('Italia')))`)) { await turn(); n++; }
-    ok('and they go and beat them', n < 10, n);
+    await ev(`${people('marcomanni')}.due = 999; UNREST.growth = () => 0; Object.assign(${host}, { legions: 40, men: 40000 }); select({ army: ${host} })`);
+    const box = await txt('#armyCard');
+    ok('its box is an army of yours', box.includes('Marcomanni, your ally') && box.includes('Right-click the map') && box.includes('Legions | 40') && !box.includes('Food'), box);
+    ok('its commander\'s cards are shown', await vis('#hand') && (await txt('#handOwner')).startsWith('Tudric'), await txt('#hand'));
+    await shot('n-host');
+    const was = await ev(`[${host}.x, ${host}.y]`);
+    await ev(`orderMarch(project(16.5, 47))`);
+    ok('it takes orders to march', await ev(`${host}.stops.length > 0`) && await vis('#btnHalt'));
     await turn();
-    ok('then the call is over', await ev(`${people('marcomanni')}.call === null`));
-    ok('never fighting their paymasters', await ev(`armies.filter((a) => a.power === game.player).length === 6 && !game.battle`));
+    ok('and marches', await ev(`Math.hypot(${host}.x - ${was[0]}, ${host}.y - ${was[1]}) > 5`));
+    while (await ev(`${host}.stops.length > 0`)) await turn();
+    await turn();
+    ok('then stays where it was sent', await ev(`provinceAt(${host}).name === 'Pannonia'`));
+    await ev(`(() => { const v = provinceNamed('Italia'), a = ${host}; EMPIRE_BATTLE.RULES.meet = 25; const r = makeRebels(v, 1, farmsOf(v).find((f) => ground.findRoute(a, f))); armies.push(r); select({ army: a }); orderMarch(r, r); })()`);
+    let n = 0;
+    while (n < 10 && !(await ev('Boolean(game.battle)'))) { await turn(); n++; }
+    ok('you fight its battles', await ev(`game.battle?.armies[game.battle.player]?.id === 'marcomanni-1'`), n);
+    ok('and see its strength', !(await txt('#combatants')).includes('Unknown'), await txt('#combatants'));
+    if (await vis('#btnPass')) await pg.click('#btnPass');
+    await pg.click('#btnLeaveBattle');
+    ok('it beats the rebels', await ev(`!rebelsIn(provinceNamed('Italia')) && Boolean(${host})`));
+    // Orders go by courier, from the Emperor or Regent
+    await ev(`(() => { const a = ${host}; Object.assign(a, project(17.5, 48.8)); for (const c of charactersWith(a)) Object.assign(c, { x: a.x, y: a.y }); })()`);
+    await ev(`COURT.RULES.ordersByCourier = true; select({ army: ${host} }); orderMarch(project(16.5, 47))`);
+    ok('a courier takes its orders', await ev(`courierTo(${host})?.power === 'west' && !${host}.stops.length`) && (await txt('#armyCourier')).includes('A courier brings orders'), await txt('#armyCard'));
+    await ev(`setLevel(${tribe('marcomanni')}, game.player, 5)`);
+    n = 0;
+    while (n < 8 && await ev('game.couriers.some((k) => !k.arrived)')) { await turn(); n++; }
+    ok('ignored once they are allies no longer', await ev(`!isYours(${host})`) && (await txt('#notice')).includes('no longer takes your orders'), await txt('#notice'));
+    await ev(`COURT.RULES.ordersByCourier = false; setLevel(${tribe('marcomanni')}, game.player, 6); setLevel(${tribe('franci')}, game.player, 3); game.sides.west.morale = 15`);
+    ok('attacking with it breaks the peace as well', await ev(`(() => { const h = ${host}, f = ${army('franci-1')}; h.target = f; const line = takeOffence(h, f); h.target = null; return levelOf(f.power, game.player) === 0 && game.sides.west.morale === 10 && line.includes('5 Morale'); })()`));
+    ok('it never fights your own armies', await ev(`willPass(${host}, ${army('west-III')})`));
+    ok('settled in one empire, they do not settle in the other', await ev(`(() => { const t = ${tribe('vandali')}; game.relations.vandali.east.home = 'Dacia'; setLevel(t, game.player, 5); return envoyProblem(t, 'foederati').includes('settled in the Eastern'); })()`));
+    // The map shows where they live
+    await ev(`Object.assign(cam, { ...project(17, 45.5), scale: 1.6 }); select(); changed()`);
+    ok('part of the province is theirs', await ev(`settlementsNow().some((s) => s.tribe.id === 'marcomanni' && s.province.name === 'Pannonia')`));
+    const share = await ev(`(() => { const s = settlementsNow().find((o) => o.tribe.id === 'marcomanni'); let all = 0, theirs = 0; for (let i = 0; i < 90; i++) for (let j = 0; j < 90; j++) { const p = { x: s.at.x - 450 + i * 10, y: s.at.y - 450 + j * 10 }; if (provinceAt(p) !== s.province) continue; all++; if (hitTest.isPointInPath(s.path, p.x, p.y)) theirs++; } return theirs / all; })()`);
+    ok('about a third of it', share > 0.25 && share < 0.45, share);
+    await wait(500);
+    await shot('n-settled');
+    await ev(`select({ province: provinceNamed('Pannonia') })`);
+    ok('named in its box', (await txt('#provinceCard')).includes('Settled by | Marcomanni'), await txt('#provinceCard'));
 
     // War with settled allies
     await ev(`(() => { const h = ${army('marcomanni-1')}; const a = ${army('west-III')}; provinceNamed('Pannonia').unrest = 3; a.target = h; const news = takeOffence(a, h); a.target = null; game.told = news; })()`);
     ok('at war, the settled revolt', await level() === 0 && await ev(`rebelsIn(provinceNamed('Pannonia'))?.legions >= 1 && provinceNamed('Pannonia').unrest === 0 && !${people('marcomanni')}.home && game.told.includes('settled in Pannonia rise in revolt')`), await ev('game.told'));
     const had = await ev(`rebelsIn(provinceNamed('Pannonia')).legions`);
     ok('or join a revolt already there', await ev(`raiseRevolt(provinceNamed('Pannonia'), 3).legions`) === had + 3 && await ev(`armies.filter((a) => a.rising?.name === 'Pannonia').length`) === 1);
-    ok('allies of the same empire pass each other', await ev(`willPass(${army('gothi-1')}, ${army('gepidae-1')})`));
+    await ev('changed()');
+    ok('and the map is theirs no more', await ev(`!settlementsNow().some((s) => s.tribe.id === 'marcomanni')`));
+    ok('peoples pass each other', await ev(`willPass(${army('gothi-1')}, ${army('gepidae-1')})`));
   }
 
   if (part === 'envoys') {
@@ -235,7 +276,7 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('no third action', await errand('Send Gift').isDisabled() && (await txt('#envoyActions')).includes('no action left'), await txt('#envoyActions'));
     await pg.click('#btnCloseEnvoy');
     await pg.click('#topBar nav >> text=Characters');
-    await pg.click('.roster button:has-text("Regent")');
+    await pg.click('.roster tr:has-text("Regent")');
     ok('listed in the action slots', (await txt('.slots')).includes('Envoy: Gift to the Franks') && (await txt('.slots')).includes('Envoy: Declare war on the Alamanni'), await txt('.slots'));
     await turn();
     ok('they arrive as the turn begins', await level('franci') === 4 && await level('alamanni') === 0);
@@ -333,8 +374,8 @@ check(async ({ part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('1D6 people of 20 in the capital', young.length >= 1 && young.length <= 6 && young.every((c) => c[2] === 20 && c[3] === 'Sirmium' && c[4] === 'Half Roman, half Marcomanni' && c[5] === 'west'), young);
     ok('half women, half men', Math.abs(young.filter((c) => c[1] === 'f').length - young.filter((c) => c[1] === 'm').length) <= 1);
     await pg.click('#topBar nav >> text=Characters');
-    await pg.click(`.roster button:has-text("${young[0][0]}")`);
-    ok('listed, with their descent', (await txt('.sheet')).includes('Descent | Half Roman, half Marcomanni'), await txt('.sheet'));
+    await pg.click(`.roster tr:has-text("${young[0][0]}")`);
+    ok('listed, with their lineage', (await txt('.sheet')).includes('Lineage | Half Roman, half Marcomanni'), await txt('.sheet'));
     await shot('m-settler');
     const all = () => ev('JSON.stringify([characters.map((c) => [c.id, c.name, c.sex, c.years, c.command, c.influence, c.wealth, c.heritage, c.city?.name]), game.sides.west, game.relations])');
     const before = await all();

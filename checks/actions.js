@@ -26,7 +26,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
   if (part === 'limits') {
     // Under 18
     await sheet();
-    await pg.click('.roster button:has-text("Syagrius")');
+    await pg.click('.roster tr:has-text("Syagrius")');
     ok('a child has no actions', (await pg.isDisabled('.actions >> text=Move')) && (await txt('.sheet')).includes('Syagrius is too young to act before the age of 18, in Spring, 398 AD.'), await txt('.sheet .panel:last-child'));
     await ev(`select({ character: ${who('syagrius')} }); orderTravel(null, { city: DATA.cities.find((c) => c.name === 'Antiochia') })`);
     ok('and cannot travel', await ev(`${who('syagrius')}.stops.length`) === 0 && (await txt('#characterHint')).includes('too young'));
@@ -123,7 +123,7 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(800);
     ok('kept after a refresh', await ev(hand) === 12);
     await sheet();
-    await pg.click(`.roster button:has-text("${await ev(who(trainee) + '.name')}")`);
+    await pg.click(`.roster tr:has-text("${await ev(who(trainee) + '.name')}")`);
     ok('their sheet shows them', /12 of \d+\. Nobody can hold more/.test(await txt('.sheet')), await txt('.sheet'));
     // The largest hand possible: Command 10
     await ev(`(() => { const c = ${who(trainee)}; c.command = 10; while (drawFor(c)); select({ character: c }); })()`);
@@ -175,10 +175,10 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     ok('West has 30', await ev('game.treasury.west') === 30);
     await ev('game.treasury.east = game.treasury.west = 12; changed()');
     await sheet();
-    ok('emperor has seven buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army Offer Bribe Call Allies', await txt('.actions'));
+    ok('emperor has six buttons', (await txt('.actions')).replace(/ \| /g, ' ') === 'Move Donative Patronage Raise Legions Train Army Offer Bribe', await txt('.actions'));
     await pg.click('.roster tr:nth-child(3) button');
     const magister = await txt('.actions');
-    await pg.click('.roster button:has-text("Governor of")');
+    await pg.click('.roster tr:has-text("Governor of")');
     const governor = await txt('.actions');
     ok('generals can train, governors govern', magister === 'Move | Train Army' && governor === 'Move | Tax | Develop', [magister, governor]);
     await pg.click('.roster tr:nth-child(2) button');

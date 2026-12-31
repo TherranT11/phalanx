@@ -211,7 +211,7 @@ body[data-screen='campaign'] #empire {
 #btnTurn:hover { filter: brightness(1.14); }
 #btnTurn:active { transform: translateY(1px); }
 /* Tighter on laptops, so the date can stay centred */
-@media (max-width: 1480px) {
+@media (max-width: 1600px) {
   #topBar { gap: 10px; }
   #faction { gap: 8px; padding: 0 11px 0 8px; font-size: 14px; }
   #topBar nav button { padding: 2px 8px 0; font-size: 13.5px; }
@@ -235,23 +235,24 @@ body[data-screen='campaign'] #empire {
 #pageEmpty { margin: 0; font-size: 16px; color: #58422a; }
 
 /* Character boxes */
-#sheets:not([hidden]) { display: grid; grid-template-columns: minmax(0, 820px) minmax(0, 580px); gap: 24px; align-items: start; margin-top: 16px; }
+#sheets:not([hidden]) { display: grid; grid-template-columns: minmax(0, 980px) minmax(0, 580px); gap: 24px; align-items: start; margin-top: 16px; }
 .roster { border-collapse: collapse; font-size: 14px; background: #e0d2b1; border: 1px solid #b19c6d; }
 .roster th { padding: 9px 10px; font-size: 13px; text-align: left; color: #5d482d; background: #d8c7a2; }
+.roster td:nth-child(3) { white-space: nowrap; }
 .roster td { padding: 5px 10px; border-top: 1px solid #c8b68a; }
-.roster :is(th, td):nth-child(n + 3) { text-align: right; font-variant-numeric: tabular-nums; }
+.roster :is(th, td):nth-child(n + 5) { text-align: right; font-variant-numeric: tabular-nums; }
 .roster tr:not(:first-child) { cursor: pointer; }
 .roster tr:not(:first-child):hover { background: #eadfc4; }
 .roster .open { background: #f3e9cf; box-shadow: inset 4px 0 #65397a; }
 .roster button { padding: 0; font-size: 15px; font-weight: 700; text-align: left; color: #2a2118; background: none; border: 0; }
 .roster small { display: block; font-size: 13px; font-weight: 500; color: #65397a; }
-@media (max-width: 1480px) {
+@media (max-width: 1600px) {
   #sheets:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); }
   #page { padding-inline: 24px; }
   .roster :is(th, td) { padding-inline: 6px; }
 }
 @media (max-width: 1240px) {
-  .roster :is(th, td):nth-child(2) { display: none; }
+  .roster :is(th, td):nth-child(4) { display: none; }
 }
 .sheet {
   position: sticky;
@@ -301,7 +302,7 @@ body[data-screen='campaign'] #empire {
 .card small { display: block; font-size: 13px; font-weight: 500; color: #4a3823; }
 #armyCard.other .orders { display: none; }
 #armyCard.unknown .known, #armyCard:not(.unknown) .unknown { display: none; }
-#armyCard.rebels .loyal { display: none; }
+#armyCard.rebels .loyal, #armyCard.host .fed { display: none; }
 #cityCard:not(.governs) .governor, #cityCard:not(.hosts) .host { display: none; }
 #characterCard { width: 310px; }
 #characterCard .title { display: inline-block; margin-bottom: 10px; }
@@ -549,6 +550,7 @@ body[data-screen='campaign'] #empire {
 #handOwner { margin: 0 0 5px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
 #provinceCard .tribe, #provinceCard.tribal .roman, #provinceCard.foreign .own { display: none; }
 #provinceCard.tribal .tribe { display: block; }
+#provinceCard:not(.settled) .settlers, #provinceCard.tribal .settlers { display: none; }
 #armyMerges .btn { margin-top: 8px; }
 .role.off { opacity: 0.55; cursor: default; }
 #treasuryPage .roster { margin-top: 18px; }

@@ -6,7 +6,7 @@
 (() => {
   const {
     DIPLOMACY, PEOPLE, TRIBES, game, changed, governorOf, provinceNamed, EMPIRES, relation, levelOf, levelName,
-    setLevel, rulerOfTribe, payFor, record
+    setLevel, rulerOfTribe, settledIn, hostOf, payFor, record
   } = window.PHALANX;
 
   const { RULES, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -16,7 +16,7 @@
     for (const tribe of TRIBES.filter(rulerOfTribe)) {
       for (const power of EMPIRES) {
         const r = relation(tribe, power);
-        if (r.level !== CONCILIATORY || r.home || r.ask > game.turn) continue;
+        if (r.level !== CONCILIATORY || settledIn(tribe) || r.ask > game.turn) continue;
         const near = tribe.relations[power.id].near.map(provinceNamed).filter(governorOf);
         r.ask = game.turn + DIPLOMACY.turnsToAsk(); // if this comes to nothing
         if (!near.length) continue;
@@ -84,6 +84,7 @@
       line,
       RULES.cards.length + ' new battle cards, worth 5 to 7, are shuffled among those your commanders draw.',
       'Each year they will be paid ' + payFor(people) + ' Wealth from the treasury.',
+      ...(hostOf(people) ? ['Their host is now yours to command. Select it on the map.'] : []),
       'New in ' + v.capital.name + ': ' + young.map((c) => c.name).join(', ') + '.'
     ];
   }

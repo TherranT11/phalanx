@@ -113,7 +113,7 @@
       PEOPLE.appoint(c, was.office, provinces.find((v) => v.name === was.province) || null);
       Object.assign(c, {
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth,
-        cards: was.cards || null, orders: was.orders || []
+        cards: was.cards || null, orders: (was.orders || []).filter((o) => o.kind !== 'call') // an order there once was
       });
       Object.assign(c, { x: was.x, y: was.y, city: cityNamed(was.city), army: armyById(was.army) });
       setJourney(c, was.route, { city: cityNamed(was.bound), army: armyById(was.joining) });

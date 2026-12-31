@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, CAMPAIGN, $, game, make, onChange, changed, dateOf, levelOf, rulerOfTribe, relation, bribable,
-    askPrice, payFor, enemiesOf, alliesOf, openWindow, radioList, field, choice, giveOrder, cancelOrder,
+    askPrice, payFor, hostOf, isYours, openWindow, radioList, giveOrder, cancelOrder,
     describeOrder, freeSlots, rulerOf, ACTIONS, ENVOYS, envoyProblem, envoyOrder, missionTo
   } = window.PHALANX;
 
@@ -27,15 +27,14 @@
     return el;
   }
 
-  /** Bribes, settlements and calls to arms between a people and the player. */
+  /** Bribes and settlements between a people and the player. */
   function termsWith(t) {
     const r = relation(t, game.player);
-    const foe = r.call && game.armies.find((a) => a.id === r.call);
     return [
       r.bribe && 'Bribed until ' + dateOf(r.bribe.until) + '.',
       r.home && 'Settled in ' + r.home + '.',
       r.home && payFor(t) > 0 && payFor(t) + ' Wealth due ' + dateOf(r.due) + '.',
-      foe && 'Marching against ' + foe.name + '.'
+      hostOf(t) && isYours(hostOf(t)) && 'Their host is yours to command.'
     ].filter(Boolean).join(' ');
   }
 
@@ -72,26 +71,7 @@
     });
   }
 
-  function callAllies(c) {
-    openWindow('Call Allies', 'Call them to war', (ready) => {
-      const allies = alliesOf(c.power);
-      const foes = enemiesOf(c.power);
-      if (!allies.length || !foes.length) {
-        $('actionForm').replaceChildren(make('p', '', allies.length
-          ? 'There is nobody for your allies to fight.' : 'You have no allies with a host to send.'));
-        ready(null);
-        return;
-      }
-      const ally = choice(allies.map((t) => [t.id, t.name]));
-      const foe = choice(foes.map((a) => [a.id, a.name]));
-      $('actionForm').replaceChildren(
-        make('p', '', 'Their host marches until that enemy is beaten or makes peace, if there is a way by land.'),
-        field('Ally', ally), field('Against', foe));
-      ready(() => giveOrder(c, { kind: 'call', cost: 0, tribe: ally.value, foe: foe.value }));
-    });
-  }
-
-  ACTIONS.push(['Offer Bribe', offerBribe, 1, 'bribe'], ['Call Allies', callAllies, 0, 'call']);
+  ACTIONS.push(['Offer Bribe', offerBribe, 1, 'bribe']);
 
   // --- Sending an envoy -------------------------------------------------------------
 
@@ -100,8 +80,8 @@
   const CHOICES = [
     ['gift', 'Send Gift', (level) => 'Improves relations by 1: ' + LEVELS[level].name + ' → ' + LEVELS[level + 1].name + '.'],
     ['truce', 'Propose Truce', () => 'Ends War or Open Raids. Relations become Neutral.'],
-    ['foederati', 'Offer Foederati Settlement', () => 'They settle in a province near them and become Allied, for a yearly payment.'],
-    ['war', 'Declare War', () => 'Their host will march on you.']
+    ['foederati', 'Offer Foederati Settlement', () => 'They settle in a province near them for a yearly payment, and you command their host.'],
+    ['war', 'Declare War', () => 'Their host will march on you. You can attack them from the turn after.']
   ];
 
   let envoyTo = null; // the people whose window is open

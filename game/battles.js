@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, willPass, takeOffence, sueForPeace
+    charactersWith, characterWith, succeed, PEOPLE, isYours, willPass, takeOffence, sueForPeace
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -44,7 +44,7 @@
     for (let s = 0; s <= STEPS; s++) {
       game.armies.forEach((a, i) => {
         for (const b of game.armies.slice(i + 1)) {
-          if (a.power === b.power || met.has(a.id + b.id) || willPass(a, b)) continue;
+          if (met.has(a.id + b.id) || willPass(a, b)) continue;
           const p = placeAt(a, s);
           const q = placeAt(b, s);
           if (Math.hypot(p.x - q.x, p.y - q.y) > BATTLE.RULES.meet) continue;
@@ -113,7 +113,7 @@
     game.battle = {
       armies,
       place: provinceAt(defender)?.name || 'the lands beyond the frontier',
-      player: SIDES.find((who) => armies[who].power === game.player) || null,
+      player: SIDES.find((who) => isYours(armies[who])) || null,
       strength: each(BATTLE.strengthOf),
       commander: each(commanderOf),
       side: each(sideOf),

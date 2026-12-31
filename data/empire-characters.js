@@ -108,9 +108,18 @@
     }
   ];
 
+  /*
+   * Everyone in the two empires is Roman but these; everyone outside them is Barbarian.
+   * Stilicho's father was a Vandal, Eudoxia's a Frank, and Gildo was a prince of the Moors.
+   */
+  const HALF = ['stilicho', 'eucherius', 'maria', 'eudoxia', 'salvina'];
+  const BARBARIAN = ['gildo', 'gainas', 'fravitta', 'tribigild'];
+  const lineageOf = (id, power) => (HALF.includes(id) ? 'Half Roman'
+    : power === 'parthia' || BARBARIAN.includes(id) ? 'Barbarian' : 'Roman');
+
   const from = (power, list) => list.map(
     ([id, name, sex, years, command, influence, wealth, home, relationships]) => (
-      { id, name, sex, office: null, power, home, years, wealth, command, influence, relationships }
+      { id, name, sex, lineage: lineageOf(id, power), office: null, power, home, years, wealth, command, influence, relationships }
     )
   );
 

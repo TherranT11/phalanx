@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    DATA, CAMPAIGN, TRIBES, ctx, INK, game, picked, hovered, project, provinces, governs, cam, viewport,
+    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinces, governs, cam, viewport,
     minScale, toScreen, armyBox, onRoad, characterBox, storeTag
   } = window.PHALANX;
 
@@ -136,8 +136,10 @@
         color: '#c4e0e0'
       });
     }
-    for (const n of [...TRIBES.map((t) => t.region), ...CAMPAIGN.peoples]) {
-      placeLabel(n[0], at(n), {
+    const peoples = [...TRIBES.map((t) => t.region), ...CAMPAIGN.peoples].map((n) => [n[0], at(n)]);
+    for (const { tribe, at: middle } of settlementsNow()) peoples.push([tribe.region[0], toScreen(middle)]);
+    for (const [name, p] of peoples) {
+      placeLabel(name, p, {
         font: "italic 600 " + (regionSize - 0.5) + "px Georgia, serif",
         size: regionSize,
         color: '#f1e6cb',

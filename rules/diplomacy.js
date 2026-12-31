@@ -7,12 +7,12 @@
   // Worst to best. Their place in this list is the number the game keeps.
   const LEVELS = [
     { name: 'War', colour: '#8b2424', effect: 'Their host marches into Roman lands to destroy Roman armies.' },
-    { name: 'Open Raids', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one Roman province: a 5 or 6 adds 1 Unrest.' },
+    { name: 'Open Raids', colour: '#b44a2d', effect: 'Each turn they roll 1D6 against one Roman province: a 5 or 6 adds 1 Unrest, or 2 in Britanniae.' },
     { name: 'Aggressive', colour: '#b87333', effect: 'They attack Roman armies that enter their land.' },
     { name: 'Neutral', colour: '#7a7368', effect: 'They leave Roman armies alone, even in their land.' },
     { name: 'Warm', colour: '#7b8e42', effect: 'As Neutral, but well disposed.' },
     { name: 'Conciliatory', colour: '#3d7a52', effect: 'Every 1D20 turns they ask to settle in a Roman province.' },
-    { name: 'Allied', colour: '#2f5d73', effect: 'Their host attacks rebels and invaders in the provinces near them, and can be called to fight elsewhere.' }
+    { name: 'Allied', colour: '#2f5d73', effect: 'Settled in a Roman province and paid each year. Their host is yours to command.' }
   ];
   const [WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED] = LEVELS.keys();
 
@@ -20,6 +20,7 @@
     raidDice: 6,
     raidOn: 5,       // this or higher adds Unrest
     raidUnrest: 1,
+    raidUnrestIn: { Britanniae: 2 }, // provinces that feel it more
     askDice: 20,     // turns before a conciliatory people asks to settle
     settlers: 6,     // 1D6 notable children of both peoples appear
     settlerAge: 20,
@@ -32,6 +33,7 @@
     truce: 25,       // Wealth, to end War or Open Raids
     foederatiMorale: 1, // Morale lost by inviting a people to settle
     warMorale: 1,    // and by declaring war
+    ambushMorale: 5, // or by attacking a people without declaring it
     logged: 60,      // entries kept in the diplomatic log
     welcome: 0.75    // how often the computer's governors agree
   };
@@ -40,6 +42,7 @@
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
   const raidSucceeds = () => roll(RULES.raidDice) >= RULES.raidOn;
+  const raidUnrest = (province) => RULES.raidUnrestIn[province.name] ?? RULES.raidUnrest;
   const turnsToAsk = () => roll(RULES.askDice);
 
   const bribeAsked = () => roll(RULES.bribeDice);
@@ -79,6 +82,6 @@
   }
 
   window.EMPIRE_DIPLOMACY = {
-    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, turnsToAsk, bribeAsked, bribeTurns, pay, settlers, pick
+    LEVELS, RULES, WAR, RAIDS, AGGRESSIVE, NEUTRAL, WARM, CONCILIATORY, ALLIED, raidSucceeds, raidUnrest, turnsToAsk, bribeAsked, bribeTurns, pay, settlers, pick
   };
 })();

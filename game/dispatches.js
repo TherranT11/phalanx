@@ -9,7 +9,7 @@
  */
 (() => {
   const {
-    COURT, SUPPLY, game, ground, isBeside, rulerOf, holderOf, inCrisis, hasCommand, courierTurns
+    COURT, SUPPLY, game, ground, masterOf, isBeside, rulerOf, holderOf, inCrisis, hasCommand, courierTurns
   } = window.PHALANX;
 
   /** Point an army along a route, and work out where each turn will bring it. */
@@ -22,11 +22,12 @@
   const senderFor = (power) => rulerOf(power) ||
     (inCrisis(power) ? holderOf('magister', power) || holderOf('prefect', power) : null);
 
-  /** Whether an army must wait for a courier. Only the two empires send them. */
+  /** Whether an army must wait for a courier. Only the two empires send them,
+   *  to their own armies and to the hosts of peoples settled in them. */
   function awaitsCourier(a) {
-    if (!COURT.RULES.ordersByCourier || !a.power.playable) return false;
+    if (!COURT.RULES.ordersByCourier || !masterOf(a)) return false;
     if (game.characters.some((c) => c.army === a && c.office === 'magister')) return false;
-    const sender = senderFor(a.power);
+    const sender = senderFor(masterOf(a));
     return !sender || !(sender.army === a || isBeside(sender, a));
   }
 
@@ -42,9 +43,10 @@
   /** Send an army orders. A courier who has not yet left takes these instead. */
   function sendOrders(a, { goal = null, target = null }) {
     dismiss(couriersTo(a).filter((k) => !k.sent));
-    const { x, y } = senderFor(a.power);
+    const power = masterOf(a);
+    const { x, y } = senderFor(power);
     game.couriers.push({
-      power: a.power.id, x, y, trail: null, name: 'the ' + a.name, sent: false,
+      power: power.id, x, y, trail: null, name: 'the ' + a.name, sent: false,
       order: { kind: 'march', army: a.id, goal: goal && { x: goal.x, y: goal.y }, target: target && target.id }
     });
   }
@@ -72,7 +74,8 @@
     for (const k of game.couriers.filter((o) => o.arrived && o.order.kind === 'march')) {
       const a = game.armies.find((o) => o.id === k.order.army);
       if (!a) continue; // lost in this turn's fighting
-      const line = obey(a, k.order);
+      const line = masterOf(a)?.id === k.power ? obey(a, k.order)
+        : 'A courier reached the ' + a.name + ', but it no longer takes your orders.';
       if (k.power === game.player.id) news.push(line);
       // Older orders still on the road no longer matter.
       const place = game.couriers.indexOf(k);
@@ -82,7 +85,7 @@
   }
 
   /** Turns before orders sent now would reach an army. */
-  const turnsToReach = (a) => courierTurns(senderFor(a.power), a);
+  const turnsToReach = (a) => courierTurns(senderFor(masterOf(a)), a);
 
   Object.assign(window.PHALANX, {
     setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders, turnsToReach

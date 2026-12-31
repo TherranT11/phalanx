@@ -180,9 +180,12 @@ check(async ({ part, pg, ok, ev, vis, txt, wait, shot, go }) => {
     await wait(600);
     ok('refresh keeps titles', JSON.stringify(await deal()) === before);
     await pg.click('#topBar nav >> text=Characters');
+    ok('title and lineage have columns', (await pg.locator('.roster th').allInnerTexts()).join() === 'Name,Title,Lineage,Location,Age,Command,Influence,Wealth' && !(await pg.locator('.roster button small').count()));
+    const rowOf = (name) => pg.locator('.roster tr', { has: pg.locator(`button:text-is("${name}")`) }).innerText();
+    ok('each with their own', /Goth|Barbarian/.test(await rowOf('Gainas')) && /Half Roman/.test(await rowOf('Aelia Eudoxia')) && /\tRoman/.test(await rowOf('Rufinus')), await rowOf('Gainas'));
     ok('list shows your side', (await pg.locator('.roster button').count()) === 27 && (await pg.locator('.sheet').count()) === 1);
     await shot('c7');
-    await pg.click('.roster button:has-text("Aelia Eudoxia")');
+    await pg.click('.roster tr:has-text("Aelia Eudoxia")');
     const sheet = await txt('.sheet');
     ok('choosing opens their box', sheet.startsWith('Aelia Eudoxia | Domina') && sheet.includes('Spouse | Arcadius') && sheet.includes('Female'), sheet);
     await shot('c8');

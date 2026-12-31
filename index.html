@@ -146,6 +146,7 @@
           <dt>Capital</dt><dd id="provinceCapital"></dd>
           <dt class="roman">Governor</dt><dd class="roman" id="provinceGovernor"></dd>
           <dt class="roman">People</dt><dd class="roman" id="provincePopulation"></dd>
+          <dt class="settlers">Settled by</dt><dd class="settlers" id="provinceSettlers"></dd>
           <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
           <dt class="roman">Eats</dt><dd class="roman"><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
           <dt class="roman">Farms</dt><dd class="roman" id="provinceFarms"></dd>
@@ -166,12 +167,12 @@
           <dt class="unknown">Strength</dt><dd class="unknown">Unknown Strength</dd>
           <dt>Commander</dt><dd id="armyCommander"></dd>
           <dt class="known">Legions</dt><dd class="known"><span id="armyLegions"></span><small id="armyMen"></small></dd>
-          <dt class="known loyal">Food</dt><dd class="known loyal"><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
-          <dt class="known loyal">In reach</dt><dd class="known loyal" id="armySources"></dd>
+          <dt class="known loyal fed">Food</dt><dd class="known loyal fed"><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
+          <dt class="known loyal fed">In reach</dt><dd class="known loyal fed" id="armySources"></dd>
           <dt class="orders">Orders</dt><dd class="orders"><span id="armyOrders"></span><small id="armyCourier"></small></dd>
         </dl>
-        <p id="armyHunger" class="hint problem known loyal"></p>
-        <button id="btnRequisition" class="btn known loyal" type="button">Requisition nearest farm</button>
+        <p id="armyHunger" class="hint problem known loyal fed"></p>
+        <button id="btnRequisition" class="btn known loyal fed" type="button">Requisition nearest farm</button>
         <div id="armyMerges" class="known loyal"></div>
         <button id="btnHalt" class="btn known loyal" type="button">Cancel march</button>
         <p id="armyHint" class="hint known loyal"></p>
@@ -341,6 +342,7 @@
 
   <!-- Everything drawn on the map -->
   <script src="map/camera.js"></script>
+  <script src="map/settlements.js"></script>
   <script src="map/draw-map.js"></script>
   <script src="map/draw-units.js"></script>
   <script src="map/draw-supply.js"></script>
