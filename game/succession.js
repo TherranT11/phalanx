@@ -37,11 +37,11 @@
   }
 
   /** What someone is, for show: 'Magister Militum, Regent', or 'Senator'. */
-  const roleOf = (c) => [c.title || (PEOPLE.isSenator(c, game.turn) && 'Senator'),
-    c.enlisted && !c.office && 'Enlisted', regentOf(c.power) === c && 'Regent'].filter(Boolean).join(', ');
+  const roleOf = (c) => [c.title || (PEOPLE.isSenator(c) && 'Senator'),
+    c.enlisted && !c.office && (c.rank || 'Soldier'), regentOf(c.power) === c && 'Regent'].filter(Boolean).join(', ');
 
   /** What someone can do, in words. */
-  const dutiesOf = (c) => PEOPLE.dutiesOf(c, game.turn) +
+  const dutiesOf = (c) => PEOPLE.dutiesOf(c) +
     (regentOf(c.power) === c ? ' As Regent, gives every order ' + holderOf('emperor', c.power).name + ' is too young to give.' : '');
 
   const governorOf = (v) => game.characters.find((c) => c.office === 'governor' && c.province === v) || null;
@@ -50,16 +50,18 @@
   const stewardOf = (v) => (PEOPLE.HAS_GOVERNORS ? governorOf(v) : holderOf('prefect', v.power) || rulerOf(v.power));
 
   /**
-   * The Senate chooses consuls until there are two: the most influential who are not
-   * away with an army, or failing them anyone. Returns those chosen.
+   * The Senate chooses consuls until there are two: the most influential senators who
+   * are not away with an army, or failing them anyone. Returns those chosen.
    */
   function electConsuls(power) {
+    const away = (c) => PEOPLE.leads(c) || Boolean(c.enlisted);
+    const sits = (c) => c.career === 'senator';
     const chosen = [];
     const seated = () => game.characters.filter((c) => c.office === 'emperor' && c.power === power).length;
     while (PEOPLE.IS_REPUBLIC && seated() < PEOPLE.CONSULS) {
       const [next] = game.characters
         .filter((c) => c.power === power && c.office !== 'emperor' && PEOPLE.suits(c, PEOPLE.officeNamed('emperor'), game.turn))
-        .sort((a, b) => PEOPLE.leads(a) - PEOPLE.leads(b) || b.influence - a.influence);
+        .sort((a, b) => away(a) - away(b) || sits(b) - sits(a) || b.influence - a.influence);
       if (!next) break;
       PEOPLE.appoint(next, 'emperor');
       chosen.push(next);

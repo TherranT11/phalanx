@@ -1,54 +1,57 @@
 /*
- * The windows for a man's career: Enlist, and Run for Office.
+ * The windows for a man's career: enlisting, deserting, and standing for Quaestor.
  */
 (() => {
   const {
-    COURT, PEOPLE, $, make, dateOf, holderOf, kinNote, openWindow, field, choice, radioList, giveOrder, ACTIONS, enlist,
-    ELECTED, nextElection, candidacyOf, appealOf
+    COURT, PEOPLE, $, game, make, onChange, dateOf, openWindow, field, choice, radioList, giveOrder, ACTIONS, mustAnswer,
+    enlistName, ranksFor, enlist, answerDesertion, becomeSenator, ELECTED, nextElection, candidacyOf, appealOf
   } = window.PHALANX;
-  const RULES = COURT.RULES.elections;
+  const { service: SERVICE, elections: RULES } = COURT.RULES;
 
   function enlistNow(c) {
-    openWindow('Enlist', 'Enlist', (ready) => {
-      $('actionForm').replaceChildren(
-        make('p', '', c.name + ' will be assigned to one of your side’s armies by lot, and must travel there on the map before going anywhere else.'),
-        make('p', '', 'He serves until he leaves it, or is given a title.'));
-      ready(() => enlist(c));
+    openWindow(enlistName(c), 'Enlist', (ready) => {
+      const ranks = ranksFor(c);
+      const says = [make('p', '', c.name + ' pays ' + SERVICE.cost + ' Wealth of his own and is assigned to a legion by lot. He must travel there on the map before going anywhere else, and then goes wherever it goes for ' + SERVICE.turns / 4 + ' years.')];
+      if (ranks.length > 1) {
+        says.push(make('p', '', 'He may be:'), radioList(ranks.map((r) => [r, r, '']), (rank) => ready(() => enlist(c, rank))));
+      } else says.push(make('p', '', 'He will be ' + ranks[0] + '.'));
+      $('actionForm').replaceChildren(...says, make('p', 'note', 'A battle may teach him Command, or kill him. To leave early is to desert, and he can hold no title while he serves.'));
+      ready(ranks.length > 1 ? null : () => enlist(c, ranks[0]));
     });
   }
 
-  function runForOffice(c) {
-    openWindow('Run for Office', 'Stand for election', (ready) => {
+  function run(c) {
+    const title = PEOPLE.titleOf(ELECTED.id, c.power);
+    openWindow('Run for ' + title, 'Stand for election', (ready) => {
       const standing = candidacyOf(c);
-      let office = standing?.office || null;
       const bid = choice(Array.from({ length: c.wealth + 1 }, (_, n) => [n, n ? n + ' Wealth' : 'Nothing']));
       const answer = make('p', 'answer', '');
-
       function show() {
         const more = Number(bid.value);
-        const appeal = appealOf(c, (standing?.wealth || 0) + more);
-        answer.textContent = 'His appeal: Influence ' + c.influence + ' + Wealth ' + ((standing?.wealth || 0) + more) + ' × ' + RULES.perWealth + ' = ' + appeal + '.' +
-          (standing ? ' He is standing for ' + PEOPLE.titleOf(office, c.power) + ' already, and can put up more Wealth.' : '');
-        ready(office && (!standing || more) ? () => giveOrder(c, { kind: 'run', cost: more, office }) : null);
+        const all = (standing?.wealth || 0) + more;
+        answer.textContent = 'His appeal: Influence ' + c.influence + ' + Wealth ' + all + ' × ' + RULES.perWealth + ' = ' + appealOf(c, all) + '.' +
+          (standing ? ' He is standing already, and can put up more Wealth.' : '');
+        ready(!standing || more ? () => giveOrder(c, { kind: 'run', cost: more, office: ELECTED.id }) : null);
       }
-      const list = radioList(ELECTED.map((o) => {
-        const holder = holderOf(o.id, c.power);
-        return [o.id, PEOPLE.titleOf(o.id, c.power) + '. ' + (holder ? 'Now ' + holder.name + (holder === c ? kinNote(c) : '') : 'Nobody holds it') + '. ' + o.duties,
-          '+' + o.gain + ' Influence', Boolean(standing) && standing.office !== o.id];
-      }), (id) => {
-        office = id;
-        show();
-      });
-      if (standing) list.querySelector('input:not(:disabled)').checked = true;
       bid.addEventListener('change', show);
       $('actionForm').replaceChildren(
-        make('p', '', 'The next elections are in ' + dateOf(nextElection()) + ', and then every ' + RULES.every / 4 + ' years. The ' + RULES.votes +
-          ' votes are shared out by appeal, and the most wins. Others will stand as well.'),
-        list, field('Put up', bid), answer,
-        make('p', 'note', 'Wealth is his own, and is spent whether he wins or not. Winning gives up any other title he holds. Whoever holds an office must stand again to keep it.'));
+        make('p', '', 'Next election is ' + dateOf(nextElection()) + ' and they are held every ' + RULES.every / 4 + ' years. There can be a max of ' +
+          ELECTED.elected + ' ' + title + 's in ' + c.power.short + ' at 1 time. All eligible Senators attempt to run for ' + title + ' if possible.'),
+        field('Put up', bid), answer,
+        make('p', 'note', 'The ' + ELECTED.elected + ' with the most appeal win, and gain ' + ELECTED.gain + ' Influence. Wealth is his own, and is spent either way. A ' + title + ' must stand again to keep the office.'));
       show();
     });
   }
 
-  ACTIONS.push(['Enlist', enlistNow, 0, 'enlist'], ['Run for Office', runForOffice, 0, 'run']);
+  ACTIONS.push([enlistName, enlistNow, SERVICE.cost, 'enlist'], ['Become a Senator', becomeSenator, 0, 'senator'],
+    [(c) => 'Run for ' + PEOPLE.titleOf(ELECTED.id, c.power), run, 0, 'run']);
+
+  const { show, clear } = mustAnswer('desertWindow', () => game.desertion, ({ who }) => {
+    $('desertText').textContent = who.name + ' is about to desert! They will lose all Influence, their parents will lose -' + SERVICE.shame +
+      ' Influence! Do you wish to continue?';
+  }, (question, button) => answerDesertion(button.value === 'yes'));
+
+  onChange(show);
+
+  Object.assign(window.PHALANX, { showDesertion: show, clearDesertion: clear });
 })();

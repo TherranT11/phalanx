@@ -31,7 +31,7 @@
   /*
    * Titles, highest first. For each:
    *   count   how many a power hands out when a game starts; others must be won in play
-   *   elected its holder is voted in every few years: see game/elections.js
+   *   elected how many can hold it at once, voted in every few years: see game/elections.js
    *   seat    there is one for each power, which its ruler can give out
    *   by      what suits someone to it
    *   sex, age, stage, consular   who may hold it: 'f' for women, the youngest age if
@@ -59,8 +59,8 @@
     { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, calls votes in the Senate, and can lead an army in person.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
     { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in, and calls votes in the Senate.' },
-    { id: 'aedile', seat: true, elected: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
-    { id: 'aerarii', seat: true, elected: true, gain: 2, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
+    { id: 'aedile', seat: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
+    { id: 'aerarii', elected: 5, gain: 1, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
     { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
   ];
   const { campaign } = window.EMPIRE_DATA;
@@ -88,14 +88,18 @@
   function suits(c, office, turn) {
     const age = ageOf(c, turn);
     return c.sex === (office.sex || 'm') && age.years >= (office.age ?? ADULT) &&
-      (!office.stage || age.stage >= AGES.indexOf(office.stage)) && (!office.consular || Boolean(c.consular));
+      (!office.stage || age.stage >= AGES.indexOf(office.stage)) && (!office.consular || Boolean(c.consular)) && (!IS_REPUBLIC || !(office.seat || office.elected) || c.career === 'senator');
   }
 
-  /** In the Republic every grown man without an office sits in the Senate. */
-  const isSenator = (c, turn) => IS_REPUBLIC && Boolean(c.power.playable) && !c.office && c.sex === 'm' && ageOf(c, turn).years >= ADULT;
+  // Those this old when the campaign opens have done their military service
+  const VETERAN = 30;
+  const careerAt = (c, turn) => (IS_REPUBLIC && c.power.playable && c.sex === 'm' && ageOf(c, turn).years >= VETERAN ? 'senator' : null);
+
+  /** In the Republic a man who has done his service can sit in the Senate: see game/service.js. */
+  const isSenator = (c) => IS_REPUBLIC && c.career === 'senator' && !c.office;
 
   /** What someone can do, in words. */
-  const dutiesOf = (c, turn) => officeOf(c)?.duties || (isSenator(c, turn)
+  const dutiesOf = (c) => officeOf(c)?.duties || (isSenator(c)
     ? 'Speaks in the Senate, and may be chosen for an office. Can travel, and join armies.'
     : 'Holds no office. Can travel, and join armies.');
 
@@ -244,7 +248,7 @@
 
   window.EMPIRE_CHARACTERS = {
     AGES, STATS, ACTION_SLOTS, TRAVEL_SPEED, JOIN_RANGE, PEOPLE, ageOf, OFFICES, IS_REPUBLIC, HAS_GOVERNORS, CONSULS, officeNamed, titleOf, leads,
-    leadersOf, rankOf, suits, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
+    leadersOf, rankOf, suits, careerAt, isSenator, dutiesOf, wearsCrown, ADULT, MOST_INFLUENCE,
     appoint, handOutTitles, rebelLeader, styled, ART_W, ART_H, paintRiders
   };
 })();

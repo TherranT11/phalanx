@@ -5,7 +5,7 @@
 (() => {
   const {
     BATTLE, SUPPLY, CAMPAIGN, EVERYONE, game, cardsOf, drawFor, sideOf, picked, hovered, changed, provinceAt, ground, setJourney,
-    charactersWith, characterWith, succeed, PEOPLE, isYours, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace
+    charactersWith, characterWith, succeed, PEOPLE, isYours, rollForSoldiers, leadsIt, yourself, inherit, willPass, takeOffence, sueForPeace
   } = window.PHALANX;
 
   const SIDES = ['attacker', 'defender'];
@@ -190,17 +190,21 @@
     victor.legions -= lost;
     victor.men = Math.max(CAMPAIGN.menPerLegion, victor.men - lost * CAMPAIGN.menPerLegion);
     if (!victor.rising) victor.food = Math.min(victor.food, SUPPLY.capacity(victor));
-    const fallen = charactersWith(beaten);
+    const soldiers = rollForSoldiers(charactersWith(victor), charactersWith(beaten));
+    for (const c of soldiers.spared) c.army = null; // given another as the turn ends
+    const fallen = [...charactersWith(beaten), ...soldiers.fallen];
     const you = yourself();
     const ours = SIDES.some((who) => isYours(b.armies[who]));
     destroy(beaten);
+    bury(soldiers.fallen);
 
     const drew = {};
     const learner = victor.rising ? null : characterWith(victor);
     for (const who of SIDES) drew[who] = who === winner && learner ? drawFor(learner) : null;
     const emperors = fallen.filter((c) => c.office === 'emperor').map((emperor) => ({ emperor, successor: succeed(emperor.power) }));
     const heritage = you && fallen.includes(you) ? inherit(you) : null;
-    b.result = { total, winner, lost, drew, fallen, emperors, heritage };
+    const promoted = soldiers.promoted.filter((c) => c.power === game.player);
+    b.result = { total, winner, lost, drew, fallen, emperors, heritage, promoted };
 
     const score = total[winner] + ' to ' + total[otherSide(winner)];
     news.push(victor.name + ' destroyed ' + beaten.name + ' in ' + b.place +
@@ -215,15 +219,20 @@
           : 'With no ' + CAMPAIGN.words.heir + ', the ' + c.power.name + ' is in a Succession Crisis.'));
       } else if (c.power === game.player) news.push(PEOPLE.styled(c) + ' has fallen in battle.');
     }
+    for (const c of promoted) news.push(c.name + ' has learned from the battle, and gains 1 Command.');
     if (heritage) news.push(heritage);
   }
 
-  /** Remove a beaten army. Everyone with it dies, an emperor included. */
+  function bury(dead) {
+    game.characters = game.characters.filter((c) => !dead.includes(c));
+    for (const held of [picked, hovered]) if (dead.includes(held.character)) held.character = null;
+  }
+
+  /** Remove a beaten army. Everyone still with it dies, an emperor included. */
   function destroy(a) {
     game.armies = game.armies.filter((o) => o !== a);
-    game.characters = game.characters.filter((c) => c.army !== a);
+    bury(charactersWith(a));
     for (const c of game.characters) if (c.joining === a) setJourney(c, []);
-    for (const held of [picked, hovered]) if (held.character?.army === a) held.character = null;
     for (const o of game.armies) if (o.target === a) o.target = null;
     if (picked.army === a) picked.army = null;
     if (hovered.army === a) hovered.army = null;

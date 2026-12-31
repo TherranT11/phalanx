@@ -288,6 +288,7 @@ body[data-screen='campaign'] #empire {
   border: 1px solid #43224f;
   border-radius: 3px;
 }
+.sheet header .served { background: #4d6233; border-color: #34451f; }
 .sheet header .btn { margin-left: auto; }
 .sheet .facts { display: grid; grid-template-columns: 104px 1fr; gap: 6px 12px; margin: 14px 0 0; font-size: 15px; }
 .sheet dt { color: #5d482d; }

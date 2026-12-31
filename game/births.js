@@ -79,7 +79,7 @@
       years: -game.turn / 4, // age when the campaign opened
       command: Math.min(10, Math.round((father.command + 1 + Math.floor(Math.random() * RULES.talentDice)) / 2)),
       influence: Math.round((father.influence + mother.influence) / 2 * RULES.influence),
-      wealth: 0,
+      wealth: 1, // enough to enlist
       lineage: lineageFrom(father.lineage, ours, power),
       born: true,
       home: city.name, power, city, x: city.x, y: city.y,

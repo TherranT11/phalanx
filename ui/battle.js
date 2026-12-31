@@ -71,6 +71,7 @@
       for (const { successor } of result.emperors) {
         lines.push(successor ? successor.name + ' is now ' + successor.title + '.' : 'There is no ' + CAMPAIGN.words.heir + ': a Succession Crisis begins.');
       }
+      if (result.promoted.length) lines.push(result.promoted.map((c) => c.name).join(' and ') + ' gained 1 Command.');
       if (result.heritage) lines.push(result.heritage);
       if (result.drew[b.player]) lines.push(b.commander[b.player].name.split(',')[0] + ' draws a ' + result.drew[b.player] + '.');
       return lines.join(' ');
