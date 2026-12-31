@@ -9,7 +9,7 @@
     journeyOf, canAct, tooYoung, hasCommand, noCommand, rulerOf, roleOf, describeOrder, fillTreasuryPage, cancelTravel, armiesToJoin, joinArmy, leaveArmy, characterWith, rebelsIn, isGuarded, inCrisis,
     governorOf, fillCharactersPage, taxOf, armiesToMerge, mergeArmies, showHand,
     courierTo, courierTurns, awaitsCourier, senderFor, turnsToReach,
-    fillDiplomacyPage, relationBadge, levelOf,
+    fillDiplomacyPage, HAS_SENATE, fillSenatePage, relationBadge, levelOf,
     isYours, obeysYou, yourself, kinNote, masterOf, breaksPeace, missionTo, armyById, DIPLOMACY, settlersIn
   } = window.PHALANX;
 
@@ -32,6 +32,7 @@
     if (game.tab === 'characters') fillCharactersPage();
     if (game.tab === 'treasury') fillTreasuryPage();
     if (game.tab === 'diplomacy') fillDiplomacyPage();
+    if (game.tab === 'court' && HAS_SENATE) fillSenatePage();
   }
 
   /** A character's name, which selects them when clicked. */

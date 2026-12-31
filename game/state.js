@@ -55,6 +55,7 @@
     relations: {}, // see game/relations.js; petitions are in game/settling.js
     petitions: [],
     diplomacyLog: [],
+    senates: {}, // see game/senate.js
     sides: null, // each faction's morale, and the cards settlers have brought it
     battle: null, // the battle being fought, which pauses the turn
     marching: null, // animation of the last turn's marches, 0 to 1

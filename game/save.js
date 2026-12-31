@@ -5,7 +5,7 @@
   const {
     DATA, SUPPLY, PEOPLE, CAMPAIGN, game, onChange, project, provinces, farms, farmsOf, setRoute,
     setJourney, makeRebels, REBELS, characterWith, newSides,
-    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf
+    makeArmy, saveWorks, loadWorks, loadRelations, TRIBES, EVERYONE, COMMANDERS, cardsOf, armyById, EMPIRES, electConsuls, rulerOf, loadSenates
   } = window.PHALANX;
 
   // The campaign is kept for as long as the browser tab is open, so Refresh
@@ -41,6 +41,7 @@
       relations: game.relations,
       petitions: game.petitions,
       diplomacyLog: game.diplomacyLog,
+      senates: game.senates,
       tribes: true, // older saves have none, and are given them
       rebels: game.armies.filter((a) => a.rising).map((a) => (
         { province: a.rising.name, x: a.x, y: a.y, legions: a.legions, side: a.side, leader: personal(characterWith(a)) }
@@ -180,6 +181,7 @@
     game.petitions = state?.petitions || [];
     loadRelations(state?.relations, state?.diplomacyLog);
     loadWorks(state?.works);
+    loadSenates(state?.senates);
     game.marching = null;
     game.carting = null;
     provinces.forEach((v, i) => {

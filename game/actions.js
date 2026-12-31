@@ -11,6 +11,7 @@
  *   { kind: 'bribe', cost, tribe }                   see game/envoys.js
  *   { kind: 'envoy', cost, morale, tribe, errand }   the same
  *   tax, develop and remit                           see game/governing.js
+ *   { kind: 'senate', cost: 0, done: true, what }     a speech or bribe already made; see game/senate.js
  *
  * An emperor, or his regent, gives any of these but the last three. A Legate or
  * Magister Militum may only train; governors and the Praefectus Aerarii have the rest.
@@ -77,7 +78,7 @@
   }
 
   function cancelOrder(c, order) {
-    if (game.battle) return;
+    if (game.battle || order.done) return;
     c.orders = c.orders.filter((o) => o !== order);
     const [purse, key] = purseOf(c, order);
     purse[key] += order.cost;
@@ -126,7 +127,8 @@
     develop: carryOutWork,
     bribe: carryOutBribe,
     envoy: carryOutEnvoy,
-    remit: carryOutRemit
+    remit: carryOutRemit,
+    senate: () => null // done already
   };
   const ORDER = { tax: -1, remit: 1 };
   const ROUTINE = ['tax', 'develop', 'train']; // not worth reporting when others do it
@@ -157,6 +159,7 @@
     if (o.kind === 'envoy') return 'Envoy: ' + ERRANDS[o.errand] + ' the ' + tribeNamed(o.tribe).name;
     if (o.kind === 'remit') return 'Remit: ask ' + o.provinces.join(', ');
     if (o.kind === 'raise') return 'Raise a legion in ' + o.province;
+    if (o.kind === 'senate') return o.what;
     const c = person(o.to);
     return o.office
       ? 'Patronage: make ' + c.name + ' ' + roleName(o, c.power)

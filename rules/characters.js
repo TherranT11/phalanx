@@ -55,9 +55,9 @@
   const CONSULS = 2;
   // The same ids are used where the work is the same, so the rest of the game need not care
   const REPUBLIC = [
-    { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, and can lead one in person.' },
+    { id: 'emperor', title: named('Consul'), leads: true, duties: 'One of two. Gives out titles, raises legions, pays Donatives, sends envoys and bribes, sends the armies their orders, calls votes in the Senate, and can lead an army in person.' },
     { id: 'censor', seat: true, gain: 3, title: named('Censor'), count: one, by: 'influence', stage: 'Infirm', consular: true, does: ['tax'], duties: 'Taxes any province. Only for the Infirm who have been head of state.' },
-    { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in.' },
+    { id: 'prefect', seat: true, gain: 2, title: named('Praetor'), count: one, by: 'influence', duties: 'Decides whether peoples who ask to settle are let in, and calls votes in the Senate.' },
     { id: 'aedile', seat: true, gain: 2, title: named('Aedile'), count: one, by: 'influence', does: ['develop'], duties: 'Builds farms, estates and monuments in any province.' },
     { id: 'aerarii', seat: true, gain: 2, title: named('Quaestor'), count: one, by: 'influence', does: ['tax', 'remit'], duties: 'Taxes any province, and brings the provinces’ Wealth to the treasury.' },
     { id: 'legate', gain: 1, title: named('Legate'), count: ({ armies }) => armies.length - CONSULS, by: 'command', leads: true, does: ['train'], duties: 'Commands and trains one army.' }
@@ -95,7 +95,7 @@
 
   /** What someone can do, in words. */
   const dutiesOf = (c, turn) => officeOf(c)?.duties || (isSenator(c, turn)
-    ? 'Sits in the Senate, and may be chosen for an office. Can travel, and join armies.'
+    ? 'Speaks in the Senate, and may be chosen for an office. Can travel, and join armies.'
     : 'Holds no office. Can travel, and join armies.');
 
   const LUCK = 6; // how far chance can outweigh a character's command or influence

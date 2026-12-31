@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, obeysYou, electConsuls, roleOf, EMPIRES, rollRaids, hearPetitions, keepAgreements, record
+    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdSessions, roleOf, EMPIRES, rollRaids, hearPetitions, keepAgreements, record
   } = window.PHALANX;
 
   const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
@@ -170,8 +170,12 @@
     news.push(...keepAgreements());
     news.push(...hearPetitions());
     for (const power of EMPIRES) {
-      for (const c of electConsuls(power)) if (power === game.player) news.push('The Senate chooses ' + c.name + ' as ' + roleOf(c) + '.');
+      for (const c of electConsuls(power)) {
+        if (HAS_SENATE) note(power, '**' + c.name + '** is chosen as ' + roleOf(c) + '.');
+        if (power === game.player) news.push('The Senate chooses ' + c.name + ' as ' + roleOf(c) + '.');
+      }
     }
+    news.push(...holdSessions());
     changed({ notice: [...news, ...reportTurn(loads, losses, hungry, revolts)] });
   }
 

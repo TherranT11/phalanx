@@ -48,11 +48,11 @@
       return queue;
     }
     const slots = make('ol', 'slots');
-    const taken = c.orders.map((o) => [describeOrder(o), () => cancelOrder(c, o)]);
+    const taken = c.orders.map((o) => [describeOrder(o), !o.done && (() => cancelOrder(c, o))]);
     if (journeyOf(c)) taken.unshift([journeyOf(c), () => cancelTravel(c)]);
     for (let i = 0; i < PEOPLE.ACTION_SLOTS; i++) {
       const [text, cancel] = taken[i] || ['None'];
-      const slot = make('li', cancel ? 'filled' : '');
+      const slot = make('li', taken[i] ? 'filled' : '');
       slot.append(make('span', '', 'Action ' + (i + 1)), make('b', '', text));
       if (cancel) slot.append(button('Cancel', cancel));
       slots.append(slot);
