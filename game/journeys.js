@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    PEOPLE, game, picked, changed, isOwn, armyById, dateOf, provinceAt, ground
+    PEOPLE, game, picked, changed, isOwn, armyById, dateOf, provinceAt, ground, remember
   } = window.PHALANX;
 
   /** Beside an army, and so able to join it. Further off, a character must travel. */
@@ -55,6 +55,7 @@
   /** A character with an army is off the map, commands it, and goes where it goes. */
   function join(c, a) {
     if (c.enlisted === a.id) c.served = true;
+    if (c.army !== a) remember(c, 'Joined ' + the(a) + '.');
     setJourney(c, []);
     Object.assign(c, { army: a, city: null, trail: null, x: a.x, y: a.y });
   }
@@ -85,6 +86,7 @@
 
   function leaveArmy(c) {
     if (wouldDesert(c, () => leaveArmy(c))) return;
+    if (c.army) remember(c, 'Left ' + the(c.army) + '.');
     c.army = null;
     changed();
   }
@@ -131,6 +133,7 @@
     if (problem) problem = problem.replace('Armies', 'Travellers');
     else {
       if (wouldDesert(c, () => orderTravel(p, { city, army }))) return;
+      if (c.army) remember(c, 'Left ' + the(c.army) + '.');
       c.army = null;
       setJourney(c, voyage(c, goal), { city, army });
     }
@@ -158,6 +161,7 @@
         setJourney(c, rest, rest.length ? { city: bound, army: joining } : {});
         if (joining && isBeside(c, joining)) join(c, joining);
         else c.joining = joining;
+        if (!rest.length && !joining) remember(c, 'Travelled to ' + (bound ? bound.name : provinceAt(c)?.name || 'lands beyond the frontier') + '.');
       }
     }
   }

@@ -13,7 +13,7 @@
 (() => {
   const {
     PEOPLE, EMPIRES, UNREST, game, person, characterWith, changed, dateOf, isOwn, yourself, canAct, freeSlots, provinceAt,
-    CAMPAIGN, rulersOf, provincesOf
+    CAMPAIGN, rulersOf, provincesOf, remember
   } = window.PHALANX;
   const SENATE = window.EMPIRE_SENATE;
   const { RULES, content } = SENATE;
@@ -142,7 +142,7 @@
   }
 
   /** Count the votes, and do what was decided. Returns { passed, line }. */
-  function hold(bill, power) {
+  function hold(bill, power, chair) {
     const senate = senateOf(power);
     const votes = votesOn(bill, power);
     const { aye, nay, abstain } = SENATE.tally(votes);
@@ -159,6 +159,7 @@
     const title = billTitle(bill, power);
     note(power, '**' + (passed ? 'Passed' : 'Defeated') + ':** ' + title + ' (' + aye + ' Aye, ' + nay + ' Nay, ' + abstain + ' Abstain).' +
       (passed ? ' ' + effects + '.' : ''), passed ? 'good' : 'bad');
+    remember(chair, 'Called a vote on ' + title + ': ' + (passed ? 'passed' : 'rejected') + ', ' + aye + ' to ' + nay + '.');
     return { passed, line: 'The ' + houseOf(power).body + (passed ? ' passes ' : ' rejects ') + title + ', ' + aye + ' to ' + nay + '.' + (passed ? ' ' + effects + '.' : '') };
   }
 
@@ -206,7 +207,10 @@
   }
 
   /** What is done takes a slot for the turn, and cannot be cancelled. */
-  const spend = (c, what) => c.orders.push({ kind: 'senate', cost: 0, done: true, what });
+  function spend(c, what) {
+    c.orders.push({ kind: 'senate', cost: 0, done: true, what });
+    remember(c, what + '.');
+  }
 
   /** Each of these returns why not, or null. */
   function giveSpeech(bill) {
@@ -236,7 +240,7 @@
   function callVote(bill) {
     const problem = voteProblem(bill);
     if (problem) return problem;
-    hold(bill, game.player);
+    hold(bill, game.player, presider());
     changed();
     return null;
   }
@@ -272,9 +276,10 @@
       if (!bill) continue;
       if (short(bill) > 0) {
         const n = sway(bill, power, SENATE.roll(RULES.swayed), { speaker: chair });
+        remember(chair, 'Spoke for ' + billTitle(bill, power) + '.');
         note(power, '**' + chair.name + '** speaks for ' + billTitle(bill, power) + ': +' + n + ' Aye.');
       }
-      const { line } = hold(bill, power);
+      const { line } = hold(bill, power, chair);
       if (power === game.player) news.push(line);
     }
     return news;

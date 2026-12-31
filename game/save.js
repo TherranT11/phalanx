@@ -23,6 +23,7 @@
           id, x, y, route, office, influence, wealth, command, cards, orders, consular, peak, relationships, expecting, nextRoll, scarred, enlisted, served, deserted, rank, service, termEnds, career: career || null, province: province && province.name,
           city: city && city.name, bound: bound && bound.name,
           army: army && army.id, joining: joining && joining.id,
+          history: rest.history,
           settler: (rest.heritage || rest.born) && settlerFrom({ id, command, ...rest })
         }
       )),
@@ -133,7 +134,7 @@
         influence: was.influence ?? c.influence, wealth: was.wealth ?? c.wealth, command: was.command ?? c.command,
         peak: was.peak ?? c.peak,
         cards: was.cards || null, orders: (was.orders || []).filter(stillMakesSense), consular: was.consular ?? c.consular,
-        relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred,
+        relationships: was.relationships || c.relationships, expecting: was.expecting, nextRoll: was.nextRoll, scarred: was.scarred, history: was.history,
         enlisted: was.enlisted, served: was.served, deserted: was.deserted, rank: was.rank, service: was.service, termEnds: was.termEnds,
         career: was.career === undefined ? PEOPLE.careerAt(c, game.turn) : was.career
       });
@@ -169,6 +170,7 @@
         Object.assign(c, { x: post.x, y: post.y, city: c.army ? null : post });
       }
     }
+    for (const c of game.characters) c.history = undefined; // nothing before the first turn counts
   }
 
   /** Open the player's campaign, or with no player, lay out a new one to choose from. */

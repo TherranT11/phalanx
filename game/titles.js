@@ -6,7 +6,7 @@
 (() => {
   const {
     COURT, PEOPLE, CAMPAIGN, game, person, armyById, pending, provincesOf, provinceNamed, setJourney, travelTo, join,
-    isBeside, inCrisis, holderOf, succeed
+    isBeside, inCrisis, holderOf, succeed, remember
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -62,8 +62,8 @@
     PEOPLE.appoint(c, 'legate');
   }
 
-  /** Give someone a title and send them to their post. */
-  function grant(c, role) {
+  /** Give someone a title and send them to their post. `how` is for their history. */
+  function grant(c, role, how = null) {
     const army = role.office === 'legate' ? armyById(role.place) : null;
     const province = role.office === 'governor' ? provinceNamed(role.place) : null;
     const keepsArmy = role.office === 'magister' || role.office === 'emperor' || role.office === 'heir' || (army && c.army === army);
@@ -72,6 +72,7 @@
       addInfluence(c, PEOPLE.gainFor(c, role.office));
       PEOPLE.appoint(c, role.office, province);
     }
+    remember(c, (how || (army && c.office === 'proconsul' ? 'Took command of the ' + army.name : 'Became ' + roleName(role, c.power))) + '.');
     if (!keepsArmy) c.army = null;
     if (army && c.army !== army) {
       if (isBeside(c, army)) join(c, army);
@@ -81,12 +82,14 @@
   }
 
   /** Name someone to lead an army now being raised, and send them to where it will gather. */
-  function makeLegate(c, { capital }) {
+  function makeLegate(c, { name, capital }) {
     lead(c);
+    remember(c, 'Named to lead a new army in ' + name + '.');
     if (c.city !== capital) travelTo(c, { city: capital });
   }
 
   function takeTitle(c) {
+    remember(c, 'Lost the title of ' + c.title + '.');
     if (PEOPLE.leads(c)) {
       c.army = null;
       if (c.joining) setJourney(c, []);

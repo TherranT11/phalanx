@@ -5,7 +5,7 @@
 (() => {
   const {
     DIPLOMACY, PEOPLE, TRIBES, CAMPAIGN, game, dateOf, isOwn, stewardOf, provinceNamed, rulerOf, freeSlots, tribeNamed, relation,
-    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn
+    levelOf, levelName, settledIn, setLevel, shift, rulerOfTribe, record, welcomeIn, remember
   } = window.PHALANX;
 
   const { RULES, WAR, RAIDS, NEUTRAL, WARM, CONCILIATORY, ALLIED } = DIPLOMACY;
@@ -36,6 +36,7 @@
     const line = 'The ' + people.name + ' take ' + cost + ' Wealth. Relations are now ' + levelName(people, c.power) +
       ', until ' + dateOf(r.bribe.until) + '.';
     if (c.power === game.player) record(line, 'good');
+    remember(c, 'Bribed the ' + people.name + ' with ' + cost + ' Wealth.');
     return line;
   }
 
@@ -146,9 +147,14 @@
   };
 
   /** Returns a line of news. If things have changed since, what it cost is returned. */
+  const DEEDS = { gift: 'Sent a gift to', truce: 'Sent an envoy for a truce with', foederati: 'Sent an envoy with an offer of land to', war: 'Declared war on' };
+
   function carryOutEnvoy(c, { tribe, errand, cost, morale }) {
     const people = tribeNamed(tribe);
-    if (!errandProblem(people, errand)) return ENVOYS[errand].act(people).join(' ');
+    if (!errandProblem(people, errand)) {
+      remember(c, DEEDS[errand] + ' the ' + people.name + '.');
+      return ENVOYS[errand].act(people).join(' ');
+    }
     game.treasury[c.power.id] += cost;
     game.sides[c.power.id].morale += morale;
     return 'The envoy to the ' + people.name + ' was no longer needed, and turned back.';

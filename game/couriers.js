@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    COURT, game, ground, voyage, isBeside, person, armyById, deliver
+    COURT, game, ground, voyage, isBeside, person, armyById, deliver, sendersFor, isOwn, remember
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -25,6 +25,10 @@
     const still = [];
     for (const k of game.couriers) {
       const c = soughtBy(k);
+      if (!k.sent && k.order.kind === 'march' && k.power === game.player.id) {
+        const senders = sendersFor(game.player);
+        remember(senders.find(isOwn) || senders[0], 'Sent ' + k.name + ' orders to ' + (k.order.goal ? 'march.' : 'halt.'));
+      }
       k.sent = true;
       if (!c) {
         if (k.power === game.player.id) news.push('A courier turned back: ' + k.name + (k.order.kind === 'march' ? ' is no more.' : ' is dead.'));

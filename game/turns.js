@@ -8,7 +8,7 @@
     moveRebels, stirProvinces, moveCharacters, findMeetings, fightAll,
     directArmies, carryOutOrders, moveCouriers, musterLegions,
     hasCommand, rivalsAct, setRoute, senderFor, awaitsCourier, couriersTo, courierTo, dismiss, sendOrders, takeOrders,
-    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record
+    masterOf, obeysYou, electConsuls, HAS_SENATE, note, holdElections, holdSessions, reviewService, growFamilies, tendAssets, roleOf, EMPIRES, rollRaids, dieOfAge, fillPosts, courtship, rebelsIn, landsChangeHands, hearPetitions, keepAgreements, record, characterWith, provinceAt, remember
   } = window.PHALANX;
 
   const noCommand = () => 'This army has no ' + PEOPLE.leadersOf(game.player) + ', so it takes no orders.';
@@ -20,6 +20,7 @@
     if (game.battle) return;
     const { rolled, taken } = SUPPLY.requisition(a, f);
     setRoute(a, a.route); // a fed army marches faster
+    remember(characterWith(a), 'Requisitioned ' + taken + ' grain in ' + f.province.name + ' for the ' + a.name + '.');
     changed({ notice: [a.name + ' requisitioned ' + taken + ' grain in ' + f.province.name + '.' +
       (taken < rolled ? ' It could not carry the other ' + (rolled - taken) + '.' : '')] });
   }
@@ -137,6 +138,7 @@
       a.x = at.x;
       a.y = at.y;
       a.route = rest;
+      if (!rest.length && !a.target) remember(characterWith(a), 'Led the ' + a.name + ' to ' + (provinceAt(a)?.name || 'lands beyond the frontier') + '.');
     }
     const meetings = findMeetings();
     moveCharacters();

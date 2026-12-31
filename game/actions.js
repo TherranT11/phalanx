@@ -25,7 +25,7 @@
   const {
     COURT, PEOPLE, game, changed, isOwn, person, provinceNamed, freeSlots, canAct, commands, tooYoung, rulersOf, roomForWork,
     roomFor, drawFor, carryOutTax, carryOutWork, carryOutRemit, tribeNamed, bribable, carryOutBribe,
-    envoyProblem, carryOutEnvoy, mayEnlist, mayAdopt, mayRun, mayRunForConsul, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate
+    envoyProblem, carryOutEnvoy, mayEnlist, mayAdopt, mayRun, mayRunForConsul, runProblem, carryOutRun, maySeek, proposalProblem, carryOutProposal, roleName, makeLegate, remember
   } = window.PHALANX;
 
   const { RULES } = COURT;
@@ -117,10 +117,12 @@
   function carryOutDonative(c, { cost }) {
     const gain = cost / RULES.wealthPerMorale;
     game.sides[c.power.id].morale += gain;
+    remember(c, 'Paid a Donative of ' + cost + ' Wealth, for ' + gain + ' Morale.');
     return 'A donative of ' + cost + ' Wealth raises Morale by ' + gain + '.';
   }
 
   function carryOutCohorts(c, { gain }) {
+    remember(c, 'Trained cohorts, for 1 ' + (gain === 'morale' ? 'Morale.' : 'Battle Card.'));
     if (gain === 'morale') {
       game.sides[c.power.id].morale += 1;
       return c.name + ' trains the cohorts, and Morale rises by 1.';
@@ -130,10 +132,12 @@
   }
 
   function sendTitle(c, order) {
+    if (person(order.to)) remember(c, 'Sent word to ' + describeOrder(order).replace('Patronage: ', '') + '.');
     game.couriers.push({ power: c.power.id, x: c.x, y: c.y, trail: null, name: person(order.to)?.name, order });
   }
 
   function beginMuster(c, order) {
+    remember(c, 'Raised a legion in ' + order.province + '.');
     const legate = order.legate && person(order.legate);
     if (legate) makeLegate(legate, provinceNamed(order.province));
     game.musters.push({ ...order, due: game.turn + RULES.musterTurns });

@@ -15,7 +15,7 @@
  */
 (() => {
   const {
-    COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, charactersWith, electConsuls, lineageOf, HAS_SENATE, note
+    COURT, PEOPLE, EMPIRES, game, dateOf, person, isOwn, canAct, grant, charactersWith, electConsuls, lineageOf, HAS_SENATE, note, remember
   } = window.PHALANX;
   const RULES = COURT.RULES.elections;
   const CONSUL = 'emperor';
@@ -74,6 +74,7 @@
       c.wealth += cost;
       return c.name + ' can no longer stand for ' + title + '.';
     }
+    remember(c, 'Stood for ' + title + (cost ? ', with ' + cost + ' Wealth' : '') + '.');
     const standing = candidacyFor(c, office);
     if (standing) standing.wealth += cost;
     else game.candidates.push({ who: c.id, office, wealth: cost });
@@ -120,13 +121,16 @@
 
   /** His term is over. A Proconsul at the head of an army stays with it as its Legate. */
   function retire(c) {
+    const { title } = c;
     if (c.office === CONSUL) {
       PEOPLE.appoint(c, PEOPLE.hasOffice('proconsul', c.power) ? 'proconsul' : null);
       c.termEnds = game.turn + RULES.rest;
+      remember(c, 'Finished a year as ' + title + (c.title ? ', and became ' + c.title : '') + '.');
       return;
     }
     const stays = c.office === 'proconsul' && c.army && !charactersWith(c.army).some((o) => o !== c && PEOPLE.leads(o));
     PEOPLE.appoint(c, stays ? 'legate' : null);
+    remember(c, 'Finished a term as ' + title + '.');
   }
 
   /** Returns a line about it, or null if nobody stood. */
@@ -139,12 +143,17 @@
     const holders = holdersOf(office, power);
     for (const c of holders) if (!winners.some((o) => o.c === c)) retire(c);
     for (const { c } of winners) placed.add(c);
-    for (const { c } of winners) if (!holders.includes(c)) grant(c, { office, place: null });
-    const chosen = office === CONSUL ? electConsuls(power) : [];
     const title = PEOPLE.titleOf(office, power);
+    for (const { c, votes } of winners) {
+      const how = 'Elected ' + title + ', with ' + votes + ' of ' + RULES.votes + ' votes';
+      if (holders.includes(c)) remember(c, how + '.');
+      else grant(c, { office, place: null }, how);
+    }
+    const chosen = office === CONSUL ? electConsuls(power) : [];
     if (!winners.length && !chosen.length) return null;
     const done = office === CONSUL ? holders.filter((c) => c.office).map((c) => ' ' + c.name + ' is now ' + c.title + ', until ' + dateOf(c.termEnds) + '.').join('') : '';
     const lost = shares.filter((o) => isOwn(o.c) && !winners.includes(o));
+    for (const { c, votes } of lost) remember(c, 'Lost the election for ' + title + ', with ' + votes + ' of ' + RULES.votes + ' votes.');
     return 'Elected ' + title + ': ' + [...winners.map(({ c, votes }) => '**' + c.name + '** (' + votes + ')'), ...chosen.map((c) => '**' + c.name + '**')].join(', ') + '.' +
       lost.map(({ c, votes }) => ' ' + c.name + ' had only ' + votes + ' of ' + RULES.votes + ' votes.').join('') + done;
   }
@@ -164,6 +173,7 @@
         if (HAS_SENATE) note(power, line, 'good');
         if (power === game.player) news.push(line.replaceAll('**', ''));
       }
+      for (const c of bids.keys()) if (!placed.has(c) && !c.office) remember(c, 'Stood for office, and was not elected.');
     }
     return [...news, ...endTerms(), ...reminders()];
   }

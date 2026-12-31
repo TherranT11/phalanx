@@ -1,11 +1,11 @@
 /*
  * The Characters page: a list of everyone in the player's faction, and the box of the one
- * chosen from it.
+ * chosen from it, with tabs for their sheet and their history.
  */
 (() => {
   const {
     PEOPLE, $, game, make, isOwn, kinship, kinNote, whereIs, journeyOf, freeSlots, canAct, tooYoung, describeOrder, cancelOrder, cancelTravel,
-    commands, cardsOf, cardLimit, ACTIONS, isUnknown, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf
+    commands, cardsOf, cardLimit, ACTIONS, isUnknown, mayOrder, regentOf, roleOf, dutiesOf, lineageOf, hopesOf, hasAssets, assetsPanel, payerFor, serviceOf, candidaciesOf, nextElection, dateOf, historyByTurn
   } = window.PHALANX;
 
   const PLENTY = 15; // boxes shown for a stat with no upper limit
@@ -154,6 +154,51 @@
     return sheet;
   }
 
+  // --- History ----------------------------------------------------------------
+
+  /** What someone has done, season by season, the latest first. */
+  function historySheet(c) {
+    const sheet = make('article', 'sheet history');
+    const head = make('header', '');
+    head.append(make('h2', 'display', c.name + kinNote(c)));
+    if (roleOf(c)) head.append(make('span', 'title', roleOf(c)));
+    sheet.append(head);
+    const seasons = historyByTurn(c);
+    for (const { turn, lines } of seasons) {
+      const list = make('ul', '');
+      for (const text of lines) list.append(make('li', '', text));
+      sheet.append(make('h3', 'display', dateOf(turn)), list);
+    }
+    if (!seasons.length) sheet.append(make('p', 'note', 'Nothing yet. What ' + c.name + ' does will be listed here.'));
+    return sheet;
+  }
+
+  const VIEWS = [['sheet', 'Character Sheet', characterSheet], ['history', 'History', historySheet]];
+  let view = 'sheet'; // stays as you go from one character to the next
+
+  /** One character's box, under tabs for each view of them. */
+  function boxOf(c) {
+    const box = make('div', 'box');
+    const tabs = make('div', 'boxTabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const [id, label] of VIEWS) {
+      const tab = make('button', '', label);
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(id === view));
+      tab.addEventListener('click', () => {
+        view = id;
+        fillCharactersPage();
+        $('sheets').querySelector('[role="tab"][aria-selected="true"]').focus({ preventScroll: true });
+      });
+      tabs.append(tab);
+    }
+    const open = VIEWS.find(([id]) => id === view)[2](c);
+    open.setAttribute('role', 'tabpanel');
+    box.append(tabs, open);
+    return box;
+  }
+
   let openId = null; // whose box is showing
 
   function roster(people, open) {
@@ -197,7 +242,7 @@
     const people = game.characters.filter((c) => c.power === game.player).sort((a, b) => family(b) - family(a) ||
       PEOPLE.rankOf(a) - PEOPLE.rankOf(b) || b.influence - a.influence);
     const open = people.find((c) => c.id === openId) || people[0];
-    $('sheets').replaceChildren(...(open ? [roster(people, open), characterSheet(open)] : []));
+    $('sheets').replaceChildren(...(open ? [roster(people, open), boxOf(open)] : []));
   }
 
   Object.assign(window.PHALANX, { fillCharactersPage, openSheet });

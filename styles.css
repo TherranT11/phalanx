@@ -269,9 +269,26 @@ body[data-screen='campaign'] #empire {
 @media (max-width: 1240px) {
   .roster :is(th, td):nth-child(4) { display: none; }
 }
+.box { position: sticky; top: 0; }
+.boxTabs { display: flex; gap: 4px; padding-left: 8px; }
+.boxTabs button {
+  padding: 9px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #58422a;
+  background: #cbb98f;
+  border: 1px solid #b19c6d;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+}
+.boxTabs button:hover { background: #d3c39b; }
+.boxTabs [aria-selected="true"] { margin-bottom: -1px; padding-bottom: 10px; color: #2a2118; background: #d8c7a2; box-shadow: inset 0 3px #65397a; }
+.sheet.history h3 { margin: 18px 0 6px; }
+.history ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+.sheet.history .note { margin-top: 14px; }
 .sheet {
-  position: sticky;
-  top: 0;
+  position: relative;
   padding: 20px;
   background: #d8c7a2;
   border: 1px solid #b19c6d;

@@ -6,7 +6,7 @@
  * their own accord, on the same odds, and their wives live where they do.
  */
 (() => {
-  const { COURT, PEOPLE, DATA, game, person, canAct, isOwn, yourself, travelTo } = window.PHALANX;
+  const { COURT, PEOPLE, DATA, game, person, canAct, isOwn, yourself, travelTo, remember } = window.PHALANX;
   const RULES = COURT.RULES.marriage;
 
   /** Living relatives of one kind: 'Spouse', 'Parent', 'Sibling' or 'Child'. */
@@ -66,11 +66,14 @@
     const score = 'They rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and ' + RULES.accept + ' was needed.';
     if (roll + bonus < RULES.accept) {
       c.wealth += cost;
+      remember(c, 'Asked to marry ' + bride.name + ', and was refused.');
       return bride.name + '’s family refuses ' + c.name + '. ' + score + (cost ? ' The dowry is returned.' : '');
     }
     const [head = bride] = [...kinOf(bride, 'Parent'), ...familyOf(bride)];
     head.wealth += cost;
     wed(c, bride);
+    remember(c, 'Married ' + bride.name + '.');
+    remember(bride, 'Married ' + c.name + '.');
     return c.name + ' and ' + bride.name + ' are married! ' + score + (cost ? ' ' + head.name + ' keeps the dowry of ' + cost + ' Wealth.' : '');
   }
 
@@ -84,7 +87,10 @@
   function keepHouse() {
     for (const c of game.characters) {
       if (isOwn(c) || c.power.tribal || c.office === 'rebel') continue;
-      if (c.army && !hasPlaceInArmy(c)) c.army = null;
+      if (c.army && !hasPlaceInArmy(c)) {
+        remember(c, 'Left the ' + c.army.name + '.');
+        c.army = null;
+      }
       const home = !c.army && !c.city && !c.stops.length && !c.joining && DATA.cities.find((o) => o.name === c.home);
       if (home) travelTo(c, { city: home });
     }
