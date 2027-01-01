@@ -60,8 +60,8 @@
   const riverPath = shapePath(coast.rivers, false);
 
   // Cities worth a name on the whole map, and those worth one a little closer
-  const GREAT_CITY = 150;
-  const LARGE_CITY = 40;
+  const GREAT_CITY = 450;
+  const LARGE_CITY = 60;
 
   const governedPath = new Path2D(); // all the land that belongs to somebody
   const nations = CONTENT.nations.map((n) => {
@@ -155,12 +155,15 @@
     peaks.sort((a, b) => a.y - b.y);
   }
 
-  // How far the map can be seen: west, east, north and south. The coastline data stops near
-  // 65° north, so cities go no further than that, and the view stops a little short.
-  const [left, right, top, bottom] = [[-11, 38], [55, 31], [19, 62], [33, 26.2]].map((p) => project(...p));
-  const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
+  const boxAround = (west, east, north, south) => ({ x0: project(...west).x, x1: project(...east).x, y0: project(...north).y, y1: project(...south).y });
+  // What it opens on: most of Europe and the Mediterranean
+  const OPENING = boxAround([-11, 38], [55, 31], [19, 62], [33, 26.2]);
+  // The whole map, when zoomed out as far as it goes
+  const WORLD = boxAround([-10, 29.9], [59, 28.6], [19, 65.4], [33, 23.6]);
+  // How far it can be moved when closer. The borders stop at 67.9° north, so this stops a little short.
+  const REACH = boxAround([-10, 29.9], [73, 40.5], [19, 67.1], [33, 23.6]);
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, provinceAt, peaks, WORLD
+    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, provinceAt, peaks, WORLD, REACH, OPENING
   });
 })();

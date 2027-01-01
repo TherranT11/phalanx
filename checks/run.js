@@ -2,6 +2,28 @@
 const path = require('path');
 const { chromium } = require('playwright');
 
+// Who held what in 1900: nation, then places with their longitude and latitude
+const HELD = {
+  germany: [['Strasbourg', 7.75, 48.57], ['Colmar', 7.35, 48.08], ['Haderslev', 9.48, 55.25], ['Sønderborg', 9.79, 54.92], ['Poznan', 16.92, 52.4], ['Gdansk', 18.64, 54.35], ['Torun', 18.6, 53.01], ['Katowice', 19.02, 50.26], ['Klaipeda', 21.15, 55.71], ['Eupen', 6.05, 50.63], ['Inowroclaw', 18.26, 52.79], ['Swinoujscie', 14.25, 53.9]],
+  denmark: [['Kolding', 9.47, 55.5], ['Ribe', 8.77, 55.33], ['Middelfart', 9.76, 55.49]],
+  france: [['Belfort', 6.86, 47.64], ['Nancy', 6.18, 48.69], ['Nice', 7.26, 43.7], ['Annecy', 6.13, 45.9]],
+  russia: [['Kalisz', 18.11, 51.76], ['Sosnowiec', 19.15, 50.29], ['Plock', 19.7, 52.55], ['Suwalki', 22.93, 54.1], ['Helsinki', 24.9, 60.2], ['Kremenets', 25.73, 50.1], ['Khotyn', 26.49, 48.5], ['Kars', 43.1, 40.6], ['Artvin', 41.82, 41.18], ['Batumi', 41.65, 41.63], ['Izmail', 28.84, 45.36], ['Oltu', 41.99, 40.55], ['Baikonur', 63.3, 46.0], ['Ashgabat', 58.38, 37.95]],
+  austria: [['Krakow', 19.94, 50.07], ['Cieszyn', 18.63, 49.75], ['Chrzanow', 19.4, 50.14], ['Trento', 11.12, 46.07], ['Zemun', 20.38, 44.86], ['Trieste', 13.8, 45.66], ['Sarajevo', 18.41, 43.86], ['Chernivtsi', 25.94, 48.29], ['Suceava', 26.24, 47.66], ['Brasov', 25.6, 45.65], ['Dubrovnik', 18.12, 42.66], ['Kotor', 18.78, 42.43], ['Brody', 25.15, 50.09]],
+  romania: [['Falticeni', 26.3, 47.46], ['Constanta', 28.6, 44.18], ['Iasi', 27.58, 47.15]],
+  bulgaria: [['Silistra', 27.26, 44.1], ['Plovdiv', 24.75, 42.14], ['Kyustendil', 22.69, 42.28], ['Burgas', 27.44, 42.51], ['Haskovo', 25.56, 41.93]],
+  ottoman: [['Kardzhali', 25.37, 41.65], ['Blagoevgrad', 23.1, 42.01], ['Novi Pazar', 20.52, 43.14], ['Pljevlja', 19.35, 43.36], ['Bijelo Polje', 19.75, 43.03], ['Presevo', 21.65, 42.31], ['Elassona', 22.19, 39.9], ['Ioannina', 20.85, 39.66], ['Lesbos', 26.3, 39.15], ['Rhodes', 28.0, 36.25], ['Tsarevo', 27.8, 42.15], ['Tripoli', 13.2, 32.8], ['Erzurum', 41.27, 39.91], ['Jerusalem', 35.22, 31.78], ['Basra', 47.78, 30.5], ['Hofuf', 49.59, 25.38], ['Edirne', 26.55, 41.67], ['Thessaloniki', 22.97, 40.65]],
+  serbia: [['Nis', 21.9, 43.32], ['Vranje', 21.9, 42.55], ['Pirot', 22.6, 43.15], ['Uzice', 19.85, 43.85]],
+  montenegro: [['Podgorica', 19.26, 42.44], ['Ulcinj', 19.25, 41.95], ['Niksic', 18.95, 42.77]],
+  greece: [['Larissa', 22.42, 39.64], ['Arta', 20.99, 39.16], ['Corfu', 19.85, 39.6], ['Naxos', 25.5, 37.06]],
+  crete: [['Heraklion', 25.13, 35.3]],
+  britain: [['Dublin', -6.3, 53.33], ['Nicosia', 33.36, 35.17], ['Gibraltar', -5.35, 36.14], ['Malta', 14.44, 35.9]],
+  italy: [['Udine', 13.24, 46.06], ['Rome', 12.5, 41.9]],
+  persia: [['Tabriz', 46.29, 38.08]],
+  egypt: [['Arish', 33.8, 31.1]],
+  tunisia: [['Sfax', 10.7, 34.74]],
+  kuwait: [['Kuwait', 47.95, 29.35]]
+};
+
 (async () => {
   let failed = 0;
   const check = (name, ok) => {
@@ -22,17 +44,25 @@ const { chromium } = require('playwright');
       nations: nations.length,
       coloured: nations.every((n) => /^#[0-9a-f]{6}$/i.test(n.colour)),
       capitals: nations.every((n) => n.cities.filter((c) => c.isCapital).length === 1),
-      homes: provinces.every((v) => v.cities.length > 0),
+      homes: provinces.every((v) => v.cities.length === 3 && v.cities.filter((c) => c.isProvincial).length === 1),
+      inside: cities.filter((c) => provinceAt(c) !== c.province).map((c) => c.name),
+      under: nations.every((n) => !n.under || nations.some((o) => o.id === n.under)),
       paris: provinceAt(cities.find((c) => c.name === 'Paris'))?.name,
       atSea: provinceAt(window.GAME.project(-15, 45))
     };
   });
-  check('33 nations', world.nations === 33);
+  check('27 nations', world.nations === 27);
   check('every nation has a colour', world.coloured);
   check('every nation has one capital', world.capitals);
-  check('every province has a city', world.homes);
+  check('every province has a capital and two more cities', world.homes);
+  check('every city stands in its own province ' + world.inside, world.inside.length === 0);
+  check('whoever controls another nation is on the map', world.under);
   check('Paris is in Île-de-France', world.paris === 'Île-de-France');
   check('the sea belongs to nobody', world.atSea === null);
+
+  const wrong = await page.evaluate((held) => Object.entries(held).flatMap(([id, places]) => places.filter(([, lon, lat]) =>
+    window.GAME.provinceAt(window.GAME.project(lon, lat))?.nation.id !== id).map(([name]) => name + ' is not in ' + id)), HELD);
+  check('borders are those of 1900 ' + wrong, wrong.length === 0);
 
   // The colour each nation is drawn in, over the land, at its capital's province
   const france = await page.evaluate(() => {
@@ -62,7 +92,17 @@ const { chromium } = require('playwright');
   check('arrow keys move the map', (await cam()).x < left);
   await page.click('#btnWhole');
   await page.waitForTimeout(1200);
-  check('Whole Map goes back', Math.abs((await cam()).scale - start.scale) < 1e-6);
+  check('Whole Map shows all of it', (await cam()).scale < start.scale);
+  const hidden = await page.evaluate(() => {
+    const { cities, cam: view, clampCamera, minScale, toScreen, viewport } = window.GAME;
+    return cities.filter((c) => {
+      Object.assign(view, { x: c.x, y: c.y, scale: minScale() * 4 });
+      clampCamera();
+      const p = toScreen(c);
+      return p.x < 0 || p.y < 0 || p.x > viewport.w || p.y > viewport.h;
+    }).map((c) => c.name);
+  });
+  check('every city can be reached ' + hidden, hidden.length === 0);
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.waitForFunction(() => window.GAME.isSharp());
   check('no errors on the page', errors.length === 0);

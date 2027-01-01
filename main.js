@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    canvas, ctx, SEA, screen, redraw, cam, viewport, stopFlight, minScale, wholeMap, clampCamera,
+    canvas, ctx, SEA, screen, redraw, cam, viewport, stopFlight, minScale, openingView, clampCamera,
     moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawLabels
   } = window.GAME;
 
@@ -50,7 +50,7 @@
   window.addEventListener('resize', resize);
 
   resize();
-  Object.assign(cam, wholeMap());
+  Object.assign(cam, openingView());
   clampCamera();
   document.fonts.ready.then(redraw);
   requestAnimationFrame(frame);

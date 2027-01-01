@@ -3,7 +3,7 @@
  * `cam` is the middle of the view in world units; `viewport` is the window's size.
  */
 (() => {
-  const { reducedMotion, redraw, WORLD } = window.GAME;
+  const { reducedMotion, redraw, WORLD, REACH, OPENING } = window.GAME;
 
   const cam = { x: 0, y: 0, scale: 1 };
   const viewport = { w: 0, h: 0, dpr: 1 };
@@ -11,25 +11,31 @@
   const stopFlight = () => { flight = null; };
 
   // How much wider than WORLD the map data safely reaches.
-  const MARGIN = 1.18;
+  const MARGIN = 1.15;
 
   const fitScale = () =>
     Math.min(viewport.w / (WORLD.x1 - WORLD.x0), viewport.h / (WORLD.y1 - WORLD.y0));
   // On extremely wide windows, crop rather than run past the edge of the map data.
   const minScale = () => Math.max(fitScale(), viewport.w / ((WORLD.x1 - WORLD.x0) * MARGIN));
-  const maxScale = () => minScale() * 9;
+  const maxScale = () => minScale() * 11;
 
   function wholeMap() {
     const scale = minScale();
     return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2, scale };
   }
 
+  function openingView() {
+    const scale = Math.max(viewport.w / (OPENING.x1 - OPENING.x0), viewport.h / (OPENING.y1 - OPENING.y0));
+    return { x: (OPENING.x0 + OPENING.x1) / 2, y: (OPENING.y0 + OPENING.y1) / 2, scale };
+  }
+
   function clampCamera() {
     cam.scale = Math.max(minScale(), Math.min(maxScale(), cam.scale));
+    const edge = cam.scale > minScale() * 1.1 ? REACH : WORLD;
     const clampAxis = (v, lo, hi, half) =>
       (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
-    cam.x = clampAxis(cam.x, WORLD.x0, WORLD.x1, viewport.w / 2 / cam.scale);
-    cam.y = clampAxis(cam.y, WORLD.y0, WORLD.y1, viewport.h / 2 / cam.scale);
+    cam.x = clampAxis(cam.x, WORLD.x0, edge.x1, viewport.w / 2 / cam.scale);
+    cam.y = clampAxis(cam.y, edge.y0, WORLD.y1, viewport.h / 2 / cam.scale);
     redraw();
   }
 
@@ -98,7 +104,7 @@
   }
 
   Object.assign(window.GAME, {
-    cam, viewport, stopFlight, MARGIN, minScale, wholeMap, clampCamera, toScreen,
+    cam, viewport, stopFlight, MARGIN, minScale, wholeMap, openingView, clampCamera, toScreen,
     toWorld, zoomAt, flyTo, keys, PAN_KEYS, moveCamera
   });
 })();

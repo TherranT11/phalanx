@@ -188,7 +188,7 @@
     // Rendered larger than the camera limits, since wide windows see past them.
     const whole = wholeMap();
     const w = Math.max(viewport.w, (WORLD.x1 - WORLD.x0) * MARGIN * whole.scale);
-    const h = Math.max(viewport.h, (WORLD.y1 - WORLD.y0) * whole.scale);
+    const h = Math.max(viewport.h, (WORLD.y1 - WORLD.y0) * MARGIN * whole.scale);
     renderLayer(overview, whole, w, h, viewport.dpr);
     sharp.view = null;
     work = null; // it would show what has just changed

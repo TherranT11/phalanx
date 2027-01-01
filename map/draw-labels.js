@@ -36,30 +36,39 @@
     return widths.get(key);
   }
 
-  /** Write a name centred on `p`, or nowhere if something is there already. True if written. */
-  function placeLabel(text, p, style) {
-    if (p.x < -120 || p.x > viewport.w + 120 || p.y < -40 || p.y > viewport.h + 40) return false;
+  /** A long name of two parts goes on two lines. */
+  const linesOf = (text) => (text.length > 15 && text.includes(' and ') ? text.replace(' and ', ' and\n').split('\n') : [text]);
+
+  /** Write a name centred on the first of `spots` with room for it, or nowhere if none has. True if written. */
+  function placeLabel(text, spots, style) {
     ctx.font = style.font;
     ctx.letterSpacing = (style.spacing || 0) + 'px';
-    const w = ctx.measureText(text).width;
-    const free = claim(p.x - w / 2 - 3, p.y - style.size * 0.7, w + 6, style.size * 1.3);
-    if (free) {
+    const lines = linesOf(text);
+    const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    const gap = style.size * 1.1;
+    const h = style.size * 0.2 + gap * lines.length;
+    const inView = ({ x, y }) => x > -120 && x < viewport.w + 120 && y > -40 && y < viewport.h + 40;
+    const p = spots.find((s) => inView(s) && claim(s.x - w / 2 - 3, s.y - h / 2, w + 6, h));
+    if (p) {
       ctx.textAlign = 'center';
-      if (style.halo) {
-        ctx.strokeStyle = style.halo;
-        ctx.lineWidth = 3;
-        ctx.strokeText(text, p.x, p.y);
-      }
-      ctx.fillStyle = style.color;
-      ctx.fillText(text, p.x, p.y);
+      lines.forEach((l, i) => {
+        const y = p.y + (i - (lines.length - 1) / 2) * gap;
+        if (style.halo) {
+          ctx.strokeStyle = style.halo;
+          ctx.lineWidth = 3;
+          ctx.strokeText(l, p.x, y);
+        }
+        ctx.fillStyle = style.color;
+        ctx.fillText(l, p.x, y);
+      });
     }
     ctx.letterSpacing = '0px';
-    return free;
+    return Boolean(p);
   }
 
   function visibleTier() {
     const zoom = cam.scale / minScale();
-    return zoom >= 2.4 ? 3 : zoom >= 1.35 ? 2 : 1;
+    return zoom >= 3 ? 3 : zoom >= 1.7 ? 2 : 1;
   }
 
   // The whole map shows nations and their greatest cities, and no more.
@@ -115,30 +124,35 @@
     shown.sort((a, b) => priority(a.city) - priority(b.city));
 
     const dots = shown.map(({ p }) => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 }));
-    const provincesFirst = !nationsShown(); // above their capitals, and over any dot
-    if (!provincesFirst) dots.forEach(take);
-    const cityLabels = shown.filter(({ city }) =>
-      city.tier <= tier || priority(city) <= 2);
-    // Great cities outrank region names; everything else gives way to them.
-    const first = provincesFirst ? 1 : 2;
+    dots.forEach(take);
+    const cityLabels = shown.filter(({ city }) => city.tier <= tier || priority(city) <= 2);
+    // Capitals come first: of nations on the whole map, and of provinces as well up close. Then the
+    // names of nations or provinces, then everything else where there is room.
+    const first = nationsShown() ? 1 : 2;
     for (const { city, p } of cityLabels) if (priority(city) <= first) drawCityLabel(city, p);
 
-    const regionSize = provincesFirst ? Math.min(17, 8.5 + zoom * 1.5) : Math.min(22, 12.5 + zoom * 1.8);
-    const at = ([, lon, lat]) => toScreen(project(lon, lat));
+    const regionSize = nationsShown() ? Math.min(22, 13 + zoom * 1.8) : Math.min(16, 8 + zoom * 1.2);
+    const at = ([, lon, lat]) => [toScreen(project(lon, lat))];
     for (const land of nationsShown() ? nations : provinces) {
       const p = toScreen(land.middle);
-      const style = {
-        font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
-        size: regionSize,
-        spacing: 1,
+      const owns = (s) => {
+        const v = provinceAt(toWorld(s.x, s.y));
+        return v && (v === land || v.nation === land);
+      };
+      const moves = [0, 16, -16, 30, -30, 46, -46, 62, -62].flatMap((dy) => [0, 28, -28, 56, -56].map((dx) => ({ dx, dy })));
+      moves.sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
+      const near = p.x > -200 && p.x < viewport.w + 200 && p.y > -120 && p.y < viewport.h + 120;
+      // A name moves a little to find room, but stays on its own land
+      const spots = near ? moves.map(({ dx, dy }) => ({ x: p.x + dx, y: p.y + dy })).filter((s, i) => i === 0 || owns(s)) : [];
+      // If there is no room, try smaller
+      [1, 0.75].some((k) => placeLabel(land.short || land.name, spots, {
+        font: "700 " + regionSize * k + "px 'Cinzel', Georgia, serif",
+        size: regionSize * k,
+        spacing: k,
         color: '#35120d',
         halo: 'rgba(240, 214, 176, 0.5)'
-      };
-      // A nation's name moves up or down a little to find room, but stays on its own land
-      const moves = [0, 20, -20, 38, -38].filter((dy) => !dy || (land.short && provinceAt(toWorld(p.x, p.y + dy))?.nation === land));
-      moves.some((dy) => placeLabel(land.short || land.name, { x: p.x, y: p.y + dy }, style));
+      }));
     }
-    if (provincesFirst) dots.forEach(take);
     for (const s of CONTENT.seas) {
       placeLabel(s[0], at(s), {
         font: "italic 600 " + (regionSize + 1) + "px Georgia, serif",
