@@ -3,7 +3,7 @@
  * `cam` is the middle of the view in world units; `viewport` is the window's size.
  */
 (() => {
-  const { reducedMotion, TOP_BAR, redraw, project, WORLD } = window.GAME;
+  const { reducedMotion, redraw, WORLD } = window.GAME;
 
   const cam = { x: 0, y: 0, scale: 1 };
   const viewport = { w: 0, h: 0, dpr: 1 };
@@ -14,27 +14,14 @@
   const MARGIN = 1.18;
 
   const fitScale = () =>
-    Math.min(viewport.w / (WORLD.x1 - WORLD.x0), (viewport.h - TOP_BAR) / (WORLD.y1 - WORLD.y0));
+    Math.min(viewport.w / (WORLD.x1 - WORLD.x0), viewport.h / (WORLD.y1 - WORLD.y0));
   // On extremely wide windows, crop rather than run past the edge of the map data.
   const minScale = () => Math.max(fitScale(), viewport.w / ((WORLD.x1 - WORLD.x0) * MARGIN));
   const maxScale = () => minScale() * 9;
 
   function wholeMap() {
     const scale = minScale();
-    return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2 - TOP_BAR / 2 / scale, scale };
-  }
-
-  /** The closest view that holds every city of a nation. */
-  function viewOf(nation) {
-    const own = nation.cities;
-    const xs = own.map((c) => c.x);
-    const ys = own.map((c) => c.y);
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    const y0 = Math.min(...ys);
-    const y1 = Math.max(...ys);
-    const scale = Math.min(maxScale(), (viewport.w - 160) / (x1 - x0 || 1), (viewport.h - TOP_BAR - 160) / (y1 - y0 || 1));
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - TOP_BAR / 2 / scale, scale };
+    return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2, scale };
   }
 
   function clampCamera() {
@@ -42,7 +29,7 @@
     const clampAxis = (v, lo, hi, half) =>
       (hi - lo <= half * 2 ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, v)));
     cam.x = clampAxis(cam.x, WORLD.x0, WORLD.x1, viewport.w / 2 / cam.scale);
-    cam.y = clampAxis(cam.y, WORLD.y0 - TOP_BAR / cam.scale, WORLD.y1, viewport.h / 2 / cam.scale);
+    cam.y = clampAxis(cam.y, WORLD.y0, WORLD.y1, viewport.h / 2 / cam.scale);
     redraw();
   }
 
@@ -84,22 +71,6 @@
     a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0]
   };
 
-  let homeTime = 0;
-
-  // The home screen looks down on Europe and drifts slowly.
-  function homeView() {
-    const a = homeTime * 0.05;
-    const p = project(12 + Math.sin(a) * 9, 47 + Math.sin(a * 0.7) * 2.5);
-    return { x: p.x, y: p.y, scale: minScale() * 1.9 };
-  }
-
-  function driftHome(dt) {
-    if (reducedMotion) return;
-    homeTime += dt;
-    Object.assign(cam, homeView());
-    clampCamera();
-  }
-
   /** Follow a flight, or the arrow keys. */
   function moveCamera(dt) {
     if (flight) {
@@ -127,7 +98,7 @@
   }
 
   Object.assign(window.GAME, {
-    cam, viewport, stopFlight, MARGIN, minScale, wholeMap, viewOf, clampCamera, toScreen,
-    toWorld, zoomAt, flyTo, keys, PAN_KEYS, homeView, driftHome, moveCamera
+    cam, viewport, stopFlight, MARGIN, minScale, wholeMap, clampCamera, toScreen,
+    toWorld, zoomAt, flyTo, keys, PAN_KEYS, moveCamera
   });
 })();

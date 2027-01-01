@@ -1,6 +1,6 @@
 /*
  * Europe, North Africa and the near East in the spring of 1789: nations, their
- * provinces and cities. Their shapes are in shapes.js, and their people in people.js.
+ * provinces and cities. Their shapes are in shapes.js.
  * Everything is positioned by [longitude, latitude].
  *
  * To add a city, give it a line in its province. Populations are rough, in thousands.
@@ -14,8 +14,7 @@
    */
   const nations = [
     {
-      id: 'france', name: 'Kingdom of France', short: 'France', adjective: 'French', colour: '#3f67b0', great: true,
-      ruler: 'Louis XVI', note: 'The crown is bankrupt, and the Estates General meet in May.',
+      id: 'france', name: 'Kingdom of France', short: 'France', colour: '#3f67b0', great: true,
       capital: 'Paris', at: [2.42, 46.73],
       provinces: [
         ['Île-de-France', [2.15, 48.45], [
@@ -126,8 +125,7 @@
       ]
     },
     {
-      id: 'britain', name: 'Great Britain and Ireland', short: 'Great Britain', adjective: 'British', colour: '#b5343a', great: true,
-      ruler: 'George III', note: 'Master of the sea, with Pitt the Younger as chief minister.',
+      id: 'britain', name: 'Great Britain and Ireland', short: 'Great Britain', colour: '#b5343a', great: true,
       capital: 'London', at: [-1.25, 52.45],
       provinces: [
         ['London and the South East', [-0.34, 51.55], [
@@ -213,8 +211,7 @@
       ]
     },
     {
-      id: 'spain', name: 'Kingdom of Spain', short: 'Spain', adjective: 'Spanish', colour: '#d9a520', great: true,
-      ruler: 'Charles IV', note: 'New to the throne, with the silver of the Americas behind it.',
+      id: 'spain', name: 'Kingdom of Spain', short: 'Spain', colour: '#d9a520', great: true,
       capital: 'Madrid', at: [-3.47, 39.99],
       provinces: [
         ['New Castile', [-3.01, 39.85], [
@@ -295,8 +292,7 @@
       ]
     },
     {
-      id: 'portugal', name: 'Kingdom of Portugal', short: 'Portugal', adjective: 'Portuguese', colour: '#2f8a6b',
-      ruler: 'Maria I', note: 'Britain\'s oldest ally, rich in Brazilian gold.',
+      id: 'portugal', name: 'Kingdom of Portugal', short: 'Portugal', colour: '#2f8a6b',
       capital: 'Lisbon', at: [-7.71, 40.72],
       provinces: [
         ['Minho and Trás-os-Montes', [-6.93, 41.55], [
@@ -333,8 +329,7 @@
       ]
     },
     {
-      id: 'dutch', name: 'Dutch Republic', short: 'Dutch Republic', adjective: 'Dutch', colour: '#dd7a24',
-      ruler: 'William V of Orange', note: 'The Stadtholder was put back by Prussian troops two years ago.',
+      id: 'dutch', name: 'Dutch Republic', short: 'Dutch Republic', colour: '#dd7a24',
       capital: 'Amsterdam', at: [6.27, 52.89],
       provinces: [
         ['Holland', [4.75, 52.13], [
@@ -369,8 +364,7 @@
       ]
     },
     {
-      id: 'austria', name: 'Habsburg Monarchy', short: 'Austria', adjective: 'Austrian', colour: '#efe4c0', great: true,
-      ruler: 'Joseph II', note: 'Emperor too. At war with the Ottomans, while Brabant and Hungary seethe.',
+      id: 'austria', name: 'Habsburg Monarchy', short: 'Austria', colour: '#efe4c0', great: true,
       capital: 'Vienna', at: [22.96, 48.13],
       provinces: [
         ['Austria', [15.76, 48.28], [
@@ -486,8 +480,7 @@
       ]
     },
     {
-      id: 'prussia', name: 'Kingdom of Prussia', short: 'Prussia', adjective: 'Prussian', colour: '#3b4654', great: true,
-      ruler: 'Frederick William II', note: 'Heir to Frederick the Great\'s army and his full war chest.',
+      id: 'prussia', name: 'Kingdom of Prussia', short: 'Prussia', colour: '#3b4654', great: true,
       capital: 'Berlin', at: [14.88, 52.48],
       provinces: [
         ['Brandenburg', [13.45, 52.54], [
@@ -550,8 +543,7 @@
       ]
     },
     {
-      id: 'saxony', name: 'Electorate of Saxony', short: 'Saxony', adjective: 'Saxon', colour: '#7fae54',
-      ruler: 'Frederick Augustus III', note: 'Wealthy, careful, and wedged between Prussia and Austria.',
+      id: 'saxony', name: 'Electorate of Saxony', short: 'Saxony', colour: '#7fae54',
       capital: 'Dresden', at: [13.05, 50.98],
       provinces: [
         ['Meissen', [13.05, 50.99], [
@@ -570,8 +562,7 @@
       ]
     },
     {
-      id: 'bavaria', name: 'Electorate of Bavaria', short: 'Bavaria', adjective: 'Bavarian', colour: '#6fb4d8',
-      ruler: 'Charles Theodore', note: 'Austria has twice tried to trade for it.',
+      id: 'bavaria', name: 'Electorate of Bavaria', short: 'Bavaria', colour: '#6fb4d8',
       capital: 'Munich', at: [12.02, 48.59],
       provinces: [
         ['Upper Bavaria', [11.69, 48.28], [
@@ -591,8 +582,7 @@
       ]
     },
     {
-      id: 'hanover', name: 'Electorate of Hanover', short: 'Hanover', adjective: 'Hanoverian', colour: '#cf6f63',
-      ruler: 'George III', note: 'Ruled by the King of Great Britain, but governed apart.',
+      id: 'hanover', name: 'Electorate of Hanover', short: 'Hanover', colour: '#cf6f63',
       capital: 'Hanover', at: [9.92, 52.7],
       provinces: [
         ['Calenberg and Brunswick', [9.97, 52.32], [
@@ -613,8 +603,7 @@
       ]
     },
     {
-      id: 'germany', name: 'German States', short: 'German States', adjective: 'German', colour: '#a98fc4',
-      ruler: 'Princes, bishops and free cities', note: 'Some three hundred states of the Empire, drawn here as one.',
+      id: 'germany', name: 'German States', short: 'German States', colour: '#a98fc4',
       capital: 'Frankfurt', at: [9.32, 49.87],
       provinces: [
         ['Swabia', [9.42, 48.66], [
@@ -678,8 +667,7 @@
       ]
     },
     {
-      id: 'poland', name: 'Poland-Lithuania', short: 'Poland-Lithuania', adjective: 'Polish', colour: '#d987a5',
-      ruler: 'Stanisław II August', note: 'Its Great Sejm sits in Warsaw, writing reforms its neighbours dread.',
+      id: 'poland', name: 'Poland-Lithuania', short: 'Poland-Lithuania', colour: '#d987a5',
       capital: 'Warsaw', at: [25.79, 53.02],
       provinces: [
         ['Greater Poland', [18.42, 52.02], [
@@ -745,8 +733,7 @@
       ]
     },
     {
-      id: 'russia', name: 'Russian Empire', short: 'Russia', adjective: 'Russian', colour: '#5f8f4e', great: true,
-      ruler: 'Catherine II', note: 'At war with both the Ottomans and Sweden, and winning neither cheaply.',
+      id: 'russia', name: 'Russian Empire', short: 'Russia', colour: '#5f8f4e', great: true,
       capital: 'Saint Petersburg', at: [40.66, 55.76],
       provinces: [
         ['Ingria and Novgorod', [29.57, 58.13], [
@@ -851,8 +838,7 @@
       ]
     },
     {
-      id: 'sweden', name: 'Kingdom of Sweden', short: 'Sweden', adjective: 'Swedish', colour: '#4fa3b5',
-      ruler: 'Gustav III', note: 'At war with Russia, and the king has just humbled his nobles.',
+      id: 'sweden', name: 'Kingdom of Sweden', short: 'Sweden', colour: '#4fa3b5',
       capital: 'Stockholm', at: [14.94, 62.07],
       provinces: [
         ['Svealand', [15.02, 60.1], [
@@ -905,8 +891,7 @@
       ]
     },
     {
-      id: 'denmark', name: 'Denmark-Norway', short: 'Denmark-Norway', adjective: 'Danish', colour: '#a8554a',
-      ruler: 'Christian VII', note: 'The king is mad; Crown Prince Frederick rules and frees the serfs.',
+      id: 'denmark', name: 'Denmark-Norway', short: 'Denmark-Norway', colour: '#a8554a',
       capital: 'Copenhagen', at: [9.92, 61.53],
       provinces: [
         ['Zealand', [11.49, 55.5], [
@@ -957,8 +942,7 @@
       ]
     },
     {
-      id: 'swiss', name: 'Swiss Confederacy', short: 'Switzerland', adjective: 'Swiss', colour: '#c7443c',
-      ruler: 'The Federal Diet', note: 'Thirteen cantons with their subjects and allies. Nobody rules them all.',
+      id: 'swiss', name: 'Swiss Confederacy', short: 'Switzerland', colour: '#c7443c',
       capital: 'Bern', at: [7.53, 46.72],
       provinces: [
         ['Bern and the West', [7.34, 46.89], [
@@ -985,8 +969,7 @@
       ]
     },
     {
-      id: 'sardinia', name: 'Kingdom of Sardinia', short: 'Sardinia', adjective: 'Sardinian', colour: '#8a5aa0',
-      ruler: 'Victor Amadeus III', note: 'The house of Savoy, keeper of the Alpine passes.',
+      id: 'sardinia', name: 'Kingdom of Sardinia', short: 'Sardinia', colour: '#8a5aa0',
       capital: 'Turin', at: [7.72, 45.13],
       provinces: [
         ['Piedmont', [7.81, 45.1], [
@@ -1019,8 +1002,7 @@
       ]
     },
     {
-      id: 'genoa', name: 'Republic of Genoa', short: 'Genoa', adjective: 'Genoese', colour: '#e8b7a0',
-      ruler: 'The Doge', note: 'A banker\'s republic, living on old money.',
+      id: 'genoa', name: 'Republic of Genoa', short: 'Genoa', colour: '#e8b7a0',
       capital: 'Genoa', at: [7.82, 43.97],
       provinces: [
         ['Western Riviera', [7.81, 43.97], [
@@ -1038,8 +1020,7 @@
       ]
     },
     {
-      id: 'venice', name: 'Republic of Venice', short: 'Venice', adjective: 'Venetian', colour: '#2fa39a',
-      ruler: 'Doge Ludovico Manin', note: 'The Serene Republic, a thousand years old and nearly spent.',
+      id: 'venice', name: 'Republic of Venice', short: 'Venice', colour: '#2fa39a',
       capital: 'Venice', at: [12.63, 46.1],
       provinces: [
         ['Dogado and Veneto', [11.8, 45.57], [
@@ -1080,8 +1061,7 @@
       ]
     },
     {
-      id: 'ragusa', name: 'Republic of Ragusa', short: 'Ragusa', adjective: 'Ragusan', colour: '#e3c25a',
-      ruler: 'The Rector', note: 'One small city and a great merchant fleet, paying the Sultan to be left alone.',
+      id: 'ragusa', name: 'Republic of Ragusa', short: 'Ragusa', colour: '#e3c25a',
       capital: 'Ragusa', at: [17.61, 43.05],
       provinces: [
         ['Ragusa', [17.61, 43.05], [
@@ -1092,8 +1072,7 @@
       ]
     },
     {
-      id: 'duchies', name: 'Parma, Modena and Lucca', short: 'Modena', adjective: 'Emilian', colour: '#b98a4a',
-      ruler: 'Dukes Ferdinand and Ercole III', note: 'Two duchies and a republic, drawn here as one.',
+      id: 'duchies', name: 'Parma, Modena and Lucca', short: 'Modena', colour: '#b98a4a',
       capital: 'Parma', at: [10.25, 44.52],
       provinces: [
         ['Parma', [9.74, 44.77], [
@@ -1115,8 +1094,7 @@
       ]
     },
     {
-      id: 'tuscany', name: 'Grand Duchy of Tuscany', short: 'Tuscany', adjective: 'Tuscan', colour: '#c4b43e',
-      ruler: 'Leopold', note: 'The Emperor\'s brother, who has abolished the death penalty.',
+      id: 'tuscany', name: 'Grand Duchy of Tuscany', short: 'Tuscany', colour: '#c4b43e',
       capital: 'Florence', at: [11.27, 43.37],
       provinces: [
         ['Florence', [11.4, 43.85], [
@@ -1142,8 +1120,7 @@
       ]
     },
     {
-      id: 'papal', name: 'Papal States', short: 'Papal States', adjective: 'Papal', colour: '#f0d060',
-      ruler: 'Pope Pius VI', note: 'Priests govern, and half of Europe comes to see the ruins.',
+      id: 'papal', name: 'Papal States', short: 'Papal States', colour: '#f0d060',
       capital: 'Rome', at: [12.85, 43.15],
       provinces: [
         ['Latium', [12.62, 42], [
@@ -1180,8 +1157,7 @@
       ]
     },
     {
-      id: 'naples', name: 'Naples and Sicily', short: 'Naples', adjective: 'Neapolitan', colour: '#cf8f3a',
-      ruler: 'Ferdinand IV', note: 'Italy\'s largest city, and some of its poorest fields.',
+      id: 'naples', name: 'Naples and Sicily', short: 'Naples', colour: '#cf8f3a',
       capital: 'Naples', at: [15.61, 40.82],
       provinces: [
         ['Terra di Lavoro', [14.84, 41.05], [
@@ -1226,8 +1202,7 @@
       ]
     },
     {
-      id: 'malta', name: 'Knights of Malta', short: 'Malta', adjective: 'Maltese', colour: '#e05a5a',
-      ruler: 'Grand Master de Rohan', note: 'The last crusading order, still hunting corsairs.',
+      id: 'malta', name: 'Knights of Malta', short: 'Malta', colour: '#e05a5a',
       capital: 'Valletta', at: [14.46, 35.88],
       provinces: [
         ['Malta', [14.46, 35.88], [
@@ -1238,8 +1213,7 @@
       ]
     },
     {
-      id: 'ottoman', name: 'Ottoman Empire', short: 'Ottoman Empire', adjective: 'Ottoman', colour: '#bd5a0c', great: true,
-      ruler: 'Selim III', note: 'Newly girded, at war with Austria and Russia at once.',
+      id: 'ottoman', name: 'Ottoman Empire', short: 'Ottoman Empire', colour: '#bd5a0c', great: true,
       capital: 'Constantinople', at: [39.83, 35.79],
       provinces: [
         ['Thrace', [26.97, 41.36], [
@@ -1439,8 +1413,7 @@
       ]
     },
     {
-      id: 'egypt', name: 'Mamluk Egypt', short: 'Egypt', adjective: 'Mamluk', colour: '#c9b27a',
-      ruler: 'Ismail Bey', note: 'Ottoman in name. In truth the Mamluk beys rule, and quarrel.',
+      id: 'egypt', name: 'Mamluk Egypt', short: 'Egypt', colour: '#c9b27a',
       capital: 'Cairo', at: [29.25, 26.29],
       provinces: [
         ['Lower Egypt', [31.21, 30.59], [
@@ -1477,8 +1450,7 @@
       ]
     },
     {
-      id: 'tripoli', name: 'Regency of Tripoli', short: 'Tripoli', adjective: 'Tripolitan', colour: '#5d9c8a',
-      ruler: 'Ali Karamanli', note: 'The Karamanli pashas, lords of the desert road.',
+      id: 'tripoli', name: 'Regency of Tripoli', short: 'Tripoli', colour: '#5d9c8a',
       capital: 'Tripoli', at: [20.58, 26.09],
       provinces: [
         ['Tripolitania', [12.15, 30.62], [
@@ -1502,8 +1474,7 @@
       ]
     },
     {
-      id: 'tunis', name: 'Regency of Tunis', short: 'Tunis', adjective: 'Tunisian', colour: '#b06a8a',
-      ruler: 'Hammuda Pasha', note: 'The ablest of the Barbary rulers, at war with Venice.',
+      id: 'tunis', name: 'Regency of Tunis', short: 'Tunis', colour: '#b06a8a',
       capital: 'Tunis', at: [9.57, 35.34],
       provinces: [
         ['Tunis and the Tell', [9.03, 36.35], [
@@ -1528,8 +1499,7 @@
       ]
     },
     {
-      id: 'algiers', name: 'Regency of Algiers', short: 'Algiers', adjective: 'Algerine', colour: '#5b7fa6',
-      ruler: 'Dey Muhammad ben Othman', note: 'Corsairs by trade. Most of Europe pays them to stay home.',
+      id: 'algiers', name: 'Regency of Algiers', short: 'Algiers', colour: '#5b7fa6',
       capital: 'Algiers', at: [4.57, 35.08],
       provinces: [
         ['Algiers and Titteri', [3.57, 35.54], [
@@ -1557,8 +1527,7 @@
       ]
     },
     {
-      id: 'morocco', name: 'Sultanate of Morocco', short: 'Morocco', adjective: 'Moroccan', colour: '#a63d4f',
-      ruler: 'Mohammed III', note: 'First to welcome American ships, and builder of Mogador.',
+      id: 'morocco', name: 'Sultanate of Morocco', short: 'Morocco', colour: '#a63d4f',
       capital: 'Marrakesh', at: [-6.43, 31.74],
       provinces: [
         ['Fez', [-3.14, 33.74], [
@@ -1592,8 +1561,7 @@
       ]
     },
     {
-      id: 'persia', name: 'Persia', short: 'Persia', adjective: 'Persian', colour: '#7a6fb5',
-      ruler: 'Agha Mohammad Khan and Lotf Ali Khan', note: 'Qajar and Zand fight over the throne.',
+      id: 'persia', name: 'Persia', short: 'Persia', colour: '#7a6fb5',
       capital: 'Tehran', at: [55.66, 32.13],
       provinces: [
         ['Erivan and Karabagh', [46.62, 40.12], [
@@ -1645,8 +1613,7 @@
       ]
     },
     {
-      id: 'georgia', name: 'Georgia', short: 'Georgia', adjective: 'Georgian', colour: '#b4574f',
-      ruler: 'Erekle II', note: 'Christian kings between three empires, sworn to Russia for safety.',
+      id: 'georgia', name: 'Georgia', short: 'Georgia', colour: '#b4574f',
       capital: 'Tiflis', at: [42.47, 42.35],
       provinces: [
         ['Kartli-Kakheti', [44.46, 41.95], [

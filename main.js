@@ -1,12 +1,10 @@
 /*
- * Starts the game and draws each frame. Everything else lives in the folders:
- * data (content), game (the world and its people), map (camera and drawing), ui.
+ * Starts the map and draws each frame. Everything else lives in data (content) and map.
  */
 (() => {
   const {
-    canvas, ctx, SEA, game, picked, hovered, redraw, cam, viewport, stopFlight, minScale, clampCamera,
-    driftHome, moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawProvince,
-    drawLabels, syncScreen
+    canvas, ctx, SEA, screen, redraw, cam, viewport, stopFlight, minScale, wholeMap, clampCamera,
+    moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawLabels
   } = window.GAME;
 
   let lastTime = 0;
@@ -19,21 +17,15 @@
     ctx.fillRect(0, 0, viewport.w, viewport.h);
     if (!isSharp()) blit(overview);
     if (sharp.view) blit(sharp);
-    if (game.screen !== 'map') return;
-    if (hovered.province && hovered.province !== picked.province) {
-      drawProvince(hovered.province, 'rgba(255, 236, 178, 0.16)');
-    }
-    if (picked.province) drawProvince(picked.province, 'rgba(255, 236, 178, 0.26)', '#ffe89a');
     drawLabels();
   }
 
   function frame(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
     lastTime = now;
-    if (game.screen === 'map') moveCamera(dt);
-    else driftHome(dt);
-    if (game.needsDraw) {
-      game.needsDraw = false;
+    moveCamera(dt);
+    if (screen.needsDraw) {
+      screen.needsDraw = false;
       if (cam.x !== last.x || cam.y !== last.y || cam.scale !== last.scale) lastMove = now;
       Object.assign(last, cam);
       draw();
@@ -58,7 +50,8 @@
   window.addEventListener('resize', resize);
 
   resize();
-  syncScreen(true);
+  Object.assign(cam, wholeMap());
+  clampCamera();
   document.fonts.ready.then(redraw);
   requestAnimationFrame(frame);
 })();
