@@ -1,0 +1,34 @@
+/*
+ * Everybody's Wealth, Influence and Command. Yours change with what you do; other people
+ * keep what they began with, in data/stats.js.
+ */
+(() => {
+  const { CONTENT, game, chance, keyOf, ageOf, relationsOf } = window.GAME;
+  const { people, posts, standings, family } = CONTENT.stats;
+  const NONE = [0, 0, 0];
+
+  const age = (p) => parseInt(ageOf(p, 0).replace('about ', ''), 10);
+
+  function atFirst(p) {
+    const own = people[p.nation.id]?.[p.name];
+    if (own) return own;
+    if (!p.standing) {
+      if (age(p) < family.grownAt) return NONE;
+      const near = relationsOf(p).filter((r) => r.person.standing).map((r) => atFirst(r.person));
+      const share = (i) => Math.round(Math.max(0, ...near.map((s) => s[i])) * family.share);
+      return [Math.max(1, share(0)), share(1), 0];
+    }
+    const post = Object.keys(posts).filter((k) => p.position.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    const rand = chance(keyOf(p) + ' stats');
+    return (posts[post] || standings[p.standing.id]).map((n) => (n ? Math.max(1, n + Math.floor(rand() * 3) - 1) : 0));
+  }
+
+  function statsAtFirst(p) {
+    const [wealth, influence, command] = atFirst(p);
+    return { wealth, influence, command };
+  }
+  /** What someone has now: { wealth, influence, command }. */
+  const statsOf = (p) => (p === game.you && game.life ? game.life : statsAtFirst(p));
+
+  Object.assign(window.GAME, { statsAtFirst, statsOf });
+})();

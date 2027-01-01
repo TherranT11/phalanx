@@ -4,7 +4,8 @@
 (() => {
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
-    provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere
+    provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
+    isShowing, unrestIn, inRevolt, revoltIn
   } = window.GAME;
 
   let taken = [];
@@ -138,10 +139,60 @@
     }
   }
 
+  /** A red banner over every province in revolt, with how many have risen. */
+  function revoltBox(v) {
+    const p = toScreen(v.middle);
+    const w = nationsShown() ? 50 : 62;
+    return { x: p.x - w / 2, y: p.y - 27, w, h: 18 };
+  }
+
+  function drawRevolts() {
+    for (const v of inRevolt()) {
+      const { x, y, w, h } = revoltBox(v);
+      ctx.fillStyle = '#9c1c16';
+      ctx.strokeStyle = '#ffe2a0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '700 ' + (nationsShown() ? 11 : 13) + "px 'Inter', system-ui, sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff3d8';
+      ctx.fillText(revoltIn(v).toLocaleString('en-US'), x + w / 2, y + h / 2 + 0.5);
+    }
+  }
+
+  function unrestBox(v) {
+    const p = toScreen(v.middle);
+    const r = nationsShown() ? 8 : 11;
+    return { x: p.x - r, y: p.y + (nationsShown() ? 0 : 18) - r, w: 2 * r, h: 2 * r };
+  }
+
+  /** Each province's unrest as a number, when the list above the map says so. */
+  function drawUnrest() {
+    for (const v of provinces.filter((o) => !revoltIn(o))) {
+      const box = unrestBox(v);
+      const r = box.w / 2;
+      const [x, y] = [box.x + r, box.y + r];
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff6dc';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.font = '700 ' + (r + 3) + "px 'Inter', system-ui, sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#741c16';
+      ctx.fillText(String(unrestIn(v)), x, y + 0.5);
+    }
+  }
+
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    taken = game.you ? [flagBox()] : []; // labels keep clear of your flag
+    taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(isShowing('unrest') ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -211,7 +262,10 @@
     if (game.you && game.acting) drawReach();
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
     drawAssetsEverywhere(tier > 1);
-    if (game.you) drawFlag();
+    if (!game.you) return;
+    if (isShowing('unrest')) drawUnrest();
+    drawRevolts();
+    drawFlag();
   }
 
   Object.assign(window.GAME, { cityShown, drawLabels });
