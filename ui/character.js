@@ -3,7 +3,8 @@
  */
 (() => {
   const {
-    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName
+    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName, people, whereIs, assets, assetsOf, levelOf,
+    owing, owesFavour
   } = window.GAME;
 
   const years = (age) => (age === '1' ? '1 year old' : age);
@@ -21,26 +22,68 @@
     return li;
   }
 
+  /** A kind of asset's badge, as on the map. */
+  function assetIcon(kind) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'badge');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', kind.icon);
+    path.setAttribute('fill-rule', 'evenodd');
+    svg.append(path);
+    return svg;
+  }
+
+  function assetRow(a) {
+    const li = make('li');
+    const text = make('span');
+    text.append(make('b', '', a.name), a.name.includes(a.city.name) ? '' : ', ' + a.city.name, levelOf(a) > 1 ? ', size ' + levelOf(a) : '');
+    const go = make('button', 'btn', 'Go to Asset');
+    go.type = 'button';
+    go.setAttribute('aria-label', 'Go to ' + a.name);
+    go.dataset.asset = assets.indexOf(a); // screens.js goes there
+    li.append(assetIcon(a.kind), text, go);
+    return li;
+  }
+
+  /** Show whichever of the tabs on the left is open. */
+  function showTabs() {
+    $('character').hidden = !game.reading;
+    $('tabCharacter').setAttribute('aria-expanded', String(Boolean(game.reading)));
+    $('actions').hidden = !game.acting;
+    $('tabActions').setAttribute('aria-expanded', String(game.acting));
+    document.body.classList.toggle('reading', Boolean(game.reading) || game.acting);
+  }
+
   /** Fill the tab with whoever is being read about. */
   function fillCharacter() {
     const p = game.reading;
-    $('character').hidden = !p;
-    $('tabCharacter').setAttribute('aria-expanded', String(Boolean(p)));
+    showTabs();
     $('youCareer').textContent = game.you ? careerOf(game.you) : '';
-    document.body.classList.toggle('reading', Boolean(p));
     if (!p) return;
     const died = diedOn(p);
     $('sheetWho').textContent = p === game.you ? 'This is you' : p.real ? 'A real person of 1789' : 'Invented for the game';
     $('sheetName').textContent = p.name;
     $('sheetAge').textContent = died === null ? years(ageOf(p)) : 'Died in ' + dateOf(died).replace(',', '');
-    $('sheetHome').textContent = p.home.name;
-    $('sheetNation').textContent = nationName(p.nation);
+    $('sheetHome').textContent = whereIs(p).name;
+    $('sheetNation').textContent = nationName(whereIs(p).province.nation);
     $('sheetCareer').textContent = careerOf(p) || (parseInt(ageOf(p).replace('about ', ''), 10) < 16 ? 'Still a child' : 'None');
     $('sheetStanding').textContent = p.standing ? standingName(p.standing, p.nation) : 'Family';
     $('sheetLegacy').textContent = legacyOf(p);
+    $('sheetWealth').textContent = p === game.you ? game.life.wealth : '';
+    for (const el of document.querySelectorAll('.wealth')) el.hidden = p !== game.you;
     $('sheetNote').textContent = p.note;
 
+    const owned = assetsOf(p);
+    $('sheetOwns').hidden = !owned.length;
+    $('sheetAssets').replaceChildren(...owned.map(assetRow));
+
     const relations = relationsOf(p);
+    if (p === game.you) {
+      for (const q of people.filter(owesFavour)) relations.push({ person: q, what: owing(q) ? 'Owes you ' + owing(q).owes + ', due ' + dateOf(owing(q).due) : 'Owes you a favour' });
+    }
     const crown = crownOf(p.nation);
     if (p.standing && p.standing.id !== 'rulers' && crown && diedOn(crown) === null && !relations.some((r) => r.person === crown)) {
       relations.push({ person: crown, what: 'Your ruler' });
@@ -56,6 +99,7 @@
   /** Open the tab on someone, or close it with nobody. */
   function showCharacter(person = null) {
     game.reading = person;
+    if (person) game.acting = false;
     fillCharacter();
     if (!person) return;
     $('character').scrollTop = 0;
@@ -72,5 +116,5 @@
   });
   $('btnBackToYou').addEventListener('click', () => showCharacter(game.you));
 
-  Object.assign(window.GAME, { fillCharacter, showCharacter });
+  Object.assign(window.GAME, { showTabs, fillCharacter, showCharacter, assetIcon });
 })();

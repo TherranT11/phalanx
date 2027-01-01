@@ -44,6 +44,7 @@
           <span><b id="youName" class="display"></b><small id="youCareer"></small></span>
         </button>
         <button id="tabCharacter" class="tab" type="button" aria-expanded="false" aria-controls="character">Character</button>
+        <button id="tabActions" class="tab" type="button" aria-expanded="false" aria-controls="actions">Actions</button>
       </div>
       <div id="date" class="display"></div>
       <div id="topRight">
@@ -57,7 +58,7 @@
             <p id="saveStatus" role="status"></p>
           </div>
         </div>
-        <button id="btnAdvance" class="display" type="button">Advance Season</button>
+        <button id="btnAdvance" class="display" type="button">Advance Season<small id="advanceLeft"></small></button>
       </div>
     </header>
 
@@ -66,6 +67,10 @@
       <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
       <button class="btn" type="button" id="btnWhole">Whole Map</button>
       <button class="btn" type="button" id="btnNation">My Nation</button>
+      <select id="assetFilter" aria-label="Assets on the map">
+        <option value="close">Assets: up close</option>
+        <option value="none">Assets: hidden</option>
+      </select>
     </div>
 
     <section id="character" class="parchment" aria-labelledby="sheetName" hidden>
@@ -77,12 +82,29 @@
         <dt>Location</dt><dd><button id="sheetHome" class="link" type="button"></button><small id="sheetNation"></small></dd>
         <dt>Career</dt><dd><span id="sheetCareer"></span><small id="sheetStanding"></small></dd>
         <dt>Legacy</dt><dd id="sheetLegacy"></dd>
+        <dt class="wealth">Wealth</dt><dd id="sheetWealth" class="wealth"></dd>
       </dl>
       <p id="sheetNote"></p>
+      <div id="sheetOwns">
+        <h3>Assets</h3>
+        <ul id="sheetAssets"></ul>
+      </div>
       <h3>Relationships</h3>
       <ul id="sheetRelations"></ul>
       <p id="sheetAlone" class="note">Nobody known.</p>
       <button id="btnBackToYou" class="btn" type="button">Back to Your Character</button>
+    </section>
+
+    <section id="actions" class="parchment" aria-labelledby="actionsTitle" hidden>
+      <button id="btnCloseActions" class="close" type="button" aria-label="Close">×</button>
+      <h2 id="actionsTitle" class="display">Actions</h2>
+      <p id="actionsLeft"></p>
+      <dl>
+        <dt>Wealth</dt><dd id="actionsWealth"></dd>
+        <dt>Location</dt><dd id="actionsPlace"></dd>
+      </dl>
+      <p id="actionResult" role="status" tabindex="-1"></p>
+      <div id="actionList"></div>
     </section>
 
     <div id="side">
@@ -124,7 +146,7 @@
 
   <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
     <h2 id="quitTitle" class="display">Quit this campaign?</h2>
-    <p>You have played on since your last save.</p>
+    <p>Things have happened since your last save.</p>
     <p id="quitStatus" class="problem" role="status"></p>
     <form method="dialog">
       <button id="btnSaveAndQuit" class="btn" type="button">Save and Quit</button>
@@ -133,7 +155,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.2.2</div>
+  <div id="version">V0.4.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -146,6 +168,8 @@
   <script src="data/families.js"></script>
   <script src="data/openings.js"></script>
   <script src="data/timeline.js"></script>
+  <script src="data/assets.js"></script>
+  <script src="data/actions.js"></script>
 
   <!-- The game -->
   <script src="game/state.js"></script>
@@ -153,17 +177,21 @@
   <script src="game/people.js"></script>
   <script src="game/families.js"></script>
   <script src="game/history.js"></script>
+  <script src="game/assets.js"></script>
+  <script src="game/actions.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
+  <script src="map/draw-assets.js"></script>
   <script src="map/draw-labels.js"></script>
 
   <!-- The page -->
   <script src="ui/character.js"></script>
   <script src="ui/events.js"></script>
   <script src="ui/card.js"></script>
+  <script src="ui/actions.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>
   <script src="ui/windows.js"></script>

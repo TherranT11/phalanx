@@ -3,7 +3,7 @@
  * in progress is kept as well, until the tab closes, so that a refresh loses nothing.
  */
 (() => {
-  const { game, nationNamed, personIn, dateOf } = window.GAME;
+  const { game, nationNamed, personIn, cityNamed, dateOf, newLife, setLife } = window.GAME;
 
   const KEY = 'crowns-and-cannon-saves-1';
   const MOST = 10;
@@ -11,11 +11,14 @@
   const CURRENT = 'crowns-and-cannon-current-1';
 
   function keepPlace() {
-    const { nation, you, turn, begun, savedTurn } = game;
+    const { nation, you, turn, begun, unsaved, life } = game;
     try {
-      window.sessionStorage.setItem(CURRENT, JSON.stringify({ nation: nation.id, person: you.id, turn, begun, savedTurn }));
+      window.sessionStorage.setItem(CURRENT, JSON.stringify({ nation: nation.id, person: you.id, turn, begun, unsaved, life }));
     } catch { /* then a refresh starts over */ }
   }
+
+  /** Take up a life where it was left, or a new one if there is none, as in the oldest saves. */
+  const resume = (life) => setLife(cityNamed(life?.at) ? life : newLife(game.you));
 
   /** Go on as `game.you` from where they were, or from the beginning. */
   function findPlace() {
@@ -24,8 +27,10 @@
       kept = JSON.parse(window.sessionStorage.getItem(CURRENT));
     } catch { /* nothing kept */ }
     const same = kept && kept.nation === game.nation.id && kept.person === game.you.id;
-    const { turn, begun, savedTurn } = same ? kept : { turn: 0, begun: false, savedTurn: 0 };
-    Object.assign(game, { turn, begun, savedTurn });
+    const { turn, begun, unsaved, life } = same ? kept : { turn: 0, begun: false, unsaved: false, life: null };
+    Object.assign(game, { turn, begun, unsaved });
+    resume(life);
+    keepPlace();
   }
 
   function forgetPlace() {
@@ -34,9 +39,9 @@
     } catch { /* nothing kept */ }
   }
 
-  const hasUnsaved = () => game.turn !== game.savedTurn;
+  const hasUnsaved = () => game.unsaved;
 
-  /** Every saved campaign, newest first: { id, nation, person, name, turn, savedAt }. */
+  /** Every saved campaign, newest first: { id, nation, person, name, turn, life, savedAt }. */
   function savedCampaigns() {
     try {
       const list = JSON.parse(window.localStorage.getItem(KEY));
@@ -60,9 +65,9 @@
     const list = savedCampaigns();
     if (list.length >= MOST) return 'You have ' + MOST + ' saved campaigns, the most there can be. Delete one from Load Campaign on the home screen.';
     const now = Date.now();
-    const saved = { id: now + '-' + Math.random().toString(36).slice(2, 7), nation: game.nation.id, person: game.you.id, name: game.you.name, turn: game.turn, savedAt: now };
+    const saved = { id: now + '-' + Math.random().toString(36).slice(2, 7), nation: game.nation.id, person: game.you.id, name: game.you.name, turn: game.turn, life: game.life, savedAt: now };
     if (!store([saved, ...list])) return 'Not saved. This browser is not letting the game store anything.';
-    game.savedTurn = game.turn;
+    game.unsaved = false;
     keepPlace();
     return null;
   }
@@ -75,7 +80,8 @@
 
   function loadCampaign(saved) {
     const nation = nationNamed(saved.nation);
-    Object.assign(game, { nation, you: personIn(nation, saved.person), turn: saved.turn, begun: true, savedTurn: saved.turn });
+    Object.assign(game, { nation, you: personIn(nation, saved.person), turn: saved.turn, begun: true, unsaved: false });
+    resume(saved.life);
     keepPlace(); // for when the address changes
     window.location.hash = 'play/' + saved.nation + '/' + saved.person;
   }

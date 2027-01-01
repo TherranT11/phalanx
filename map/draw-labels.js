@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
-    provinceAt
+    provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere
   } = window.GAME;
 
   let taken = [];
@@ -46,9 +46,9 @@
 
   // The whole map shows nations and their greatest cities, and no more.
   const nationsShown = () => visibleTier() === 1;
-  const isYours = (city) => city === game.you?.home;
+  const isYours = (city) => Boolean(game.you) && city === whereIs(game.you);
 
-  const cityShown = (city) => city === picked.city || isYours(city) || (nationsShown()
+  const cityShown = (city) => city === (picked.city || picked.asset?.city) || isYours(city) || (nationsShown()
     ? city.tier === 1 || city.isCapital
     : city.tier <= visibleTier() || city.isProvincial);
 
@@ -95,14 +95,14 @@
     ctx.fillText(text, spot[0], spot[1]);
   }
 
-  // A flag in your nation's colour flies over the city you live in.
+  // A flag in your nation's colour flies over the city you are in.
   function flagBox() {
-    const p = toScreen(game.you.home);
+    const p = toScreen(whereIs(game.you));
     return { x: p.x - 3, y: p.y - 41, w: 34, h: 35 };
   }
 
   function drawFlag() {
-    const { x, y } = toScreen(game.you.home);
+    const { x, y } = toScreen(whereIs(game.you));
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = INK;
     ctx.fillStyle = '#f4cf5e';
@@ -121,6 +121,21 @@
     ctx.fillStyle = game.you.nation.colour;
     ctx.fill();
     ctx.stroke();
+  }
+
+  /** Rings around the cities you could travel to, while you choose what to do. */
+  function drawReach() {
+    for (const city of withinReach()) {
+      const p = toScreen(city);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, nationsShown() ? 5 : 8, 0, Math.PI * 2);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe89a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
   }
 
   function drawLabels() {
@@ -192,7 +207,10 @@
         });
       }
     }
+    drawAssetsBeside(tier === 3 ? shown : [], claim);
+    if (game.you && game.acting) drawReach();
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
+    drawAssetsEverywhere(tier > 1);
     if (game.you) drawFlag();
   }
 

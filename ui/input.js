@@ -4,7 +4,7 @@
 (() => {
   const {
     canvas, game, NOTHING, picked, hovered, redraw, cities, provinceAt, cam, viewport, stopFlight,
-    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, select
+    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, assetAt, select
   } = window.GAME;
 
   function setHovered(target = {}) {
@@ -30,8 +30,10 @@
     return best;
   }
 
-  /** What is under the pointer: a city first, then a province. */
+  /** What is under the pointer: an asset first, then a city, then a province. */
   function targetAt(sx, sy) {
+    const asset = assetAt(sx, sy);
+    if (asset) return { asset };
     const city = cityAt(sx, sy);
     return city ? { city } : { province: provinceAt(toWorld(sx, sy)) };
   }

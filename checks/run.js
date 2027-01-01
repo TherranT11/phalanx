@@ -127,7 +127,10 @@ function check(what, good, seen) {
     // Seasons and events
     const events = () => page.innerText('#eventList');
     check('spring has its events', /Spring, 1789/.test(await events()) && /Estates General open/.test(await events()));
+    await ask(() => window.GAME.select({ city: window.GAME.game.you.home }));
     await page.click('#btnAdvance');
+    check('and what is selected stays so', await page.isVisible('#card'));
+    await page.click('#btnCloseCard');
     check('a season passes', (await page.innerText('#date')).toUpperCase() === 'SUMMER, 1789' && /^Summer, 1789[\s\S]*Bastille[\s\S]*Spring, 1789/.test(await events()), await events());
     await page.selectOption('#eventNation', 'spain');
     check('events can be read by nation', /Malaspina/.test(await events()) && !/Bastille/.test(await events()), await events());
@@ -218,7 +221,7 @@ function check(what, good, seen) {
     check('Legacy: a King 25, Napoleon 8, a cotton printer 2', facts.legacy.join() === '25,8,2', facts.legacy);
 
     await ask(() => {
-      window.sessionStorage.setItem('crowns-and-cannon-current-1', JSON.stringify({ nation: 'france', person: 'marie-antoinette', turn: 15, begun: true, savedTurn: 15 }));
+      window.sessionStorage.setItem('crowns-and-cannon-current-1', JSON.stringify({ nation: 'france', person: 'marie-antoinette', turn: 15, begun: true, unsaved: false }));
       window.location.hash = 'play/france/marie-antoinette';
     });
     await page.waitForTimeout(100);
@@ -227,6 +230,220 @@ function check(what, good, seen) {
     await ask(() => { window.location.hash = 'play/saxony/camillo-marcolini'; });
     await page.waitForTimeout(100);
     check('a long career leaves the date alone', await ask(() => document.getElementById('topLeft').getBoundingClientRect().right < document.getElementById('date').getBoundingClientRect().left));
+
+    // Assets
+    const property = await ask(() => {
+      const G = window.GAME;
+      G.game.turn = 0;
+      G.game.you = null;
+      const count = {};
+      for (const a of G.assets) count[a.kind.id] = (count[a.kind.id] || 0) + 1;
+      const at = (v, id) => v.cities.flatMap(G.assetsIn).filter((a) => a.kind.id === id);
+      const owner = (name) => { const o = G.ownerOf(G.assets.find((a) => a.name === name)); return o.name || o; };
+      const names = G.assets.map((a) => a.name + '/' + a.city.name);
+      const before = owner('The Hofburg');
+      G.game.turn = 15;
+      const after = [owner('The Hofburg'), owner('Palace of Versailles')];
+      G.game.turn = 0;
+      const wanted = Object.entries(window.CONTENT.assets.owners).flatMap(([kind, posts]) => G.people.filter((p) => posts.includes(p.position)).map((p) => [kind, p]));
+      return {
+        count, total: G.assets.length,
+        bare: G.provinces.filter((v) => !at(v, 'capitol').length || !at(v, 'farm').length || v.capital !== at(v, 'capitol').find((a) => a.city === v.capital)?.city).map((v) => v.name),
+        noPort: G.cities.filter((c) => c.port !== G.assetsIn(c).some((a) => a.kind.id === 'port')).map((c) => c.name),
+        twice: names.filter((n, i) => names.indexOf(n) !== i),
+        unknown: Object.keys(window.CONTENT.assets.land).filter((n) => !G.provinces.some((v) => v.name === n)),
+        landless: wanted.filter(([kind, p]) => !G.assetsOf(p).some((a) => a.kind.id === kind)).map(([kind, p]) => p.nation.id + ' ' + p.position),
+        owners: [owner('Jouy Cotton Works'), owner('Palace of Versailles'), before, ...after]
+      };
+    });
+    console.log('     ' + JSON.stringify(property));
+    check('every province has a capitol building and farms', !property.bare.length && !property.unknown.length, property);
+    check('every harbour has a port, and nothing is there twice', !property.noPort.length && !property.twice.length, property);
+    check('everyone whose living needs an asset has one', !property.landless.length, property.landless);
+    check('owners are right, and change with the crown', property.owners.join() === 'Christophe-Philippe Oberkampf,Louis XVI,Joseph II,Archduke Francis,The State', property.owners);
+
+    await ask(() => { window.location.hash = 'play/france/christophe-philippe-oberkampf'; });
+    await page.waitForTimeout(100);
+    await page.click('#btnBegin');
+    await page.click('#tabCharacter');
+    await page.click('#sheetAssets button');
+    await page.waitForTimeout(950);
+    check('Go to Asset leads to it', /Jouy Cotton Works/i.test(await page.innerText('#cardTitle')) && /Printed cottons/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await shot('asset');
+    await page.click('#card .link:has-text("Versailles")');
+    check('a city lists its assets', /Palace of Versailles/.test(await page.innerText('#card')) && /Sèvres/.test(await page.innerText('#card')));
+    await page.click('#btnCloseCharacter');
+    await page.click('#btnNation');
+    await page.waitForTimeout(850);
+    await shot('assets-nation');
+    const badge = await ask(() => {
+      const G = window.GAME;
+      for (let y = 140; y < 800; y += 6) for (let x = 400; x < 1100; x += 6) { const a = G.assetAt(x, y); if (a) return { x, y, name: a.name }; }
+      return null;
+    });
+    await page.mouse.click(badge.x, badge.y);
+    check('a badge on the map opens its asset', (await page.innerText('#cardTitle')).toLowerCase() === badge.name.toLowerCase(), badge);
+    await page.selectOption('#assetFilter', 'shipyard');
+    await page.click('#btnWhole');
+    await page.waitForTimeout(850);
+    await shot('shipyards');
+    await page.selectOption('#assetFilter', 'close');
+
+    // Actions: everywhere, by the rules
+    const rules = await ask(() => {
+      const G = window.GAME;
+      const was = { you: G.game.you, life: G.game.life, nation: G.game.nation, turn: G.game.turn };
+      const bad = { stranded: [], slow: 0, seas: [], build: [], goods: [], wealth: [] };
+      G.game.you = G.personByKey('france/Christophe-Philippe Oberkampf');
+      G.game.nation = G.game.you.nation;
+      G.setLife(G.newLife(G.game.you));
+      const links = new Map();
+      for (const c of G.cities) {
+        G.game.life.at = c.id;
+        const near = G.withinReach();
+        links.set(c, near);
+        if (!near.length) bad.stranded.push(c.name);
+        if (!G.buildable().length || G.buildable().some((o) => !o.cost || !o.name || o.name.includes('undefined'))) bad.build.push(c.name);
+        if (c.port && (!G.goodsHere().length || G.goodsHere().some((g) => !(g.cost > 0)))) bad.goods.push(c.name);
+      }
+      const seen = new Set([G.nationNamed('france').capital]);
+      for (const c of seen) for (const d of links.get(c)) seen.add(d);
+      const cut = G.cities.filter((c) => !seen.has(c)).map((c) => c.name);
+      const named = new Set([...G.cities.map((c) => c.name), ...G.provinces.map((v) => v.name)]);
+      bad.seas = Object.values(G.RULES.seas).flat().filter((n) => !named.has(n));
+      for (const p of G.people) if (!(G.newLife(p).wealth > 0)) bad.wealth.push(p.name);
+      const way = (a, b) => { G.game.life.at = a; return G.wayTo(G.cityNamed(b)); };
+      const ways = [way('france/Paris', 'france/Rouen'), way('france/Paris', 'france/Marseille'), way('france/Nantes', 'portugal/Lisbon'), way('venice/Venice', 'hanover/Hamburg'), way('britain/London', 'france/Calais'), way('egypt/Suez', 'egypt/Alexandria')];
+      const ids = new Set(G.cities.map((c) => c.id));
+      const assetIds = new Set(G.assets.map(G.assetId));
+      Object.assign(G.game, was);
+      G.setLife(was.life);
+      return { bad, cut, ways, unique: ids.size === G.cities.length && assetIds.size === G.assets.length };
+    });
+    for (const k of ['stranded', 'seas', 'build', 'goods', 'wealth']) check('actions work from everywhere: ' + k, !rules.bad[k].length, rules.bad[k]);
+    check('the whole world can be reached', !rules.cut.length && rules.unique, rules.cut);
+    check('by road next door, by sea within range, and no further', rules.ways.join() === 'road,,sea,,sea,road', rules.ways);
+
+    // Actions: through the tab, as a cotton printer
+    await ask(() => {
+      window.sessionStorage.clear();
+      window.location.hash = 'people/france';
+    });
+    await arrive('people');
+    await page.click('#peopleList a:has-text("Oberkampf")');
+    await arrive('map');
+    await page.click('#btnBegin');
+    await page.click('#tabActions');
+    const actions = () => page.innerText('#actions');
+    const wealth = async () => Number(await page.innerText('#actionsWealth'));
+    check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract' && /3 of 3/.test(await actions()) && (await wealth()) === 8, await actions());
+    await page.waitForTimeout(1450);
+    await shot('actions');
+    await page.click('#actionList button:has-text("Run: +3")');
+    check('running the works earns', (await wealth()) === 11 && /You run Jouy Cotton Works/.test(await actions()) && /2 of 3/.test(await actions()), await actions());
+    check('but once a season', await page.isDisabled('#actionList button:has-text("Run: +3")'));
+    await page.click('#actionList button:has-text("Expand: 5")');
+    check('expanding costs, and earns more', (await wealth()) === 6 && (await page.isVisible('#actionList button:has-text("Run: +4")')), await actions());
+    await page.click('#actionList button:has-text("Lend 3")');
+    check('money can be lent', (await wealth()) === 3 && /They owe you 4 in Spring, 1790/.test(await actions()), await actions());
+    check('three actions, and no more', await ask(() => [...document.querySelectorAll('#actionList button')].every((b) => b.disabled)) && /0 actions left/.test(await page.innerText('#btnAdvance')));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.click('#tabActions');
+    check('a refresh gives none back', (await wealth()) === 3 && /None left/.test(await actions()), await actions());
+    check('your deeds are among the events', /You run Jouy/.test(await events()));
+    await page.click('#tabCharacter');
+    check('and your debtors on your sheet', /Owes you 4/.test(await sheet()) && !(await page.isVisible('#actions')), await sheet());
+    await page.click('#btnAdvance');
+
+    // A voyage: Paris is on no sea, so by road to Rouen, then by ship
+    const travelTo = async (name) => {
+      await ask((n) => { const G = window.GAME; G.select({ city: G.cities.find((c) => c.name === n) }); }, name);
+      await page.click('#card .btn:has-text("Travel Here")');
+    };
+    await page.click('#tabActions');
+    await travelTo('Rouen');
+    check('the card takes you there', (await page.innerText('#actionsPlace')) === 'Rouen' && /You are here/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await page.click('#actionList button:has-text("Buy 1")');
+    const paid = 3 - (await wealth());
+    check('goods can be bought at a port', paid > 0 && /You paid/.test(await actions()), await actions());
+    await ask(() => { const G = window.GAME; G.select({ city: G.cities.find((c) => c.name === 'Lisbon') }); });
+    check('and ports say what they pay', /Pays for/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await page.waitForTimeout(850);
+    await shot('trade');
+    await travelTo('Lisbon');
+    await page.click('#btnAdvance');
+    const purse = await wealth();
+    await page.click('#actionList button:has-text("Sell for")');
+    check('and sold at another for more', (await wealth()) > purse + paid && /a profit of/.test(await actions()), await actions());
+    check('nobody bids for contracts abroad', /in your own nation/.test(await actions()));
+    await page.click('#btnGear');
+    await page.click('#btnSave');
+    const saved = await ask(() => JSON.stringify(window.GAME.game.life));
+    await page.click('#btnHome');
+    await arrive('home');
+    await page.click('#btnLoad');
+    await page.click('#savedList button:has-text("Load")');
+    await arrive('map');
+    check('a saved campaign keeps it all', saved === await ask(() => JSON.stringify(window.GAME.game.life)));
+
+    // A longer life, straight through the rules
+    const years = await ask(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const begin = (key) => {
+        game.you = G.personByKey(key);
+        game.nation = game.you.nation;
+        game.turn = 0;
+        G.setLife(G.newLife(game.you));
+      };
+      const out = {};
+      begin('france/Christophe-Philippe Oberkampf');
+      game.life.wealth = 40;
+      out.start = G.legacyOf(game.you);
+      const plan = G.buildable().find((o) => o.kind === 'manufactory');
+      out.built = G.act('build', plan) && G.assetsOf(game.you).length === 2 && !G.act('build', plan);
+      out.notYet = !G.act('run', G.businesses().find((b) => b.why.startsWith('Being built')).id);
+      out.refused = [G.act('sell'), G.act('travel', G.cityNamed('russia/Moscow')), G.act('lend', G.borrowers()[0], 5)].some(Boolean) === false && game.life.left === 2;
+      G.passSeason();
+      out.ready = G.businesses().filter((b) => !b.why).length === 2;
+      game.life.at = 'france/Paris';
+      let tries = 0;
+      while (game.life.contract === null && tries++ < 40) if (!G.act('bid')) G.passSeason();
+      out.won = game.life.contract !== null;
+      const at = game.life.legacy;
+      for (let i = 0; i < 4; i++) G.passSeason();
+      out.kept = game.life.contract === null && game.life.legacy === at + 1;
+      out.legacy = G.legacyOf(game.you) - out.start;
+      const debtors = G.borrowers().slice(0, 12);
+      game.life.wealth = 100;
+      for (const p of debtors) { if (game.life.left === 0) G.passSeason(); G.act('lend', p, 6); }
+      for (let i = 0; i < 6; i++) G.passSeason();
+      out.settled = !game.life.loans.length;
+      out.unpaid = game.life.favours.length;
+      // Everyone in business has something to run, in the city they start in or another
+      out.idle = G.people.filter((p) => p.standing.id === 'business').filter((p) => { begin(G.keyOf(p)); return !G.businesses().length; }).map((p) => p.name);
+      begin('france/Napoleone Buonaparte');
+      out.soldier = !G.act('run', 'trade') && !G.act('build', G.buildable()[0]) && G.act('travel', G.withinReach()[0]);
+      // Three ways to spend two years
+      const year = (key, play) => { begin(key); for (let i = 0; i < 8; i++) { play(); G.passSeason(); } return game.life.wealth; };
+      const steady = () => {
+        for (const a of G.expandable()) G.act('expand', a);
+        for (const b of G.businesses()) G.act('run', b.id);
+      };
+      const builder = () => {
+        for (const b of G.businesses()) G.act('run', b.id);
+        for (const a of G.expandable()) G.act('expand', a);
+        const o = G.buildable().find((p) => p.kind === 'manufactory' && p.cost <= game.life.wealth);
+        if (o) G.act('build', o);
+      };
+      out.two_years = [year('france/Christophe-Philippe Oberkampf', steady), year('france/Christophe-Philippe Oberkampf', builder), G.businesses().reduce((n, b) => n + b.earns, 0), year('britain/James Watt', steady)];
+      G.setLife(null);
+      return out;
+    });
+    console.log('     ' + JSON.stringify(years));
+    for (const k of ['built', 'notYet', 'refused', 'ready', 'won', 'kept', 'settled', 'soldier']) check('a life in business: ' + k, years[k], years);
+    check('Legacy grows with what you do', years.legacy >= 2, years);
+    check('nobody in business is idle', !years.idle.length, years.idle);
 
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
@@ -239,7 +456,7 @@ function check(what, good, seen) {
     check('every nation can be played', !lost.length, lost);
     for (const hash of ['people/ragusa', 'people/ottoman', 'play/malta/emmanuel-de-rohan-polduc', 'play/russia/' + 'catherine-ii']) {
       await ask((h) => { window.location.hash = h; }, hash);
-      await page.waitForTimeout(700);
+      if (process.env.SHOTS) await page.waitForTimeout(700);
       await shot(hash.replace(/\W/g, '-'));
     }
   } catch (e) {

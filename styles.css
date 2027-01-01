@@ -174,7 +174,8 @@ body[data-screen='map'] #campaign {
 #date { align-self: center; font-size: 19px; font-weight: 700; white-space: nowrap; }
 #topRight { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 #gear { position: relative; }
-#btnAdvance { padding: 10px 18px; font-size: 14.5px; font-weight: 700; white-space: nowrap; color: #fff3d8; background: linear-gradient(180deg, #b03a2e, #741c16); border: 1px solid #d9b259; border-radius: 8px; }
+#btnAdvance small { display: block; font: 600 11.5px 'Inter', system-ui, sans-serif; }
+#btnAdvance { padding: 5px 18px; font-size: 14.5px; font-weight: 700; white-space: nowrap; color: #fff3d8; background: linear-gradient(180deg, #b03a2e, #741c16); border: 1px solid #d9b259; border-radius: 8px; }
 #btnAdvance:hover { filter: brightness(1.14); }
 #btnAdvance:active { transform: translateY(1px); }
 #btnGear {
@@ -195,30 +196,45 @@ body[data-screen='map'] #campaign {
 #saveStatus:empty { display: none; }
 .problem { color: #8f2a20; }
 
-#tools, #character, #side, #legend { position: fixed; }
+#tools, #character, #actions, #side, #legend { position: fixed; }
 .reading #legend { display: none; }
 #tools { top: 68px; left: 12px; display: flex; gap: 6px; padding: 7px; }
 
 .note { font-size: 13.5px; color: #58422a; }
-#character, #card { overflow-y: auto; padding: 14px 16px; }
-:is(#character, #card) dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 10px 0 0; }
-:is(#character, #card) dt { color: #6a5236; }
-:is(#character, #card) dd { margin: 0; font-weight: 600; }
-:is(#character, #card) small { display: block; font-size: 13px; font-weight: 500; color: #58422a; }
-:is(#character, #card) h3 { margin: 14px 0 6px; font-size: 14px; }
+#character, #actions, #card { overflow-y: auto; padding: 14px 16px; }
+:is(#character, #actions, #card) dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 10px 0 0; }
+:is(#character, #actions, #card) dt { color: #6a5236; }
+:is(#character, #actions, #card) dd { margin: 0; font-weight: 600; }
+:is(#character, #actions, #card) small { display: block; font-size: 13px; font-weight: 500; color: #58422a; }
+:is(#character, #actions, #card) h3 { margin: 14px 0 6px; font-size: 14px; }
 
 /* Your character, or another */
-#character { top: 126px; left: 12px; width: 360px; max-height: calc(100vh - 140px); }
+#character, #actions { top: 126px; left: 12px; width: 360px; max-height: calc(100vh - 140px); }
 #character p { margin: 10px 0 0; }
 #character #sheetWho { margin: 0 30px 0 0; }
 #character p:empty { display: none; }
 #character dl { align-items: baseline; }
 #character dt, #character h3 { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6a5236; }
 #sheetName { margin: 0; font-size: 20px; line-height: 1.2; outline: none; }
-#sheetLegacy { font-size: 18px; }
-#sheetRelations { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-#sheetRelations li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 10px; background: rgba(255, 248, 226, 0.55); border: 1px solid #c8b68a; border-radius: 6px; }
-#sheetRelations .btn { flex: none; padding: 5px 9px; font-size: 12.5px; }
+#sheetLegacy, #sheetWealth, #actionsWealth { font-size: 18px; }
+#actions h2 { margin: 0 30px 0 0; font-size: 20px; }
+#actions p { margin: 4px 0 0; }
+#actions p:empty { display: none; }
+#actionsLeft { font-weight: 600; color: #741c16; }
+#actions #actionResult { margin-top: 10px; padding: 8px 10px; font-weight: 600; background: #fff6dc; border-left: 4px solid #d9a92e; outline: none; }
+.action { margin-top: 12px; padding-top: 10px; border-top: 1px solid #c8b68a; }
+#actions .action h3 { margin: 0; font-size: 15px; }
+.action p { font-size: 13.5px; color: #58422a; }
+#actions .why { margin-top: 6px; font-weight: 600; color: #741c16; }
+.action .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.action .row > :is(span, select) { flex: 1; min-width: 0; }
+.action > select { width: 100%; margin-top: 8px; }
+.action .btn { flex: none; padding: 6px 10px; font-size: 13px; }
+#card > div > .btn { margin-top: 10px; padding: 8px 12px; font-size: 13.5px; }
+.btn:disabled { cursor: not-allowed; filter: grayscale(1); opacity: 0.5; }
+:is(#sheetRelations, #sheetAssets) { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+:is(#sheetRelations, #sheetAssets) li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 10px; background: rgba(255, 248, 226, 0.55); border: 1px solid #c8b68a; border-radius: 6px; }
+:is(#sheetRelations, #sheetAssets) .btn { flex: none; padding: 5px 9px; font-size: 12.5px; }
 #btnBackToYou { margin-top: 12px; }
 
 /* The right-hand side: whatever is selected, then events in the room below */
@@ -239,7 +255,8 @@ body[data-screen='map'] #campaign {
 #btnEvents[aria-expanded='true'] .sign::before { content: '−'; }
 #eventsUnread { font-size: 13px; font-weight: 600; color: #8f2a20; }
 #eventsBody { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#eventNation { margin: 0 14px 8px; padding: 5px 8px; font: inherit; color: inherit; background: #f7edd2; border: 1px solid #b19c6d; border-radius: 6px; }
+:is(#eventNation, #assetFilter, .action select) { padding: 5px 8px; font: inherit; color: inherit; background: #f7edd2; border: 1px solid #b19c6d; border-radius: 6px; }
+#eventNation { margin: 0 14px 8px; }
 #eventList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; }
 #eventList h3 { margin: 10px 0 4px; font-size: 14px; }
 #eventList h3:first-child { margin-top: 2px; }
@@ -249,6 +266,9 @@ body[data-screen='map'] #campaign {
 .event.yours { padding-block: 3px; background: rgba(255, 248, 226, 0.7); }
 
 .list { display: grid; justify-items: start; gap: 4px; }
+.badge { flex: none; width: 24px; height: 24px; padding: 4px; fill: #4a2a16; background: #f3e6c6; border: 1px solid #2a2118; border-radius: 50%; }
+#sheetAssets span { flex: 1; }
+.asset { display: flex; align-items: center; gap: 8px; }
 .link { padding: 0; font-weight: 600; text-align: left; color: #65397a; text-decoration: underline; background: none; border: 0; }
 .close { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; font-size: 20px; line-height: 1; color: #58422a; background: none; border: 0; border-radius: 6px; }
 .close:hover { background: rgba(89, 62, 34, 0.15); }
