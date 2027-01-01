@@ -2,7 +2,7 @@
  * Starting a campaign: the choice of nation, then of who to be in it.
  */
 (() => {
-  const { $, make, nations, standings, standingName } = window.GAME;
+  const { $, make, nations, standings, standingName, ageOf, forgetPlace } = window.GAME;
 
   function buildNationList() {
     for (const [title, group] of [['Great Powers', nations.filter((n) => n.great)], ['Other Nations', nations.filter((n) => !n.great)]]) {
@@ -48,9 +48,10 @@
       for (const p of group) {
         const a = make('a', 'person');
         a.href = '#play/' + nation.id + '/' + p.id;
+        a.addEventListener('click', forgetPlace); // a new campaign, even as the same person
         const name = make('span');
         name.append(make('b', '', p.name), make('small', '', p.note));
-        a.append(name, make('span', '', p.position), make('span', '', p.home.name), make('span', '', 'Born ' + p.born), make('small', '', p.real ? 'Real' : 'Invented'));
+        a.append(name, make('span', '', p.position), make('span', '', p.home.name), make('span', '', 'Age ' + ageOf(p)), make('small', '', p.real ? 'Real' : 'Invented'));
         rows.push(a);
       }
     }

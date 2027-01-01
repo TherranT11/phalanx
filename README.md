@@ -6,8 +6,9 @@ a lieutenant or an innkeeper.
 
 **Play it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
-So far you can choose someone, explore the map and save your place. There are no turns or orders
-yet, and the online world is not open.
+So far you can choose someone, meet their family, explore the map, and watch history unfold
+season by season up to the winter of 1792. There are no orders to give yet, and the online world
+is not open.
 
 Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing to install or build.
 
@@ -25,6 +26,11 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 
 - **Cities, nations and their colours:** `data/nations.js`.
 - **Real people:** `data/people.js`. Give someone a line under their standing.
+- **Who is related to whom:** `data/families.js`. Invented people get invented families.
+- **Legacy:** `legacy` in `data/names.js` for each post, and `legacyOf` in `data/people.js` for
+  particular people.
+- **What each campaign opens with:** `data/openings.js`.
+- **Events, and who dies or rises because of them:** `data/timeline.js`.
 - **Invented people:** `data/names.js` has the posts each nation fills, and the names used. They
   come out the same every time. Changing a list of names changes who they are, and a saved
   campaign as someone who is gone can no longer be loaded.

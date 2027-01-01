@@ -56,17 +56,19 @@
       if (!home) return;
       const pool = names[(way.in || {})[home.province.name] || way.of];
       let name;
+      let itsFamily;
       for (let tries = 0; tries < 60; tries++) {
         const family = one(pool.families, rand);
         const [his, hers = his] = family.split('/');
+        itsFamily = family;
         name = one(is('woman') ? pool.women : pool.men, rand) + ' ' + (is('woman') ? hers : his);
         if (used.has(name) || (tries < 40 && families.has(family))) continue; // no two alike, and few related
-        families.add(family);
         break;
       }
       used.add(name);
+      families.add(itsFamily);
       made.push({
-        name, home, real: false, standing: standings.find((s) => s.id === standing), note: '',
+        name, home, pool, family: itsFamily, sex: is('woman') ? 'f' : 'm', real: false, standing: standings.find((s) => s.id === standing), note: '',
         position: is('governor') ? post + ' ' + home.province.name : post,
         born: String(from + Math.floor(rand() * (to - from + 1)))
       });
@@ -85,10 +87,11 @@
   }
   const people = nations.flatMap((n) => n.people);
 
+  /** How data/families.js and data/timeline.js refer to someone. */
+  const keyOf = (p) => p.nation.id + '/' + p.name;
   const personIn = (nation, id) => nation?.people.find((p) => p.id === id) || null;
-  const peopleOf = (city) => people.filter((p) => p.home === city);
   /** What a nation calls a standing: a republic has no throne. */
   const standingName = (standing, nation) => (ways[nation.id].republic && standing.republic) || standing.name;
 
-  Object.assign(window.GAME, { standings, people, personIn, peopleOf, standingName });
+  Object.assign(window.GAME, { chance, one, standings, people, keyOf, personIn, standingName });
 })();

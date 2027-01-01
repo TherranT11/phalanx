@@ -2,7 +2,10 @@
  * The windows on the home screen, and the gear menu on the map.
  */
 (() => {
-  const { $, make, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave, loadCampaign } = window.GAME;
+  const {
+    CONTENT, $, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
+    loadCampaign
+  } = window.GAME;
 
   $('btnOnline').addEventListener('click', () => $('onlineWindow').showModal());
 
@@ -72,13 +75,47 @@
     $('saveStatus').textContent = problem || 'Saved.';
     $('saveStatus').classList.toggle('problem', Boolean(problem));
   });
-  $('btnHome').addEventListener('click', () => { window.location.hash = ''; });
+
+  // --- Leaving, and arriving -------------------------------------------------
+
+  const goHome = () => { window.location.hash = ''; };
+  $('btnHome').addEventListener('click', () => {
+    if (!hasUnsaved()) {
+      goHome();
+      return;
+    }
+    $('quitStatus').textContent = '';
+    $('quitWindow').showModal();
+  });
+  $('btnSaveAndQuit').addEventListener('click', () => {
+    const problem = saveCampaign();
+    $('quitStatus').textContent = problem || '';
+    if (!problem) goHome();
+  });
+  $('btnQuitAnyway').addEventListener('click', goHome);
+
+  /** How things stand in your nation as the campaign opens. Only OK closes it. */
+  function showOpening() {
+    if (game.begun) return;
+    $('openingText').textContent = CONTENT.openings[game.nation.id];
+    $('openingWindow').showModal();
+  }
+  $('openingWindow').addEventListener('cancel', (e) => e.preventDefault());
+  $('openingWindow').addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
+  $('btnBegin').addEventListener('click', () => {
+    game.begun = true;
+    keepPlace();
+    $('openingWindow').close();
+    $('you').focus();
+  });
 
   function closeWindows() {
     openGear(false);
     $('onlineWindow').close();
     $('loadWindow').close();
+    $('quitWindow').close();
+    $('openingWindow').close();
   }
 
-  Object.assign(window.GAME, { closeWindows });
+  Object.assign(window.GAME, { closeWindows, showOpening });
 })();

@@ -203,5 +203,19 @@
       'Astarabadi, Ardabili, Isfahani, Kashani, Kermani, Khorasani, Qazvini, Shirazi, Tabrizi, Yazdi, Hamadani, Mazandarani']
   }).map(([id, [men, women, families]]) => [id, { men: words(men), women: words(women), families: words(families) }]));
 
-  Object.assign(window.CONTENT, { standings, posts, ways, names });
+  /*
+   * Legacy to start with: how much of a name someone has made. [of a standing's first, of its others].
+   * A lesser nation's rulers, ministers and commanders have `lesser` of it. `posts` come before these.
+   */
+  const legacy = {
+    rulers: [25, 10], ministers: [14, 10], commanders: [13, 11], notables: [7, 6], elites: [4, 3], officers: [4, 3], business: [2, 2],
+    family: 1, // of somebody here
+    lesser: 0.7,
+    posts: {
+      'Governor of': 6, Lawyer: 2, Scribe: 2, 'Colonel of': 5, 'Captain of a ship of the line': 5, 'Ship’s captain': 4, 'Fortress commander': 5, Lieutenant: 2, 'Naval Lieutenant': 2,
+      'Second Lieutenant': 1, Ensign: 1, Midshipman: 1, Sergeant: 1, 'Standard-bearer': 1, Banker: 3, Innkeeper: 1
+    }
+  };
+
+  Object.assign(window.CONTENT, { standings, posts, ways, names, legacy });
 })();

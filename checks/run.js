@@ -79,13 +79,30 @@ function check(what, good, seen) {
     await page.click('.person:has-text("Buonaparte")');
     await arrive('map');
     check('choosing someone leads to the map', await page.isVisible('#topBar') && page.url().endsWith('#play/france/napoleone-buonaparte'), page.url());
-    check('the bar says who you are', /Napoleone Buonaparte\s+Second Lieutenant of Artillery, France/.test(await page.innerText('#you')), await page.innerText('#you'));
-    await page.waitForTimeout(1600);
+    check('the bar says who you are', /Character\s+Napoleone Buonaparte/i.test(await page.innerText('#you')), await page.innerText('#you'));
+    check('the year is announced', /The year is 1789/i.test(await page.innerText('#openingWindow')) && /Estates General/.test(await page.innerText('#openingText')));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    check('and only OK closes it', await page.isVisible('#openingWindow'));
+    await page.waitForTimeout(700);
+    await shot('opening');
+    await page.click('#btnBegin');
+    check('which it does', !(await page.isVisible('#openingWindow')));
+    await page.waitForTimeout(700);
     await shot('map');
 
     await page.click('#you');
-    check('your card opens', /This is you/.test(await page.innerText('#card')));
-    await page.click('#card .link:has-text("Dijon")');
+    const sheet = () => page.innerText('#character');
+    check('the character tab opens on you', /This is you/.test(await sheet()) && (await page.innerText('#sheetAge')) === '19' && (await page.innerText('#sheetLegacy')) === '8' && /Second Lieutenant/.test(await sheet()), await sheet());
+    check('with your family', /Joseph Buonaparte, 21, Brother[\s\S]*Pauline Buonaparte, 8, Sister/.test(await sheet()) && /Letizia Buonaparte, 38, Mother/.test(await sheet()), await sheet());
+    await shot('character');
+    await page.click('#sheetRelations li:has-text("Letizia") button');
+    check('Go to Character leads to them', /LETIZIA/i.test(await page.innerText('#sheetName')) && /Napoleone Buonaparte, 19, Son \(you\)/.test(await sheet()), await sheet());
+    await page.click('#btnBackToYou');
+    await page.click('#sheetHome');
+    await page.click('#btnCloseCharacter');
+    await page.click('#btnNation');
+    await page.waitForTimeout(900);
     check('your home opens, with you in it', /Living here/.test(await page.innerText('#card')) && /Buonaparte/.test(await page.innerText('#card')));
     await page.click('#card .link:has-text("Burgundy")');
     check('then its province', (await page.innerText('#cardTitle')).toUpperCase() === 'BURGUNDY');
@@ -103,21 +120,41 @@ function check(what, good, seen) {
     await page.waitForTimeout(900);
     await shot('whole');
 
+    // Seasons and events
+    const events = () => page.innerText('#eventList');
+    check('spring has its events', /Spring, 1789/.test(await events()) && /Estates General open/.test(await events()));
+    await page.click('#btnAdvance');
+    check('a season passes', (await page.innerText('#date')).toUpperCase() === 'SUMMER, 1789' && /^Summer, 1789[\s\S]*Bastille[\s\S]*Spring, 1789/.test(await events()), await events());
+    await page.selectOption('#eventNation', 'spain');
+    check('events can be read by nation', /Malaspina/.test(await events()) && !/Bastille/.test(await events()), await events());
+    await page.selectOption('#eventNation', '');
+    await page.click('#you');
+    await shot('summer');
+    await page.click('#btnCloseCharacter');
+    await page.click('#btnEvents');
+    await page.click('#btnAdvance');
+    check('minimized, the tab counts what is new', /[3-9] new/.test(await page.innerText('#btnEvents')) && !(await page.isVisible('#eventList')), await page.innerText('#btnEvents'));
+    await shot('minimized');
+    await page.click('#btnEvents');
+    await page.click('#btnGear');
+    await page.click('#btnHome');
+    check('leaving unsaved asks first', await page.isVisible('#quitWindow'));
+    await page.click('#quitWindow button:has-text("Keep Playing")');
     await page.click('#btnGear');
     await page.click('#btnSave');
     check('a campaign can be saved', (await page.innerText('#saveStatus')) === 'Saved.');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    check('a refresh keeps your place', /Buonaparte/.test(await page.innerText('#you')));
+    check('a refresh keeps your place', /Buonaparte/.test(await page.innerText('#you')) && /AUTUMN/i.test(await page.innerText('#date')) && !(await page.isVisible('#openingWindow')));
     await page.click('#btnGear');
     await page.click('#btnHome');
     await arrive('home');
     check('quitting leads home', await page.isVisible('#home'));
     await page.click('#btnLoad');
-    check('the save is listed', /Napoleone Buonaparte[\s\S]*Kingdom of France, Spring, 1789/.test(await page.innerText('#savedList')), await page.innerText('#savedList'));
+    check('the save is listed', /Napoleone Buonaparte[\s\S]*Kingdom of France, Autumn, 1789/.test(await page.innerText('#savedList')), await page.innerText('#savedList'));
     await shot('load');
     await page.click('#savedList button:has-text("Load")');
     await arrive('map');
-    check('and loads', /Buonaparte/.test(await page.innerText('#you')));
+    check('and loads', /AUTUMN/i.test(await page.innerText('#date')) && !(await page.isVisible('#openingWindow')));
     await page.goBack();
     await arrive('home');
     await page.click('#btnLoad');
@@ -132,6 +169,50 @@ function check(what, good, seen) {
       check('the address ' + hash + ' leads somewhere sensible', await page.isVisible(shown));
     }
 
+    // History, as different people would live it
+    const as = (who, turn) => ask(([key, t]) => {
+      const G = window.GAME;
+      G.game.you = G.personByKey(key);
+      G.game.turn = t;
+      const of = (k) => { const p = G.personByKey(k); return [G.careerOf(p), G.diedOn(p)]; };
+      return {
+        louis: of('france/Louis XVI'), leopold: of('tuscany/Peter Leopold'), francis: of('austria/Archduke Francis'), louisCharles: of('france/Louis Charles'),
+        france: G.nationName(G.nationNamed('france')), austria: G.rulerOf(G.nationNamed('austria')), events: G.eventsSoFar().length
+      };
+    }, [who, turn]);
+    const asNelson = await as('britain/Horatio Nelson', 15);
+    check('by 1792 history has run its course', asNelson.louis[1] === 15 && asNelson.leopold[1] === 12 && /Francis II/.test(asNelson.francis[0]) && asNelson.france === 'French Republic' && asNelson.austria === 'Francis II', asNelson);
+    const asLouis = await as('france/Louis XVI', 15);
+    check('but not for Louis, if you are him', asLouis.louis[1] === null && asLouis.louis[0] === 'King of France' && asLouis.france === 'Kingdom of France', asLouis);
+    const asJoseph = await as('austria/Joseph II', 15);
+    check('nor for Joseph', asJoseph.leopold[0] === 'Grand Duke of Tuscany' && asJoseph.leopold[1] === null && asJoseph.austria === 'Joseph II', asJoseph);
+    const facts = await ask(() => {
+      const G = window.GAME;
+      G.game.turn = 0;
+      G.game.you = null;
+      const bad = { age: [], alone: [], families: [], keys: [], legacy: [] };
+      const num = (p) => Number(G.ageOf(p).replace('about ', ''));
+      for (const p of G.everyone()) {
+        if (!(num(p) >= 0 && num(p) < 90)) bad.age.push(p.name);
+        if (!Number.isInteger(G.legacyOf(p)) || G.legacyOf(p) < 0) bad.legacy.push(p.name);
+        for (const { person, what } of G.relationsOf(p)) {
+          const gap = num(person) - num(p);
+          if (/^(Father|Mother)$/.test(what) && (gap < 14 || gap > 65)) bad.families.push([p.name, person.name, gap]);
+          if (!p.real && /^(Husband|Wife|Father|Mother|Son|Daughter|Brother|Sister)$/.test(what) && !G.relationsOf(person).some((r) => r.person === p)) bad.families.push([p.name, person.name]);
+        }
+        if (!p.real && !G.relationsOf(p).length) bad.alone.push(p.name);
+      }
+      for (const e of G.timeline) for (const k of [e.who, e.crown, ...(e.dies || []), ...Object.keys(e.becomes || {})]) if (k && !G.personByKey(k)) bad.keys.push(k);
+      for (const k of [...window.CONTENT.women, ...Object.keys(window.CONTENT.legacyOf)]) if (!G.personByKey(k)) bad.keys.push(k);
+      for (const e of G.timeline) if (!e.nation || (e.after && !G.timeline.some((o) => o.id === e.after && o.turn <= e.turn))) bad.keys.push(e.text);
+      for (const n of G.nations) if (!(window.CONTENT.openings[n.id] || '').length) bad.keys.push(n.id + ' opening');
+      const of = (k) => G.legacyOf(G.personByKey(k));
+      return { bad, everyone: G.everyone().length, legacy: [of('france/Louis XVI'), of('france/Napoleone Buonaparte'), of('france/Christophe-Philippe Oberkampf')], noKin: G.people.filter((p) => p.real && !G.relationsOf(p).length).length };
+    });
+    console.log('     ' + JSON.stringify({ everyone: facts.everyone, noKin: facts.noKin }));
+    for (const [what, list] of Object.entries(facts.bad)) check('nothing odd about ' + what, !list.length, list.slice(0, 12));
+    check('Legacy: a King 25, Napoleon 8, a cotton printer 2', facts.legacy.join() === '25,8,2', facts.legacy);
+
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
     const lost = [];
@@ -143,7 +224,7 @@ function check(what, good, seen) {
     check('every nation can be played', !lost.length, lost);
     for (const hash of ['people/ragusa', 'people/ottoman', 'play/malta/emmanuel-de-rohan-polduc', 'play/russia/' + 'catherine-ii']) {
       await ask((h) => { window.location.hash = h; }, hash);
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(700);
       await shot(hash.replace(/\W/g, '-'));
     }
   } catch (e) {
