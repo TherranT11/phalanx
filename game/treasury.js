@@ -3,7 +3,7 @@
  * Numbers are in data/treasury.js.
  */
 (() => {
-  const { CONTENT, game, nations, provincesOf, revoltIn, onSeason, standing, changeArmy, note } = window.GAME;
+  const { CONTENT, game, nations, provincesOf, revoltIn, onSeason, standing, moraleOf, addMorale, note } = window.GAME;
   const RULES = CONTENT.treasury;
 
   const treasuryOf = (nation) => game.life?.treasury[nation.id] ?? RULES.first[nation.id] ?? RULES.others + RULES.each * nation.provinces.length;
@@ -27,8 +27,9 @@
     const [before, income, due] = [treasuryOf(nation), incomeOf(nation), upkeepOf(nation)];
     fillTreasury(nation, income - due);
     if (before + income >= due) return;
-    for (const a of armiesOf(nation)) changeArmy(a, { morale: Math.min(a.morale, Math.max(upkeep.least, a.morale - upkeep.morale)) });
-    if (before > 0 || nation === game.nation) note(nation.short + ' cannot pay its armies. −' + upkeep.morale + ' Morale for each of them.', nation.id);
+    const lost = Math.min(upkeep.morale, moraleOf(nation) - upkeep.least);
+    if (lost > 0) addMorale(nation, -lost);
+    if (before > 0 || nation === game.nation) note(nation.short + ' cannot pay its armies.' + (lost > 0 ? ' −' + lost + ' National Morale.' : ''), nation.id);
   }
 
   /** Add to a treasury, or take from it, but never more than there is. Returns how much it was. */

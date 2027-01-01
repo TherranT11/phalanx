@@ -2,10 +2,10 @@
  * Battles. Each side counts 1 for every 10,000 men, and the value of the cards it plays.
  *
  * The attacker's general plays a card or passes, then the defender's, in turn, until both have
- * passed one after the other. Each card costs the army 1 Morale, and at 0 none can be played.
+ * passed one after the other. Each card costs its nation 1 Morale, and at 0 none can be played.
  * These cards lie face down until then: nobody knows more than how many the other has played.
  * Then every other commander there may play one card of their own, worth no more than their
- * Command, which costs no Morale. The higher total wins, and a tie goes to whoever was attacked.
+ * Command, for 1 Morale as well. The higher total wins, and a tie goes to whoever was attacked.
  *
  * Battles between the computer's generals are fought at once. Yours waits in game.life.battle,
  * all plain so that it can be saved, until you have played it. Numbers and cards are in
@@ -14,7 +14,7 @@
 (() => {
   const {
     CONTENT, game, provinces, provinceAt, chance, keyOf, personByKey, far, here, note, statsOf, learnCommand, gainLegacy, revoltIn, endRevolt, timeline, atWar, allied, scored, nationNamed, upper,
-    onSeasonEnd, onLeaving, standing, armyById, changeArmy, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, towards, marchOf, rebelsFacing, moveColumns, many, tally, warBetween
+    onSeasonEnd, onLeaving, standing, armyById, changeArmy, moraleOf, addMorale, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, towards, marchOf, rebelsFacing, moveColumns, many, tally, warBetween
   } = window.GAME;
 
   // --- Cards -----------------------------------------------------------------
@@ -49,7 +49,8 @@
   const points = (men) => Math.floor(men / RULES.perMan);
   const sum = (cards) => cards.reduce((n, c) => n + valueOf(c), 0);
   const command = (army) => (leaderOf(army) ? statsOf(leaderOf(army)).command : 0);
-  const boundMorale = (n) => Math.max(0, Math.min(RULES.morale.most, n));
+  /** How many more cards a side can play: the Morale of whoever leads it, or the rebels' own. */
+  const moraleLeft = (side) => (side.revolt ? side.morale : moraleOf(nationNamed(side.nation)));
 
   /*
    * One side: { name, nation, leader, lead, armies, revolt, men, morale, officers, cards }.
@@ -63,7 +64,7 @@
     const officers = armies.flatMap((a) => [...(a === lead ? [] : [leaderOf(a)]), ...officersOf(a)]).filter((p) => p && statsOf(p).command > 0 && isThere(p));
     return {
       name: lead.name, nation: lead.nation.id, leader: leader && keyOf(leader), lead: lead.id, armies: armies.map((a) => ({ id: a.id, men: a.men })), revolt: null,
-      men: armies.reduce((n, a) => n + a.men, 0), morale: lead.morale, officers: officers.sort((a, b) => statsOf(b).command - statsOf(a).command).map(keyOf), cards: []
+      men: armies.reduce((n, a) => n + a.men, 0), morale: moraleOf(lead.nation), officers: officers.sort((a, b) => statsOf(b).command - statsOf(a).command).map(keyOf), cards: []
     };
   }
   function rebelsOf(v) {
@@ -100,12 +101,15 @@
   /** The cards of it that they could play now. */
   function playable(b) {
     const { side, who, officer } = turnOf(b);
-    if (!officer && b.sides[side].morale < 1) return [];
+    if (moraleLeft(b.sides[side]) < 1) return [];
     return holding(b).filter((c) => !officer || valueOf(c) <= statsOf(personByKey(who)).command);
   }
 
   /** Whether a side's cards are still face down. */
   const areHidden = (b) => !b.queue;
+
+  /** How many cards the computer plays in one battle at most, with so much National Morale. */
+  const ration = (morale) => Math.min(morale, Math.max(RULES.staff.least, Math.ceil(morale * RULES.staff.spends)));
 
   /** What the computer plays, without looking at cards face down: the least that puts its side ahead, if anything can. Null to pass. */
   function choose(b) {
@@ -115,14 +119,20 @@
     const own = b.sides[side];
     const foe = b.sides[1 - side];
     const theirs = areHidden(b) ? Math.round(points(foe.men) + foe.cards.length * typical) : totalOf(foe);
+    // Other armies of the nation will need its Morale too
+    const has = moraleLeft(own) + (own.revolt ? 0 : own.cards.length);
+    const able = own.revolt ? has : Math.min(moraleLeft(own), ration(has) - own.cards.length);
+    if (able < 1) return null;
     const behind = theirs - totalOf(own) + (side === 0 ? 1 : 0); // what it takes to be ahead
     if (officer) {
-      const threats = b.queue.filter(([s]) => s !== side).length;
-      if (behind > 0) return cards.find((c) => valueOf(c) >= behind) ?? cards.at(-1);
-      return threats && -behind < 3 ? cards[0] : null;
+      if (behind <= 0) return null;
+      // Not if they and the officers after them could never catch up
+      const best = b.queue.filter(([s]) => s === side).map(([, p]) => Math.max(0, ...handOf(personByKey(p)).map(valueOf).filter((v) => v <= statsOf(personByKey(p)).command))).sort((x, y) => y - x);
+      if (best.slice(0, able).reduce((n, v) => n + v, 0) < behind) return null;
+      return cards.find((c) => valueOf(c) >= behind) ?? cards.at(-1);
     }
     if (behind <= 0) return null;
-    if (sum(cards.slice(-own.morale)) < behind) return null; // a lost cause
+    if (sum(cards.slice(-able)) < behind) return null; // a lost cause
     return cards.find((c) => valueOf(c) >= behind) ?? cards.at(-1);
   }
 
@@ -138,7 +148,8 @@
       if (who) game.life.hands[who] = hand;
       else own.hand = hand;
       own.cards.push([card, who]);
-      if (!officer) own.morale--;
+      if (!own.revolt) addMorale(nationNamed(own.nation), RULES.morale.card);
+      own.morale = own.revolt ? own.morale - 1 : moraleLeft(own);
     }
     b.moves.push([side, who, played ? card : null]);
     if (officer) b.queue.shift();
@@ -165,15 +176,23 @@
   const round = (n) => Math.round(n / 100) * 100;
 
   /** Men fall on one side. `lost` counts them for each nation. */
-  function suffer(side, share, most, change, lost) {
+  function suffer(side, share, most, lost) {
     const fallen = Math.min(round(side.men * share), most);
     for (const { id, men } of side.armies) {
       const army = armyById(id);
       let left = army.men - round(fallen * men / side.men);
       if (left < RULES.gone) left = 0;
       lost[army.nation.id] = (lost[army.nation.id] || 0) + army.men - left;
-      changeArmy(army, { men: left, morale: boundMorale((id === side.lead ? side.morale : army.morale) + change) });
+      changeArmy(army, { men: left });
     }
+  }
+  /** What a battle does to the Morale of every nation on one side. */
+  function cheer(side, change) {
+    for (const id of new Set(side.armies.map((a) => armyById(a.id).nation.id))) {
+      const by = addMorale(nationNamed(id), change);
+      if (id === side.nation) side.change = by;
+    }
+    side.morale = moraleLeft(side);
   }
   /**
    * A beaten army falls back towards a provincial capital of its own: that of the province it is
@@ -214,10 +233,14 @@
     const where = (s) => (s.revolt ? provinceOf(s.revolt).middle : armyById(s.lead));
     const from = { x: where(winner).x, y: where(winner).y };
     const gone = {};
-    if (!winner.revolt) suffer(winner, RULES.lost.won, winner.fallen, won, gone);
+    if (!winner.revolt) {
+      suffer(winner, RULES.lost.won, winner.fallen, gone);
+      cheer(winner, won);
+    }
     if (loser.revolt) endRevolt(provinceOf(loser.revolt));
     else {
-      suffer(loser, RULES.lost.lost, loser.fallen, lost, gone);
+      suffer(loser, RULES.lost.lost, loser.fallen, gone);
+      cheer(loser, lost);
       for (const { id } of loser.armies) if (armyById(id).men) retreat(armyById(id), from, RULES.retreat * (b.march || marchOf(false)));
     }
     if (!winner.revolt && !loser.revolt) {
@@ -290,5 +313,5 @@
   const lost = timeline.flatMap((e) => e.armies || []).filter((id) => !armyById(id));
   if (lost.length) throw new Error('No such army: ' + lost);
 
-  Object.assign(window.GAME, { CARDS, valueOf, handOf, drawCards, points, sum, boundMorale, totalOf, areHidden, turnOf, isYourTurn, playable, holding, move, playOne, playOut });
+  Object.assign(window.GAME, { CARDS, valueOf, handOf, drawCards, points, sum, ration, totalOf, areHidden, turnOf, isYourTurn, playable, holding, move, playOne, playOut });
 })();

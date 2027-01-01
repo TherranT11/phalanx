@@ -48,7 +48,13 @@
         <button id="tabDiplomacy" class="tab" type="button" aria-expanded="false" aria-controls="diplomacy">Diplomacy</button>
         <button id="tabPolitics" class="tab" type="button" aria-expanded="false" aria-controls="politics">Politics</button>
       </div>
-      <div id="date" class="display"></div>
+      <div id="topMiddle">
+        <button id="nationFacts" type="button">
+          <span><small>National Treasury</small><b id="topTreasury"></b></span>
+          <span><small>Manpower</small><b id="topManpower"></b></span>
+        </button>
+        <div id="date" class="display"></div>
+      </div>
       <div id="topRight">
         <div id="gear">
           <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
@@ -206,7 +212,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.16.0</div>
+  <div id="version">V0.17.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->

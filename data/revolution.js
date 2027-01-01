@@ -379,7 +379,7 @@
         id: 'italy', when: '1796 Spring', until: '1796 Spring', title: 'Who Commands in Italy?', by: 'vote', needs: (is) => is.regime !== 'kingdom' && (is.war('austria') || is.war('sardinia')) && is.lives(NAPOLEON),
         text: 'The army at Nice has no bread, no boots and no pay. On the other side of the mountains lies the richest plain in Europe. Carnot has a plan for it by General Buonaparte, who is twenty-six.',
         options: [
-          { id: 'buonaparte', label: 'Give him the army', about: 'Win, and nobody will ever forget him.', votes: (is) => 38 + 14 * is.glory + 4 * is.wins, lean: 0, past: true, army: true, general: 1, text: 'Buonaparte takes command at Nice, and drops the u from his name. “Soldiers, you are naked and hungry,” he says. “I will lead you into the most fertile plains in the world.”' },
+          { id: 'buonaparte', label: 'Give him the army', about: 'Win, and nobody will ever forget him.', votes: (is) => 38 + 14 * is.glory + 4 * is.wins, lean: 0, past: true, army: 'Army of Italy', general: 1, text: 'Buonaparte takes command at Nice, and drops the u from his name. “Soldiers, you are naked and hungry,” he says. “I will lead you into the most fertile plains in the world.”' },
           { id: 'other', label: 'Give it to General Kellermann', about: 'The victor of Valmy, and no trouble to anybody.', votes: 55, lean: 0, text: 'Kellermann takes command, and holds the passes. He holds them very well.' }
         ]
       },

@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    game, dateOf, provinces, cityNamed, provinceAt, chance, lucky, far, here, note, gainLegacy, headOf, influenceOf, rulerOf, revoltIn, inRevolt, onSeasonEnd, standing, armyById,
+    game, goodwill, areNeighbours, isYours, unrestIn, armyOf, lately, dateOf, provinces, cityNamed, provinceAt, chance, lucky, far, here, note, gainLegacy, headOf, influenceOf, rulerOf, revoltIn, inRevolt, onSeasonEnd, standing, armyById,
     yourArmy, recount, nearestCity, atWar, BATTLES, KM, ZONE, points, tell, siegeLength, siegeOf, seatOf, ruledNations, twoDice, mayTake, addReserve, changeArmy, many, asManpower
   } = window.GAME;
   const { orders: RULES } = BATTLES;
@@ -41,6 +41,10 @@
       stands: (o, a, army) => (!a.men ? 'void' : far(army, a) < ZONE ? 'done' : '')
     },
     disband: { name: 'Disband Army', find: () => null, says: () => 'Disband', goal: () => null, stands: () => 'done' },
+    calm: {
+      name: 'Keep order in a province', find: provinceNamed, says: (v) => 'Keep order in ' + v.name, goal: (v) => v.capital,
+      stands: (o, v, army) => (v.nation !== army.nation || revoltIn(v) ? 'void' : unrestIn(v) <= RULES.quiet.calm ? 'done' : '')
+    },
     free: { name: 'Act as you think best', find: () => null, says: () => 'Act as you think best', goal: () => null, stands: () => 'done' }
   };
   const targetOf = (o) => KINDS[o.kind].find(o.target);
@@ -78,7 +82,11 @@
     }
     if (o.yours) note('Your order reaches the ' + army.name + ': ' + wordsOf(o) + '.');
     if (o.kind === 'free') drop(o);
-    if (army !== yourArmy() || o.yours) return;
+    if (o.yours) return;
+    if (army !== yourArmy()) {
+      if (army === armyOf(game.you) && o.kind !== 'free') note('Orders from ' + o.from + ' for the ' + army.name + ', in which you serve: ' + wordsOf(o) + '.');
+      return;
+    }
     const words = 'To the general of the ' + army.name + ': ' + wordsOf(o) + '. You have until ' + dateOf(o.due).replace(',', '') + '.';
     note('Orders from ' + o.from + '. ' + words);
     tell('Orders from ' + o.from, words + ' Obey, and you gain Influence and Legacy. Do not, and you may lose your command.');
@@ -109,6 +117,7 @@
       case 'destroy': return near(standing().filter((a) => atWar(a.nation, army.nation)), (a) => a, (a) => a.id, (a) => a.name + ' (' + a.nation.short + ')');
       case 'conquer': return near(provinces.filter((v) => atWar(v.nation, army.nation) && mayTake(army.nation, v)), capital, (v) => v.name, (v) => v.name + ' (' + v.nation.short + ')');
       case 'defend': return near(own(provinces.slice()), capital, (v) => v.name, (v) => v.name);
+      case 'calm': return near(own(provinces.filter((v) => unrestIn(v) > RULES.quiet.calm && !revoltIn(v))), capital, (v) => v.name, (v) => v.name + ': Unrest ' + unrestIn(v));
       case 'suppress': return near(own(inRevolt()), (v) => v.middle, (v) => v.name, (v) => v.name);
       case 'march': return near(provinces.filter((v) => v.nation === army.nation || atWar(v.nation, army.nation)).map(capital), (c) => c, (c) => c.id, (c) => c.name);
       case 'join': return near(standing().filter((a) => a !== army && a.nation === army.nation), (a) => a, (a) => a.id, (a) => a.name);
@@ -189,6 +198,47 @@
     else if (pressed) command('defend', pressed.name);
     else if (foe && (!prize || lucky('foe' + game.turn, 40))) command('destroy', foe.id);
     else if (prize) command('conquer', prize.name);
+    else if (peaceWork(army)) command(...peaceWork(army));
+  }
+
+  // --- Armies with no enemy near ---------------------------------------------
+
+  /** Whether an army has a war or a revolt to see to. */
+  const isNeeded = (army) => standing().some((a) => atWar(a.nation, army.nation) && far(a, army) < BATTLES.staff.answers * KM) ||
+    inRevolt().some((v) => v.nation === army.nation && far(v.middle, army) < BATTLES.staff.answers * KM);
+  /** What it could do instead: calm the most restless province, or watch the border with the least friendly neighbour. Returns [kind, target], or null. */
+  function peaceWork(army) {
+    const { unrest, reach } = RULES.quiet;
+    const taken = new Set(game.life.orders.filter((o) => o.nation === army.nation.id && o.army !== army.id).map((o) => o.target));
+    const own = provinces.filter((v) => v.nation === army.nation && !revoltIn(v) && !taken.has(v.name) && far(v.capital, army) < reach * KM);
+    const nearer = (a, b) => far(a.capital, army) - far(b.capital, army);
+    const restless = own.filter((v) => unrestIn(v) >= unrest).sort((a, b) => unrestIn(b) - unrestIn(a) || nearer(a, b))[0];
+    if (restless) return ['calm', restless.name];
+    const coldest = new Map(own.map((v) => [v, Math.min(...provinces.filter((o) => o.nation !== v.nation && areNeighbours(o, v)).map((o) => goodwill(o.nation, v.nation)))]).filter(([, g]) => g < 0));
+    const border = [...coldest.keys()].sort((a, b) => coldest.get(a) - coldest.get(b) || nearer(a, b))[0];
+    return border ? ['defend', border.name] : null;
+  }
+  /** The computer's rulers find something to do for armies that have nothing, and call them off when they are needed. */
+  function keepBusy() {
+    for (const army of standing()) {
+      if (army === yourArmy() || isYours(army.nation)) continue;
+      const own = game.life.orders.filter((o) => o.army === army.id);
+      const quiet = !isNeeded(army);
+      if (!quiet) own.filter((o) => o.quiet).forEach(drop);
+      const seat = seatOf(army.nation);
+      if (!quiet || own.length || !seat || !lucky('quiet' + army.id + game.turn, RULES.quiet.often)) continue;
+      const work = peaceWork(army);
+      if (work) send(army, ...work, seat, { from: rulerOf(army.nation), quiet: true });
+    }
+  }
+  /** Whoever serves in an army goes where it goes, unless they were elsewhere. */
+  function follow() {
+    const { with: was } = lately;
+    if (!was || !was.army.men || armyOf(game.you) !== was.army) return;
+    const city = nearestCity(was.army);
+    if (city === was.city) return;
+    game.life.at = city.id;
+    note('The ' + was.army.name + ' marches to ' + city.name + ', and you with it.');
   }
 
   /** Your time is up. You argue your case against your ruler, and a recent victory helps. */
@@ -240,6 +290,8 @@
     }
     life.given = 0;
     commandYou();
+    keepBusy();
+    follow();
   });
 
   Object.assign(window.GAME, { ORDER_KINDS: KINDS, orderOf, deadlineOf, couriers, wordsOf, goalOf, ridesFor, yourArmies, ordersLeft, choicesFor, giveOrder, master });

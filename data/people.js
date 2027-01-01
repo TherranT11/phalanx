@@ -46,7 +46,7 @@ window.CONTENT.people = {
     ],
     officers: [
       ['Lazare Carnot', 'Captain of Engineers', '1753-05', 'Arras'],
-      ['Napoleone Buonaparte', 'Second Lieutenant of Artillery', '1769-08', 'Dijon', 'A young Corsican, stationed nearby at Auxonne.'],
+      ['Napoleone Buonaparte', 'Second Lieutenant of Artillery', '1769-08', 'Dijon', 'Born in Corsica, trained as a gunner in France, and never without a book.'],
       ['Louis-Nicolas Davout', 'Second Lieutenant of Cavalry', '1770-05', 'Arras'],
       ['André Masséna', 'Warrant Officer', '1758-05', 'Antibes', 'As high as a commoner may rise.'],
       ['Jean-Baptiste Bernadotte', 'Sergeant', '1763-01', 'Marseille']

@@ -22,7 +22,6 @@ window.CONTENT.officers = {
     eastNavy: {}
   },
 
-  drillTo: [5, 1], // drill teaches up to this much Command, and this much more for each rank
   recruit: { cost: 1, share: 0.25 }, // of full strength
 
   // `proven`: to lead this many or more, you must first have won a fight since your last promotion

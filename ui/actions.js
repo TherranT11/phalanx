@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select, careerNow, CARDS
+    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select, careerNow, CARDS, moraleOf, BATTLES, treasuryOf, incomeOf, upkeepOf, reserveOf, recruitsOf, asManpower, plain
   } = window.GAME;
 
   let result = ''; // of the last action this season
@@ -78,14 +78,24 @@
   const addLast = (boxes) => closing.push(boxes);
   const addPanel = (standing, panel) => { panels[standing] = panel; };
 
+  /** What your nation has to spend, in the bar at the top. */
+  function fillNationFacts() {
+    const { nation } = game;
+    $('topTreasury').textContent = treasuryOf(nation) + ' (' + plain(incomeOf(nation) - upkeepOf(nation)) + ')';
+    $('topManpower').textContent = asManpower(reserveOf(nation)) + ' (+' + asManpower(recruitsOf(nation)) + ')';
+    $('nationFacts').title = nation.short + ': Wealth in the National Treasury, and Manpower of 10,000 men each. In brackets, what each season brings.';
+  }
+  $('nationFacts').addEventListener('click', () => select({ nation: game.nation }));
+
   function fillActions() {
+    fillNationFacts();
     const { left, wealth, influence, command } = game.life;
     $('tabActions').textContent = 'Actions: ' + left;
     $('advanceLeft').textContent = left === 1 ? '1 action left' : left + ' actions left';
     $('actionsLeft').textContent = left ? left + ' left this season' : 'None left. Advance Season for ' + RULES.perSeason + ' more.';
     if (!game.acting) return; // the rest is built when the tab opens
     const panel = panels[careerNow()];
-    $('actionFacts').replaceChildren(...[['Wealth', wealth], ['Influence', influence], ['Command', command], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
+    $('actionFacts').replaceChildren(...[['Wealth', wealth], ['Influence', influence], ['Command', command], ['National Morale', moraleOf(game.nation) + ' of ' + BATTLES.morale.most], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
       const dd = make('dd', '', String(value));
       dd.dataset.fact = name;
       return [make('dt', '', name), dd];

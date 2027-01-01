@@ -1,9 +1,11 @@
 /*
  * The standing armies of 1789. Names, posts and sizes are close to history, and rounded.
  *
- * Each line: name | where | thousands of men | who leads it | officers sent there on purpose
+ * Each line: name | where | thousands of men | who leads it | officers sent there on purpose | what has joined it
  *   who can change: 'Andreas Hadik; 1 Ernst Gideon von Laudon' is Laudon from turn 1, counted
  *   from 0 in the spring of 1789. Where is only where it begins: armies march. People are of the same nation unless written as 'nation/Name'.
+ *   what has joined: smaller forces under its command, with their own thousands, which come on top.
+ *   Older saves, where these were armies of their own, join them up when they are loaded.
  * Whoever is not named serves in the nearest army of their nation. See game/armies.js.
  */
 (() => {
@@ -13,132 +15,60 @@
       Army of Alsace | Strasbourg | 34 | Jean-Baptiste, Count of Rochambeau
       Army of Flanders | Lille | 26 | Philippe Montclair
       Army of Paris | Paris | 18 | Gilbert, Marquis of Lafayette
-      Army of Normandy | Cherbourg | 10 | Charles François Dumouriez
-      Army of Brittany | Rennes | 12 | Antoine Lemoine
-      Army of Burgundy | Dijon | 11 | Gottfried von Kessel
-      Army of Provence | Toulon | 12 |
-      Garrison of Corsica | Bastia | 5 | Domenico Serra`,
+      Army of Normandy | Cherbourg | 10 | Charles François Dumouriez | Antoine Lemoine | Army of Brittany 12
+      Army of Provence | Toulon | 12 | Gottfried von Kessel | Domenico Serra, Giacomo Conti, Gaspard Garnier, Napoleone Buonaparte, Nicolas Lefort, Nicolas Aubry | Army of Burgundy 11, Garrison of Corsica 5`,
     britain: `
       Home Army | London | 17 | Charles, Duke of Richmond
       Army of Ireland | Dublin | 12 | Michael O’Brien
       Army of Scotland | Edinburgh | 4 | Alexander Kinnaird`,
     spain: `
-      Army of Castile | Madrid | 18 | Pedro, Count of Aranda
-      Army of Catalonia | Barcelona | 14 | Antonio Ricardos
-      Army of Navarre | Pamplona | 9 | Ignacio Zamora
-      Army of Andalusia | Seville | 12 | Rafael Velasco
-      Army of Galicia | La Coruña | 6 |`,
-    portugal: `
-      Army of Lisbon | Lisbon | 13 | João Carlos, Duke of Lafões
-      Army of the North | Porto | 7 | Duarte Saldanha`,
-    dutch: `
-      Army of the States | Maastricht | 20 | Jan Van Houten
-      Garrison of Holland | The Hague | 12 | William V of Orange`,
+      Army of Castile | Madrid | 18 | Pedro, Count of Aranda | Rafael Velasco | Army of Andalusia 12, Army of Galicia 6
+      Army of Catalonia | Barcelona | 14 | Antonio Ricardos | Ignacio Zamora | Army of Navarre 9`,
+    portugal: 'Army of Lisbon | Lisbon | 13 | João Carlos, Duke of Lafões | Duarte Saldanha | Army of the North 7',
+    dutch: 'Army of the States | Maastricht | 20 | Jan Van Houten | | Garrison of Holland 12',
     austria: `
-      Army of the Danube | Temesvár | 70 | Andreas Hadik; 1 Ernst Gideon von Laudon; 5 Prince Josias of Saxe-Coburg | Karl Mack, Joseph Radetzky
-      Army of Croatia | Karlstadt | 45 | Ernst Gideon von Laudon; 1 Konrad Baumgarten
-      Army of Galicia | Czernowitz | 20 | Prince Josias of Saxe-Coburg
-      Army of Transylvania | Hermannstadt | 25 | Anton Vogel
-      Army of Bohemia | Prague | 35 | Franz Moritz von Lacy
-      Army of the Netherlands | Brussels | 18 | Albert of Saxe-Teschen
-      Army of Lombardy | Milan | 10 | Archduke Ferdinand`,
+      Army of the Danube | Temesvár | 70 | Andreas Hadik; 1 Ernst Gideon von Laudon; 5 Prince Josias of Saxe-Coburg | Karl Mack, Joseph Radetzky, Konrad Baumgarten, Anton Vogel | Army of Croatia 45, Army of Galicia 20, Army of Transylvania 25
+      Army of Bohemia | Prague | 35 | Franz Moritz von Lacy | Archduke Ferdinand | Army of Lombardy 10
+      Army of the Netherlands | Brussels | 18 | Albert of Saxe-Teschen`,
     prussia: `
-      Army of Brandenburg | Berlin | 48 | Wichard von Möllendorff
-      Army of Magdeburg | Magdeburg | 30 | Prince Henry
-      Army of Silesia | Breslau | 48 | Georg Reinhardt
-      Army of Pomerania | Stettin | 22 | Heinrich von Rosenau | Gebhard Leberecht von Blücher
-      Army of East Prussia | Königsberg | 30 | Karl Hartmann
-      Army of Westphalia | Wesel | 12 | hanover/Charles William Ferdinand`,
-    saxony: `
-      Saxon Army | Dresden | 16 | Maximilian von Kessel
-      Garrison of Leipzig | Leipzig | 6 | Christoph Richter`,
-    bavaria: `
-      Bavarian Army | Munich | 12 | Sir Benjamin Thompson
-      Garrison of the Palatinate | Amberg | 5 | Anton Vogel`,
-    hanover: `
-      Hanoverian Army | Hanover | 13 | Wilhelm von Freytag
-      Garrison of Stade | Stade | 4 | Ludwig von Wallberg`,
-    germany: `
-      Hessian Army | Kassel | 12 | William IX
-      Army of the Rhine | Koblenz | 7 | Johann Kramer
-      Franconian Contingent | Nuremberg | 5 | Ludwig Vogel
-      Swabian Contingent | Stuttgart | 6 | Charles Eugene`,
-    poland: `
-      Crown Army | Bila Tserkva | 14 | Franciszek Ksawery Branicki
-      Crown Artillery | Uman | 6 | Stanisław Szczęsny Potocki
-      Crown Guard | Warsaw | 7 | Jakub Sadowski
-      Army of Lithuania | Brest-Litovsk | 8 | Wojciech Lipski; 2 Tadeusz Kościuszko`,
+      Army of Brandenburg | Berlin | 48 | Wichard von Möllendorff | Georg Reinhardt, Heinrich von Rosenau, Karl Hartmann, Gebhard Leberecht von Blücher | Army of Silesia 48, Army of Pomerania 22, Army of East Prussia 30
+      Army of Westphalia | Wesel | 12 | hanover/Charles William Ferdinand | Prince Henry | Army of Magdeburg 30`,
+    saxony: 'Saxon Army | Dresden | 16 | Maximilian von Kessel | Christoph Richter | Garrison of Leipzig 6',
+    bavaria: 'Bavarian Army | Munich | 12 | Sir Benjamin Thompson | Anton Vogel | Garrison of the Palatinate 5',
+    hanover: 'Hanoverian Army | Hanover | 13 | Wilhelm von Freytag | Ludwig von Wallberg | Garrison of Stade 4',
+    germany: 'Hessian Army | Kassel | 12 | William IX | Johann Kramer, Ludwig Vogel, Charles Eugene | Army of the Rhine 7, Franconian Contingent 5, Swabian Contingent 6',
+    poland: 'Crown Army | Bila Tserkva | 14 | Franciszek Ksawery Branicki | Tadeusz Kościuszko, Wojciech Lipski, Stanisław Szczęsny Potocki, Jakub Sadowski | Crown Artillery 6, Crown Guard 7, Army of Lithuania 8',
     russia: `
-      Army of Ekaterinoslav | Elizavetgrad | 80 | Grigory Potemkin; 10 Nikolai Repnin
+      Army of Ekaterinoslav | Elizavetgrad | 80 | Grigory Potemkin; 10 Nikolai Repnin | Nikita Kuznetsov | Army of the Crimea 18, Garrison of Orenburg 9
       Army of the Ukraine | Jassy | 35 | Pyotr Rumyantsev; 1 Nikolai Repnin
-      Suvorov’s Corps | Galatz | 12 | Alexander Suvorov | Pyotr Bagration
-      Corps of the Bug | Ochakov | 14 | Mikhail Kutuzov | Michael Barclay de Tolly
-      Army of the Crimea | Simferopol | 18 | Nikita Kuznetsov
-      Army of Finland | Vyborg | 26 | Sergei Volkov
-      Army of Moscow | Moscow | 20 | Alexei Rybakov
-      Garrison of Orenburg | Orenburg | 9 |`,
-    sweden: `
-      Army of Finland | Helsingfors | 22 | Axel Wallin
-      Savolax Brigade | Kuopio | 6 | Curt von Stedingk
-      Army of Götaland | Gothenburg | 9 | Anders Hallberg`,
-    denmark: `
-      Danish Army | Copenhagen | 18 | Peder Rosenkilde
-      Army of the Duchies | Schleswig | 12 | Anton Zimmermann
-      Norwegian Army | Christiania | 15 | Anders Solberg`,
-    swiss: `
-      Bernese Militia | Bern | 15 | Philippe Aubry
-      Zürich Militia | Zürich | 10 | Hippolyte Valmont`,
-    sardinia: `
-      Army of Piedmont | Turin | 20 | Vincenzo Barbieri
-      Army of Savoy | Chambéry | 7 | Lorenzo Lombardi
-      Garrison of Nice | Nice | 4 | Francesco Ferrante`,
+      Suvorov’s Corps | Galatz | 12 | Alexander Suvorov | Pyotr Bagration, Mikhail Kutuzov, Michael Barclay de Tolly | Corps of the Bug 14
+      Army of Finland | Vyborg | 26 | Sergei Volkov | Alexei Rybakov | Army of Moscow 20`,
+    sweden: 'Army of Finland | Helsingfors | 22 | Axel Wallin | Curt von Stedingk, Anders Hallberg | Savolax Brigade 6, Army of Götaland 9',
+    denmark: 'Danish Army | Copenhagen | 18 | Peder Rosenkilde | Anton Zimmermann, Anders Solberg | Army of the Duchies 12, Norwegian Army 15',
+    swiss: 'Bernese Militia | Bern | 15 | Philippe Aubry | Hippolyte Valmont | Zürich Militia 10',
+    sardinia: 'Army of Piedmont | Turin | 20 | Vincenzo Barbieri | Lorenzo Lombardi, Francesco Ferrante | Army of Savoy 7, Garrison of Nice 4',
     genoa: 'Genoese Guard | Genoa | 3 | Alessandro Cavalli',
-    venice: `
-      Army of the Mainland | Verona | 7 | Vincenzo Galli
-      Garrison of Corfu | Corfu | 4 | Ioannis Vlastos`,
+    venice: 'Army of the Mainland | Verona | 7 | Vincenzo Galli | Ioannis Vlastos | Garrison of Corfu 4',
     ragusa: 'Ragusan Guard | Ragusa | 1 | Petar Marinović',
     duchies: 'Guards of Modena and Parma | Modena | 4 | Paolo Bellini',
-    tuscany: `
-      Tuscan Guard | Florence | 4 | Carlo Fabbri
-      Garrison of Leghorn | Leghorn | 2 | Marco Morosi`,
-    papal: `
-      Papal Guard | Rome | 4 | Giacomo Salviati
-      Garrison of Ferrara | Ferrara | 2 | Marco Caruso`,
-    naples: `
-      Neapolitan Army | Naples | 24 | Alessandro Benedetti
-      Army of Sicily | Palermo | 10 | Francesco Salviati`,
+    tuscany: 'Tuscan Guard | Florence | 4 | Carlo Fabbri | Marco Morosi | Garrison of Leghorn 2',
+    papal: 'Papal Guard | Rome | 4 | Giacomo Salviati | Marco Caruso | Garrison of Ferrara 2',
+    naples: 'Neapolitan Army | Naples | 24 | Alessandro Benedetti | Francesco Salviati | Army of Sicily 10',
     malta: 'Regiment of Malta | Valletta | 3 | Pawlu Attard',
     ottoman: `
-      Army of the Grand Vizier | Rustchuk | 90 | Koca Yusuf Pasha
-      Army of Moldavia | Kilia | 35 | Cezayirli Hasan Pasha
-      Garrison of Belgrade | Belgrade | 15 |
-      Army of Bosnia | Travnik | 30 | Ahmed Hacıoğlu
-      Army of Wallachia | Bucharest | 15 | Nicholas Mavrogenes
-      Janissaries of the Capital | Constantinople | 30 | Selim III
-      Army of Scutari | Scutari | 18 | Kara Mahmud Pasha
-      Army of Janina | Janina | 15 | Ali Pasha
-      Army of Sidon | Acre | 12 | Jezzar Ahmed Pasha
-      Army of Baghdad | Baghdad | 20 | Süleyman the Great`,
-    egypt: `
-      Mamluks of Cairo | Cairo | 10 | Ismail Bey; 9 Ibrahim Bey
-      Mamluks of the South | Girga | 7 | Murad Bey | Ibrahim Bey`,
+      Army of the Grand Vizier | Rustchuk | 90 | Koca Yusuf Pasha | Cezayirli Hasan Pasha, Nicholas Mavrogenes | Army of Moldavia 35, Army of Wallachia 15, Janissaries of the Capital 30
+      Army of Bosnia | Travnik | 30 | Ahmed Hacıoğlu | Kara Mahmud Pasha, Ali Pasha, Jezzar Ahmed Pasha, Süleyman the Great, Osman Pazvantoğlu | Garrison of Belgrade 15, Army of Scutari 18, Army of Janina 15, Army of Sidon 12, Army of Baghdad 20`,
+    egypt: 'Mamluks of Cairo | Cairo | 10 | Ismail Bey; 9 Ibrahim Bey | Murad Bey | Mamluks of the South 7',
     tripoli: 'Army of Tripoli | Tripoli | 6 | Hasan Karamanli',
     tunis: 'Army of Tunis | Tunis | 12 | Hammuda Pasha',
-    algiers: `
-      Janissaries of Algiers | Algiers | 12 | Muhammad ben Othman
-      Army of Constantine | Constantine | 10 | Salah Bey
-      Army of the West | Mascara | 8 | Khalil al-Farisi`,
-    morocco: `
-      Black Guard | Meknes | 15 | Mohammed III
-      Army of Marrakesh | Marrakesh | 10 | Mansur al-Attar`,
-    persia: `
-      Army of the Qajars | Tehran | 30 | Agha Mohammad Khan
-      Army of the Zands | Shiraz | 15 | Lotf Ali Khan
-      Army of Karabagh | Shusha | 8 | Ibrahim Khalil Khan`,
-    georgia: `
-      Army of Kartli and Kakheti | Tiflis | 8 | Erekle II
-      Army of Imereti | Kutaisi | 4 | Zurab Machabeli`
+    algiers: 'Janissaries of Algiers | Algiers | 12 | Muhammad ben Othman | Salah Bey, Khalil al-Farisi | Army of Constantine 10, Army of the West 8',
+    morocco: 'Black Guard | Meknes | 15 | Mohammed III | Mansur al-Attar | Army of Marrakesh 10',
+    persia: 'Army of the Qajars | Tehran | 30 | Agha Mohammad Khan | Lotf Ali Khan, Ibrahim Khalil Khan | Army of the Zands 15, Army of Karabagh 8',
+    georgia: 'Army of Kartli and Kakheti | Tiflis | 8 | Erekle II | Zurab Machabeli | Army of Imereti 4'
   };
+
+  /** The most armies a nation can have at once. */
+  const most = { france: 6, britain: 3, russia: 4, austria: 3, spain: 2, prussia: 2, ottoman: 2, others: 1 };
 
   /*
    * How each dresses: coat, cuffs, trousers, hat (see `hats` in map/draw-soldiers.js) and the
@@ -183,5 +113,5 @@
     georgia: ['#7a2f33', '#e6b93c', '#33231a', 'papakha', WHITE, 'plus', WHITE, SCARLET]
   };
 
-  window.CONTENT.armies = { armies, looks, perFigure: 10 };
+  window.CONTENT.armies = { armies, most, looks, perFigure: 10 };
 })();

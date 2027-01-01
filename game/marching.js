@@ -6,7 +6,7 @@
 (() => {
   const {
     CONTENT, game, addReserve, project, cities, provinceAt, far, note, inRevolt, atWar, allied, onSeasonEnd,
-    standing, armyById, changeArmy, recount, yourArmy, many
+    standing, armyById, changeArmy, recount, yourArmy, armyOf, leaderOf, nearestCity, sentTo, setService, here, many
   } = window.GAME;
   const RULES = CONTENT.battles;
   const KM = far(project(19, 46), project(19, 47)) / 111.2; // map units in a kilometre
@@ -140,8 +140,16 @@
 
   // --- The end of a season ---------------------------------------------------
 
+  // --- Officers and their army ------------------------------------------------
+
+  const isBeside = (army) => far(here(), army) < RULES.near * KM;
+  setService(() => {
+    const army = armyOf(game.you);
+    return army && { army, city: nearestCity(army), leader: leaderOf(army), near: isBeside(army) };
+  }, (p) => sentTo(p)?.start || p.home);
+
   // In the season just ending: which armies besiege which provinces, which ones marched, and how far they could
-  const lately = { sieges: new Map(), marched: new Set(), range: 0 };
+  const lately = { sieges: new Map(), marched: new Set(), range: 0, with: null };
   const planners = [];
   /** Have a say in what armies do: a function that returns [{ army, to }] or [{ army, siege }]. */
   const onMarching = (plan) => planners.push(plan);
@@ -151,6 +159,8 @@
     game.turn--; // all this is still the season before
     const range = marchOf(false);
     const mine = yourArmy();
+    const served = armyOf(game.you);
+    lately.with = served && served !== mine && isBeside(served) ? { army: served, city: nearestCity(served) } : null;
     const plans = planners.flatMap((plan) => plan());
     const orders = plans.filter((o) => o.to);
     lately.sieges = new Map(plans.filter((o) => o.siege).map((o) => [o.army, o.siege]));

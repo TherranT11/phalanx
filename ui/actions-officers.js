@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    game, make, OFFICERS, act, inNavy, fullStrength, salary, nextRung, titleAt, garrison, whyNoDrill, whyNoStudy, recruits,
+    game, make, OFFICERS, act, inNavy, fullStrength, salary, nextRung, titleAt, garrison, whyNoDrillFor, pupil, armyOf, BATTLES, whyNoStudy, recruits,
     whyNoRecruits, superiors, superiorHere, vacancy, promotionChance, whyNoPromotion, fighting, frontHere, nearestIn, victoryChance, whyNoDanger,
     para, doer, action, row, place, addPanel
   } = window.GAME;
@@ -14,13 +14,18 @@
   const offer = (text, why, button) => (why ? para(why, 'why') : row(make('span', '', text), button()));
 
   function drill() {
-    return action('Drill Your ' + crew(), 'At your post in ' + garrison().name + '. Command wins fights and promotions.',
-      offer('+1 Command', whyNoDrill(), () => doer('Drill', 0, () => act('drill'))));
+    const { morale, cards } = BATTLES.drill;
+    const army = armyOf(game.you);
+    const way = (text, what) => offer(text, whyNoDrillFor(what), () => doer('Drill', 0, () => act('drill', what)));
+    const [noMorale, noCards] = ['morale', 'cards'].map(whyNoDrillFor);
+    return action('Drill Your ' + crew(), 'Once a season, ' + (army ? 'with the ' + army.name + ', now at ' : 'at your post in ') + garrison().name + '. It strengthens ' + (army ? 'your army' : 'your nation') + ', not your own Command.',
+      way('+' + morale + ' National Morale', 'morale'),
+      army && !(noCards && noCards === noMorale) && way('+' + cards + ' Battle Card' + (pupil() ? ' for ' + (pupil() === game.you ? 'you' : pupil().name) : ''), 'cards'));
   }
 
   function study() {
     const { perStudy, mostStudies } = OFFICERS.promotion;
-    return action('Study', 'At your post. Each season of study adds ' + perStudy + '% to your next promotion, up to ' + mostStudies + ' times. So far: ' + game.life.studies + '.',
+    return action('Study', 'With your army, or at your post. Each season of study adds ' + perStudy + '% to your next promotion, up to ' + mostStudies + ' times. So far: ' + game.life.studies + '.',
       offer('+' + perStudy + '% to promotion', whyNoStudy(), () => doer('Study', 0, () => act('study'))));
   }
 
@@ -32,7 +37,7 @@
 
   function promotion() {
     const next = nextRung();
-    const about = next ? 'To ' + titleAt(game.life.rank + 1) + '. Ask a general, an admiral or your ruler, in person, once a season. Command, study and deeds in battle all help.'
+    const about = next ? 'To ' + titleAt(game.life.rank + 1) + '. Ask a general, an admiral or your ruler, in person, once a season. Command, study and deeds in battle all help. Winning fights teaches Command.'
       : (inNavy() ? 'Fleets for admirals are still to come.' : 'You will be given an army when a command falls empty.');
     const rest = [];
     if (next) rest.push(row(make('span', '', 'Chance: ' + promotionChance() + '%'), ...(whyNoPromotion() ? [] : [doer('Ask ' + superiorHere().name, 0, () => act('promotion'))])));

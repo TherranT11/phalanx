@@ -1,5 +1,5 @@
 /*
- * What officers can do: drill, study, recruit, go where there is fighting, and rise.
+ * What officers can do: study, recruit, go where there is fighting, and rise.
  * Ranks, wars and all the numbers are in data/officers.js.
  */
 (() => {
@@ -7,7 +7,7 @@
     CONTENT, game, provinces, nationNamed, keyOf, peopleOf, people, diedOn, crownOf, frontsNow,
     addCareer, here, far, lucky, chance, pay, gainLegacy, inRevolt, beatRevolt
   } = window.GAME;
-  const { ladders, arms, alike, drillTo, recruit, promotion, vacancies, danger } = CONTENT.officers;
+  const { ladders, arms, alike, recruit, promotion, vacancies, danger } = CONTENT.officers;
 
   /** The ladder someone is on, and where: { ladder, rank }. */
   function placeOf(p) {
@@ -20,9 +20,22 @@
     return { ladder: east ? 'eastArmy' : 'army', rank: 2 };
   }
 
+  /*
+   * What marching.js knows better: the army you serve in, as { army, city, leader, near }, or null, with
+   * the city it is at and whether you are with it; and the city where somebody begins.
+   */
+  let serviceNow = () => null;
+  let startOf = (p) => p.home;
+  const setService = (now, start) => {
+    serviceNow = now;
+    startOf = start;
+  };
+  const yourService = () => (inNavy() ? null : serviceNow());
+
   function begin(p) {
     const { ladder, rank } = placeOf(p);
     return {
+      at: startOf(p).id, // with their army, if they have one
       ladder,
       rank,
       men: Math.round(ladders[ladder][rank][1] * 0.8),
@@ -36,15 +49,17 @@
   const fullStrength = () => rung()[1];
   const salary = () => rung()[2];
   const nextRung = () => ladders[game.life.ladder][game.life.rank + 1] || null;
-  const isGeneral = () => game.you.standing.id === 'officers' && !nextRung();
-  const garrison = () => game.you.home;
-  const mostFromDrill = () => drillTo[0] + drillTo[1] * game.life.rank;
+  const isGeneral = () => game.you.standing.id === 'officers' && Boolean(game.life?.ladder) && !nextRung();
+  const garrison = () => yourService()?.city || game.you.home;
   const between = (least, n, most) => Math.round(Math.max(least, Math.min(most, n)));
   const done = (what) => game.life.ran.includes(what);
 
-  const whyNotAtPost = () => (here() === garrison() ? '' : 'Your post is in ' + garrison().name + '.');
+  function whyNotAtPost() {
+    const service = yourService();
+    if (service ? service.near : here() === garrison()) return '';
+    return service ? 'Your army is at ' + garrison().name + '. Go back to it first.' : 'Your post is in ' + garrison().name + '.';
+  }
   function whyNoDrill() {
-    if (game.life.command >= mostFromDrill()) return 'Drill has no more to teach you at this rank. Fighting does.';
     return done('drill') ? 'Done for this season.' : whyNotAtPost();
   }
   function whyNoStudy() {
@@ -64,7 +79,8 @@
 
   const canPromote = (p) => p !== game.you && p.nation === game.nation && (p.standing.id === 'commanders' || game.life.raised[keyOf(p)] || p === crownOf(p.nation)) && diedOn(p) === null;
   const superiors = () => people.filter(canPromote).sort((a, b) => far(a.home, here()) - far(b.home, here()));
-  const superiorHere = () => peopleOf(here()).find(canPromote) || null;
+  /** The general of your army, while you are with it, or whoever else can promote you where you are. */
+  const superiorHere = () => (yourService()?.near && yourService().leader) || peopleOf(here()).find(canPromote) || null;
   const vacancy = () => vacancies.find(([nation, from]) => nation === game.nation.id && game.turn >= from) || null;
 
   function promotionChance() {
@@ -76,7 +92,7 @@
     if (!nextRung()) return 'You have risen as high as an officer can.';
     if (nextRung()[1] >= promotion.proven && !game.life.deeds) return 'Nobody rises to ' + titleAt(game.life.rank + 1) + ' without a victory. Win a fight first.';
     if (done('promotion')) return 'You have asked this season.';
-    if (!superiorHere()) return 'Go to a city with one of your generals or admirals, or your ruler.';
+    if (!superiorHere()) return 'Go to your army, or to a city with one of your generals or admirals, or your ruler.';
     return game.life.men < fullStrength() / 2 ? 'Bring your ' + (inNavy() ? 'crew' : 'unit') + ' up to half strength first.' : '';
   }
   /** Your position if you held a rank. */
@@ -116,12 +132,6 @@
   // --- Doing it --------------------------------------------------------------
 
   const doing = {
-    drill() {
-      if (whyNoDrill()) return '';
-      game.life.ran.push('drill');
-      game.life.command++;
-      return 'You drill your ' + (inNavy() ? 'crew' : 'men') + ' until they move as one. +1 Command.';
-    },
     study() {
       if (whyNoStudy()) return '';
       game.life.ran.push('study');
@@ -181,7 +191,7 @@
 
   addCareer('officers', { begin, doing, season });
   Object.assign(window.GAME, {
-    OFFICERS: CONTENT.officers, placeOf, inNavy, fullStrength, salary, nextRung, isGeneral, titleAt, garrison, whyNoDrill, whyNoStudy, recruits, whyNoRecruits,
+    setService, OFFICERS: CONTENT.officers, placeOf, inNavy, fullStrength, salary, nextRung, isGeneral, titleAt, garrison, whyNoDrill, whyNoStudy, recruits, whyNoRecruits,
     superiors, superiorHere, vacancy, promotionChance, whyNoPromotion, fighting, frontHere, nearestIn, victoryChance, whyNoDanger
   });
 })();

@@ -11,7 +11,7 @@
   const {
     CONTENT, game, nationNamed, provinces, provincesOf, personByKey, keyOf, yearsOf, diedOn, crownOf, statsOf, learnCommand, chance, note, tell, gainLegacy, pay, outcomeOf, questionNamed,
     onSeason, onLeaving, onLife, raiseUnrest, easeUnrest, fillTreasury, addReserve, warBetween, atWar, coalitions, coalitionOf, breakOut, quits, comesIn, settleWith, isYours,
-    addAnswer, armies, armyById, yourArmy, leaderOf, armyOf, appoint, recount, sway, OFFICERS, titleAt, aGeneral, plain
+    addAnswer, armies, armyById, yourArmy, leaderOf, appoint, appointGenerals, nearestCity, many, recount, sway, OFFICERS, titleAt, aGeneral, plain
   } = window.GAME;
   const RULES = CONTENT.revolution;
   const france = nationNamed('france');
@@ -87,7 +87,7 @@
     return Math.max(0, odds.findIndex((w) => (n -= w) < 0));
   };
 
-  /** What becomes of France, and of you, now that something is decided. */
+  /** What becomes of France, and of you, now that something is decided. Returns what else there is to say. */
   function follow(o, e) {
     const { life } = game;
     const provinceNamed = (name) => provinces.find((v) => v.name === name);
@@ -101,7 +101,7 @@
       for (let i = 0; i < o.general; i++) learnCommand(NAPOLEON);
       promote();
     }
-    if (o.army) giveArmy();
+    const given = o.army ? giveArmy(o.army) : '';
     if (o.title) life.posts[keyOf(NAPOLEON)] = ['rulers', o.title, game.turn];
     else if (o.title === '') delete life.posts[keyOf(NAPOLEON)];
     if (o.title !== undefined && NAPOLEON === game.you) life.career = o.title;
@@ -117,6 +117,7 @@
       if (coalitionOf(nationNamed(id)) !== british) comesIn(british, nationNamed(id));
     }
     for (const id of o.peace || []) if (warBetween(france, nationNamed(id))) settleWith(france, nationNamed(id));
+    return given;
   }
 
   /** Whoever history means to be a general is one from now on. */
@@ -130,15 +131,36 @@
       }
     } else if (!aGeneral(NAPOLEON)) life.raised[keyOf(NAPOLEON)] = 'General';
   }
-  /** He gets the army at Nice, or else the nearest one that is not yours. */
-  function giveArmy() {
-    if (armyOf(NAPOLEON) && leaderOf(armyOf(NAPOLEON)) === NAPOLEON) return;
+  const ledByHim = () => armies.find((a) => leaderOf(a) === NAPOLEON) || null;
+  /** The army he would get: the one in Provence, or else the nearest to it that is not yours. */
+  function armyForHim() {
     const nice = armyById('france/Army of Provence');
-    const free = (a) => a.nation === france && a.men > 0 && a !== yourArmy();
-    const army = free(nice) ? nice : armies.filter(free).sort((a, b) => Math.hypot(a.x - nice.x, a.y - nice.y) - Math.hypot(b.x - nice.x, b.y - nice.y))[0];
-    if (!army) return;
-    appoint(NAPOLEON, army);
-    note((NAPOLEON === game.you ? 'You are' : RULES.napoleon + ' is') + ' given command of the ' + army.name + '.', NAPOLEON === game.you ? undefined : 'france');
+    const free = (a) => a.nation === france && a.men > 0 && (a !== yourArmy() || NAPOLEON === game.you);
+    return free(nice) ? nice : armies.filter(free).sort((a, b) => Math.hypot(a.x - nice.x, a.y - nice.y) - Math.hypot(b.x - nice.x, b.y - nice.y))[0] || null;
+  }
+  /** He gets it, under a new name, and leaves the army he had to somebody else. Returns what there is to say about it. */
+  function giveArmy(name) {
+    const { life } = game;
+    const [old, army] = [ledByHim(), armyForHim()];
+    if (!army) return '';
+    const was = army.name;
+    life.renamed[army.id] = name;
+    if (old !== army) {
+      if (old && life.generals[old.id]?.[0] === keyOf(NAPOLEON)) delete life.generals[old.id];
+      if (NAPOLEON === game.you) life.army = army.id;
+      appoint(NAPOLEON, army);
+      appointGenerals(); // somebody for the one he leaves
+    }
+    const [he, his] = NAPOLEON === game.you ? ['You', 'are'] : [RULES.napoleon, 'is'];
+    const words = he + ' ' + his + ' given command of the ' + name + (was === name ? '' : ', until now the ' + was) + ', ' + many(army.men) + ' men at ' + nearestCity(army).name + '.' +
+      (old && old !== army ? ' ' + (leaderOf(old) ? leaderOf(old).name + ' takes over the ' + old.name + '.' : 'The ' + old.name + ' waits for a new general.') : '');
+    note(words, NAPOLEON === game.you ? undefined : 'france');
+    return words;
+  }
+  /** What an option means for the army you lead, if you are him. */
+  function moves(o) {
+    const [old, army] = [ledByHim(), armyForHim()];
+    return o.army && NAPOLEON === game.you && old && army && old !== army ? ' You would leave the ' + old.name + ' and go to ' + nearestCity(army).name + '.' : '';
   }
 
   /** What it does to you: words for it. */
@@ -228,7 +250,7 @@
         const affordable = (o) => !o.cost || life.wealth >= o.cost;
         life.news.push({
           title: e.title, text: e.text, large: true, turn: game.turn, ask: { kind: 'revolution', event: e.id }, say: say.words,
-          options: [...open(e, is).map((o) => ({ id: o.id, label: (isAsked(e) && o.his[0]) || o.label, about: (isAsked(e) && o.his[1]) || o.about, off: !affordable(o) })), ...(say.how === 'vote' || say.how === 'buy' ? [{ id: ABSTAIN, label: 'Stay out of it', about: '' }] : [])]
+          options: [...open(e, is).map((o) => ({ id: o.id, label: (isAsked(e) && o.his[0]) || o.label, about: (isAsked(e) && o.his[1]) || o.about + moves(o), off: !affordable(o) })), ...(say.how === 'vote' || say.how === 'buy' ? [{ id: ABSTAIN, label: 'Stay out of it', about: '' }] : [])]
         });
         return;
       }
@@ -243,8 +265,8 @@
     const before = news.length;
     const unasked = !e.options || !sayIn(e);
     const { o, news: result } = settle(e, choice);
-    follow(o, e);
-    if (game.nation === france) news.splice(before, 0, { ...result, text: (unasked && choice === null ? e.text + ' ' : '') + result.text, large: true });
+    const more = follow(o, e);
+    if (game.nation === france) news.splice(before, 0, { ...result, text: (unasked && choice === null ? e.text + ' ' : '') + result.text + (more ? ' ' + more : ''), large: true });
   }
 
   addAnswer('revolution', (q, choice) => {
@@ -259,6 +281,13 @@
       tellOf(questionNamed[asked.ask.event], ABSTAIN);
       unfold();
     }
+  });
+
+  // In a campaign from before he left his old army for the new one, he does so now, if that was lately
+  onLife(() => {
+    const given = NAPOLEON === game.you && !game.life?.dead && past().find((done) => outcomeOf(done).army && game.turn - done[2] <= 4);
+    const { army } = given ? outcomeOf(given) : {};
+    if (army && !Object.values(game.life.renamed).includes(army)) giveArmy(army);
   });
 
   // A campaign from before this was decided by anybody has had the history it had

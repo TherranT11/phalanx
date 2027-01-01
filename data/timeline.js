@@ -34,14 +34,14 @@ window.CONTENT.timeline = {
     ['france', 'The Dauphin dies at seven years old. His brother Louis Charles is the new heir.', { who: 'france/Louis Joseph', dies: ['france/Louis Joseph'], becomes: { 'france/Louis Charles': 'Dauphin' } }],
     ['genoa', 'The Doge’s two years are up, and Alerame Pallavicini is elected.', { crown: null, who: 'genoa/Raffaele Agostino De Ferrari', becomes: { 'genoa/Raffaele Agostino De Ferrari': 'Former Doge' } }],
     ['naples', 'Domenico Caracciolo dies. Sir John Acton becomes chief minister.', { who: 'naples/Domenico Caracciolo', dies: ['naples/Domenico Caracciolo'], becomes: { 'naples/Sir John Acton': 'Chief Minister' } }],
-    ['russia', 'Suvorov and the Austrians beat the Ottomans at Focșani.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
+    ['russia', 'Suvorov and the Austrians beat the Ottomans at Focșani.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov' }],
     ['sweden', 'Russia’s galleys defeat the Swedish coastal fleet at Svensksund.'],
     ['austria', 'Liège rises and drives out its Prince-Bishop.', { unrest: ['Austrian Netherlands'] }],
     ['spain', 'Malaspina sails from Cádiz to explore the Pacific.', { who: 'spain/Alejandro Malaspina' }]
   ],
   '1789 Autumn': [
     ['russia', 'Suvorov crushes a far larger Ottoman army on the Rymnik.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov', becomes: { 'russia/Alexander Suvorov': 'General, and Count of Rymnik' } }],
-    ['austria', 'Laudon takes Belgrade.', { owners: [['Serbia', 'ottoman', 'austria']], armies: ['austria/Army of the Danube', 'ottoman/Garrison of Belgrade'], who: 'austria/Ernst Gideon von Laudon' }],
+    ['austria', 'Laudon takes Belgrade.', { owners: [['Serbia', 'ottoman', 'austria']], armies: ['austria/Army of the Danube', 'ottoman/Army of Bosnia'], who: 'austria/Ernst Gideon von Laudon' }],
     ['austria', 'Brabant rises. Rebels beat an Austrian force at Turnhout.', { unrest: ['Austrian Netherlands'] }],
     ['poland', 'Delegates of the towns gather in Warsaw to demand their rights.']
   ],
@@ -73,11 +73,11 @@ window.CONTENT.timeline = {
     ['austria', 'Leopold II is crowned Holy Roman Emperor at Frankfurt.', { who: 'tuscany/Peter Leopold', after: 'joseph', becomes: { 'tuscany/Peter Leopold': 'Holy Roman Emperor, as Leopold II' } }],
     ['britain', 'Spain gives way over Nootka Sound.'],
     ['britain', 'Burke publishes his Reflections on the Revolution in France.', { who: 'britain/Edmund Burke' }],
-    ['russia', 'The Russians take Kilia, and march on Ismail.', { armies: ['russia/Army of Ekaterinoslav', 'ottoman/Army of Moldavia'] }]
+    ['russia', 'The Russians take Kilia, and march on Ismail.', { armies: ['russia/Army of Ekaterinoslav', 'ottoman/Army of the Grand Vizier'] }]
   ],
   '1790 Winter': [
     ['austria', 'Austrian troops retake Brussels. The Belgian revolution is over.'],
-    ['russia', 'Suvorov storms Ismail. The slaughter shocks Europe.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
+    ['russia', 'Suvorov storms Ismail. The slaughter shocks Europe.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov' }],
     ['britain', 'Thomas Paine answers Burke with the Rights of Man.']
   ],
   '1791 Spring': [
@@ -117,14 +117,14 @@ window.CONTENT.timeline = {
   ],
   '1792 Summer': [
     ['austria', 'Francis II is crowned Holy Roman Emperor.', { who: 'austria/Archduke Francis', after: 'leopold', becomes: { 'austria/Archduke Francis': 'Holy Roman Emperor, as Francis II' } }],
-    ['poland', 'Kościuszko holds off a Russian army at Dubienka.', { armies: ['poland/Army of Lithuania', 'russia/Army of the Ukraine'], who: 'poland/Tadeusz Kościuszko' }],
+    ['poland', 'Kościuszko holds off a Russian army at Dubienka.', { armies: ['poland/Crown Army', 'russia/Army of the Ukraine'], who: 'poland/Tadeusz Kościuszko' }],
     ['poland', 'The King of Poland gives up the fight, and the constitution with it.', { who: 'poland/Stanisław II August', unrest: ['Mazovia'] }],
     ['britain', 'Sir Richard Arkwright dies one of the richest men in England.', { who: 'britain/Sir Richard Arkwright', dies: ['britain/Sir Richard Arkwright'] }]
   ],
   '1792 Autumn': [
     ['france', 'Mobs kill more than a thousand prisoners in the jails of Paris.', { given: 'tuileries/falls', unrest: ['Île-de-France'] }],
     ['france', 'The Prussians are stopped at Valmy.', { armies: ['france/Army of Lorraine', 'prussia/Army of Westphalia'] }],
-    ['sardinia', 'French armies overrun Savoy and Nice.', { armies: ['france/Army of Provence', 'sardinia/Garrison of Nice'], owners: [['Savoy', 'sardinia', 'france'], ['Nice', 'sardinia', 'france']] }],
+    ['sardinia', 'French armies overrun Savoy and Nice.', { armies: ['france/Army of Provence', 'sardinia/Army of Piedmont'], owners: [['Savoy', 'sardinia', 'france'], ['Nice', 'sardinia', 'france']] }],
     ['germany', 'The French take Mainz.', { given: 'war/declare' }],
     ['austria', 'Dumouriez beats the Austrians at Jemappes, and enters Brussels.', { armies: ['france/Army of Flanders', 'austria/Army of the Netherlands'], who: 'france/Charles François Dumouriez' }],
     ['spain', 'Manuel Godoy becomes chief minister at twenty-five.', { who: 'spain/Manuel Godoy', becomes: { 'spain/Manuel Godoy': 'First Secretary of State', 'spain/Pedro, Count of Aranda': 'Former minister' } }]

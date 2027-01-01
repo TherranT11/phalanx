@@ -3,7 +3,7 @@
  */
 window.CONTENT.treasury = {
   income: 1, // Wealth a season from every province that is not in revolt
-  // Every army costs 1 Wealth a season for each so many men, or part of them. If a nation cannot pay, its armies lose Morale, but not below `least`
+  // Every army costs 1 Wealth a season for each so many men, or part of them. If a nation cannot pay, it loses National Morale, but not below `least`
   upkeep: { men: 20000, morale: 1, least: 2 },
   // What is in them in the spring of 1789. Any other nation has `others`, and `each` for every province
   first: { france: 20, britain: 200, prussia: 140, dutch: 120, spain: 100, russia: 90, austria: 80, ottoman: 80, portugal: 60, venice: 50, poland: 40, sweden: 30, naples: 40 },

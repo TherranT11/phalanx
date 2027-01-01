@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    $, game, make, nationNamed, personByKey, statsOf, dateOf, points, totalOf, areHidden, turnOf, isYourTurn, holding, playable, move, playOne, playOut, CARDS, valueOf, armyById, battleCard, redraw,
+    $, game, make, nationNamed, personByKey, statsOf, dateOf, points, totalOf, areHidden, turnOf, isYourTurn, holding, playable, move, playOne, playOut, CARDS, valueOf, armyById, moraleOf, battleCard, redraw,
     fillEvents, fillActions, fillCharacter, select, picked, many
   } = window.GAME;
   const PAUSE = 900; // milliseconds before the computer plays
@@ -42,7 +42,7 @@
     box.append(
       make('p', 'note', i ? 'Defender' : 'Attacker'), make('h3', '', s.name + (b.mine === i || (report && s.nation === game.nation.id && !s.revolt) ? ' (yours)' : '') + (b.over && !unseen ? (b.winner === i ? ': Victory' : ': Defeat') : '')),
       make('p', '', s.leader ? who(s.leader) : s.revolt ? 'No general' : 'Nobody leads them'),
-      make('p', 'note', many(s.men) + ' men' + (s.armies.length > 1 ? ', with the ' + s.armies.filter((a) => a.id !== s.lead).map((a) => armyById(a.id).name).join(' and the ') : '') + (report && unseen ? '.' : '. Morale ' + s.morale + '.')),
+      make('p', 'note', many(s.men) + ' men' + (s.armies.length > 1 ? ', with the ' + s.armies.filter((a) => a.id !== s.lead).map((a) => armyById(a.id).name).join(' and the ') : '') + (report && unseen ? '.' : '. ' + (s.revolt ? 'Morale ' : 'National Morale ') + s.morale + (b.over && s.change ? (s.change > 0 ? ' (+' : ' (−') + Math.abs(s.change) + ')' : '') + '.')),
       ...(report && unseen ? [] : [make('p', 'strength', unseen ? points(s.men) + ' + ?' : String(totalOf(s))),
         make('p', 'note', points(s.men) + ' for men + ' + (unseen ? s.cards.length + (s.cards.length === 1 ? ' card' : ' cards') + ' face down' : totalOf(s) - points(s.men) + ' for cards')), played])
     );
@@ -65,15 +65,15 @@
       const army = armyById(s.lead);
       const rolls = dice(b);
       return (won ? 'Victory! ' : 'Defeat. ') + tied(b) + fallen(b) + ' ' +
-        (army.men ? 'The ' + army.name + ' has ' + many(army.men) + ' men and Morale ' + army.morale + '.' : 'The ' + army.name + ' is no more.') + (b.legacy ? ' ' + b.legacy : '') +
+        (army.men ? 'The ' + army.name + ' has ' + many(army.men) + ' men. National Morale is ' + moraleOf(game.nation) + '.' : 'The ' + army.name + ' is no more.') + (b.legacy ? ' ' + b.legacy : '') +
         (rolls ? ' ' + (won ? 'Your side' : 'The victors') + ' roll 1D10: ' + rolls + '.' : '');
     }
     const last = b.moves.at(-1);
     const before = last ? (last[1] ? nameOf(last[1]) : last[0] === b.mine ? 'Your side' : b.sides[last[0]].name) + (last[2] === null ? ' passed. ' : areHidden(b) && last[0] !== b.mine ? ' played a card face down. ' : ' played ' + CARDS[last[2]][0] + ', ' + valueOf(last[2]) + '. ') : '';
     const { officer, who } = turnOf(b);
     if (!isYourTurn(b)) return before + (who ? nameOf(who) : b.sides[turnOf(b).side].name) + ' is deciding…';
-    if (officer) return before + 'The generals have passed, and their cards are turned up. You may play one card, worth no more than your Command of ' + game.life.command + '. It costs no Morale.';
-    return before + (playable(b).length ? 'Your turn: play a card for 1 Morale, or pass. Cards stay face down until both of you pass in a row.' : 'You have nothing to play.');
+    if (officer) return before + 'The generals have passed, and their cards are turned up. You may play one card, worth no more than your Command of ' + game.life.command + '. It costs 1 National Morale.';
+    return before + (playable(b).length ? 'Your turn: play a card for 1 National Morale, or pass. Cards stay face down until both of you pass in a row.' : 'You have nothing to play.');
   }
 
   function fill() {

@@ -4,7 +4,7 @@
 (() => {
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
-    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
+    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn, moraleOf, mostArmies,
     careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, deadlineOf, couriers, wordsOf, isYours, matches, nationNamed, costOfKeeping, fortsOf, standing, coalitionOf, headOf, enemiesOf, relationOf, provincesOf, asManpower, recruitsOf, treasuryOf, incomeOf, upkeepOf, goodwill, names, plain
   } = window.GAME;
 
@@ -97,7 +97,8 @@
           ['Manpower', asManpower(reserveOf(n)) + ', +' + asManpower(recruitsOf(n)) + ' a season'],
           ['National Treasury', treasuryOf(n) + ' Wealth, ' + plain(incomeOf(n) - upkeepOf(n)) + ' a season'],
           ['Provinces', String(land.length)],
-          ['Under arms', people(armies.reduce((sum, a) => sum + a.men, 0)) + ' men in ' + armies.length + (armies.length === 1 ? ' army' : ' armies')],
+          ['Under arms', people(armies.reduce((sum, a) => sum + a.men, 0)) + ' men in ' + armies.length + (armies.length === 1 ? ' army' : ' armies') + ', of ' + mostArmies(n) + ' at most'],
+          ['National Morale', moraleOf(n) + ' of ' + BATTLES.morale.most],
           own && ['Coalition', own.name],
           ['At war with', foes.length ? names(foes) : 'Nobody'],
           n !== game.nation && ['Goodwill', plain(goodwill(game.nation, n)) || '0']
@@ -120,7 +121,7 @@
           !leader && officers.length && ['Stands in', button(officers[0].name, () => showCharacter(officers[0]))],
           ['Men', people(a.men)],
           ['Upkeep', costOfKeeping(a) + ' Wealth a season'],
-          ['Morale', known ? a.morale + ' of ' + BATTLES.morale.most : 'Unknown'],
+          ['National Morale', moraleOf(a.nation) + ' of ' + BATTLES.morale.most],
           ['Battle Cards', known ? String(leader ? handOf(leader).length : 0) : 'Unknown'],
           [isAt(a, city) ? 'At' : 'Near', link(city.name, { city })],
           ...ordersOf(a),

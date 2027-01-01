@@ -1,12 +1,13 @@
 /*
  * What generals can do, whether you or the computer: march, drill, raise troops, send out
  * patrols and ask for more men. You act as a general for as long as you lead an army.
+ * A general without one serves in another's, and can do all that does not move it, or ask to lead it.
  * Numbers are in data/battles.js.
  */
 (() => {
   const {
-    game, standingOf, reserveOf, addReserve, keyOf, cities, far, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
-    nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, columnsTo, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
+    game, armyOf, inNavy, whyNoDrill, standingOf, reserveOf, addReserve, keyOf, cities, far, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
+    nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, columnsTo, CARDS, valueOf, handOf, drawCards, points, sum, ration, onMarching, moraleOf, addMorale, postOf, appoint, gainLegacy,
     ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege, many, list, twoDice, oddsOf, mayTake, isTooFar, unrestIn, easeUnrest, mayFortify, fortify
   } = window.GAME;
 
@@ -19,7 +20,7 @@
   function whyNoMarch(forced) {
     if (game.life.march) return 'Your army has its orders for this season.';
     if (game.life.siege) return 'Your army is besieging this season.';
-    return forced && yourArmy().morale < BATTLES.forcedMorale ? 'Your army has no Morale left for it.' : '';
+    return forced && moraleOf(game.nation) < BATTLES.forcedMorale ? 'Your nation has no Morale left for it.' : '';
   }
   /** Every city your army could be in by the end of the season, nearest first. */
   function citiesInMarch(forced) {
@@ -31,14 +32,14 @@
     const army = yourArmy();
     if (whyNoMarch(forced) || !reach(army, to, marchOf(forced)).whole) return '';
     game.life.march = { x: to.x, y: to.y, forced };
-    if (forced) changeArmy(army, { morale: army.morale - BATTLES.forcedMorale });
+    if (forced) addMorale(game.nation, -BATTLES.forcedMorale);
     return 'You order ' + (forced ? 'a forced march ' : 'your army ') + near(to) + '. It sets out when the season ends.';
   }
   /** Take back the order to march, and the action. */
   function cancelMarch() {
     const { life } = game;
     if (!life.march) return;
-    if (life.march.forced) changeArmy(yourArmy(), { morale: yourArmy().morale + BATTLES.forcedMorale });
+    if (life.march.forced) addMorale(game.nation, BATTLES.forcedMorale);
     life.march = null;
     life.left++;
     const i = life.log.findLastIndex((e) => e.turn === game.turn && / sets out when the season ends\.$/.test(e.text));
@@ -63,35 +64,53 @@
   // --- Your army -------------------------------------------------------------
 
   const cardName = (c) => CARDS[c][0] + ' (' + valueOf(c) + ')';
-  const whyNoMorale = () => (yourArmy().morale >= BATTLES.morale.most ? 'Morale is as high as it goes.' : '');
+  const whyNoMorale = () => (moraleOf(game.nation) >= BATTLES.morale.most ? 'National Morale is as high as it goes.' : game.life.ran.includes('morale') ? 'You have raised it this season.' : '');
   const whyNoCards = () => (handOf(game.you).length >= game.life.command ? 'You hold as many cards as your Command allows.' : '');
   function train(what) {
-    const army = yourArmy();
     if (what === 'morale') {
       if (whyNoMorale()) return '';
-      const morale = boundMorale(army.morale + BATTLES.drill.morale);
-      const gained = morale - army.morale;
-      changeArmy(army, { morale });
-      return 'Your army drills until it believes in itself. +' + gained + ' Morale.';
+      game.life.ran.push('morale');
+      return 'Your army drills until the whole nation believes in it. +' + addMorale(game.nation, BATTLES.drill.morale) + ' National Morale.';
     }
     if (whyNoCards()) return '';
     return 'Your officers work out new ways to win. You draw ' + list(drawCards(game.you, BATTLES.drill.cards).map(cardName)) + '.';
   }
 
   const raiseCost = () => BATTLES.raise.costs[Math.min(game.life.raises, BATTLES.raise.costs.length - 1)];
-  const whyNoRaise = () => (groundOf(yourArmy()).nation !== game.nation ? 'Your army must be in your own nation.' : reserveOf(game.nation) < BATTLES.raise.men ? 'Your nation has less than 1 Manpower left.' : '');
+  const whyNoRaise = () => (groundOf(postOf()).nation !== game.nation ? 'Your army must be in your own nation.' : reserveOf(game.nation) < BATTLES.raise.men ? 'Your nation has less than 1 Manpower left.' : '');
   function raise() {
     const cost = raiseCost();
     if (whyNoRaise() || !pay(cost)) return '';
     game.life.raises++;
     addReserve(game.nation, -BATTLES.raise.men);
-    changeArmy(yourArmy(), { men: yourArmy().men + BATTLES.raise.men });
+    changeArmy(postOf(), { men: postOf().men + BATTLES.raise.men });
     return many(BATTLES.raise.men) + ' recruits join your army for ' + cost + ' Wealth and 1 Manpower.';
   }
 
+  // --- Officers drill too ----------------------------------------------------
+
+  /** Who gets the card an officer's drill earns: the army's general, or the officer if that hand is full. Null if both are. */
+  function pupil() {
+    const leader = armyOf(game.you) && leaderOf(armyOf(game.you));
+    return [leader, game.you].find((p) => p && handOf(p).length < statsOf(p).command) || null;
+  }
+  function whyNoDrillFor(what) {
+    if (whyNoDrill()) return whyNoDrill();
+    if (what === 'morale') return moraleOf(game.nation) >= BATTLES.morale.most ? 'National Morale is as high as it goes.' : '';
+    return !armyOf(game.you) ? 'Battle Cards are for armies.' : pupil() ? '' : 'Your general and you hold as many cards as you can.';
+  }
+  function drill(what) {
+    if (whyNoDrillFor(what)) return '';
+    const who = pupil();
+    game.life.ran.push('drill');
+    if (what === 'morale') return 'You drill your ' + (inNavy() ? 'crew' : 'men') + ' until they move as one. +' + addMorale(game.nation, BATTLES.drill.morale) + ' National Morale.';
+    return 'Your men learn something new. ' + (who === game.you ? 'You draw ' : who.name + ' draws ') + list(drawCards(who, BATTLES.drill.cards).map(cardName)) + ' for the ' + armyOf(game.you).name + '.';
+  }
+  addCareer('officers', { doing: { drill } });
+
   // --- Cavalry patrols -------------------------------------------------------
 
-  const inSight = (p) => far(p, yourArmy()) <= BATTLES.patrol * KM;
+  const inSight = (p) => far(p, postOf()) <= BATTLES.patrol * KM;
   /** Whoever patrols would find: armies of other nations, and provinces in revolt. */
   const withinSight = () => ({ armies: standing().filter((a) => a.nation !== game.nation && inSight(a)), revolts: inRevolt().filter((v) => inSight(v.middle)) });
   function patrol() {
@@ -101,7 +120,7 @@
     for (const v of revolts) game.life.seen[v.name] = game.turn;
     const cards = (n) => n + (n === 1 ? ' card' : ' cards');
     return 'Your patrols return. ' + [
-      ...armies.map((a) => a.name + ' (' + a.nation.short + '): Morale ' + a.morale + ', ' + cards(leaderOf(a) ? handOf(leaderOf(a)).length : 0)),
+      ...armies.map((a) => a.name + ' (' + a.nation.short + '): ' + cards(leaderOf(a) ? handOf(leaderOf(a)).length : 0)),
       ...revolts.map((v) => 'Rebels of ' + v.name + ': Morale ' + BATTLES.rebels.morale + ', ' + cards(BATTLES.rebels.cards))
     ].join('; ') + '.';
   }
@@ -114,7 +133,7 @@
   const theirInfluence = () => influenceOf(game.nation);
   /** How often, in 100, a request is granted. Rulers need not ask: see raising.js. */
   const requestChance = () => oddsOf(game.life.influence - theirInfluence());
-  const canRequest = (army) => monarch() !== game.you && Boolean(yourArmy()) && Boolean(seatOf(game.nation)) && army.nation === game.nation && army.men > 0;
+  const canRequest = (army) => monarch() !== game.you && Boolean(postOf()) && Boolean(seatOf(game.nation)) && army.nation === game.nation && army.men > 0;
   function request(army) {
     const { men } = BATTLES.request;
     if (!canRequest(army) || reserveOf(army.nation) < men) return '';
@@ -139,12 +158,12 @@
     return true;
   };
   /** What an army could bring to a battle, by its own count. */
-  const might = (army) => points(army.men) + (leaderOf(army) ? sum(handOf(leaderOf(army)).slice(0, army.morale)) : 0);
+  const might = (army) => points(army.men) + (leaderOf(army) ? sum(handOf(leaderOf(army)).slice(0, ration(moraleOf(army.nation)))) : 0);
   /** What others would guess: everybody can count men, and knows a general by name. */
-  const repute = (army) => points(army.men) + 2 * Math.min(BATTLES.morale.first, leaderOf(army) ? statsOf(leaderOf(army)).command : 0);
+  const repute = (army) => points(army.men) + 2 * Math.min(ration(moraleOf(army.nation)), leaderOf(army) ? statsOf(leaderOf(army)).command : 0);
 
   function campaigns() {
-    const { staff, rebels, morale, drill, raise: raising } = BATTLES;
+    const { staff, rebels, drill: drills, raise: raising } = BATTLES;
     const mine = yourArmy();
     const armies = standing().filter((a) => a !== mine && leaderOf(a));
     const range = marchOf(false);
@@ -164,10 +183,11 @@
       sent.add(army);
       return true;
     };
+    const tired = (nation) => moraleOf(nation) < staff.tired;
     // Revolts first: each is answered by the nearest army that can beat it
     const revolts = inRevolt().map((v) => ({ v, needs: points(revoltIn(v)) + 2 * rebels.cards }));
     for (const { v, needs } of revolts.sort((a, b) => b.needs - a.needs)) {
-      const able = armies.filter((a) => a.nation === v.nation && !sent.has(a) && !orderOf(a) && far(a, v.middle) < answers && might(a) >= needs).sort((a, b) => far(a, v.middle) - far(b, v.middle));
+      const able = armies.filter((a) => a.nation === v.nation && !sent.has(a) && (!orderOf(a) || orderOf(a).quiet) && far(a, v.middle) < answers && might(a) >= needs).sort((a, b) => far(a, v.middle) - far(b, v.middle));
       able.slice(0, 3).some((a) => go(a, v.middle));
     }
     // An army with orders does as it is told
@@ -175,17 +195,21 @@
     for (const army of armies) {
       const foes = standing().filter((a) => atWar(a.nation, army.nation)).map((a) => ({ a, d: far(a, army) })).filter(({ d }) => d < answers).sort((p, q) => p.d - q.d);
       let left = 3;
+      let drilled = false;
       const order = told.get(army);
+      const calmFrom = order?.kind === 'calm' ? 1 : staff.unrest; // the Unrest from which it keeps order
       const safe = !foes.some(({ a, d }) => d < 2 * ZONE && repute(a) > might(army));
       const siege = siegeFor(army);
       const besiege = (v) => {
         orders.push({ army, siege: v });
         sent.add(army);
       };
-      if (order) {
+      if (order && !sent.has(army)) {
         const wanted = order.kind === 'conquer' && provinces.find((v) => v.name === order.target);
         if (wanted && mayBesiege(army, wanted)) besiege(wanted);
         else if (far(army, goalOf(order)) > 4) go(army, goalOf(order));
+      } else if (tired(army.nation)) { // no more fights than it has to: home, to wait for better days
+        if (!sent.has(army) && far(army, army.start) > 4 && !inRevolt().some((v) => v.nation === army.nation && far(v.middle, army.start) < 2 * ZONE)) go(army, army.start);
       } else if (siege && safe) besiege(siege);
       else if (!sent.has(army)) {
         const prey = foes.find(({ a }) => might(army) >= repute(a));
@@ -203,12 +227,15 @@
           addReserve(army.nation, -recruits);
           changeArmy(army, { men: army.men + recruits });
         }
-        else if (army.morale < drillTo) changeArmy(army, { morale: Math.min(morale.most, army.morale + drill.morale) });
-        else if (handOf(leader).length < statsOf(leader).command) drawCards(leader, drill.cards);
+        else if (moraleOf(army.nation) < drillTo && !drilled) {
+          drilled = true;
+          addMorale(army.nation, drills.morale);
+        }
+        else if (handOf(leader).length < statsOf(leader).command) drawCards(leader, drills.cards);
         else {
           const v = groundOf(army);
           if (v.nation !== army.nation || busy.has(v)) break;
-          if (unrestIn(v) >= staff.unrest && !revoltIn(v)) easeUnrest(v);
+          if (unrestIn(v) >= calmFrom && !revoltIn(v)) easeUnrest(v);
           else if (foes.length && v === seatOf(army.nation)?.province && mayFortify(v)) fortify(v); // only there, or no war would ever be won
           else break;
           busy.add(v);
@@ -227,11 +254,33 @@
 
   // --- You -------------------------------------------------------------------
 
-  setCareerNow(() => (yourArmy() ? 'general' : standingOf(game.you)));
+  /** Why you cannot ask for the army you serve in, or ''. */
+  function whyNoCommand() {
+    const leader = leaderOf(postOf());
+    if (!leader) return 'Nobody leads it. A general will be appointed when the season ends.';
+    if (leader === monarch()) return leader.name + ' rules the nation, and leads it in person.';
+    return game.life.ran.includes('command') ? 'You have asked this season.' : '';
+  }
+  const commandChance = () => oddsOf(game.life.command - statsOf(leaderOf(postOf())).command);
+  function takeCommand() {
+    if (!postOf() || yourArmy() || whyNoCommand()) return '';
+    const army = postOf();
+    const leader = leaderOf(army);
+    game.life.ran.push('command');
+    const [mine, theirs] = twoDice('command' + game.turn);
+    const [a, b] = [mine + game.life.command, theirs + statsOf(leader).command];
+    const rolls = 'You ask for the command of the ' + army.name + ': you ' + mine + ' + ' + game.life.command + ' = ' + a + ', ' + leader.name + ' ' + theirs + ' + ' + statsOf(leader).command + ' = ' + b + '. ';
+    if (a < b) return rolls + 'Refused.' + gainLegacy(BATTLES.command.refused);
+    appoint(game.you, army);
+    return rolls + 'It is yours, and ' + leader.name + ' serves under you.';
+  }
+
+  setCareerNow(() => (yourArmy() ? 'general' : postOf() ? 'corps' : standingOf(game.you)));
   addCareer('general', { doing: { march, besiege, train, raise, patrol, request } });
+  addCareer('corps', { doing: { takeCommand, train, raise, patrol, request } });
   addCareer('commanders', { season() { game.life.wealth += BATTLES.pay; } });
 
   Object.assign(window.GAME, {
-    whyNoMarch, whyNoSiege, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, isSeen, monarch, theirInfluence, requestChance, canRequest
+    whyNoDrillFor, pupil, whyNoCommand, commandChance, whyNoMarch, whyNoSiege, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, isSeen, monarch, theirInfluence, requestChance, canRequest
   });
 })();

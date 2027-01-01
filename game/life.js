@@ -38,7 +38,10 @@
     revolts: {}, // province: how many are in revolt
     generals: {}, // army id: [who, turn], where a nation has appointed somebody
     raised: {}, // person: their rank, for those promoted so that they could lead
-    armies: {}, // army id: { x, y, men, morale }, where anything has changed
+    armies: {}, // army id: { x, y, men }, where anything has changed
+    renamed: {}, // army id: what it is called now, if not as at first
+    merged: false, // whether the armies of older saves have been joined up: see armies.js
+    morale: {}, // nation: its National Morale, once that has changed
     hands: {}, // person: the battle cards they hold, once they have drawn or played one
     spent: {}, // person: the Wealth that other generals have spent on their armies
     army: '', // id of the army you lead

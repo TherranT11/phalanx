@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf,
+    game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf, postOf, leaderOf, statsOf, whyNoCommand, commandChance,
     whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, reserveOf, orderOf, wordsOf, deadlineOf, seasonsAway, nearestCity,
     keepPlace, para, doer, chooser, action, row, addPanel, fillActions, many, unrestIn, whyNoOrder, whyNoFort, prey, pressChance, whyNoPress, groundOfYours, asManpower
   } = window.GAME;
@@ -50,7 +50,7 @@
   function march() {
     const { winter, forced, forcedMorale } = BATTLES;
     const km = (forcedToo) => Math.round(BATTLES.march * (game.turn % 4 === 3 ? winter : 1) * (forcedToo ? forced : 1));
-    const about = 'Up to ' + km(false) + ' km this season, or ' + km(true) + ' km in a forced march for −' + forcedMorale + ' Morale.' +
+    const about = 'Up to ' + km(false) + ' km this season, or ' + km(true) + ' km in a forced march for −' + forcedMorale + ' National Morale.' +
       (game.turn % 4 === 3 ? ' Winter slows everybody.' : '') + ' It sets out when the season ends, and stops if an enemy is near.';
     const { march: orders } = game.life;
     if (orders) {
@@ -90,8 +90,8 @@
   function drill() {
     const { morale, cards } = BATTLES.drill;
     const offer = (text, why, what) => (why ? para(why, 'why') : row(make('span', '', text), doer('Drill', 0, () => act('train', what))));
-    return action('Drill', 'Morale is how many cards your army can play. Your Command is how many you can hold.',
-      offer('+' + morale + ' Morale', whyNoMorale(), 'morale'), offer('Draw ' + cards + ' Battle Cards', whyNoCards(), 'cards'));
+    return action('Drill', 'National Morale is shared by all your nation’s armies, and every card they play costs 1. You can raise it once a season. Your Command is how many cards you can hold.',
+      offer('+' + morale + ' National Morale', whyNoMorale(), 'morale'), offer('Draw ' + cards + ' Battle Card' + (cards === 1 ? '' : 's'), whyNoCards(), 'cards'));
   }
 
   function raise() {
@@ -125,13 +125,13 @@
   function patrol() {
     const { armies, revolts } = withinSight();
     const n = armies.length + revolts.length;
-    return action('Cavalry Patrols', 'Learn the Morale of every foreign army and revolt within ' + BATTLES.patrol + ' km, and how many Battle Cards their generals hold.',
+    return action('Cavalry Patrols', 'Learn how many Battle Cards every foreign army and revolt within ' + BATTLES.patrol + ' km can play.',
       n ? row(make('span', '', n + ' in range'), doer('Send Patrols', 0, () => act('patrol'))) : para('Nobody is in range.', 'why'));
   }
 
   function request() {
     if (monarch() === game.you) return null; // who can send them: see actions-raising.js
-    const ours = standing().filter((a) => a.nation === game.nation).sort((a, b) => (b === yourArmy()) - (a === yourArmy()) || a.name.localeCompare(b.name));
+    const ours = standing().filter((a) => a.nation === game.nation).sort((a, b) => (b === postOf()) - (a === postOf()) || a.name.localeCompare(b.name));
     const where = chooser('Reinforce', [['Your nation’s armies', ours.map((a) => [a.id, a.name])]]);
     if (picked.army && ours.includes(picked.army)) where.value = picked.army.id;
     const ruler = monarch();
@@ -143,8 +143,8 @@
   function cards() {
     const box = make('div', 'hand');
     box.append(...handOf(game.you).map(battleCard));
-    return action('Battle Cards', 'If an enemy is still within ' + BATTLES.zone + ' km when the season ends, there is a battle, and you play these one at a time. Each costs 1 Morale.',
-      handOf(game.you).length ? box : para('You hold no cards. Drill to draw some.', 'why'), para('Your strength: ' + points(yourArmy().men) + ' for your men.'));
+    return action('Battle Cards', 'If an enemy is still within ' + BATTLES.zone + ' km when the season ends, there is a battle, and you play these one at a time. Each costs 1 National Morale.',
+      handOf(game.you).length ? box : para('You hold no cards. Drill to draw some.', 'why'), para('Your strength: ' + points(postOf().men) + ' for your men.'));
   }
 
   addPanel('general', {
@@ -152,10 +152,21 @@
     facts: () => {
       const army = yourArmy();
       const orders = orderOf(army);
-      return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command],
+      return [['Army', army.name], ['Men', many(army.men)], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command],
         ...(orders ? [['Current Orders', wordsOf(orders)], ['Deadline', deadlineOf(orders)]] : [])];
     },
     boxes: () => [cards(), march(), besiege(), drill(), raise(), keepOrder(), fortify(), press(), patrol(), request()].filter(Boolean)
+  });
+  function ask() {
+    const leader = leaderOf(postOf());
+    const about = 'Once a season. ' + (leader ? 'You roll 1D6 + Command against 1D6 + the Command of ' + leader.name + ', ' + statsOf(leader).command + '. A tie goes to you. Win, and the army is yours; lose, and it costs 1 Legacy.' : 'The army you serve in has no general.');
+    return action('Ask for the Command', about, whyNoCommand() ? para(whyNoCommand(), 'why') : row(make('span', '', 'Chance: ' + commandChance() + '%'), doer('Ask for It', 0, () => act('takeCommand'))));
+  }
+  // Generals who serve in somebody else's army, and go where it goes
+  addPanel('corps', {
+    stays: true,
+    facts: () => [['Army', postOf().name], ['Led by', leaderOf(postOf())?.name || 'Nobody yet'], ['Men', many(postOf().men)], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command]],
+    boxes: () => [cards(), ask(), drill(), raise(), patrol(), request()].filter(Boolean)
   });
   addPanel('commanders', { facts: () => [], boxes: () => [para(/admiral|navy/i.test(game.you.position) ? 'Only Travel, for now. Fleets for admirals are still to come.'
     : game.life.barred > game.turn ? 'You have been dismissed, and cannot lead an army until ' + dateOf(game.life.barred).replace(',', '') + '.' : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });
