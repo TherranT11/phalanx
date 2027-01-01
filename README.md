@@ -43,6 +43,8 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 - **Everybody's Wealth, Influence and Command to begin with:** `data/stats.js`.
 - **Unrest in each province, how big revolts are, and the rebels' flags:** `data/unrest.js`, and `unrest` in `data/timeline.js`.
 - **Events, and who dies or rises because of them:** `data/timeline.js`.
+- **The French Revolution, 1789 to 1800:** every event, choice, vote and ending is in `data/revolution.js`. To change how
+  often Napoleon takes power, change the `votes` of `brumaire` and `crown` there.
 - **Invented people:** `data/names.js` has the posts each nation fills, and the names used. They
   come out the same every time. Changing a list of names changes who they are, and a saved
   campaign as someone who is gone can no longer be loaded.

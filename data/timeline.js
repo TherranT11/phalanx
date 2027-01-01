@@ -1,6 +1,6 @@
 /*
  * What happens in the world, season by season, as it did. Winter runs into the next year:
- * the winter of 1789 ends in February 1790.
+ * the winter of 1789 ends in February 1790. What France decides is in revolution.js instead.
  *
  * Each event is [nation, what happened, and, if anything follows from it, one or more of:]
  *   who      whoever does it or suffers it. If you are playing them it never happens:
@@ -16,6 +16,7 @@
  *   war      two nations. It happens only if they are at war by then
  *   peace    two nations. It ends their war, if the computer rules both
  *   armies   the two that fight in it. It happens only if both are still there, and near each other
+ *   given    what France must have decided, or it cannot happen: 'event/option' in revolution.js
  *   after    an earlier event, by its `id`, without which this one cannot happen
  * People go by 'nation/name', as in families.js.
  */
@@ -31,10 +32,6 @@ window.CONTENT.timeline = {
   ],
   '1789 Summer': [
     ['france', 'The Dauphin dies at seven years old. His brother Louis Charles is the new heir.', { who: 'france/Louis Joseph', dies: ['france/Louis Joseph'], becomes: { 'france/Louis Charles': 'Dauphin' } }],
-    ['france', 'The Third Estate names itself the National Assembly, and swears not to part until France has a constitution.'],
-    ['france', 'The Bastille falls to the people of Paris.', { unrest: ['Île-de-France'] }],
-    ['france', 'Fear sweeps the countryside. In a single night the Assembly abolishes feudal rights.', { unrest: ['Burgundy', 'Normandy', 'Lyonnais and Auvergne', 'Alsace', 'Champagne and Lorraine'] }],
-    ['france', 'The Assembly proclaims the Rights of Man and of the Citizen.'],
     ['genoa', 'The Doge’s two years are up, and Alerame Pallavicini is elected.', { crown: null, who: 'genoa/Raffaele Agostino De Ferrari', becomes: { 'genoa/Raffaele Agostino De Ferrari': 'Former Doge' } }],
     ['naples', 'Domenico Caracciolo dies. Sir John Acton becomes chief minister.', { who: 'naples/Domenico Caracciolo', dies: ['naples/Domenico Caracciolo'], becomes: { 'naples/Sir John Acton': 'Chief Minister' } }],
     ['russia', 'Suvorov and the Austrians beat the Ottomans at Focșani.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
@@ -43,8 +40,6 @@ window.CONTENT.timeline = {
     ['spain', 'Malaspina sails from Cádiz to explore the Pacific.', { who: 'spain/Alejandro Malaspina' }]
   ],
   '1789 Autumn': [
-    ['france', 'The women of Paris march on Versailles, and bring the royal family back to the capital.', { unrest: ['Île-de-France'] }],
-    ['france', 'The Assembly takes over the lands of the Church to pay the debt.'],
     ['russia', 'Suvorov crushes a far larger Ottoman army on the Rymnik.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov', becomes: { 'russia/Alexander Suvorov': 'General, and Count of Rymnik' } }],
     ['austria', 'Laudon takes Belgrade.', { owners: [['Serbia', 'ottoman', 'austria']], armies: ['austria/Army of the Danube', 'ottoman/Garrison of Belgrade'], who: 'austria/Ernst Gideon von Laudon' }],
     ['austria', 'Brabant rises. Rebels beat an Austrian force at Turnhout.', { unrest: ['Austrian Netherlands'] }],
@@ -52,8 +47,7 @@ window.CONTENT.timeline = {
   ],
   '1789 Winter': [
     ['austria', 'The Austrians are driven out of Brussels. The United Belgian States declare independence.', { unrest: ['Austrian Netherlands'] }],
-    ['france', 'The first assignats are issued, backed by the Church’s lands.'],
-    ['france', 'The old provinces are abolished, and France is divided into departments.', { unrest: ['Brittany', 'Languedoc'] }],
+    ['france', 'The old provinces are abolished, and France is divided into departments.', { given: 'oath/sit', unrest: ['Brittany', 'Languedoc'] }],
     ['prussia', 'Prussia signs an alliance with the Sultan.'],
     ['austria', 'Archduke Francis’s young wife Elisabeth dies in childbirth.', { who: 'austria/Elisabeth of Württemberg', dies: ['austria/Elisabeth of Württemberg'] }],
     ['austria', 'Joseph II dies. His brother Leopold comes from Florence to take his place.', { id: 'joseph', who: 'austria/Joseph II', dies: ['austria/Joseph II'], ruler: 'Leopold II', crown: 'tuscany/Peter Leopold', becomes: { 'tuscany/Peter Leopold': 'Ruler of the Habsburg lands, as Leopold II' } }]
@@ -66,9 +60,8 @@ window.CONTENT.timeline = {
     ['sweden', 'The Swedish fleet attacks Reval and is beaten off.']
   ],
   '1790 Summer': [
-    ['france', 'The Assembly abolishes titles of nobility.'],
-    ['france', 'The Church in France is put under the state.', { unrest: ['Anjou and Poitou', 'Brittany'] }],
-    ['france', 'Paris celebrates the first Bastille Day. Lafayette leads the oath to nation, law and king.'],
+    ['france', 'The Assembly abolishes titles of nobility.', { given: 'oath/sit' }],
+    ['france', 'Paris celebrates the first Bastille Day. Lafayette leads the oath to nation, law and king.', { given: 'bastille/hold' }],
     ['sweden', 'Gustav III wins his victory: the Russian fleet is shattered at Svensksund.', { who: 'sweden/Gustav III' }],
     ['russia', 'Russia and Sweden make peace, and nobody gains a mile.', { peace: ['russia', 'sweden'] }],
     ['austria', 'Field Marshal Laudon dies.', { who: 'austria/Ernst Gideon von Laudon', dies: ['austria/Ernst Gideon von Laudon'] }],
@@ -85,7 +78,6 @@ window.CONTENT.timeline = {
   '1790 Winter': [
     ['austria', 'Austrian troops retake Brussels. The Belgian revolution is over.'],
     ['russia', 'Suvorov storms Ismail. The slaughter shocks Europe.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
-    ['france', 'Priests must swear loyalty to the constitution. About half refuse.', { unrest: ['Anjou and Poitou', 'Alsace', 'Languedoc'] }],
     ['britain', 'Thomas Paine answers Burke with the Rights of Man.']
   ],
   '1791 Spring': [
@@ -96,8 +88,7 @@ window.CONTENT.timeline = {
     ['egypt', 'Plague strikes Cairo. Ismail Bey is among the dead.', { id: 'ismail', who: 'egypt/Ismail Bey', dies: ['egypt/Ismail Bey'], unrest: ['Lower Egypt'] }]
   ],
   '1791 Summer': [
-    ['france', 'The King and Queen flee Paris in disguise, and are caught at Varennes.', { who: 'france/Louis XVI', unrest: ['Île-de-France'] }],
-    ['france', 'The National Guard fires on a crowd at the Champ de Mars.', { unrest: ['Île-de-France'] }],
+    ['france', 'The National Guard fires on a crowd at the Champ de Mars.', { given: 'varennes/flee', unrest: ['Île-de-France'] }],
     ['algiers', 'The old Dey dies, and Hassan follows him.', { who: 'algiers/Muhammad ben Othman', dies: ['algiers/Muhammad ben Othman'], ruler: 'Dey Hassan', crown: null }],
     ['russia', 'Repnin beats the Ottomans at Machin, and talks begin.', { armies: ['russia/Army of the Ukraine', 'ottoman/Army of the Grand Vizier'], who: 'russia/Nikolai Repnin' }],
     ['austria', 'Austria makes peace with the Sultan, and hands back Belgrade.', { ask: 'Your ministers bring a treaty: Belgrade and Serbia go back to the Sultan.', owners: [['Serbia', 'austria', 'ottoman']] }],
@@ -106,8 +97,7 @@ window.CONTENT.timeline = {
     ['persia', 'Hajji Ebrahim shuts the gates of Shiraz against Lotf Ali Khan.', { who: 'persia/Hajji Ebrahim' }]
   ],
   '1791 Autumn': [
-    ['france', 'The King accepts the constitution, and a new Assembly meets.'],
-    ['france', 'France annexes Avignon from the Pope.', { unrest: ['Provence'] }],
+    ['france', 'France annexes Avignon from the Pope.', { given: 'oath/sit', unrest: ['Provence'] }],
     ['austria', 'Mozart’s Magic Flute opens in a Vienna suburb.', { who: 'austria/Wolfgang Amadeus Mozart' }],
     ['russia', 'Potemkin dies by the roadside on the steppe.', { who: 'russia/Grigory Potemkin', dies: ['russia/Grigory Potemkin'] }]
   ],
@@ -123,31 +113,23 @@ window.CONTENT.timeline = {
     ['venice', 'Admiral Emo dies at Malta. The war with Tunis soon ends.', { who: 'venice/Angelo Emo', dies: ['venice/Angelo Emo'] }],
     ['sweden', 'Gustav III is shot at a masked ball and dies two weeks later. His brother is regent for a boy of thirteen.', { who: 'sweden/Gustav III', dies: ['sweden/Gustav III'], ruler: 'Gustav IV Adolf, under a regent', crown: 'sweden/Crown Prince Gustav Adolf', becomes: { 'sweden/Crown Prince Gustav Adolf': 'King of Sweden, as Gustav IV Adolf', 'sweden/Charles, Duke of Södermanland': 'Regent of Sweden' } }],
     ['denmark', 'Denmark is the first to outlaw its slave trade, from 1803.'],
-    ['france', 'France declares war on Austria. At Strasbourg an officer writes a marching song.', { war: ['france', 'austria'], unrest: ['Île-de-France', 'Languedoc'] }],
     ['poland', 'Russian armies cross the border to crush the new constitution.', { unrest: ['Volhynia', 'Podolia'] }]
   ],
   '1792 Summer': [
     ['austria', 'Francis II is crowned Holy Roman Emperor.', { who: 'austria/Archduke Francis', after: 'leopold', becomes: { 'austria/Archduke Francis': 'Holy Roman Emperor, as Francis II' } }],
     ['poland', 'Kościuszko holds off a Russian army at Dubienka.', { armies: ['poland/Army of Lithuania', 'russia/Army of the Ukraine'], who: 'poland/Tadeusz Kościuszko' }],
     ['poland', 'The King of Poland gives up the fight, and the constitution with it.', { who: 'poland/Stanisław II August', unrest: ['Mazovia'] }],
-    ['prussia', 'The Duke of Brunswick threatens Paris with ruin, and marches into France.', { who: 'hanover/Charles William Ferdinand' }],
-    ['france', 'Paris storms the Tuileries. The King is suspended and locked up in the Temple.', { id: 'tuileries', who: 'france/Louis XVI', ruler: 'The Legislative Assembly', becomes: { 'france/Louis XVI': 'Prisoner in the Temple', 'france/Marie Antoinette': 'Prisoner in the Temple' }, unrest: ['Île-de-France'] }],
-    ['france', 'Lafayette flees across the lines, and the Austrians put him in prison.', { who: 'france/Gilbert, Marquis of Lafayette', after: 'tuileries', becomes: { 'france/Gilbert, Marquis of Lafayette': 'Prisoner of the Austrians' } }],
     ['britain', 'Sir Richard Arkwright dies one of the richest men in England.', { who: 'britain/Sir Richard Arkwright', dies: ['britain/Sir Richard Arkwright'] }]
   ],
   '1792 Autumn': [
-    ['france', 'Mobs kill more than a thousand prisoners in the jails of Paris.', { unrest: ['Île-de-France'] }],
+    ['france', 'Mobs kill more than a thousand prisoners in the jails of Paris.', { given: 'tuileries/falls', unrest: ['Île-de-France'] }],
     ['france', 'The Prussians are stopped at Valmy.', { armies: ['france/Army of Lorraine', 'prussia/Army of Westphalia'] }],
-    ['france', 'France is declared a republic.', { id: 'republic', after: 'tuileries', ruler: 'The National Convention', crown: null, name: 'French Republic', unrest: ['Anjou and Poitou', 'Brittany'] }],
     ['sardinia', 'French armies overrun Savoy and Nice.', { armies: ['france/Army of Provence', 'sardinia/Garrison of Nice'], owners: [['Savoy', 'sardinia', 'france'], ['Nice', 'sardinia', 'france']] }],
-    ['germany', 'The French take Mainz.'],
+    ['germany', 'The French take Mainz.', { given: 'war/declare' }],
     ['austria', 'Dumouriez beats the Austrians at Jemappes, and enters Brussels.', { armies: ['france/Army of Flanders', 'austria/Army of the Netherlands'], who: 'france/Charles François Dumouriez' }],
     ['spain', 'Manuel Godoy becomes chief minister at twenty-five.', { who: 'spain/Manuel Godoy', becomes: { 'spain/Manuel Godoy': 'First Secretary of State', 'spain/Pedro, Count of Aranda': 'Former minister' } }]
   ],
   '1792 Winter': [
-    ['france', 'Louis XVI is guillotined in Paris.', { who: 'france/Louis XVI', after: 'republic', dies: ['france/Louis XVI'], unrest: ['Anjou and Poitou', 'Brittany', 'Lyonnais and Auvergne'] }],
-    ['poland', 'Russia and Prussia divide up half of what is left of Poland.', { ask: 'Your ministers bring a treaty to divide Poland: Prussia takes Greater Poland, and Russia takes Minsk and Polesia, Volhynia and Podolia.', owners: [['Greater Poland', 'poland', 'prussia'], ['Minsk and Polesia', 'poland', 'russia'], ['Volhynia', 'poland', 'russia'], ['Podolia', 'poland', 'russia']], unrest: ['Greater Poland', 'Mazovia'] }],
-    ['britain', 'France declares war on Britain.', { war: ['france', 'britain'] }],
-    ['dutch', 'France declares war on the Dutch Republic.', { war: ['france', 'dutch'] }]
+    ['poland', 'Russia and Prussia divide up half of what is left of Poland.', { ask: 'Your ministers bring a treaty to divide Poland: Prussia takes Greater Poland, and Russia takes Minsk and Polesia, Volhynia and Podolia.', owners: [['Greater Poland', 'poland', 'prussia'], ['Minsk and Polesia', 'poland', 'russia'], ['Volhynia', 'poland', 'russia'], ['Podolia', 'poland', 'russia']], unrest: ['Greater Poland', 'Mazovia'] }]
   ]
 };

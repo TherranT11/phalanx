@@ -76,6 +76,8 @@
     declared: [], // wars that begin when the season ends: [who, on whom], by nation id
     leads: null, // the nations you rule, by id, as you last knew
     missed: [], // events that did not happen, because armies were elsewhere
+    victories: {}, // person: the battles they have won as a general
+    revolution: null, // what France has decided: see revolution.js
     log: [], // { turn, text, nation }: with the nation's id if it is news of theirs
     ...careers[p.standing.id]?.begin?.(p)
   });

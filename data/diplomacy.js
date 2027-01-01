@@ -9,6 +9,7 @@
  *   Players who rule can change all this.
  */
 window.CONTENT.diplomacy = {
+  decided: ['austria', 'spain', 'naples', 'duchies', 'sardinia'], // these change sides when France decides something, in revolution.js, not on their dates
   coalitions: [
     {
       id: 'french', name: 'French Coalition', head: 'france',

@@ -167,6 +167,7 @@
       if (won) {
         life.command++;
         life.deeds++;
+        life.victories[keyOf(game.you)] = (life.victories[keyOf(game.you)] || 0) + 1;
         if (front.revolt) beatRevolt(front.revolt);
       }
       return start + (won ? ', and win notice for your courage. +1 Command.' : ', and are driven back.') + gainLegacy(won ? danger.legacy : danger.setback) +

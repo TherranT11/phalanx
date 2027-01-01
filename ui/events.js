@@ -40,7 +40,7 @@
       const now = events.filter((e) => e.turn === turn);
       if (!now.length && (chosen || turn < game.turn)) continue;
       rows.push(make('h3', '', dateOf(turn)));
-      if (!now.length) rows.push(make('p', 'note', turn > LAST_TURN ? 'The world’s events are only written up to ' + dateOf(LAST_TURN) + '.' : 'A quiet season.'));
+      if (!now.length) rows.push(make('p', 'note', turn > LAST_TURN && chosen !== 'france' ? 'Outside France, the world’s events are only written up to ' + dateOf(LAST_TURN) + '.' : 'A quiet season.'));
       for (const e of now) {
         const item = make('p', 'event' + (e.nation && e.nation !== game.nation ? '' : ' yours'));
         item.style.setProperty('--tone', e.nation ? e.nation.colour : '#d9a92e');

@@ -349,42 +349,58 @@
   const events = () => eventsSoFar().filter((e) => e.turn === game.turn);
   const misses = (e) => { if (!game.life.missed.includes(e.text)) game.life.missed.push(e.text); };
 
+  /** A war of history breaks out. Whoever is played and rules is asked first, or not, if it was theirs to decide. */
+  function breakOut(f, decided) {
+    const i = fronts.indexOf(f);
+    const lead = nationNamed(f.sides[0]);
+    const others = f.sides.slice(1).map(nationNamed).filter((n) => !atWar(lead, n) && !truceOf(lead, n) && provincesOf(n).length);
+    if (!others.length || !provincesOf(lead).length) return;
+    const restore = (foes) => timeline.filter((e) => e.turn === game.turn && e.war && foes.some((n) => e.war.includes(n.id)) && e.war.includes(lead.id)).map((e) => e.text);
+    const urge = (n, foes, text) => ask('War?', text, 'Go to war', 'Keep the peace', { kind: 'war', front: i, nation: n.id, others: foes.map((o) => o.id), restore: restore(foes) });
+    if (isYours(lead) && !decided) {
+      urge(lead, others, 'Your ministers urge war with ' + names(others) + '. Your Goodwill with their friends would suffer, and Unrest would rise at home.');
+      return;
+    }
+    const yours = others.filter(isYours);
+    const rest = others.filter((n) => !isYours(n));
+    if (rest.length) startFront(i, rest);
+    for (const n of yours) urge(n, [n], 'Your ministers urge war with ' + lead.short + (rest.length ? ', beside ' + names(rest) : '') + '.');
+  }
+  function quits(c, n) {
+    leave(c, n, -1);
+    note(n.short + ' leaves the ' + c.name + '.', n.id);
+  }
+  /** A nation is ready to come into a coalition. Players on either side are asked. */
+  function comesIn(c, n) {
+    if (whyNotIn(c, n)) return;
+    if (isYours(n)) ask('An invitation', nameOf(c.head) + ' invites ' + n.short + ' into the ' + c.name + '. Will you join?', 'Join', 'Decline', { kind: 'enter', coalition: c.id, nation: n.id });
+    else if (isYours(c.head)) ask(n.short + ' asks to join', nameOf(n) + ' asks to bring ' + n.short + ' into the ' + c.name + '. Will you have them?', 'Accept', 'Refuse', { kind: 'enter', coalition: c.id, nation: n.id });
+    else {
+      enter(c, n);
+      note(n.short + ' joins the ' + c.name + '.', n.id);
+    }
+  }
+  /** Two nations end their war, each keeping what it holds. If you rule the second you are asked. */
+  function settleWith(by, to) {
+    const war = warBetween(by, to);
+    if (!war) return;
+    if (isYours(to)) ask('Peace?', by.short + ' is ready to end ' + war.name + '. Each side would keep what it holds, with a truce of a year. Will you sign?', 'Make peace', 'Fight on', { kind: 'peace', from: by.id, nation: to.id });
+    else makePeace(by, to, { kind: 'keep' });
+  }
+
   function followHistory() {
     const { life, turn } = game;
     // Who changes sides
     for (const c of coalitions) {
       for (const [id, [from, to]] of Object.entries(c.members)) {
         const n = nationNamed(id);
-        if (to === turn && coalitionOf(n) === c && !isYours(n) && !(isYours(c.head) && goodwill(c.head, n) >= 2)) {
-          leave(c, n, -1);
-          note(n.short + ' leaves the ' + c.name + '.', n.id);
-        }
-        if (from !== turn || whyNotIn(c, n)) continue;
-        if (isYours(n)) ask('An invitation', nameOf(c.head) + ' invites ' + n.short + ' into the ' + c.name + '. Will you join?', 'Join', 'Decline', { kind: 'enter', coalition: c.id, nation: id });
-        else if (isYours(c.head)) ask(n.short + ' asks to join', nameOf(n) + ' asks to bring ' + n.short + ' into the ' + c.name + '. Will you have them?', 'Accept', 'Refuse', { kind: 'enter', coalition: c.id, nation: id });
-        else {
-          enter(c, n);
-          note(n.short + ' joins the ' + c.name + '.', n.id);
-        }
+        if (RULES.decided.includes(id)) continue;
+        if (to === turn && coalitionOf(n) === c && !isYours(n) && !(isYours(c.head) && goodwill(c.head, n) >= 2)) quits(c, n);
+        if (from === turn) comesIn(c, n);
       }
     }
     // Wars that begin
-    for (const [i, f] of fronts.entries()) {
-      if (!isWar(f) || f.from !== turn) continue;
-      const lead = nationNamed(f.sides[0]);
-      const others = f.sides.slice(1).map(nationNamed).filter((n) => !atWar(lead, n) && !truceOf(lead, n) && provincesOf(n).length);
-      if (!others.length || !provincesOf(lead).length) continue;
-      const restore = (foes) => timeline.filter((e) => e.turn === turn && e.war && foes.some((n) => e.war.includes(n.id)) && e.war.includes(lead.id)).map((e) => e.text);
-      const urge = (n, foes, text) => ask('War?', text, 'Go to war', 'Keep the peace', { kind: 'war', front: i, nation: n.id, others: foes.map((o) => o.id), restore: restore(foes) });
-      if (isYours(lead)) {
-        urge(lead, others, 'Your ministers urge war with ' + names(others) + '. Your Goodwill with their friends would suffer, and Unrest would rise at home.');
-        continue;
-      }
-      const yours = others.filter(isYours);
-      const rest = others.filter((n) => !isYours(n));
-      if (rest.length) startFront(i, rest);
-      for (const n of yours) urge(n, [n], 'Your ministers urge war with ' + lead.short + (rest.length ? ', beside ' + names(rest) : '') + '.');
-    }
+    for (const f of fronts) if (isWar(f) && f.from === turn && !f.decided) breakOut(f);
     // Wars that end, and everything else that depends on war or peace
     const ended = [];
     const settle = (war, restore) => {
@@ -477,6 +493,6 @@
   });
 
   Object.assign(window.GAME, {
-    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, returning, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
+    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, returning, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, breakOut, quits, comesIn, settleWith, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
   });
 })();
