@@ -2,8 +2,8 @@
  * The standing armies of 1789. Names, posts and sizes are close to history, and rounded.
  *
  * Each line: name | where | thousands of men | who leads it | officers sent there on purpose
- *   where and who can change: 'Brussels; 3 Luxembourg' moves in turn 3, counted from 0 in
- *   the spring of 1789. People are of the same nation unless written as 'nation/Name'.
+ *   who can change: 'Andreas Hadik; 1 Ernst Gideon von Laudon' is Laudon from turn 1, counted
+ *   from 0 in the spring of 1789. Where is only where it begins: armies march. People are of the same nation unless written as 'nation/Name'.
  * Whoever is not named serves in the nearest army of their nation. See game/armies.js.
  */
 (() => {
@@ -35,12 +35,12 @@
       Army of the States | Maastricht | 20 | Jan Van Houten
       Garrison of Holland | The Hague | 12 | William V of Orange`,
     austria: `
-      Army of the Danube | Temesvár; 2 Belgrade; 9 Temesvár | 70 | Andreas Hadik; 1 Ernst Gideon von Laudon; 5 Prince Josias of Saxe-Coburg | Karl Mack, Joseph Radetzky
+      Army of the Danube | Temesvár | 70 | Andreas Hadik; 1 Ernst Gideon von Laudon; 5 Prince Josias of Saxe-Coburg | Karl Mack, Joseph Radetzky
       Army of Croatia | Karlstadt | 45 | Ernst Gideon von Laudon; 1 Konrad Baumgarten
       Army of Galicia | Czernowitz | 20 | Prince Josias of Saxe-Coburg
       Army of Transylvania | Hermannstadt | 25 | Anton Vogel
       Army of Bohemia | Prague | 35 | Franz Moritz von Lacy
-      Army of the Netherlands | Brussels; 3 Luxembourg; 7 Brussels | 18 | Albert of Saxe-Teschen
+      Army of the Netherlands | Brussels | 18 | Albert of Saxe-Teschen
       Army of Lombardy | Milan | 10 | Archduke Ferdinand`,
     prussia: `
       Army of Brandenburg | Berlin | 48 | Wichard von Möllendorff
@@ -69,9 +69,9 @@
       Crown Guard | Warsaw | 7 | Jakub Sadowski
       Army of Lithuania | Brest-Litovsk | 8 | Wojciech Lipski; 2 Tadeusz Kościuszko`,
     russia: `
-      Army of Ekaterinoslav | Elizavetgrad; 2 Bender; 6 Kilia; 11 Kherson | 80 | Grigory Potemkin; 10 Nikolai Repnin
-      Army of the Ukraine | Jassy; 11 Kiev | 35 | Pyotr Rumyantsev; 1 Nikolai Repnin
-      Suvorov’s Corps | Galatz; 11 Kherson | 12 | Alexander Suvorov | Pyotr Bagration
+      Army of Ekaterinoslav | Elizavetgrad | 80 | Grigory Potemkin; 10 Nikolai Repnin
+      Army of the Ukraine | Jassy | 35 | Pyotr Rumyantsev; 1 Nikolai Repnin
+      Suvorov’s Corps | Galatz | 12 | Alexander Suvorov | Pyotr Bagration
       Corps of the Bug | Ochakov | 14 | Mikhail Kutuzov | Michael Barclay de Tolly
       Army of the Crimea | Simferopol | 18 | Nikita Kuznetsov
       Army of Finland | Vyborg | 26 | Sergei Volkov
@@ -110,8 +110,8 @@
     malta: 'Regiment of Malta | Valletta | 3 | Pawlu Attard',
     ottoman: `
       Army of the Grand Vizier | Rustchuk | 90 | Koca Yusuf Pasha
-      Army of Moldavia | Kilia; 6 Varna | 35 | Cezayirli Hasan Pasha
-      Garrison of Belgrade | Belgrade; 2 Nish; 9 Belgrade | 15 |
+      Army of Moldavia | Kilia | 35 | Cezayirli Hasan Pasha
+      Garrison of Belgrade | Belgrade | 15 |
       Army of Bosnia | Travnik | 30 | Ahmed Hacıoğlu
       Army of Wallachia | Bucharest | 15 | Nicholas Mavrogenes
       Janissaries of the Capital | Constantinople | 30 | Selim III

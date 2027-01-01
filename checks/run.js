@@ -28,6 +28,337 @@ function check(what, good, seen) {
   const ask = (f, arg) => page.evaluate(f, arg);
 
   try {
+    // The long ones, which need nothing but the rules, each in a page of their own at the same time
+    const aside = async (f) => {
+      const own = await browser.newPage();
+      own.on('pageerror', (e) => errors.push(e.message));
+      await own.goto(PAGE, { waitUntil: 'domcontentloaded' });
+      const found = await own.evaluate(f);
+      await own.close();
+      return found;
+    };
+    const apart = {
+      army: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key) => {
+          game.you = G.personByKey(key);
+          game.nation = game.you.nation;
+          game.turn = 0;
+          G.setLife(G.newLife(game.you));
+        };
+        const out = { places: {}, lost: [], noSuperior: [], odd: [] };
+        for (const p of G.people.filter((q) => q.standing.id === 'officers')) {
+          begin(G.keyOf(p));
+          const { ladder, rank } = game.life;
+          out.places[p.position] = ladder + ' ' + rank;
+          if (!G.superiors().length) out.noSuperior.push(p.name);
+          if (!(game.life.men > 0 && game.life.command > 0 && G.promotionChance() >= 5 && G.promotionChance() <= 90)) out.odd.push(p.name);
+        }
+        const names = new Set(G.provinces.map((v) => v.name));
+        for (const f of G.OFFICERS.fronts) {
+          for (const n of f.in) if (!names.has(n)) out.lost.push(n);
+          for (const n of f.sides) if (!G.nationNamed(n)) out.lost.push(n);
+        }
+
+        // A thousand lives of fighting, to see that the odds are what the tab says
+        begin('austria/Joseph Radetzky'); // at Temesvár, where the war is
+        const tally = { dead: 0, wounded: 0, won: 0, said: G.victoryChance(), lives: 1000 };
+        for (let i = 0; i < tally.lives; i++) {
+          G.setLife(G.newLife(game.you));
+          const { command } = game.life;
+          if (!G.act('danger')) break;
+          if (game.life.dead) tally.dead++;
+          else {
+            if (game.life.command > command) tally.won++;
+            if (game.life.wounded) tally.wounded++;
+          }
+        }
+        out.tally = tally;
+
+        // Napoleon's way up, asking a general every season he can
+        // With no armies about, whose wars are checked elsewhere, this is ten times as fast
+        const still = Object.fromEntries(G.armies.map((a) => [a.id, { ...a.first, men: 0 }]));
+        const climb = (key, seed, fights) => {
+          begin(key);
+          game.life.luck = 'check' + seed;
+          game.life.armies = still;
+          const post = game.you.home;
+          for (let turn = 0; turn < 16 && !game.life.dead; turn++) {
+            game.life.at = post.id;
+            G.act('drill');
+            G.act('study');
+            if (game.life.men < G.fullStrength() / 2) G.act('recruit');
+            // In a fighting life he wins once a year
+            if (fights && turn % 4 === 2) { game.life.deeds++; game.life.command++; }
+            if (G.superiors()[0]) game.life.at = G.superiors()[0].home.id;
+            G.act('promotion');
+            G.passSeason();
+          }
+          return game.life;
+        };
+        const seeds = Array.from({ length: 200 }, (_, i) => i);
+        const mean = (fights) => seeds.reduce((n, i) => n + climb('france/Napoleone Buonaparte', i, fights).rank, 0) / seeds.length;
+        out.climbs = [mean(false), mean(true)];
+        begin('france/Napoleone Buonaparte');
+        out.titles = [1, 2, 3, 4, 5, 6].map((r) => G.titleAt(r));
+        climb('britain/Horatio Nelson', 1);
+        out.nelson = G.careerOf(game.you);
+        // Setbacks cost Legacy, but never below nothing
+        begin('austria/Joseph Radetzky');
+        game.life.legacy = -G.legacyOf(game.you);
+        const words = G.gainLegacy(-1);
+        out.floor = G.legacyOf(game.you) === 0 && words === '';
+        begin('france/Napoleone Buonaparte');
+        out.refused = ![G.act('danger'), G.act('run', 'trade'), G.act('bid')].some(Boolean) && game.life.left === 3;
+        game.life.wounded = true;
+        G.passSeason();
+        out.wound = game.life.left === 1 && game.life.wealth === 3;
+        G.setLife(null);
+        return out;
+      }),
+      world: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const { people: own } = window.CONTENT.stats;
+        const { provinces: levels, nations: usual } = window.CONTENT.unrest;
+        const begin = (key, luck) => {
+          game.you = G.personByKey(key);
+          game.nation = game.you.nation;
+          game.turn = 0;
+          G.setLife({ ...G.newLife(game.you), luck });
+        };
+        const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+        const named = G.nations.flatMap((n) => Object.keys(own[n.id]).map((name) => n.id + '/' + name));
+        const names = G.provinces.map((v) => v.name);
+        const out = {
+          napoleon: G.statsAtFirst(G.personByKey('france/Napoleone Buonaparte')),
+          unknown: named.filter((k) => !G.personByKey(k)),
+          without: G.people.filter((p) => p.real && !own[p.nation.id][p.name]).map((p) => p.name),
+          odd: G.everyone().filter((p) => { const s = G.statsAtFirst(p); return !whole(s.wealth, 40) || !whole(s.influence, 10) || !whole(s.command, 10); }).map((p) => p.name),
+          twins: names.filter((n, i) => names.indexOf(n) !== i),
+          lost: [...Object.keys(levels), ...G.timeline.flatMap((e) => e.unrest || [])].filter((n) => !names.includes(n)),
+          blank: G.provinces.filter((v) => !whole(G.unrestAtFirst(v), 6)).map((v) => v.name),
+          idle: G.nations.filter((n) => !(n.id in usual)).map((n) => n.id)
+        };
+
+        // The die, many times at each level
+        begin('france/Napoleone Buonaparte', 'dice');
+        const v = G.provinces.find((o) => o.name === 'Brittany');
+        out.dice = [1, 2, 3, 4, 5, 6].map((level) => {
+          let revolts = 0;
+          for (let i = 0; i < 1200; i++) {
+            game.life.revolts = {};
+            game.life.unrest = { Brittany: level - 1 };
+            G.raiseUnrest(v, 'check' + i);
+            if (G.revoltIn(v)) {
+              revolts++;
+              if (G.revoltIn(v) !== level * 10000 || G.unrestIn(v) !== 0) return 'wrong size';
+            } else if (G.unrestIn(v) !== level) return 'not raised';
+          }
+          return revolts / 1200;
+        });
+        // A revolt is not stirred further, an officer's win shrinks it, and so does time
+        game.life.revolts = { Brittany: 40000 };
+        G.raiseUnrest(v, 'again');
+        G.beatRevolt(v);
+        out.beaten = G.revoltIn(v);
+        game.life.revolts = { Brittany: 10000 };
+        game.life.log = [];
+        G.passSeason();
+        out.over = G.revoltIn(v) === 0 && game.life.log.some((e) => /The revolt (in Brittany )?is over\.$/.test(e.text) && e.nation === 'france');
+
+        // How restless the world is over four years
+        const runs = 60;
+        out.revolts = 0;
+        out.french = 0;
+        for (let i = 0; i < runs; i++) {
+          begin('france/Napoleone Buonaparte', 'world' + i);
+          for (let t = 0; t < 15; t++) G.passSeason();
+          const all = game.life.log.filter((e) => /rise in revolt/.test(e.text));
+          out.revolts += all.length / runs;
+          out.french += all.filter((e) => e.nation === 'france').length / runs;
+        }
+        G.setLife(null);
+        return out;
+      }),
+      standing: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const { armies: text, looks } = window.CONTENT.armies;
+        const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife(G.newLife(game.you)); };
+        begin('france/Napoleone Buonaparte');
+        const name = (a) => a.nation.id + ' ' + a.name;
+        const led = (who) => { const a = G.armyOf(G.personByKey(who)); return a && a.name + (G.leaderOf(a).name === who.split('/')[1] ? ' led' : '') + ' ' + G.nearestCity(a).name; };
+        const out = {
+          count: G.armies.length, men: G.armies.reduce((n, a) => n + a.men, 0),
+          none: G.nations.filter((n) => !text[n.id] || !looks[n.id] || !G.armies.some((a) => a.nation === n)).map((n) => n.id),
+          broken: G.armies.filter((a) => !(a.men >= 1000) || !a.start || a.leaders.some(([, p]) => !p) || a.sent.some((p) => !p)).map(name),
+          leaderless: G.armies.filter((a) => !G.leaderOf(a)).map(name),
+          idle: G.people.filter((p) => p.standing.id === 'officers' && !G.placeOf(p).ladder.endsWith('avy') && !G.armyOf(p)).map((p) => p.name),
+          sailors: G.people.filter((p) => p.standing.id === 'officers' && G.placeOf(p).ladder.endsWith('avy') && G.armyOf(p)).map((p) => p.name),
+          abroad: G.armies.flatMap((a) => G.officersOf(a).filter((p) => p.nation !== a.nation)).map((p) => p.name),
+          spring: [led('france/Napoleone Buonaparte'), led('austria/Ernst Gideon von Laudon'), led('russia/Alexander Suvorov')],
+          twice: []
+        };
+        for (; game.turn < 16; game.turn++) {
+          const leaders = G.armies.map(G.leaderOf).filter(Boolean);
+          out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
+          if (game.turn === 2) out.autumn = [led('austria/Ernst Gideon von Laudon'), led('poland/Tadeusz Kościuszko')];
+          if (game.turn === 14) out.lafayette = G.armyOf(G.personByKey('france/Gilbert, Marquis of Lafayette'));
+        }
+        G.setLife(null);
+        return out;
+      }),
+      posts: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck: 'posts' }); };
+        const out = { empty: [], twice: [], news: [], players: [] };
+        begin('france/Christophe-Philippe Oberkampf');
+        for (let t = 0; t < 15; t++) {
+          G.passSeason();
+          out.empty.push(...G.armies.filter((a) => !G.leaderOf(a)).map((a) => a.id + game.turn));
+          const leaders = G.armies.map(G.leaderOf).filter(Boolean);
+          out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
+        }
+        out.news = game.life.log.filter((e) => /given command/.test(e.text)).map((e) => e.turn + ' ' + e.text);
+        // A life kept and loaded again has the same generals
+        const before = G.armies.map((a) => G.leaderOf(a).name).join();
+        G.setLife(JSON.parse(JSON.stringify(game.life)));
+        out.kept = before === G.armies.map((a) => G.leaderOf(a).name).join();
+        // A young officer is passed over, and a general is not
+        begin('france/Nicolas Saint-Aubin');
+        G.passSeason();
+        out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you));
+        begin('france/Nicolas Saint-Aubin');
+        game.life.rank = G.OFFICERS.ladders.army.length - 1;
+        G.passSeason();
+        out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you), game.life.log.some((e) => e.text === 'You are given command of the Army of Provence.'));
+        G.setLife(null);
+        return out;
+      }),
+      coast: aside(() => {
+        const G = window.GAME;
+        const box = document.createElement('canvas').getContext('2d');
+        const { x0, x1, y0, y1 } = G.WORLD;
+        let odd = 0;
+        for (let i = 0; i < 6000; i++) {
+          const p = { x: x0 + (x1 - x0) * ((i * 0.618034) % 1), y: y0 + (y1 - y0) * i / 6000 };
+          if (G.isLand(p) !== box.isPointInPath(G.landPath, p.x, p.y)) odd++;
+        }
+        return odd;
+      }),
+      war: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key, luck = 'war') => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
+        const km = (a, b) => Math.round(G.far(a, b) / G.KM);
+        const city = (name) => G.cities.find((c) => c.name === name);
+        const out = { bad: [], km: km(city('Paris'), city('Strasbourg')) };
+        // Winter halves a march, and forced marches go half as far again
+        begin('france/Victor François, Duke of Broglie');
+        const ranges = [0, 3].flatMap((t) => { game.turn = t; return [false, true].map((f) => Math.round(G.marchOf(f) / G.KM)); });
+        out.ranges = ranges.join();
+        // Borders and seas
+        const mine = begin('france/Victor François, Duke of Broglie');
+        const can = (army, name) => G.reach(army, city(name), 1e4 * G.KM).whole;
+        out.ways = [can(mine, 'Paris'), can(mine, 'Madrid'), can(mine, 'London'), can(mine, 'Frankfurt'), can(mine, 'Palermo')].join();
+        out.wars = ['france/austria', 'russia/ottoman', 'austria/ottoman', 'austria/russia'].map((p) => { const [a, b] = p.split('/').map(G.nationNamed); return G.atWar(a, b) + '' + G.allied(a, b); }).join();
+        // An enemy's zone stops a march, and there is a battle whoever marched
+        const seen = { zones: 0, battles: 0, walls: 0, jumps: 0 };
+        const many = (n) => n.toLocaleString('en-US');
+        for (let k = 0; k < 6; k++) {
+          begin('france/Christophe-Philippe Oberkampf', 'war' + k);
+          for (let t = 0; t < 15; t++) {
+            const was = G.snapshot();
+            const size = new Map(G.armies.map((a) => [a, a.men]));
+            const range = G.marchOf(false) * 1.01 + G.BATTLES.retreat * G.KM;
+            G.passSeason();
+            const fought = game.life.log.filter((e) => e.turn === game.turn && /^Battle/.test(e.text));
+            seen.battles += fought.length;
+            for (const a of G.standing()) {
+              if (G.far(a, was.get(a)) > range) seen.jumps++;
+              if (!(a.morale >= 0 && a.morale <= 10 && Number.isInteger(a.morale)) || a.men % 100 || a.men < 1000 || !G.provinceAt(a)) out.bad.push(a.id + ' ' + game.turn + ' ' + a.men + ' ' + a.morale + ' ' + a.x + ',' + a.y);
+              if (a.men > size.get(a) + 30000) out.bad.push('grew ' + a.id);
+              const p = G.leaderOf(a);
+              if (p && G.handOf(p).length > G.statsOf(p).command) out.bad.push('hand ' + p.name);
+              if (p && G.statsOf(p).wealth < 0) out.bad.push('poor ' + p.name);
+            }
+            for (const e of fought) if (/undefined|NaN|null/.test(e.text) || !/\(\d+\),? beat /.test(e.text)) out.bad.push(e.text);
+          }
+        }
+        out.seen = seen;
+
+        // A battle whose every number is known
+        const table = (mineMen, theirs, cards, plan, morale) => {
+          const army = begin('austria/Ernst Gideon von Laudon', 'table');
+          const foe = G.armyById('ottoman/Army of Bosnia');
+          for (const a of G.armies) if (a !== army && a !== foe) G.changeArmy(a, { men: 0 });
+          G.recount();
+          G.changeArmy(army, { men: mineMen, morale, x: foe.x + 20, y: foe.y });
+          G.changeArmy(foe, { men: theirs, morale: 0 });
+          game.life.hands['austria/Ernst Gideon von Laudon'] = cards;
+          game.life.plan = plan;
+          game.life.hands[G.keyOf(G.leaderOf(foe))] = []; // it drills three times, from 0 Morale to 6, and has no time for cards
+          const d = G.far(army, foe);
+          G.passSeason();
+          const b = game.life.battle;
+          return [b.won, ...b.sides[b.mine].cards, 'total', b.sides[b.mine].total, b.sides[1 - b.mine].total, 'men', army.men, foe.men, 'morale', army.morale, foe.morale, 'hand', G.handOf(game.you).length, G.far(army, foe) > d, game.life.legacy].join(' ');
+        };
+        out.win = table(40000, 50000, [7, 4, 2, 0], [0, 2], 5); // 4 + 4 + 2 against 5
+        out.lose = table(20000, 60000, [7, 4, 2, 0], [3], 5); // 2 + 1 against 6
+        out.tired = table(40000, 50000, [7, 4, 2, 0], [0, 1], 0); // no Morale, no cards
+        out.many = many(1);
+        G.setLife(null);
+        return out;
+      }),
+      general: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
+        const out = {};
+        let army = begin('france/Victor François, Duke of Broglie', 'g');
+        const { life } = game;
+        out.start = [army.name, army.men, army.morale, G.handOf(game.you).length, life.command, G.whereIs(game.you).name].join();
+        const paid = [];
+        for (let i = 0; i < 3; i++) { const was = life.wealth; G.act('raise'); paid.push(was - life.wealth); }
+        out.raise = paid.join() + ' ' + army.men + ' ' + life.left;
+        life.left = 3;
+        out.full = G.act('train', 'cards') === false && life.left === 3;
+        life.hands['france/Victor François, Duke of Broglie'] = [0];
+        G.act('train', 'cards');
+        G.act('train', 'morale');
+        out.drill = G.handOf(game.you).length + ' ' + army.morale;
+        G.passSeason();
+        out.renewed = G.raiseCost() === 1 && life.wealth === 16 - 6 + 3;
+        // Requests are granted as often as they say, and the men arrive
+        const tries = (key) => {
+          begin(key, '');
+          let yes = 0;
+          for (let i = 0; i < 1500; i++) { game.life.luck = 'r' + i; game.life.left = 3; game.life.columns = []; G.act('request', G.yourArmy()); yes += game.life.columns.length; }
+          return [G.requestChance(), Math.round(yes / 15)];
+        };
+        out.chances = [tries('france/Victor François, Duke of Broglie'), tries('russia/Grigory Potemkin'), tries('ottoman/Selim III')];
+        army = begin('france/Victor François, Duke of Broglie', 'sent');
+        for (const a of G.armies) if (a !== army) G.changeArmy(a, { men: 0 });
+        game.life.columns = [{ army: army.id, men: 10000, x: game.nation.capital.x, y: game.nation.capital.y }];
+        const men = army.men;
+        let seasons = 0;
+        while (game.life.columns.length && seasons < 9) { G.passSeason(); seasons++; }
+        out.arrived = [seasons, army.men - men].join();
+        // You keep your army, whatever history had in mind, and officers and captains have none
+        begin('austria/Andreas Hadik', 'keep');
+        for (let i = 0; i < 4; i++) G.passSeason();
+        out.keeps = G.yourArmy()?.name;
+        begin('france/Napoleone Buonaparte', 'n');
+        out.not = ['march', 'raise', 'train', 'patrol', 'request'].some((w) => G.act(w, G.armies[0]));
+        G.setLife(null);
+        return out;
+      })
+    };
+    Object.values(apart).forEach((p) => p.catch(() => {})); // each is waited for below
+
     await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
     check('home offers three things, in order', (await texts('#home nav button')).join('|') === 'Join the Online World|Load Campaign|Start Campaign', await texts('#home nav button'));
     await shot('home');
@@ -471,82 +802,7 @@ function check(what, good, seen) {
     check('nobody in business is idle', !years.idle.length, years.idle);
 
     // Officers: the rules
-    const army = await ask(() => {
-      const G = window.GAME;
-      const { game } = G;
-      const begin = (key) => {
-        game.you = G.personByKey(key);
-        game.nation = game.you.nation;
-        game.turn = 0;
-        G.setLife(G.newLife(game.you));
-      };
-      const out = { places: {}, lost: [], noSuperior: [], odd: [] };
-      for (const p of G.people.filter((q) => q.standing.id === 'officers')) {
-        begin(G.keyOf(p));
-        const { ladder, rank } = game.life;
-        out.places[p.position] = ladder + ' ' + rank;
-        if (!G.superiors().length) out.noSuperior.push(p.name);
-        if (!(game.life.men > 0 && game.life.command > 0 && G.promotionChance() >= 5 && G.promotionChance() <= 90)) out.odd.push(p.name);
-      }
-      const names = new Set(G.provinces.map((v) => v.name));
-      for (const f of G.OFFICERS.fronts) {
-        for (const n of f.in) if (!names.has(n)) out.lost.push(n);
-        for (const n of f.sides) if (!G.nationNamed(n)) out.lost.push(n);
-      }
-
-      // A thousand lives of fighting, to see that the odds are what the tab says
-      begin('austria/Joseph Radetzky'); // at Temesvár, where the war is
-      const tally = { dead: 0, wounded: 0, won: 0, said: G.victoryChance(), lives: 1000 };
-      for (let i = 0; i < tally.lives; i++) {
-        G.setLife(G.newLife(game.you));
-        const { command } = game.life;
-        if (!G.act('danger')) break;
-        if (game.life.dead) tally.dead++;
-        else {
-          if (game.life.command > command) tally.won++;
-          if (game.life.wounded) tally.wounded++;
-        }
-      }
-      out.tally = tally;
-
-      // Napoleon's way up, asking a general every season he can
-      const climb = (key, seed, fights) => {
-        begin(key);
-        game.life.luck = 'check' + seed;
-        const post = game.you.home;
-        for (let turn = 0; turn < 16 && !game.life.dead; turn++) {
-          game.life.at = post.id;
-          G.act('drill');
-          G.act('study');
-          if (game.life.men < G.fullStrength() / 2) G.act('recruit');
-          // In a fighting life he wins once a year
-          if (fights && turn % 4 === 2) { game.life.deeds++; game.life.command++; }
-          if (G.superiors()[0]) game.life.at = G.superiors()[0].home.id;
-          G.act('promotion');
-          G.passSeason();
-        }
-        return game.life;
-      };
-      const seeds = Array.from({ length: 200 }, (_, i) => i);
-      const mean = (fights) => seeds.reduce((n, i) => n + climb('france/Napoleone Buonaparte', i, fights).rank, 0) / seeds.length;
-      out.climbs = [mean(false), mean(true)];
-      begin('france/Napoleone Buonaparte');
-      out.titles = [1, 2, 3, 4, 5, 6].map((r) => G.titleAt(r));
-      climb('britain/Horatio Nelson', 1);
-      out.nelson = G.careerOf(game.you);
-      // Setbacks cost Legacy, but never below nothing
-      begin('austria/Joseph Radetzky');
-      game.life.legacy = -G.legacyOf(game.you);
-      const words = G.gainLegacy(-1);
-      out.floor = G.legacyOf(game.you) === 0 && words === '';
-      begin('france/Napoleone Buonaparte');
-      out.refused = ![G.act('danger'), G.act('run', 'trade'), G.act('bid')].some(Boolean) && game.life.left === 3;
-      game.life.wounded = true;
-      G.passSeason();
-      out.wound = game.life.left === 1 && game.life.wealth === 3;
-      G.setLife(null);
-      return out;
-    });
+    const army = await apart.army;
     console.log('     ' + JSON.stringify(army));
     check('every officer has a rank, and somebody over them', !army.noSuperior.length && !army.odd.length && !army.lost.length, army);
     const near = (n, percent) => Math.abs(n / 10 - percent) < 5;
@@ -555,71 +811,7 @@ function check(what, good, seen) {
     check('setbacks, wounds and other careers’ actions', army.floor && army.wound && army.refused, army);
 
     // Wealth, Influence and Command for everybody, and unrest everywhere
-    const world = await ask(() => {
-      const G = window.GAME;
-      const { game } = G;
-      const { people: own } = window.CONTENT.stats;
-      const { provinces: levels, nations: usual } = window.CONTENT.unrest;
-      const begin = (key, luck) => {
-        game.you = G.personByKey(key);
-        game.nation = game.you.nation;
-        game.turn = 0;
-        G.setLife({ ...G.newLife(game.you), luck });
-      };
-      const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
-      const named = G.nations.flatMap((n) => Object.keys(own[n.id]).map((name) => n.id + '/' + name));
-      const names = G.provinces.map((v) => v.name);
-      const out = {
-        napoleon: G.statsAtFirst(G.personByKey('france/Napoleone Buonaparte')),
-        unknown: named.filter((k) => !G.personByKey(k)),
-        without: G.people.filter((p) => p.real && !own[p.nation.id][p.name]).map((p) => p.name),
-        odd: G.everyone().filter((p) => { const s = G.statsAtFirst(p); return !whole(s.wealth, 40) || !whole(s.influence, 10) || !whole(s.command, 10); }).map((p) => p.name),
-        twins: names.filter((n, i) => names.indexOf(n) !== i),
-        lost: [...Object.keys(levels), ...G.timeline.flatMap((e) => e.unrest || [])].filter((n) => !names.includes(n)),
-        blank: G.provinces.filter((v) => !whole(G.unrestAtFirst(v), 6)).map((v) => v.name),
-        idle: G.nations.filter((n) => !(n.id in usual)).map((n) => n.id)
-      };
-
-      // The die, many times at each level
-      begin('france/Napoleone Buonaparte', 'dice');
-      const v = G.provinces.find((o) => o.name === 'Brittany');
-      out.dice = [1, 2, 3, 4, 5, 6].map((level) => {
-        let revolts = 0;
-        for (let i = 0; i < 1200; i++) {
-          game.life.revolts = {};
-          game.life.unrest = { Brittany: level - 1 };
-          G.raiseUnrest(v, 'check' + i);
-          if (G.revoltIn(v)) {
-            revolts++;
-            if (G.revoltIn(v) !== level * 10000 || G.unrestIn(v) !== 0) return 'wrong size';
-          } else if (G.unrestIn(v) !== level) return 'not raised';
-        }
-        return revolts / 1200;
-      });
-      // A revolt is not stirred further, an officer's win shrinks it, and so does time
-      game.life.revolts = { Brittany: 40000 };
-      G.raiseUnrest(v, 'again');
-      G.beatRevolt(v);
-      out.beaten = G.revoltIn(v);
-      game.life.revolts = { Brittany: 10000 };
-      game.life.log = [];
-      G.passSeason();
-      out.over = G.revoltIn(v) === 0 && game.life.log.some((e) => e.text === 'The revolt in Brittany is over.' && e.nation === 'france');
-
-      // How restless the world is over four years
-      const runs = 60;
-      out.revolts = 0;
-      out.french = 0;
-      for (let i = 0; i < runs; i++) {
-        begin('france/Napoleone Buonaparte', 'world' + i);
-        for (let t = 0; t < 15; t++) G.passSeason();
-        const all = game.life.log.filter((e) => /rise in revolt/.test(e.text));
-        out.revolts += all.length / runs;
-        out.french += all.filter((e) => e.nation === 'france').length / runs;
-      }
-      G.setLife(null);
-      return out;
-    });
+    const world = await apart.world;
     console.log('     ' + JSON.stringify(world));
     check('Napoleon begins with 2 Wealth, 1 Influence and 4 Command', JSON.stringify(world.napoleon) === '{"wealth":2,"influence":1,"command":4}', world.napoleon);
     check('everybody has all three, and every real person their own', ![world.unknown, world.without, world.odd].some((l) => l.length), world);
@@ -628,74 +820,91 @@ function check(what, good, seen) {
     check('revolts are beaten, and wear down', world.beaten === 30000 && world.over, world);
 
     // The standing armies
-    const standing = await ask(() => {
-      const G = window.GAME;
-      const { game } = G;
-      const { armies: text, looks } = window.CONTENT.armies;
-      const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife(G.newLife(game.you)); };
-      begin('france/Napoleone Buonaparte');
-      const name = (a) => a.nation.id + ' ' + a.name;
-      const led = (who) => { const a = G.armyOf(G.personByKey(who)); return a && a.name + (G.leaderOf(a).name === who.split('/')[1] ? ' led' : '') + ' ' + G.postOf(a).name; };
-      const out = {
-        count: G.armies.length, men: G.armies.reduce((n, a) => n + a.men, 0),
-        none: G.nations.filter((n) => !text[n.id] || !looks[n.id] || !G.armies.some((a) => a.nation === n)).map((n) => n.id),
-        broken: G.armies.filter((a) => !(a.men >= 1000) || a.posts.some(([, c]) => !c) || a.leaders.some(([, p]) => !p) || a.sent.some((p) => !p)).map(name),
-        leaderless: G.armies.filter((a) => !G.leaderOf(a)).map(name),
-        idle: G.people.filter((p) => p.standing.id === 'officers' && !G.placeOf(p).ladder.endsWith('avy') && !G.armyOf(p)).map((p) => p.name),
-        sailors: G.people.filter((p) => p.standing.id === 'officers' && G.placeOf(p).ladder.endsWith('avy') && G.armyOf(p)).map((p) => p.name),
-        abroad: G.armies.flatMap((a) => G.officersOf(a).filter((p) => p.nation !== a.nation)).map((p) => p.name),
-        spring: [led('france/Napoleone Buonaparte'), led('austria/Ernst Gideon von Laudon'), led('russia/Alexander Suvorov')],
-        twice: []
-      };
-      for (; game.turn < 16; game.turn++) {
-        const leaders = G.armies.map(G.leaderOf).filter(Boolean);
-        out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
-        if (game.turn === 2) out.autumn = [led('austria/Ernst Gideon von Laudon'), led('poland/Tadeusz Kościuszko')];
-        if (game.turn === 14) out.lafayette = G.armyOf(G.personByKey('france/Gilbert, Marquis of Lafayette'));
-      }
-      G.setLife(null);
-      return out;
-    });
+    const standing = await apart.standing;
     console.log('     ' + JSON.stringify(standing));
     check('every nation has an army, in a real place, under real people', standing.count > 90 && !standing.none.length && !standing.broken.length, standing);
     check('nearly every army has a general, and nobody has two', standing.leaderless.length <= 5 && !standing.twice.length, standing);
     check('every officer on land serves in an army of their own, and sailors in none', ![standing.idle, standing.sailors, standing.abroad].some((l) => l.length), standing);
-    check('armies and generals move as history did', standing.spring.join() === 'Army of Burgundy Dijon,Army of Croatia led Karlstadt,Suvorov’s Corps led Galatz' &&
-      standing.autumn.join() === 'Army of the Danube led Belgrade,Army of Lithuania led Brest-Litovsk' && standing.lafayette === null, standing);
+    check('generals change as history did', standing.spring.join() === 'Army of Burgundy Dijon,Army of Croatia led Karlstadt,Suvorov’s Corps led Galatz' &&
+      standing.autumn.join() === 'Army of the Danube led Temesvár,Army of Lithuania led Brest-Litovsk' && standing.lafayette === null, standing);
 
     // Nations appoint generals
-    const posts = await ask(() => {
-      const G = window.GAME;
-      const { game } = G;
-      const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck: 'posts' }); };
-      const out = { empty: [], twice: [], news: [], players: [] };
-      begin('france/Christophe-Philippe Oberkampf');
-      for (let t = 0; t < 15; t++) {
-        G.passSeason();
-        out.empty.push(...G.armies.filter((a) => !G.leaderOf(a)).map((a) => a.id + game.turn));
-        const leaders = G.armies.map(G.leaderOf).filter(Boolean);
-        out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
-      }
-      out.news = game.life.log.filter((e) => /given command/.test(e.text)).map((e) => e.turn + ' ' + e.text);
-      // A life kept and loaded again has the same generals
-      const before = G.armies.map((a) => G.leaderOf(a).name).join();
-      G.setLife(JSON.parse(JSON.stringify(game.life)));
-      out.kept = before === G.armies.map((a) => G.leaderOf(a).name).join();
-      // A young officer is passed over, and a general is not
-      begin('france/Nicolas Saint-Aubin');
-      G.passSeason();
-      out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you));
-      begin('france/Nicolas Saint-Aubin');
-      game.life.rank = G.OFFICERS.ladders.army.length - 1;
-      G.passSeason();
-      out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you), game.life.log.some((e) => e.text === 'You are given command of the Army of Provence.'));
-      G.setLife(null);
-      return out;
-    });
+    const posts = await apart.posts;
     console.log('     ' + JSON.stringify(posts));
     check('from the first new season, every army has a general of its own', !posts.empty.length && !posts.twice.length && posts.news.length >= 4, posts);
     check('appointments are kept with a campaign', posts.kept);
     check('you are given an army once you are a general, and not before', posts.players.join() === 'Army of Provencefalse,Army of Provencetrue,true', posts.players);
+
+    // Land and sea are told apart as they are drawn
+    const coast = await apart.coast;
+    check('land and sea are told apart as they are drawn', coast === 0, coast);
+
+    // Marching, zones and battles
+    const war = await apart.war;
+    console.log('     ' + JSON.stringify(war));
+    check('armies march 300 km, 450 if forced, and half of it in winter', war.ranges === '300,450,150,225' && Math.abs(war.km - 397) < 12, war);
+    check('borders and seas stop them, but not the small German states', war.ways === 'true,false,false,true,false', war.ways);
+    check('wars are as history has them, and make friends', war.wars === 'falsefalse,truefalse,truefalse,falsetrue', war.wars);
+    check('four years of war break no rules', !war.bad.length && war.seen.battles > 200 && !war.seen.jumps, war);
+    check('a battle counts men and cards, and nothing else', war.win === 'true 7 2 total 10 5 men 36000 37500 morale 5 4 hand 2 true 2', war.win);
+    check('losing costs men, Morale and Legacy, and ground', war.lose === 'false 0 total 3 6 men 15000 55000 morale 2 8 hand 3 true -1', war.lose);
+    check('without Morale no cards are played', /^false total 4 5 men 30000 45000 morale 0 8 hand 4/.test(war.tired), war.tired);
+
+    // A general's actions
+    const general = await apart.general;
+    console.log('     ' + JSON.stringify(general));
+    check('a general begins with an army, Morale 6, and a card for each Command', general.start === 'Army of Lorraine,38000,6,8,8,Metz', general.start);
+    check('raising troops costs 1, 2, then 3 Wealth', general.raise === '1,2,3 68000 0' && general.renewed, general);
+    check('drill adds 2 cards or 2 Morale, never more than Command', general.full && general.drill === '3 8', general);
+    check('requests are granted as often as they say', general.chances.every(([said, is]) => Math.abs(said - is) < 5) && general.chances[0][0] === 17 && general.chances[2][0] === 100, general.chances);
+    check('and the men march to the army', general.arrived === '1,10000', general.arrived);
+    check('your army stays yours, and nobody else can command one', general.keeps === 'Army of the Danube' && !general.not, general);
+
+    // A general, through the page
+    await ask(() => { window.sessionStorage.clear(); window.location.hash = 'people/russia'; });
+    await arrive('people');
+    await page.click('#peopleList a:has-text("Alexander Suvorov")');
+    await arrive('map');
+    await page.click('#btnBegin');
+    await page.click('#tabActions');
+    check('a general has the actions of one, and no Travel', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Battle Plan,March,Drill,Raise Troops,Cavalry Patrols,Request Reinforcements', await page.locator('#actionList h3').allInnerTexts());
+    await ask(() => { const G = window.GAME; const a = G.yourArmy(); G.flyTo({ x: a.x, y: a.y, scale: G.minScale() * 4 }, 0.01); });
+    await page.waitForTimeout(300);
+    await shot('general');
+    await page.click('#actionList button:has-text("Send Patrols")');
+    check('patrols report on enemies', /Your patrols return\. .*Morale \d+, \d+ cards/.test(await actions()), await actions());
+    await ask(() => { const G = window.GAME; G.select({ army: G.armyById('ottoman/Army of Moldavia') }); });
+    check('and their card shows it', /At war with you/.test(await page.innerText('#card')) && /Morale\s+6 of 10\s+Battle Cards\s+8/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await ask(() => window.GAME.select({ army: window.GAME.armyById('russia/Corps of the Bug') }));
+    check('reinforcements can be asked for from an army’s card', await page.isVisible('#card button:has-text("Request Reinforcements (")'));
+    await page.click('#actionList button:text-is("March")');
+    await page.waitForTimeout(100);
+    await shot('aiming');
+    const spot = (key) => ask((k) => { const G = window.GAME; const p = G.toScreen(G.armyById(k)); return { x: p.x, y: p.y }; }, key);
+    const far = await spot('russia/Army of Ekaterinoslav');
+    await page.mouse.click(Math.max(390, Math.min(1180, far.x)), Math.max(130, Math.min(880, far.y)));
+    check('a place too far is refused', /too far|barred/.test(await actions()) && /3 left|2 left/.test(await actions()), await actions());
+    const foe = await spot('ottoman/Army of Moldavia');
+    await page.mouse.click(foe.x, foe.y);
+    check('a click on the map orders the march', /You order your army (to|towards) /.test(await actions()) && /Ordered towards/.test(await actions()) && /1 left/.test(await actions()), await actions());
+    await page.click('#actionList button:has-text("Call It Off")');
+    check('which can be taken back', /2 left/.test(await actions()) && !/Ordered towards/.test(await actions()), await actions());
+    await page.click('#actionList button:text-is("March")');
+    await page.mouse.click(foe.x, foe.y);
+    await page.click('.battle-card >> nth=0');
+    await page.click('.battle-card >> nth=1');
+    check('cards are chosen for the battle', (await page.locator('.battle-card[aria-pressed="true"]').count()) === 2 && /for your cards/.test(await actions()), await actions());
+    await shot('plan');
+    await page.click('#btnAdvance');
+    await page.waitForSelector('#battleWindow[open]');
+    check('and the battle is shown', /(Victory|Defeat) near /i.test(await page.innerText('#battleTitle')) && (await page.locator('#battleSides section').first().locator('.battle-card').count()) === 2 && /(\+2|−1) Legacy/.test(await page.innerText('#battleText')), await page.innerText('#battleWindow'));
+    await shot('battle');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await arrive('map');
+    check('a refresh keeps it until you have read it', await page.isVisible('#battleWindow'));
+    await page.click('#battleWindow button');
+    check('the battle is among the events, as yours', /^Summer, 1789\s+You\s+Battle near/.test(await events()), (await events()).slice(0, 300));
+    await shot('after');
 
     // Officers: through the tab, as Napoleon
     await ask(() => {

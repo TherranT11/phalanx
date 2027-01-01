@@ -4,7 +4,7 @@
 (() => {
   const {
     canvas, game, NOTHING, picked, hovered, redraw, cities, provinceAt, cam, viewport, stopFlight,
-    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, assetAt, revoltAt, armyAt, select
+    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, assetAt, revoltAt, armyAt, select, aiming, aimAt, stopAiming, fillActions
   } = window.GAME;
 
   function setHovered(target = {}) {
@@ -74,7 +74,9 @@
     const wasClick = e.type === 'pointerup' && drag.moved < 5 && drag.button === 0;
     drag = null;
     canvas.classList.remove('dragging');
-    if (wasClick && game.screen === 'map') select(targetAt(e.clientX, e.clientY));
+    if (!wasClick || game.screen !== 'map') return;
+    if (aiming()) aimAt(toWorld(e.clientX, e.clientY));
+    else select(targetAt(e.clientX, e.clientY));
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);
@@ -93,7 +95,10 @@
     if (PAN_KEYS[key]) keys.add(key);
     else if (key === '+' || key === '=') zoomAt(viewport.w / 2, viewport.h / 2, 1.25);
     else if (key === '-') zoomAt(viewport.w / 2, viewport.h / 2, 1 / 1.25);
-    else if (key === 'escape' && Object.values(picked).some(Boolean)) select();
+    else if (key === 'escape' && aiming()) {
+      stopAiming();
+      fillActions();
+    } else if (key === 'escape' && Object.values(picked).some(Boolean)) select();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());

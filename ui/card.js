@@ -4,7 +4,8 @@
 (() => {
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
-    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, postOf, leaderOf, armyOf, officersOf, armiesIn
+    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
+    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway
   } = window.GAME;
 
   function button(text, act) {
@@ -32,7 +33,7 @@
   };
   const armyLink = (a) => {
     const row = make('div');
-    row.append(link(a.name, { army: a }), make('small', '', people(a.men) + ' men, ' + postOf(a).name));
+    row.append(link(a.name, { army: a }), make('small', '', people(a.men) + ' men, ' + nationName(a.nation)));
     return row;
   };
   const list = (items) => {
@@ -46,6 +47,7 @@
   /** Going there, or why not. */
   function journey(city) {
     if (city === whereIs(game.you)) return make('p', 'note', 'You are here.');
+    if (careerNow() === 'general') return null;
     const way = wayTo(city);
     if (!way) return make('p', 'note', 'Too far for one journey.');
     const go = button(way === 'sea' ? 'Travel Here by Sea' : 'Travel Here', () => act('travel', city));
@@ -54,23 +56,37 @@
     return go;
   }
 
+  /** For generals: more men for whichever army of their nation is selected. */
+  function requestButton(army) {
+    const ask = button('Request Reinforcements (' + requestChance() + '%)', () => act('request', army));
+    ask.className = 'btn';
+    ask.disabled = game.life.left < 1;
+    return ask;
+  }
+
   /** What each kind of thing shows: a title, a note, rows of [name, value], and lists of [heading, items]. */
   const contents = {
     army: (a) => {
       const leader = leaderOf(a);
       const officers = officersOf(a);
-      const post = postOf(a);
+      const city = nearestCity(a);
+      const land = groundOf(a).nation;
+      const known = a.nation === game.nation || isSeen(a.id);
       return {
         title: a.name,
-        note: armyOf(game.you) === a ? (leader === game.you ? 'You lead this army.' : 'You serve in this army.') : '',
+        note: armyOf(game.you) === a ? (leader === game.you ? 'You lead this army.' : 'You serve in this army.') : atWar(a.nation, game.nation) ? 'At war with you.' : '',
         rows: [
           ['Nation', nation(a.nation)],
           ['Led by', leader ? button(leader.name, () => showCharacter(leader)) : 'Nobody yet: a general will be appointed next season'],
           !leader && officers.length && ['Stands in', button(officers[0].name, () => showCharacter(officers[0]))],
           ['Men', people(a.men)],
-          ['Posted to', link(post.name, { city: post })],
-          post.province.nation !== a.nation && ['On the land of', nationName(post.province.nation)]
+          ['Morale', known ? a.morale + ' of ' + BATTLES.morale.most : 'Unknown'],
+          ['Battle Cards', known ? String(leader ? handOf(leader).length : 0) : 'Unknown'],
+          [isAt(a, city) ? 'At' : 'Near', link(city.name, { city })],
+          land !== a.nation && ['On the land of', nationName(land)],
+          ...columnsTo(a).map((c) => ['On the way', people(c.men) + ' men, ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season' : ' seasons')])
         ].filter(Boolean),
+        action: canRequest(a) && requestButton(a),
         lists: [['Officers', officers.map(personLink)]]
       };
     },
@@ -113,7 +129,8 @@
         ['Capital', link(v.capital.name, { city: v.capital })],
         ['Townspeople', 'About ' + people(v.population)],
         ['Unrest', unrestIn(v) + ' of 6'],
-        revoltIn(v) && ['Revolt', people(revoltIn(v)) + ' in arms']
+        revoltIn(v) && ['Revolt', people(revoltIn(v)) + ' in arms'],
+        revoltIn(v) && isSeen(v.name) && ['Rebels’ Morale', BATTLES.rebels.morale + ', with ' + BATTLES.rebels.cards + ' Battle Cards']
       ].filter(Boolean),
       lists: [
         ['Cities', v.cities.map((c) => link(c.name, { city: c }))],

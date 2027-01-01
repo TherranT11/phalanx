@@ -148,6 +148,13 @@
     <button id="btnBegin" class="btn" type="button">OK</button>
   </dialog>
 
+  <dialog id="battleWindow" class="parchment window" aria-labelledby="battleTitle">
+    <h2 id="battleTitle" class="display"></h2>
+    <div id="battleSides"></div>
+    <p id="battleText"></p>
+    <form method="dialog"><button class="btn">OK</button></form>
+  </dialog>
+
   <dialog id="deathWindow" class="parchment window" aria-labelledby="deathTitle">
     <h2 id="deathTitle" class="display"></h2>
     <p id="deathText"></p>
@@ -169,7 +176,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.7.2</div>
+  <div id="version">V0.8.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -187,6 +194,7 @@
   <script src="data/officers.js"></script>
   <script src="data/stats.js"></script>
   <script src="data/unrest.js"></script>
+  <script src="data/battles.js"></script>
   <script src="data/armies.js"></script>
 
   <!-- The game -->
@@ -202,6 +210,8 @@
   <script src="game/business.js"></script>
   <script src="game/officers.js"></script>
   <script src="game/armies.js"></script>
+  <script src="game/marching.js"></script>
+  <script src="game/generals.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
@@ -218,6 +228,7 @@
   <script src="ui/actions.js"></script>
   <script src="ui/actions-business.js"></script>
   <script src="ui/actions-officers.js"></script>
+  <script src="ui/actions-generals.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>
   <script src="ui/windows.js"></script>

@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select
+    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select, careerNow
   } = window.GAME;
 
   let result = ''; // of the last action this season
@@ -67,7 +67,7 @@
 
   /*
    * What each career adds, by standing: { facts, boxes }, functions that return
-   * [name, value] for the top of the tab, and a box for each action.
+   * [name, value] for the top of the tab, and a box for each action. `stays`: no Travel.
    */
   const panels = {};
   const addPanel = (standing, panel) => { panels[standing] = panel; };
@@ -77,14 +77,14 @@
     $('tabActions').textContent = 'Actions: ' + left;
     $('advanceLeft').textContent = left === 1 ? '1 action left' : left + ' actions left';
     $('actionsLeft').textContent = left ? left + ' left this season' : 'None left. Advance Season for ' + RULES.perSeason + ' more.';
-    const panel = panels[game.you.standing.id];
+    const panel = panels[careerNow()];
     $('actionFacts').replaceChildren(...[['Wealth', wealth], ['Influence', influence], ['Command', command], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
       const dd = make('dd', '', String(value));
       dd.dataset.fact = name;
       return [make('dt', '', name), dd];
     }));
     $('actionResult').textContent = result;
-    $('actionList').replaceChildren(travel(), ...(panel ? panel.boxes()
+    $('actionList').replaceChildren(...(panel?.stays ? [] : [travel()]), ...(panel ? panel.boxes()
       : [para('Only Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')]));
     redraw();
   }
@@ -93,6 +93,7 @@
   function showActions(open) {
     if (open) showCharacter();
     game.acting = open;
+    if (!open) window.GAME.stopAiming?.();
     showTabs();
     if (open) $('actions').scrollTop = 0;
     redraw();

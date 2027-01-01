@@ -33,7 +33,7 @@
   function promotion() {
     const next = nextRung();
     const about = next ? 'To ' + titleAt(game.life.rank + 1) + '. Ask a general, an admiral or your ruler, in person, once a season. Command, study and deeds in battle all help.'
-      : 'Orders for generals and admirals are still to come.';
+      : (inNavy() ? 'Fleets for admirals are still to come.' : 'You will be given an army when a command falls empty.');
     const rest = [];
     if (next) rest.push(row(make('span', '', 'Chance: ' + promotionChance() + '%'), ...(whyNoPromotion() ? [] : [doer('Ask ' + superiorHere().name, 0, () => act('promotion'))])));
     if (whyNoPromotion()) rest.push(para(whyNoPromotion(), 'why'));

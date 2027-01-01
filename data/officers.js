@@ -34,7 +34,7 @@ window.CONTENT.officers = {
 
   /*
    * Where there is fighting: from the first turn to the last, counted from 0 in the spring of
-   * 1789, or null while nobody knows how it ends. Officers of nations not in a war can fight
+   * 1789, or null while nobody knows how it ends. The first side is at war with all the others. Officers of nations not in a war can fight
    * in it as volunteers, but in a rising (`rising: true`) only for their own nation.
    */
   fronts: [

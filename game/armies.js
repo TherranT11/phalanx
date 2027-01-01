@@ -1,10 +1,10 @@
 /*
  * The standing armies: where each is, how many it has, who leads it and who serves in it.
- * All of it follows from data/armies.js and from history so far, so none of
- * it is saved, but for the generals that nations appoint when an army is without one.
+ * They begin as in data/armies.js, and only what has changed since is saved. Each army's
+ * `x`, `y`, `men` and `morale` are always as they are now. How they march: marching.js.
  */
 (() => {
-  const { CONTENT, game, nations, cities, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, statsOf, ageOf } = window.GAME;
+  const { CONTENT, game, nations, cities, provinceAt, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, statsOf, ageOf } = window.GAME;
 
   const NAVAL = /admiral|navy/i;
   const nearCity = (name, nation) => {
@@ -20,17 +20,35 @@
   const armies = nations.flatMap((nation) => CONTENT.armies.armies[nation.id].trim().split('\n').map((line) => {
     const [name, where, thousands, led, sent = ''] = line.split('|').map((s) => s.trim());
     const person = (who) => personByKey(who.includes('/') ? who : nation.id + '/' + who);
+    const start = nearCity(where, nation);
     return {
       id: nation.id + '/' + name, name, nation,
-      men: thousands * 1000,
-      posts: byTurn(where).map(([turn, city]) => [turn, nearCity(city, nation)]),
+      start,
+      first: { x: start.x, y: start.y, men: thousands * 1000, morale: CONTENT.battles.morale.first },
       leaders: byTurn(led).map(([turn, who]) => [turn, person(who)]),
       sent: sent.split(',').map((s) => s.trim()).filter(Boolean).map(person)
     };
   }));
 
-  /** Where an army is now. */
-  const postOf = (army) => army.posts.findLast(([turn]) => turn <= game.turn)[1];
+  const armyById = (id) => armies.find((a) => a.id === id) || null;
+  for (const army of armies) {
+    for (const key of Object.keys(army.first)) Object.defineProperty(army, key, { get: () => (game.life?.armies[army.id] || army.first)[key] });
+  }
+  function changeArmy(army, change) {
+    game.life.armies[army.id] = { ...(game.life.armies[army.id] || army.first), ...change };
+  }
+  const standing = () => armies.filter((a) => a.men > 0);
+
+  /** The city nearest to an army, or to any other point. */
+  const nearestCity = (p) => cities.reduce((a, b) => (far(a, p) <= far(b, p) ? a : b));
+  const placed = new Map(); // armies' provinces, where they were last asked for
+  function groundOf(army) {
+    const was = placed.get(army);
+    if (was && was.x === army.x && was.y === army.y) return was.province;
+    const province = provinceAt(army) || nearestCity(army).province;
+    placed.set(army, { x: army.x, y: army.y, province });
+    return province;
+  }
 
   // Every officer and general on land serves in one army for good: where they were sent, or the nearest
   const serving = new Map();
@@ -39,7 +57,7 @@
     for (const army of armies) for (const p of army.sent) serving.set(p, army);
     const onLand = (p) => (p.standing.id === 'officers' && !placeOf(p).ladder.endsWith('avy')) || (p.standing.id === 'commanders' && !NAVAL.test(p.position));
     for (const p of people.filter((o) => onLand(o) && !serving.has(o))) {
-      const nearest = armies.filter((a) => a.nation === p.nation).sort((a, b) => far(a.posts[0][1], p.home) - far(b.posts[0][1], p.home))[0];
+      const nearest = armies.filter((a) => a.nation === p.nation).sort((a, b) => far(a.start, p.home) - far(b.start, p.home))[0];
       serving.set(p, nearest);
     }
   }
@@ -56,29 +74,45 @@
 
   let known = null; // who leads what, as last worked out
 
-  /** Nobody leads two armies: the first in the list has them. */
+  /** Nobody leads two armies: the first in the list has them. Once you have one it is yours, whatever history says. */
   function commands() {
     if (known && known.turn === game.turn && known.you === game.you && known.life === game.life) return known.leaders;
     const leaders = new Map();
     const busy = new Set();
-    for (const army of armies) {
+    const mine = game.life && armyById(game.life.army);
+    if (mine && mine.men > 0 && fit(game.you)) {
+      leaders.set(mine, game.you);
+      busy.add(game.you);
+    }
+    for (const army of armies.filter((a) => a.men > 0 && !leaders.has(a))) {
       const p = meantFor(army).findLast(([turn, who]) => turn <= game.turn && fit(who) && !busy.has(who))?.[1] || null;
       leaders.set(army, p);
       if (p) busy.add(p);
     }
     known = { turn: game.turn, you: game.you, life: game.life, leaders };
+    if (game.life) {
+      const led = armies.find((a) => leaders.get(a) === game.you);
+      game.life.army = led ? led.id : '';
+      if (led) game.life.at = nearestCity(led).id; // generals are with their army
+    }
     return leaders;
   }
+  /** Work out again who leads what, after something has changed. */
+  const recount = () => { known = null; };
+  const yourArmy = () => armies.find((a) => leaderOf(a) === game.you) || null;
   /** An army's general, or null while it has none. */
-  const leaderOf = (army) => commands().get(army);
+  const leaderOf = (army) => commands().get(army) || null;
   /** The army someone leads or serves in, or null. */
   function armyOf(p) {
     for (const [army, leader] of commands()) if (leader === p) return army;
-    return (p.standing && isOfficer(p) && fit(p) && serving.get(p)) || null;
+    const army = p.standing && isOfficer(p) && fit(p) && serving.get(p);
+    return army && army.men > 0 ? army : null;
   }
   /** Everybody else who serves in an army, highest rank first. */
   const officersOf = (army) => people.filter((p) => leaderOf(army) !== p && isOfficer(p) && armyOf(p) === army).sort((a, b) => rank(b) - rank(a));
-  const armiesIn = (place) => armies.filter((a) => postOf(a) === place || postOf(a).province === place);
+  const AT = 9; // about 25 km: near enough to a city to be in it
+  const isAt = (army, city) => far(army, city) < AT && nearestCity(army) === city;
+  const armiesIn = (place) => standing().filter((a) => (place.capital ? groundOf(a) === place : isAt(a, place)));
 
   // --- Appointing generals ---------------------------------------------------
 
@@ -95,7 +129,7 @@
   function choiceFor(army) {
     const busy = new Set(commands().values());
     const free = people.filter((p) => p.nation === army.nation && fit(p) && !busy.has(p));
-    const score = (p) => [planned.has(p) ? 1 : 0, aGeneral(p) ? 0 : 1, -rank(p), serving.get(p) === army ? 0 : 1, far(p.home, postOf(army))];
+    const score = (p) => [planned.has(p) ? 1 : 0, aGeneral(p) ? 0 : 1, -rank(p), serving.get(p) === army ? 0 : 1, far(p.home, army)];
     const better = (a, b) => score(a).map((n, i) => n - score(b)[i]).find(Boolean) || 0;
     const soldiers = free.filter((p) => onLand(p) && (p !== game.you || aGeneral(p))).sort(better);
     const grown = (p) => parseInt(ageOf(p).replace('about ', ''), 10) >= 18;
@@ -105,7 +139,7 @@
 
   /** Every nation fills its empty commands, the largest armies first. */
   function appointGenerals() {
-    for (const army of armies.filter((a) => !leaderOf(a)).sort((a, b) => b.men - a.men)) {
+    for (const army of standing().filter((a) => !leaderOf(a)).sort((a, b) => b.men - a.men)) {
       const p = choiceFor(army);
       if (!p) continue;
       const was = careerOf(p);
@@ -119,5 +153,5 @@
   }
   onSeason(appointGenerals);
 
-  Object.assign(window.GAME, { isRaised, appointGenerals, armies, postOf, leaderOf, armyOf, officersOf, armiesIn });
+  Object.assign(window.GAME, { isRaised, appointGenerals, armies, standing, armyById, changeArmy, recount, yourArmy, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn });
 })();

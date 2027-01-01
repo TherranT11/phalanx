@@ -40,6 +40,21 @@
     return path;
   }
 
+  /** The box around some outlines: most points can be told apart by it, which is quick. */
+  function boxOf(lines) {
+    const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const s of lines) {
+      for (let i = 0; i < s.length; i += 2) {
+        const p = project(s[i] / 100, s[i + 1] / 100);
+        box.x0 = Math.min(box.x0, p.x);
+        box.x1 = Math.max(box.x1, p.x);
+        box.y0 = Math.min(box.y0, p.y);
+        box.y1 = Math.max(box.y1, p.y);
+      }
+    }
+    return box;
+  }
+
   const landPath = shapePath(coast.land, true);
   const lakePath = shapePath(coast.lakes, true);
   const riverPath = shapePath(coast.rivers, false);
@@ -60,7 +75,7 @@
     };
     governedPath.addPath(nation.path);
     nation.provinces = n.provinces.map(([name, at, list]) => {
-      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true) };
+      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
         id: n.id + '/' + city,
         name: city,
@@ -90,11 +105,33 @@
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
-  const isLand = (p) => hitTest.isPointInPath(landPath, p.x, p.y);
+
+  // The coast is long, so its lines are sorted into rows: a point is on land if it has an
+  // odd number of them to its right.
+  const ROW = 4;
+  const coastRows = new Map();
+  for (const s of coast.land) {
+    const points = Array.from({ length: s.length / 2 }, (_, i) => project(s[i * 2] / 100, s[i * 2 + 1] / 100));
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length];
+      for (let r = Math.floor(Math.min(a.y, b.y) / ROW); r <= Math.floor(Math.max(a.y, b.y) / ROW); r++) {
+        if (!coastRows.has(r)) coastRows.set(r, []);
+        coastRows.get(r).push([a, b]);
+      }
+    });
+  }
+  function isLand(p) {
+    let inside = false;
+    for (const [a, b] of coastRows.get(Math.floor(p.y / ROW)) || []) {
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)) inside = !inside;
+    }
+    return inside;
+  }
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
-    if (!hit(landPath)) return null;
-    return provinces.find((v) => hit(v.path) && hit(v.nation.path)) || null;
+    const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.nation.path)) || null;
+    return found && isLand(p) ? found : null;
   }
 
   // Peaks are scattered along each ridge once, so they never move.

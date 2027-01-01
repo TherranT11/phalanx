@@ -6,7 +6,7 @@
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
     layers, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
-    armies, postOf, armyOf
+    reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, ZONE
   } = window.GAME;
 
   let taken = [];
@@ -50,7 +50,7 @@
   const nationsShown = () => visibleTier() === 1;
   const isYours = (city) => Boolean(game.you) && city === whereIs(game.you);
 
-  const cityShown = (city) => city === (picked.city || picked.asset?.city || (picked.army && postOf(picked.army))) || isYours(city) || (nationsShown()
+  const cityShown = (city) => city === (picked.city || picked.asset?.city || (picked.army && nearestCity(picked.army))) || isYours(city) || (nationsShown()
     ? city.tier === 1 || city.isCapital
     : city.tier <= visibleTier() || city.isProvincial);
 
@@ -189,6 +189,87 @@
 
   let camps = []; // where armies were last drawn: { army, x, y, w, h }
 
+  // --- Armies on the move ----------------------------------------------------
+
+  const MARCH_TIME = 1300; // milliseconds
+  let marches = null; // { began, from: Map of army to where it was }
+  const snapshot = () => new Map(standing().map((a) => [a, { x: a.x, y: a.y }]));
+  /** Show armies going from where they were, as in `snapshot`, to where they are now. */
+  function startMarches(from) {
+    marches = reducedMotion ? null : { began: performance.now(), from };
+    redraw();
+  }
+  /** Where an army is shown, which is on its way just after a season ends. */
+  function shownAt(army) {
+    const was = marches?.from.get(army);
+    if (!was) return army;
+    const t = Math.min(1, (performance.now() - marches.began) / MARCH_TIME);
+    const e = t * t * (3 - 2 * t);
+    return { x: was.x + (army.x - was.x) * e, y: was.y + (army.y - was.y) * e };
+  }
+
+  /** The ground an army holds: an enemy who enters it has to stop. */
+  function drawZones() {
+    if (nationsShown()) return;
+    const ring = (p, colour, strong) => {
+      const { x, y } = toScreen(p);
+      const r = ZONE * cam.scale;
+      if (x < -r || x > viewport.w + r || y < -r || y > viewport.h + r) return;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.globalAlpha = strong ? 0.24 : 0.1;
+      ctx.fillStyle = colour;
+      ctx.fill();
+      ctx.globalAlpha = strong ? 0.95 : 0.5;
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = strong ? 2 : 1.2;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+    const mine = armyOf(game.you);
+    for (const army of standing().filter(armyShown)) {
+      const colour = atWar(army.nation, game.nation) ? '#b3201a' : army === mine ? '#ffd45e' : '#f6ead0';
+      ring(shownAt(army), colour, army === picked.army || army === hovered.army || army === mine);
+    }
+    for (const v of inRevolt()) ring(v.middle, v.nation === game.nation ? '#b3201a' : '#f6ead0', false);
+  }
+
+  /** Where your army may march, while you choose, and the way it is going once you have. */
+  function drawOrders() {
+    const army = game.life && yourArmy();
+    if (!army) return;
+    const aim = window.GAME.aiming();
+    if (aim) {
+      ctx.beginPath();
+      aim.ring.map(toScreen).forEach(({ x, y }, i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255, 226, 130, 0.3)';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffe89a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    const { march } = game.life;
+    if (!march) return;
+    const [a, b] = [toScreen(army), toScreen(march)];
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    for (const [colour, width] of [[INK, 6], ['#ffd45e', 3]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      for (const side of [2.6, -2.6]) {
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x + Math.cos(angle + side) * 13, b.y + Math.sin(angle + side) * 13);
+      }
+      ctx.stroke();
+    }
+  }
+
   /** On the whole map only your own armies and large ones are shown. Whichever is selected always is. */
   const armyShown = (army) => army === picked.army || (layers.armies && (!nationsShown() || army.men >= 15000 || army.nation === game.nation));
 
@@ -197,8 +278,8 @@
     const scale = soldierScale();
     const sign = nationsShown() ? 0 : 13;
     camps = [];
-    for (const army of armies.filter(armyShown).sort((a, b) => b.men - a.men)) {
-      const p = toScreen(postOf(army));
+    for (const army of standing().filter(armyShown).sort((a, b) => b.men - a.men)) {
+      const p = toScreen(shownAt(army));
       if (p.x < -100 || p.x > viewport.w + 100 || p.y < -100 || p.y > viewport.h + 100) continue;
       const size = groupSize(army.men, scale);
       const w = Math.max(size.w, sign * 3.4);
@@ -211,12 +292,22 @@
       const [x, y] = spots.find((s) => ashore(s) && claim(s[0], s[1], w, h)) || spots.find((s) => claim(s[0], s[1], w, h)) || spots[0];
       camps.push({ army, x, y, w, h, scale, sign });
     }
+    // Reinforcements on the road lead to the army they are for
+    for (const c of game.life?.columns || []) {
+      const army = armyById(c.army);
+      if (!armyShown(army)) continue;
+      const p = toScreen(c);
+      const size = groupSize(c.men, scale);
+      const w = Math.max(size.w, sign * 3.4);
+      const h = size.h + sign;
+      camps.push({ army, more: c.men, x: p.x - w / 2, y: p.y - h / 2, w, h, scale, sign });
+    }
   }
 
   function drawArmies() {
-    for (const { army, x, y, w, h, scale, sign } of camps) {
-      drawSoldiers(army.nation, army.men, x + w / 2, y + (h - sign) / 2, scale);
-      if (sign) drawSign(army.men.toLocaleString('en-US'), x + w / 2, y + h - sign, sign, army === armyOf(game.you) ? '#8a6414' : '#1f4f5c');
+    for (const { army, more, men = more || army.men, x, y, w, h, scale, sign } of camps) {
+      drawSoldiers(army.nation, men, x + w / 2, y + (h - sign) / 2, scale);
+      if (sign) drawSign((more ? '+' : '') + men.toLocaleString('en-US'), x + w / 2, y + h - sign, sign, army === armyOf(game.you) ? '#8a6414' : '#1f4f5c');
     }
     // The name of the one in question, over everything
     for (const army of new Set([picked.army, hovered.army])) {
@@ -258,7 +349,10 @@
     ctx.lineJoin = 'round';
     taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(layers.unrest ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
     camps = [];
-    if (game.you) placeArmies();
+    if (game.you) {
+      placeArmies();
+      drawZones();
+    }
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -325,7 +419,7 @@
       }
     }
     drawAssetsBeside(tier === 3 ? shown : [], claim);
-    if (game.you && game.acting) drawReach();
+    if (game.you && game.acting && !(game.life && yourArmy())) drawReach(); // generals march instead
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
     drawAssetsEverywhere(tier > 1);
     if (!game.you) return;
@@ -333,7 +427,12 @@
     drawArmies();
     drawRevolts();
     drawFlag();
+    drawOrders();
+    if (marches) {
+      if (performance.now() - marches.began > MARCH_TIME) marches = null;
+      redraw();
+    }
   }
 
-  Object.assign(window.GAME, { cityShown, drawLabels, revoltAt, armyAt });
+  Object.assign(window.GAME, { cityShown, drawLabels, revoltAt, armyAt, snapshot, startMarches });
 })();

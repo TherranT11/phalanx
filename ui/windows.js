@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, $, legacyOf, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
-    loadCampaign
+    loadCampaign, nationNamed, CARDS, valueOf
   } = window.GAME;
 
   $('btnOnline').addEventListener('click', () => $('onlineWindow').showModal());
@@ -123,10 +123,42 @@
     keepPlace();
     $('openingWindow').close();
     $('you').focus();
+    showBattle();
+  });
+
+  /** Your last battle, side by side, unless you have read about it. */
+  function showBattle() {
+    const { battle } = game.life;
+    if (!battle || $('openingWindow').open || $('deathWindow').open) return;
+    $('battleTitle').textContent = (battle.won ? 'Victory' : 'Defeat') + ' near ' + battle.place;
+    $('battleSides').replaceChildren(...[battle.sides[battle.mine], battle.sides[1 - battle.mine]].map((s, i) => {
+      const box = make('section');
+      box.style.setProperty('--tone', nationNamed(s.nation).colour);
+      const hand = make('div', 'hand');
+      hand.append(...s.cards.map((c) => {
+        const card = make('span', 'battle-card');
+        card.append(make('b', '', String(valueOf(c))), CARDS[c][0]);
+        return card;
+      }));
+      if (!s.cards.length) hand.append(make('p', 'note', 'No cards played.'));
+      const value = s.total - s.points;
+      box.append(make('h3', '', s.name + (i ? '' : ' (yours)')), make('p', 'note', s.leader + (s.with.length ? ', joined by the ' + s.with.join(' and the ') : '')), hand,
+        make('p', '', s.men.toLocaleString('en-US') + ' men: ' + s.points), make('p', '', 'Cards: ' + value), make('p', 'total', 'Total: ' + s.total), make('p', '', s.fallen.toLocaleString('en-US') + ' fallen'));
+      return box;
+    }));
+    const tie = battle.sides[0].total === battle.sides[1].total;
+    $('battleText').textContent = (tie ? 'A tie goes to whoever was attacked. ' : '') + (battle.left ? 'You have ' + battle.left.toLocaleString('en-US') + ' men left, and Morale ' + battle.morale + '.' : 'Your army is no more.') + (battle.legacy ? ' ' + battle.legacy : '');
+    $('battleWindow').showModal();
+  }
+  $('battleWindow').addEventListener('close', () => {
+    if (!game.life?.battle) return;
+    game.life.battle = null;
+    keepPlace();
   });
 
   function closeWindows() {
     openGear(false);
+    if ($('battleWindow').open) $('battleWindow').close();
     $('onlineWindow').close();
     $('loadWindow').close();
     $('quitWindow').close();
@@ -134,5 +166,5 @@
     $('deathWindow').close();
   }
 
-  Object.assign(window.GAME, { closeWindows, showOpening, showDeath });
+  Object.assign(window.GAME, { closeWindows, showOpening, showDeath, showBattle });
 })();

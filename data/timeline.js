@@ -11,6 +11,7 @@
  *   unrest   provinces where unrest rises by 1 because of it
  *   crown    the person whose subjects its people are from now on, or null for nobody
  *   name     what the nation is called from now on
+ *   armies   the two that fight in it. It happens only if both are still there, and near each other
  *   after    an earlier event, by its `id`, without which this one cannot happen
  * People go by 'nation/name', as in families.js.
  */
@@ -32,7 +33,7 @@ window.CONTENT.timeline = {
     ['france', 'The Assembly proclaims the Rights of Man and of the Citizen.'],
     ['genoa', 'The Doge’s two years are up, and Alerame Pallavicini is elected.', { crown: null, who: 'genoa/Raffaele Agostino De Ferrari', becomes: { 'genoa/Raffaele Agostino De Ferrari': 'Former Doge' } }],
     ['naples', 'Domenico Caracciolo dies. Sir John Acton becomes chief minister.', { who: 'naples/Domenico Caracciolo', dies: ['naples/Domenico Caracciolo'], becomes: { 'naples/Sir John Acton': 'Chief Minister' } }],
-    ['russia', 'Suvorov and the Austrians beat the Ottomans at Focșani.', { who: 'russia/Alexander Suvorov' }],
+    ['russia', 'Suvorov and the Austrians beat the Ottomans at Focșani.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
     ['sweden', 'Russia’s galleys defeat the Swedish coastal fleet at Svensksund.'],
     ['austria', 'Liège rises and drives out its Prince-Bishop.', { unrest: ['Austrian Netherlands'] }],
     ['spain', 'Malaspina sails from Cádiz to explore the Pacific.', { who: 'spain/Alejandro Malaspina' }]
@@ -40,8 +41,8 @@ window.CONTENT.timeline = {
   '1789 Autumn': [
     ['france', 'The women of Paris march on Versailles, and bring the royal family back to the capital.', { unrest: ['Île-de-France'] }],
     ['france', 'The Assembly takes over the lands of the Church to pay the debt.'],
-    ['russia', 'Suvorov crushes a far larger Ottoman army on the Rymnik.', { who: 'russia/Alexander Suvorov', becomes: { 'russia/Alexander Suvorov': 'General, and Count of Rymnik' } }],
-    ['austria', 'Laudon takes Belgrade.', { who: 'austria/Ernst Gideon von Laudon' }],
+    ['russia', 'Suvorov crushes a far larger Ottoman army on the Rymnik.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov', becomes: { 'russia/Alexander Suvorov': 'General, and Count of Rymnik' } }],
+    ['austria', 'Laudon takes Belgrade.', { armies: ['austria/Army of the Danube', 'ottoman/Garrison of Belgrade'], who: 'austria/Ernst Gideon von Laudon' }],
     ['austria', 'Brabant rises. Rebels beat an Austrian force at Turnhout.', { unrest: ['Austrian Netherlands'] }],
     ['poland', 'Delegates of the towns gather in Warsaw to demand their rights.']
   ],
@@ -75,11 +76,11 @@ window.CONTENT.timeline = {
     ['austria', 'Leopold II is crowned Holy Roman Emperor at Frankfurt.', { who: 'tuscany/Peter Leopold', after: 'joseph', becomes: { 'tuscany/Peter Leopold': 'Holy Roman Emperor, as Leopold II' } }],
     ['britain', 'Spain gives way over Nootka Sound.'],
     ['britain', 'Burke publishes his Reflections on the Revolution in France.', { who: 'britain/Edmund Burke' }],
-    ['russia', 'The Russians take Kilia, and march on Ismail.']
+    ['russia', 'The Russians take Kilia, and march on Ismail.', { armies: ['russia/Army of Ekaterinoslav', 'ottoman/Army of Moldavia'] }]
   ],
   '1790 Winter': [
     ['austria', 'Austrian troops retake Brussels. The Belgian revolution is over.'],
-    ['russia', 'Suvorov storms Ismail. The slaughter shocks Europe.', { who: 'russia/Alexander Suvorov' }],
+    ['russia', 'Suvorov storms Ismail. The slaughter shocks Europe.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of Moldavia'], who: 'russia/Alexander Suvorov' }],
     ['france', 'Priests must swear loyalty to the constitution. About half refuse.', { unrest: ['Anjou and Poitou', 'Alsace', 'Languedoc'] }],
     ['britain', 'Thomas Paine answers Burke with the Rights of Man.']
   ],
@@ -94,7 +95,7 @@ window.CONTENT.timeline = {
     ['france', 'The King and Queen flee Paris in disguise, and are caught at Varennes.', { who: 'france/Louis XVI', unrest: ['Île-de-France'] }],
     ['france', 'The National Guard fires on a crowd at the Champ de Mars.', { unrest: ['Île-de-France'] }],
     ['algiers', 'The old Dey dies, and Hassan follows him.', { who: 'algiers/Muhammad ben Othman', dies: ['algiers/Muhammad ben Othman'], ruler: 'Dey Hassan', crown: null }],
-    ['russia', 'Repnin beats the Ottomans at Machin, and talks begin.', { who: 'russia/Nikolai Repnin' }],
+    ['russia', 'Repnin beats the Ottomans at Machin, and talks begin.', { armies: ['russia/Army of the Ukraine', 'ottoman/Army of the Grand Vizier'], who: 'russia/Nikolai Repnin' }],
     ['austria', 'Austria makes peace with the Sultan, and hands back Belgrade.'],
     ['egypt', 'Murad and Ibrahim ride back into Cairo.', { who: 'egypt/Murad Bey', after: 'ismail', ruler: 'Murad Bey and Ibrahim Bey', crown: 'egypt/Murad Bey', becomes: { 'egypt/Murad Bey': 'Ruler of Egypt, with Ibrahim', 'egypt/Ibrahim Bey': 'Ruler of Egypt, with Murad' } }],
     ['saxony', 'The Emperor and the King of Prussia meet at Pillnitz, and warn France.'],
@@ -123,7 +124,7 @@ window.CONTENT.timeline = {
   ],
   '1792 Summer': [
     ['austria', 'Francis II is crowned Holy Roman Emperor.', { who: 'austria/Archduke Francis', after: 'leopold', becomes: { 'austria/Archduke Francis': 'Holy Roman Emperor, as Francis II' } }],
-    ['poland', 'Kościuszko holds off a Russian army at Dubienka.', { who: 'poland/Tadeusz Kościuszko' }],
+    ['poland', 'Kościuszko holds off a Russian army at Dubienka.', { armies: ['poland/Army of Lithuania', 'russia/Army of the Ukraine'], who: 'poland/Tadeusz Kościuszko' }],
     ['poland', 'The King of Poland gives up the fight, and the constitution with it.', { who: 'poland/Stanisław II August', unrest: ['Mazovia'] }],
     ['prussia', 'The Duke of Brunswick threatens Paris with ruin, and marches into France.', { who: 'hanover/Charles William Ferdinand' }],
     ['france', 'Paris storms the Tuileries. The King is suspended and locked up in the Temple.', { id: 'tuileries', who: 'france/Louis XVI', ruler: 'The Legislative Assembly', becomes: { 'france/Louis XVI': 'Prisoner in the Temple', 'france/Marie Antoinette': 'Prisoner in the Temple' }, unrest: ['Île-de-France'] }],
@@ -132,11 +133,11 @@ window.CONTENT.timeline = {
   ],
   '1792 Autumn': [
     ['france', 'Mobs kill more than a thousand prisoners in the jails of Paris.', { unrest: ['Île-de-France'] }],
-    ['france', 'The Prussians are stopped at Valmy.'],
+    ['france', 'The Prussians are stopped at Valmy.', { armies: ['france/Army of Lorraine', 'prussia/Army of Westphalia'] }],
     ['france', 'France is declared a republic.', { id: 'republic', after: 'tuileries', ruler: 'The National Convention', crown: null, name: 'French Republic', unrest: ['Anjou and Poitou', 'Brittany'] }],
     ['sardinia', 'French armies overrun Savoy and Nice.'],
     ['germany', 'The French take Mainz.'],
-    ['austria', 'Dumouriez beats the Austrians at Jemappes, and enters Brussels.', { who: 'france/Charles François Dumouriez' }],
+    ['austria', 'Dumouriez beats the Austrians at Jemappes, and enters Brussels.', { armies: ['france/Army of Flanders', 'austria/Army of the Netherlands'], who: 'france/Charles François Dumouriez' }],
     ['spain', 'Manuel Godoy becomes chief minister at twenty-five.', { who: 'spain/Manuel Godoy', becomes: { 'spain/Manuel Godoy': 'First Secretary of State', 'spain/Pedro, Count of Aranda': 'Former minister' } }]
   ],
   '1792 Winter': [

@@ -1,6 +1,6 @@
 /*
  * Everybody's Wealth, Influence and Command. Yours change with what you do; other people
- * keep what they began with, in data/stats.js.
+ * keep what they began with, in data/stats.js, but for what generals spend on their armies.
  */
 (() => {
   const { CONTENT, game, chance, keyOf, ageOf, relationsOf } = window.GAME;
@@ -28,7 +28,11 @@
     return { wealth, influence, command };
   }
   /** What someone has now: { wealth, influence, command }. */
-  const statsOf = (p) => (p === game.you && game.life ? game.life : statsAtFirst(p));
+  const statsOf = (p) => {
+    if (p === game.you && game.life) return game.life;
+    const first = statsAtFirst(p);
+    return { ...first, wealth: first.wealth - (game.life?.spent[keyOf(p)] || 0) };
+  };
 
   Object.assign(window.GAME, { statsAtFirst, statsOf });
 })();
