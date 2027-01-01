@@ -46,7 +46,7 @@
     const options = [];
     for (const [kind, names, i] of [['farm', farms, 0], ['manufactory', works, 1]]) {
       let goods = grown(city.province, i);
-      if (!goods.length) goods = city.province.nation.provinces.flatMap((v) => grown(v, i));
+      if (!goods.length) goods = city.province.home.provinces.flatMap((v) => grown(v, i));
       for (const makes of new Set(goods)) if (!RULES.arms.includes(makes)) options.push({ kind, makes, name: surname() + '’s ' + names[makes] });
     }
     if (city.port) options.push({ kind: 'shipyard', makes: '', name: surname() + '’s Shipyard' });

@@ -28,6 +28,7 @@
     life: null, // what you own, owe and have done: see game/actions.js
     reading: null, // the person whose character tab is open
     acting: false, // whether the actions tab is open
+    dealing: false, // whether the diplomacy tab is open
     needsDraw: true
   };
 

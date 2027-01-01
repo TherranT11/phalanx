@@ -47,6 +47,19 @@
     seen: {}, // army id or province: when your patrols last saw who is there
     columns: [], // reinforcements on their way: { army, men, x, y }
     battle: null, // your last battle, until you have read about it
+    owners: {}, // province: the nation that holds it, where it is not its own
+    sieges: {}, // province: { by, done }, the nation besieging it and for how many seasons
+    siege: false, // whether your army besieges this season
+    orders: [], // from rulers to armies, on their way or being carried out: see orders.js
+    given: 0, // how many orders you have given this season
+    victory: null, // when you last won a battle
+    barred: 0, // the turn from which you may lead an army again, if you have been dismissed
+    news: [], // { title, text } that you have yet to read
+    world: null, // who is at war, and in which coalition, once anybody has asked: see diplomacy.js
+    goodwill: {}, // two nations: how they feel about each other, where it has changed
+    truces: {}, // two nations: the turn until which they may not go to war
+    declared: [], // wars that begin when the season ends: [who, on whom], by nation id
+    leads: null, // the nations you rule, by id, as you last knew
     missed: [], // events that did not happen, because armies were elsewhere
     log: [], // { turn, text, nation }: with the nation's id if it is news of theirs
     ...careers[p.standing.id]?.begin?.(p)
@@ -59,7 +72,10 @@
 
   const here = () => whereIs(game.you);
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const note = (text, nation) => game.life.log.push({ turn: game.turn, text, nation });
+  const tidy = (text) => text.replace(/\bthe (?=\S+’s Corps)/gi, ''); // for armies named after somebody
+  const note = (text, nation) => game.life.log.push({ turn: game.turn, text: tidy(text), nation });
+  /** Put something in front of the player, in a window of its own. */
+  const tell = (title, text) => game.life.news.push({ title, text: tidy(text) });
   /** True so many times in 100. */
   const lucky = (what, percent) => chance(game.life.luck + what)() * 100 < percent;
   const pay = (amount) => {
@@ -137,13 +153,17 @@
   /** Do something at the start of every season, whoever you are. */
   const onSeason = (job) => seasonal.push(job);
 
+  const common = { travel };
+  /** Actions that do not depend on a career. */
+  const addCommon = (doing) => Object.assign(common, doing);
+
   const listeners = [];
   /** Hear about every action once it is done, as text. */
   const onAct = (listener) => listeners.push(listener);
 
   /** Do something with one of your actions. Returns whether it was done. */
   function act(what, ...details) {
-    const doing = what === 'travel' ? travel : careers[careerNow()]?.doing?.[what];
+    const doing = common[what] || careers[careerNow()]?.doing?.[what];
     if (!doing || game.life.left < 1 || game.life.dead) return false;
     const text = doing(...details);
     if (!text) return false;
@@ -169,6 +189,6 @@
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, passSeason
+    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, passSeason
   });
 })();

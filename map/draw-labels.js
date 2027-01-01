@@ -6,7 +6,7 @@
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
     layers, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
-    reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, ZONE
+    reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, ZONE, couriers, nationNamed
   } = window.GAME;
 
   let taken = [];
@@ -316,6 +316,45 @@
     }
   }
 
+  /** Couriers of your nation on the road, each a rider and a line to the army they seek. */
+  function drawCouriers() {
+    const size = nationsShown() ? 0.8 : 1.25;
+    for (const o of couriers().filter((c) => c.yours || c.nation === game.nation.id)) {
+      const [p, q] = [toScreen(o), toScreen(armyById(o.army))];
+      ctx.save();
+      ctx.setLineDash([3, 6]);
+      ctx.strokeStyle = '#fff3d8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(q.x < p.x ? -size : size, size);
+      const line = (colour, width, ...points) => {
+        for (const [c, w] of [[INK, width + 2], [colour, width]]) {
+          ctx.strokeStyle = c;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.stroke();
+        }
+      };
+      ctx.lineCap = 'round';
+      line('#3b2415', 2, [-8, -2], [-12, 3]); // tail
+      for (const leg of [[-7, 1, -11, 8], [-5, 1, -3, 9], [6, 1, 4, 9], [7, 1, 12, 7]]) line('#6b4226', 2, [leg[0], leg[1]], [leg[2], leg[3]]);
+      line('#7d4e2d', 6, [-6, 0], [6, 0]);
+      line('#7d4e2d', 3.5, [7, -2], [11, -8], [14, -7]);
+      line('#f6ead0', 2, [0, -2], [2, 4]); // the rider
+      line(nationNamed(o.nation).colour, 4.5, [0, -5], [1, -10]);
+      line('#e0b08a', 3.5, [1.5, -14], [1.6, -14]);
+      line('#26262b', 2, [-2.5, -16.5], [5.5, -16.5]);
+      ctx.restore();
+    }
+  }
+
   const armyAt = (x, y) => camps.find((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)?.army || null;
 
   function unrestBox(v) {
@@ -426,6 +465,7 @@
     if (layers.unrest) drawUnrest();
     drawArmies();
     drawRevolts();
+    if (game.life) drawCouriers();
     drawFlag();
     drawOrders();
     if (marches) {

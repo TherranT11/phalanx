@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, $, legacyOf, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
-    loadCampaign, nationNamed, CARDS, valueOf
+    loadCampaign, answer, refreshOverview, fillEvents, fillActions, fillDiplomacy, nationNamed, CARDS, valueOf
   } = window.GAME;
 
   $('btnOnline').addEventListener('click', () => $('onlineWindow').showModal());
@@ -123,13 +123,13 @@
     keepPlace();
     $('openingWindow').close();
     $('you').focus();
-    showBattle();
+    showNews();
   });
 
   /** Your last battle, side by side, unless you have read about it. */
   function showBattle() {
     const { battle } = game.life;
-    if (!battle || $('openingWindow').open || $('deathWindow').open) return;
+    if (!battle) return;
     $('battleTitle').textContent = (battle.won ? 'Victory' : 'Defeat') + ' near ' + battle.place;
     $('battleSides').replaceChildren(...[battle.sides[battle.mine], battle.sides[1 - battle.mine]].map((s, i) => {
       const box = make('section');
@@ -151,12 +151,53 @@
     $('battleWindow').showModal();
   }
   $('battleWindow').addEventListener('close', () => {
-    if (!game.life?.battle) return;
+    if (!game.life?.battle || leaving) return;
     game.life.battle = null;
     keepPlace();
+    showNews();
   });
 
+  /** Whatever you have yet to read, one window at a time: your battle first, then the rest. */
+  function showNews() {
+    if (!game.life || ['openingWindow', 'deathWindow', 'battleWindow', 'newsWindow'].some((id) => $(id).open)) return;
+    if (game.life.battle) {
+      showBattle();
+      return;
+    }
+    const [news] = game.life.news;
+    if (!news) return;
+    $('newsTitle').textContent = news.title;
+    $('newsText').textContent = news.text;
+    $('btnNewsYes').textContent = news.yes || 'OK';
+    $('btnNewsNo').textContent = news.no || '';
+    $('btnNewsNo').hidden = !news.ask;
+    $('newsWindow').returnValue = '';
+    $('newsWindow').showModal();
+  }
+  // A question has to be answered
+  for (const type of ['cancel', 'keydown']) {
+    $('newsWindow').addEventListener(type, (e) => { if (game.life?.news[0]?.ask && (type === 'cancel' || e.key === 'Escape')) e.preventDefault(); });
+  }
+  $('newsWindow').addEventListener('close', () => {
+    if (!game.life || leaving) return;
+    const news = game.life.news.shift();
+    if (news?.ask) {
+      const held = JSON.stringify(game.life.owners);
+      answer(news, $('newsWindow').returnValue === 'yes');
+      if (JSON.stringify(game.life.owners) !== held) refreshOverview();
+      fillEvents();
+      fillActions();
+      fillDiplomacy();
+    }
+    keepPlace();
+    showNews();
+  });
+
+  let leaving = false; // while the windows close because the screen changes, which is not reading them
   function closeWindows() {
+    leaving = true;
+    if ($('newsWindow').open) $('newsWindow').close();
+    setTimeout(() => { leaving = false; }); // the event comes a moment later
     openGear(false);
     if ($('battleWindow').open) $('battleWindow').close();
     $('onlineWindow').close();
@@ -166,5 +207,5 @@
     $('deathWindow').close();
   }
 
-  Object.assign(window.GAME, { closeWindows, showOpening, showDeath, showBattle });
+  Object.assign(window.GAME, { closeWindows, showOpening, showDeath, showNews });
 })();

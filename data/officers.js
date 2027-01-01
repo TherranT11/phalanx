@@ -40,7 +40,7 @@ window.CONTENT.officers = {
   fronts: [
     { name: 'the Russo-Turkish War', from: 0, to: 9, sides: ['russia', 'ottoman'], in: ['Moldavia', 'Yedisan', 'Crimea', 'New Russia', 'Rumelia'] },
     { name: 'the Austro-Turkish War', from: 0, to: 5, sides: ['austria', 'ottoman'], in: ['Banat', 'Serbia', 'Wallachia', 'Bosnia', 'Croatia and Slavonia'] },
-    { name: 'the Russo-Swedish War', from: 0, to: 5, sides: ['sweden', 'russia'], in: ['Finland', 'Ingria and Novgorod', 'Estonia and Livonia'] },
+    { name: 'the Russo-Swedish War', from: 0, to: 4, sides: ['sweden', 'russia'], in: ['Finland', 'Ingria and Novgorod', 'Estonia and Livonia'] },
     { name: 'the war between Venice and Tunis', from: 0, to: 12, sides: ['venice', 'tunis'], in: ['Tunis and the Tell', 'Sahel and Kairouan'] },
     { name: 'the war for the throne of Persia', from: 0, to: null, sides: ['persia'], in: ['Fars', 'Persian Iraq'] },
     { name: 'the war of the beys', from: 0, to: 8, sides: ['egypt'], in: ['Upper Egypt', 'Middle Egypt'] },
@@ -49,6 +49,7 @@ window.CONTENT.officers = {
     { name: 'the war for the Polish constitution', from: 12, to: 13, sides: ['poland', 'russia'], in: ['Volhynia', 'Podolia', 'Lithuania', 'Minsk and Polesia', 'Lesser Poland'] },
     { name: 'the war of France against the kings', from: 12, to: null, sides: ['france', 'austria', 'prussia'],
       in: ['Picardy and Flanders', 'Austrian Netherlands', 'Champagne and Lorraine', 'Alsace', 'Rhineland'] },
+    { name: 'the war of France against Britain and the Dutch', from: 15, to: null, sides: ['france', 'britain', 'dutch'], in: ['States Brabant', 'Holland'] },
     { name: 'the French attack on Savoy and Nice', from: 14, to: null, sides: ['france', 'sardinia'], in: ['Savoy', 'Nice', 'Provence'] },
 
     { name: 'the troubles in Paris', from: 1, to: 2, sides: ['france'], in: ['Île-de-France'], rising: true },

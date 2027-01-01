@@ -29,8 +29,25 @@ window.CONTENT.battles = {
   drill: { morale: 2, cards: 2 }, // one or the other
   raise: { men: 10000, costs: [1, 2, 3] }, // Wealth for the first time in a season, the second and the third
   patrol: 300, // how far cavalry patrols see
-  request: { men: 10000, nobody: 5 }, // `nobody`: the Influence of a ruler who is not in the game
+  request: { men: 10000 },
   pay: 3, // Wealth a season for generals and admirals
+
+  // Seasons of siege a province takes: 2, or 3 or 4 if it has this many townspeople
+  siege: { sizes: [60000, 150000], seasons: [2, 3, 4], legacy: 3 },
+
+  orders: {
+    perSeason: 3, // and they cost no actions
+    courier: 550, longest: 3, // how far a courier rides in a season, and the most seasons it can take
+    caughtOn: 1, // of a die, each season that the way leads through a revolt or an enemy's land
+    obeyed: 1, // Legacy for a ruler whose order is carried out
+
+    // What your ruler asks of you, if you are a general
+    often: 50, reach: 500, // how often in 100, each season, and for what within how many kilometres
+    patience: 4, // seasons you have, and for a province those of its siege as well
+    reward: 2, disgrace: -2, // Legacy
+    fame: 3, fameLasts: 4, // added to your roll if you have won a battle in so many seasons
+    barred: 4 // seasons without an army, if you are dismissed
+  },
 
   // Generals played by the computer
   staff: { answers: 500, drillTo: 6, drillAtWar: 8 }, // how far off they go to fight, and the Morale they drill to

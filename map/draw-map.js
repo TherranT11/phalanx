@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    nations, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
+    nations, provinces, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
     peaks, WORLD, cam, viewport, MARGIN, minScale, wholeMap
   } = window.GAME;
 
@@ -62,6 +62,18 @@
       c.fill(nation.path);
     }
 
+    // Conquered provinces take their conqueror's colour
+    const taken = provinces.filter((v) => v.nation !== v.home);
+    for (const v of taken) {
+      c.save();
+      c.clip(v.home.path);
+      c.fillStyle = landFill();
+      c.fill(v.path);
+      c.fillStyle = v.nation.fill;
+      c.fill(v.path);
+      c.restore();
+    }
+
     c.strokeStyle = '#4f7f8e';
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
     c.stroke(riverPath);
@@ -83,6 +95,17 @@
       c.strokeStyle = '#33261a';
       c.lineWidth = 2.6 * px;
       c.stroke(nation.path);
+    }
+    for (const v of taken) {
+      c.save();
+      c.clip(v.home.path);
+      c.strokeStyle = v.nation === game.nation ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
+      c.lineWidth = (v.nation === game.nation ? 7 : 5) * px;
+      c.stroke(v.path);
+      c.strokeStyle = '#33261a';
+      c.lineWidth = 2.6 * px;
+      c.stroke(v.path);
+      c.restore();
     }
     c.restore();
 
@@ -173,7 +196,7 @@
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x, -cam.y);
     ctx.clip(landPath);
-    ctx.clip(v.nation.path);
+    ctx.clip(v.home.path);
     ctx.fillStyle = fill;
     ctx.fill(v.path);
     if (edge) {
@@ -181,7 +204,7 @@
       ctx.strokeStyle = edge;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 7 / cam.scale; // half falls outside the clip
-      for (const path of [v.path, v.nation.path, landPath]) ctx.stroke(path);
+      for (const path of [v.path, v.home.path, landPath]) ctx.stroke(path);
     }
     ctx.restore();
   }
