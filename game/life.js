@@ -17,6 +17,8 @@
    *   season   what falls due when a season begins
    */
   const careers = {};
+  let careerNow = () => game.you.standing.id; // generals.js knows better: whoever leads an army acts as a general
+  const setCareerNow = (find) => { careerNow = find; };
   const addCareer = (standing, career) => { careers[standing] = career; };
 
   const newLife = (p) => ({
@@ -35,8 +37,19 @@
     revolts: {}, // province: how many are in revolt
     generals: {}, // army id: [who, turn], where a nation has appointed somebody
     raised: {}, // person: their rank, for those promoted so that they could lead
+    armies: {}, // army id: { x, y, men, morale }, where anything has changed
+    hands: {}, // person: the battle cards they hold, once they have drawn or played one
+    spent: {}, // person: the Wealth that other generals have spent on their armies
+    army: '', // id of the army you lead
+    march: null, // where it is going this season: { x, y, forced }
+    plan: [], // the cards you would play in a battle this season, by their place in your hand
+    raises: 0, // how often you have raised troops this season
+    seen: {}, // army id or province: when your patrols last saw who is there
+    columns: [], // reinforcements on their way: { army, men, x, y }
+    battle: null, // your last battle, until you have read about it
+    missed: [], // events that did not happen, because armies were elsewhere
     log: [], // { turn, text, nation }: with the nation's id if it is news of theirs
-    ...careers[p.standing.id]?.begin(p)
+    ...careers[p.standing.id]?.begin?.(p)
   });
 
   function setLife(life) {
@@ -116,6 +129,10 @@
 
   // --- Doing it --------------------------------------------------------------
 
+  const ending = [];
+  /** Do something as every season ends, before anything else. */
+  const onSeasonEnd = (job) => ending.push(job);
+
   const seasonal = [];
   /** Do something at the start of every season, whoever you are. */
   const onSeason = (job) => seasonal.push(job);
@@ -126,7 +143,7 @@
 
   /** Do something with one of your actions. Returns whether it was done. */
   function act(what, ...details) {
-    const doing = what === 'travel' ? travel : careers[game.you.standing.id]?.doing[what];
+    const doing = what === 'travel' ? travel : careers[careerNow()]?.doing?.[what];
     if (!doing || game.life.left < 1 || game.life.dead) return false;
     const text = doing(...details);
     if (!text) return false;
@@ -142,15 +159,16 @@
     const { life } = game;
     game.turn++;
     game.unsaved = true;
+    ending.forEach((job) => job());
     life.left = life.wounded ? 1 : RULES.perSeason;
     if (life.wounded) note('You are recovering from your wound, and have one action this season.');
     life.wounded = false;
     life.ran = [];
-    careers[game.you.standing.id]?.season();
+    careers[game.you.standing.id]?.season?.();
     seasonal.forEach((job) => job());
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, passSeason
+    RULES, addCareer, setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, passSeason
   });
 })();

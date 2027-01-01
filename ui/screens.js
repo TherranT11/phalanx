@@ -9,7 +9,7 @@
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
-    armyOf, postOf
+    armyOf, snapshot, startMarches, stopAiming, showBattle
   } = window.GAME;
 
   function read(hash) {
@@ -33,7 +33,10 @@
   }
 
   function advanceSeason() {
+    stopAiming();
+    const before = snapshot();
     passSeason();
+    startMarches(before);
     keepPlace();
     forgetResult();
     fillActions();
@@ -41,6 +44,7 @@
     fillCharacter();
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
+    showBattle();
   }
 
   onAct(() => {
@@ -73,6 +77,7 @@
     select();
     showCharacter();
     showActions(false);
+    stopAiming();
     if (game.nation !== before) refreshOverview(); // its border is in gold
     if (game.screen === 'map') {
       findPlace();
@@ -95,6 +100,7 @@
     if (game.screen === 'map') {
       showOpening();
       showDeath();
+      showBattle();
     }
   }
 
@@ -133,7 +139,7 @@
   });
   $('sheetArmy').addEventListener('click', () => {
     const army = armyOf(game.reading);
-    visit({ army }, postOf(army));
+    visit({ army }, army);
   });
   $('sheetAssets').addEventListener('click', (e) => {
     const asset = assets[e.target.dataset.asset];

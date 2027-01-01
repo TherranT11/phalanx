@@ -17,7 +17,8 @@
   let known = null; // what was worked out last, and for when and whom
 
   function history() {
-    if (known && known.turn === game.turn && known.you === game.you) return known;
+    const skipped = game.life?.missed || [];
+    if (known && known.turn === game.turn && known.you === game.you && known.missed === skipped.length) return known;
     const you = game.you && keyOf(game.you);
     const missed = new Set(); // events that your being here has prevented
     const events = [];
@@ -27,7 +28,7 @@
     const crowns = new Map();
     const names = new Map();
     for (const e of timeline.filter((o) => o.turn <= game.turn)) {
-      if ((you && e.who === you) || missed.has(e.after)) {
+      if ((you && e.who === you) || missed.has(e.after) || skipped.includes(e.text)) {
         if (e.id) missed.add(e.id);
         continue;
       }
@@ -38,7 +39,7 @@
       if (e.name) names.set(e.nation, e.name);
       if ('crown' in e) crowns.set(e.nation, e.crown && personByKey(e.crown));
     }
-    known = { turn: game.turn, you: game.you, events, died, careers, rulers, crowns, names };
+    known = { turn: game.turn, you: game.you, missed: skipped.length, events, died, careers, rulers, crowns, names };
     return known;
   }
 

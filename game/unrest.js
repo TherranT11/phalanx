@@ -40,6 +40,8 @@
       note('The revolt in ' + v.name + ' is over.', v.nation.id);
     }
   }
+  /** An army has beaten a revolt. */
+  const endRevolt = (v) => { delete game.life.revolts[v.name]; };
   /** An officer has won a fight against a revolt. */
   const beatRevolt = (v) => weaken(v, RULES.victory);
 
@@ -56,5 +58,5 @@
     }
   });
 
-  Object.assign(window.GAME, { unrestAtFirst, unrestIn, revoltIn, inRevolt, raiseUnrest, beatRevolt });
+  Object.assign(window.GAME, { unrestAtFirst, unrestIn, revoltIn, inRevolt, raiseUnrest, beatRevolt, endRevolt });
 })();
