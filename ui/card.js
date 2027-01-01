@@ -2,7 +2,10 @@
  * The card on the right of the map: whichever asset, city or province is selected.
  */
 (() => {
-  const { $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon } = window.GAME;
+  const {
+    $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
+    levelOf, wayTo, whereIs, offerFor, act, dateOf
+  } = window.GAME;
 
   function button(text, act) {
     const b = make('button', 'link', text);
@@ -35,6 +38,17 @@
   const nation = (n) => nationName(n) + (n === game.nation ? ' (yours)' : '');
   const people = (n) => n.toLocaleString('en-US');
 
+  /** Going there, or why not. */
+  function journey(city) {
+    if (city === whereIs(game.you)) return make('p', 'note', 'You are here.');
+    const way = wayTo(city);
+    if (!way) return make('p', 'note', 'Too far for one journey.');
+    const go = button(way === 'sea' ? 'Travel Here by Sea' : 'Travel Here', () => act('travel', city));
+    go.className = 'btn';
+    go.disabled = game.life.left < 1;
+    return go;
+  }
+
   /** What each kind of thing shows: a title, a note, rows of [name, value], and lists of [heading, items]. */
   const contents = {
     asset: (a) => {
@@ -48,6 +62,8 @@
           ['Location', link(a.city.name, { city: a.city })],
           ['Province', link(a.city.province.name, { province: a.city.province })],
           ['Nation', nation(a.city.province.nation)],
+          levelOf(a) > 1 && ['Size', String(levelOf(a))],
+          a.ready > game.turn && ['Ready', dateOf(a.ready)],
           ['Owner', typeof owner === 'string' ? owner : button(owner.name, () => showCharacter(owner))]
         ].filter(Boolean),
         lists: []
@@ -60,8 +76,10 @@
         ['Nation', nation(c.province.nation)],
         ['Province', link(c.province.name, { province: c.province })],
         ['Population', 'About ' + people(c.population)],
-        ['Harbour', c.port ? 'Yes' : 'No']
-      ],
+        ['Harbour', c.port ? 'Yes' : 'No'],
+        game.life.cargo && c.port && ['Pays for ' + game.life.cargo.makes, offerFor(game.life.cargo, c) + ' a load']
+      ].filter(Boolean),
+      action: journey(c),
       lists: [['Assets', assetsIn(c).map((a) => assetLink(a))], ['Living here', peopleOf(c).map(personLink)]]
     }),
     province: (v) => ({
@@ -81,7 +99,7 @@
 
   /** Select an asset, city or province, as { city }, or nothing at all. */
   function select(target = {}) {
-    Object.assign(picked, NOTHING, target);
+    Object.assign(picked, { ...NOTHING, ...target });
     const kind = Object.keys(NOTHING).find((k) => picked[k]);
     $('card').hidden = !kind;
     if (kind) {
@@ -97,6 +115,7 @@
       $('cardBody').replaceChildren(...[
         c.note && make('p', 'note', c.note),
         rows,
+        c.action,
         ...c.lists.filter(([, items]) => items.length).flatMap(([heading, items]) => [make('h3', '', heading), list(items)])
       ].filter(Boolean));
       $('card').scrollTop = 0;

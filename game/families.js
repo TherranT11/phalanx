@@ -114,9 +114,8 @@
     return (p.born.startsWith('c.') ? 'about ' : '') + Math.floor(months / 12);
   }
 
-  /** How much of a name someone has made for themselves. Nothing changes it yet. */
   const { legacy } = CONTENT;
-  function legacyOf(p) {
+  function legacyAtFirst(p) {
     if (!p.standing) return parseInt(ageOf(p).replace('about ', ''), 10) < 16 ? 0 : legacy.family;
     const own = CONTENT.legacyOf[keyOf(p)];
     if (own) return own;
@@ -129,6 +128,9 @@
     const highest = ['rulers', 'ministers', 'commanders'].includes(p.standing.id);
     return highest && !p.nation.great ? Math.round(start * legacy.lesser) : start;
   }
+
+  /** How much of a name someone has made for themselves. */
+  const legacyOf = (p) => legacyAtFirst(p) + (p === game.you && game.life ? game.life.legacy : 0);
 
   const everyone = () => [...known.values()];
   const personByKey = (key) => known.get(key) || null;

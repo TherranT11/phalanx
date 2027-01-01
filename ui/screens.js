@@ -8,7 +8,7 @@
     TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening,
-    assetKinds, assets, showAssets, redraw
+    fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw
   } = window.GAME;
 
   function read(hash) {
@@ -32,13 +32,26 @@
   }
 
   function advanceSeason() {
-    game.turn++;
+    passSeason();
     keepPlace();
+    forgetResult();
+    fillActions();
     $('date').textContent = dateOf(game.turn);
     fillCharacter();
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
   }
+
+  onAct(() => {
+    keepPlace();
+    fillCharacter();
+    fillActions();
+    fillEvents();
+    select(picked);
+    const { x, y } = whereIs(game.you);
+    if ($('actionResult').textContent.startsWith('You travel')) flyTo({ x, y, scale: cam.scale }, 0.8);
+    if (game.acting) $('actionResult').focus();
+  });
 
   /** Select something and take the map to its city, close enough to see it. */
   function visit(target, city) {
@@ -57,16 +70,20 @@
     setHovered();
     select();
     showCharacter();
+    showActions(false);
     if (game.nation !== before) refreshOverview(); // its border is in gold
     if (game.screen === 'map') {
       findPlace();
       showYou();
+      forgetResult();
+      fillActions();
       fillCharacter();
       resetEvents();
       if (first) Object.assign(cam, viewOf(game.nation));
       else flyTo(viewOf(game.nation), 1.4);
     } else {
       game.turn = 0;
+      setLife(null);
       Object.assign(cam, homeView());
       if (game.screen === 'people') fillPeople(game.nation);
     }
@@ -88,8 +105,8 @@
   });
   $('btnAdvance').addEventListener('click', advanceSeason);
   $('sheetHome').addEventListener('click', () => {
-    const { home } = game.reading;
-    visit({ city: home }, home);
+    const city = whereIs(game.reading);
+    visit({ city }, city);
   });
   $('sheetAssets').addEventListener('click', (e) => {
     const asset = assets[e.target.dataset.asset];

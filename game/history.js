@@ -4,7 +4,7 @@
  * so none of it is saved.
  */
 (() => {
-  const { CONTENT, game, nationNamed, people, keyOf, personByKey } = window.GAME;
+  const { CONTENT, game, nationNamed, people, keyOf, whereIs, personByKey } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const timeline = Object.entries(CONTENT.timeline).flatMap(([date, list]) => {
@@ -54,7 +54,7 @@
     const { crowns } = history();
     return crowns.has(nation) ? crowns.get(nation) : nation.people[0];
   }
-  const peopleOf = (city) => people.filter((p) => p.home === city && diedOn(p) === null);
+  const peopleOf = (city) => people.filter((p) => whereIs(p) === city && diedOn(p) === null);
 
   Object.assign(window.GAME, { timeline, LAST_TURN, eventsSoFar, diedOn, careerOf, rulerOf, nationName, crownOf, peopleOf });
 })();

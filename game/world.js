@@ -62,6 +62,7 @@
     nation.provinces = n.provinces.map(([name, at, list]) => {
       const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
+        id: n.id + '/' + city,
         name: city,
         modern,
         province,
@@ -83,10 +84,13 @@
   });
   const provinces = nations.flatMap((n) => n.provinces);
   const cities = nations.flatMap((n) => n.cities);
+  const citiesById = new Map(cities.map((c) => [c.id, c]));
+  const cityNamed = (id) => citiesById.get(id) || null;
   const nationNamed = (id) => nations.find((n) => n.id === id) || null;
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
+  const isLand = (p) => hitTest.isPointInPath(landPath, p.x, p.y);
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     if (!hit(landPath)) return null;
@@ -126,6 +130,6 @@
   const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, cities, provinceAt, peaks, WORLD
+    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, cities, cityNamed, isLand, provinceAt, peaks, WORLD
   });
 })();

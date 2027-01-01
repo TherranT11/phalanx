@@ -24,8 +24,10 @@
     you: null, // the person being played, once on the map
     turn: 0, // seasons since the spring of 1789
     begun: false, // whether the player has read how things stand, and pressed OK
-    savedTurn: 0, // the turn of the last save
+    unsaved: false, // whether anything has happened since the last save
+    life: null, // what you own, owe and have done: see game/actions.js
     reading: null, // the person whose character tab is open
+    acting: false, // whether the actions tab is open
     needsDraw: true
   };
 

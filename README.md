@@ -6,9 +6,9 @@ a lieutenant or an innkeeper.
 
 **Play it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
-So far you can choose someone, meet their family, explore the map, and watch history unfold
-season by season up to the winter of 1792. There are no orders to give yet, and the online world
-is not open.
+So far you can choose someone, meet their family, travel, and watch history unfold season
+by season up to the winter of 1792. Everyone has three actions a season. Business owners have a
+full set of them: other careers can only travel so far. The online world is not open yet.
 
 Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing to install or build.
 
@@ -31,6 +31,7 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
   particular people.
 - **What each campaign opens with:** `data/openings.js`.
 - **Buildings, farms, ports and shipyards:** `data/assets.js`.
+- **What actions cost and earn, and how far ships sail:** `data/actions.js`.
 - **Events, and who dies or rises because of them:** `data/timeline.js`.
 - **Invented people:** `data/names.js` has the posts each nation fills, and the names used. They
   come out the same every time. Changing a list of names changes who they are, and a saved

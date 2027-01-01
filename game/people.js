@@ -4,7 +4,7 @@
  * The same people come out every time, since saved campaigns refer to them by `id`.
  */
 (() => {
-  const { CONTENT, nations } = window.GAME;
+  const { CONTENT, game, nations, cityNamed } = window.GAME;
   const { standings, posts, ways, names } = CONTENT;
 
   /** A run of numbers from 0 to 1 that is always the same for the same words. */
@@ -87,11 +87,13 @@
   }
   const people = nations.flatMap((n) => n.people);
 
+  /** The city someone is in: only you move about. */
+  const whereIs = (p) => (p === game.you && game.life ? cityNamed(game.life.at) : p.home);
   /** How data/families.js and data/timeline.js refer to someone. */
   const keyOf = (p) => p.nation.id + '/' + p.name;
   const personIn = (nation, id) => nation?.people.find((p) => p.id === id) || null;
   /** What a nation calls a standing: a republic has no throne. */
   const standingName = (standing, nation) => (ways[nation.id].republic && standing.republic) || standing.name;
 
-  Object.assign(window.GAME, { chance, one, standings, people, keyOf, personIn, standingName });
+  Object.assign(window.GAME, { chance, one, standings, people, keyOf, personIn, whereIs, standingName });
 })();

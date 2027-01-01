@@ -1,11 +1,12 @@
 /*
  * Every building, farm and port in the world, put together from data/assets.js:
  *   { kind, name, city, makes, owner }   `makes` is what comes out of a farm or manufactory
+ *   and once you have built it: built, ready    `ready` is the turn it opens
  *
  * `owner` is a person, or words such as 'The Navy' or 'The Crown'.
  */
 (() => {
-  const { CONTENT, nations, people, personByKey, diedOn, crownOf } = window.GAME;
+  const { CONTENT, game, nations, people, cityNamed, personByKey, diedOn, crownOf } = window.GAME;
   const { farms, works, land, sites, seats, owners } = CONTENT.assets;
 
   const assetKinds = CONTENT.assets.kinds.map((k) => ({ ...k, path: new Path2D(k.icon) }));
@@ -63,10 +64,18 @@
     else if (kind === 'shipyard') add(kind, 'Merchant Yard of ' + p.home.name, p.home, '', p); // only the navy builds here
   }
 
+  const standing = assets.length; // from here on, what you have built
   const inCity = new Map();
-  for (const a of assets) inCity.set(a.city, [...(inCity.get(a.city) || []), a]);
-  // Within a city, in the order the kinds are listed
-  for (const list of inCity.values()) list.sort((a, b) => assetKinds.indexOf(a.kind) - assetKinds.indexOf(b.kind));
+  /** Put up what you have built in this campaign, in place of whatever another campaign had. */
+  function setBuilt(list) {
+    assets.length = standing;
+    for (const b of list) assets.push({ ...b, kind: kindNamed(b.kind), city: cityNamed(b.city), owner: game.you, built: true });
+    inCity.clear();
+    for (const a of assets) inCity.set(a.city, [...(inCity.get(a.city) || []), a]);
+    // Within a city, in the order the kinds are listed
+    for (const inside of inCity.values()) inside.sort((a, b) => assetKinds.indexOf(a.kind) - assetKinds.indexOf(b.kind));
+  }
+  setBuilt([]);
   const assetsIn = (city) => inCity.get(city) || [];
 
   /** Who owns something now: a person, or words. What belongs to the Crown is the ruler's. */
@@ -75,7 +84,10 @@
     if (owner === 'The Crown') return crownOf(asset.city.province.nation) || 'The State';
     return typeof owner === 'object' && diedOn(owner) !== null ? 'The heirs of ' + owner.name : owner;
   }
+  const assetId = (a) => a.city.id + '/' + a.name;
+  /** How large it is: everything starts at 1, and grows when it is expanded. */
+  const levelOf = (a) => game.life?.sizes[assetId(a)] || 1;
   const assetsOf = (person) => assets.filter((a) => ownerOf(a) === person);
 
-  Object.assign(window.GAME, { assetKinds, assets, assetsIn, assetsOf, ownerOf });
+  Object.assign(window.GAME, { assetKinds, assets, assetId, assetsIn, assetsOf, levelOf, setBuilt, ownerOf });
 })();
