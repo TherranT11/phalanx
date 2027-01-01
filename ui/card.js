@@ -65,7 +65,7 @@
         note: armyOf(game.you) === a ? (leader === game.you ? 'You lead this army.' : 'You serve in this army.') : '',
         rows: [
           ['Nation', nation(a.nation)],
-          ['Led by', leader ? button(leader.name, () => showCharacter(leader)) : 'Nobody for now'],
+          ['Led by', leader ? button(leader.name, () => showCharacter(leader)) : 'Nobody yet: a general will be appointed next season'],
           !leader && officers.length && ['Stands in', button(officers[0].name, () => showCharacter(officers[0]))],
           ['Men', people(a.men)],
           ['Posted to', link(post.name, { city: post })],

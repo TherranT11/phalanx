@@ -36,6 +36,9 @@
   const picked = { ...NOTHING };
   const hovered = { ...NOTHING };
 
+  // What the map shows: the buttons above it turn each on and off
+  const layers = { assets: true, armies: true, unrest: false };
+
   const redraw = () => { game.needsDraw = true; };
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
@@ -49,6 +52,6 @@
   }
 
   window.GAME = {
-    CONTENT, TITLE, $, canvas, ctx, reducedMotion, INK, SEA, TOP_BAR, game, NOTHING, picked, hovered, redraw, dateOf, make
+    CONTENT, TITLE, $, canvas, ctx, reducedMotion, INK, SEA, TOP_BAR, game, NOTHING, picked, hovered, layers, redraw, dateOf, make
   };
 })();

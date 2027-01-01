@@ -33,6 +33,8 @@
     dead: '', // how you died, if you have
     unrest: {}, // province: level, where it has changed
     revolts: {}, // province: how many are in revolt
+    generals: {}, // army id: [who, turn], where a nation has appointed somebody
+    raised: {}, // person: their rank, for those promoted so that they could lead
     log: [], // { turn, text, nation }: with the nation's id if it is news of theirs
     ...careers[p.standing.id]?.begin(p)
   });

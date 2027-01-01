@@ -3,13 +3,12 @@
  * asset everywhere, whichever the list above the map says.
  */
 (() => {
-  const { ctx, INK, picked, hovered, cities, assetsIn, assetKinds, toScreen, viewport } = window.GAME;
+  const { ctx, INK, picked, hovered, layers, cities, assetsIn, assetKinds, toScreen, viewport } = window.GAME;
 
-  let showing = 'close'; // 'close', 'none', 'unrest', or a kind's id
+  let showing = 'close'; // 'close', or a kind's id
   let badges = []; // what was last drawn: { x, y, r, kind, city }
 
   const showAssets = (what) => { showing = what; };
-  const isShowing = (what) => showing === what;
 
   function drawBadge({ x, y, r, kind, city }) {
     const list = assetsIn(city).filter((a) => a.kind === kind);
@@ -33,7 +32,7 @@
   /** Badges beside the cities given, wherever `claim` finds them room. */
   function drawAssetsBeside(shown, claim) {
     badges = [];
-    if (showing !== 'close') return;
+    if (!layers.assets || showing !== 'close') return;
     const r = 8.5;
     const step = 18;
     for (const { city, p } of shown) {
@@ -50,7 +49,7 @@
   /** One kind of asset everywhere, the largest cities on top. */
   function drawAssetsEverywhere(closeUp) {
     const kind = assetKinds.find((k) => k.id === showing);
-    if (!kind) return;
+    if (!layers.assets || !kind) return;
     badges = [...cities].sort((a, b) => a.population - b.population)
       .filter((city) => assetsIn(city).some((a) => a.kind === kind))
       .map((city) => ({ ...toScreen(city), r: closeUp ? 10 : 7, kind, city }))
@@ -66,5 +65,5 @@
     return list[(list.indexOf(picked.asset) + 1) % list.length];
   }
 
-  Object.assign(window.GAME, { showAssets, isShowing, drawAssetsBeside, drawAssetsEverywhere, assetAt });
+  Object.assign(window.GAME, { showAssets, drawAssetsBeside, drawAssetsEverywhere, assetAt });
 })();

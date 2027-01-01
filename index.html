@@ -67,10 +67,13 @@
       <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
       <button class="btn" type="button" id="btnWhole">Whole Map</button>
       <button class="btn" type="button" id="btnNation">My Nation</button>
-      <select id="assetFilter" aria-label="Show on the map">
-        <option value="close">Assets: up close</option>
-        <option value="none">Assets: hidden</option>
-        <option value="unrest">Unrest</option>
+      <span id="layers" role="group" aria-label="Show on the map">
+        <button class="btn" type="button" data-layer="armies">Armies</button>
+        <button class="btn" type="button" data-layer="unrest">Unrest</button>
+        <button class="btn" type="button" data-layer="assets">Assets</button>
+      </span>
+      <select id="assetFilter" aria-label="Which assets">
+        <option value="close">All, up close</option>
       </select>
     </div>
 
@@ -166,7 +169,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.7.0</div>
+  <div id="version">V0.7.1</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
