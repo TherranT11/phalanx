@@ -5,7 +5,8 @@
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
-    isShowing, unrestIn, inRevolt, revoltIn, rebelSize, drawRebels
+    isShowing, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
+    armies, postOf, armyOf
   } = window.GAME;
 
   let taken = [];
@@ -49,7 +50,7 @@
   const nationsShown = () => visibleTier() === 1;
   const isYours = (city) => Boolean(game.you) && city === whereIs(game.you);
 
-  const cityShown = (city) => city === (picked.city || picked.asset?.city) || isYours(city) || (nationsShown()
+  const cityShown = (city) => city === (picked.city || picked.asset?.city || (picked.army && postOf(picked.army))) || isYours(city) || (nationsShown()
     ? city.tier === 1 || city.isCapital
     : city.tier <= visibleTier() || city.isProvincial);
 
@@ -139,14 +140,33 @@
     }
   }
 
+  /** People are drawn larger up close, but never so large that they hide the map. */
+  const soldierScale = () => (nationsShown() ? 0.145 : Math.min(0.36, 0.145 + 0.048 * cam.scale / minScale()));
+
   /** Where the rebels of a province stand on the screen, with their number below them. */
   function revoltBox(v) {
     const p = toScreen(v.middle);
-    const scale = nationsShown() ? 0.145 : Math.min(0.36, 0.145 + 0.048 * cam.scale / minScale());
-    const { w, h } = rebelSize(revoltIn(v), scale);
+    const scale = soldierScale();
+    const { w, h } = groupSize(revoltIn(v), scale);
     const sign = nationsShown() ? 12 : 14;
     const wide = Math.max(w, sign * 3.5);
     return { x: p.x - wide / 2, y: p.y - (h + sign) / 2, w: wide, h: h + sign, scale, sign };
+  }
+
+  /** A plate with words on it, centred on x. */
+  function drawSign(text, x, y, h, colour) {
+    ctx.font = '700 ' + (h - 3) + "px 'Inter', system-ui, sans-serif";
+    const w = ctx.measureText(text).width + 9;
+    ctx.fillStyle = colour;
+    ctx.strokeStyle = '#ffe2a0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(x - w / 2, y, w, h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff3d8';
+    ctx.fillText(text, x, y + h / 2 + 0.5);
   }
 
   function drawRevolts() {
@@ -157,18 +177,7 @@
     }
     // All the numbers after all the armies, so that none is hidden
     for (const { v, box: { x, y, w, h, sign } } of armies) {
-      const middle = x + w / 2;
-      ctx.fillStyle = '#9c1c16';
-      ctx.strokeStyle = '#ffe2a0';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.rect(middle - sign * 1.75, y + h - sign, sign * 3.5, sign);
-      ctx.fill();
-      ctx.stroke();
-      ctx.font = '700 ' + (sign - 3) + "px 'Inter', system-ui, sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff3d8';
-      ctx.fillText(revoltIn(v).toLocaleString('en-US'), middle, y + h - sign / 2 + 0.5);
+      drawSign(revoltIn(v).toLocaleString('en-US'), x + w / 2, y + h - sign, sign, '#9c1c16');
     }
   }
 
@@ -177,6 +186,46 @@
     const b = revoltBox(v);
     return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
   })) || null;
+
+  let camps = []; // where armies were last drawn: { army, x, y, w, h }
+
+  /** On the whole map only your own armies and large ones are shown. */
+  const armyShown = (army) => !nationsShown() || army.men >= 15000 || army === picked.army || army.nation === game.nation;
+
+  /** Find every army room beside its city, clear of `taken`, the largest first. */
+  function placeArmies() {
+    const scale = soldierScale();
+    const sign = nationsShown() ? 0 : 13;
+    camps = [];
+    for (const army of armies.filter(armyShown).sort((a, b) => b.men - a.men)) {
+      const p = toScreen(postOf(army));
+      if (p.x < -100 || p.x > viewport.w + 100 || p.y < -100 || p.y > viewport.h + 100) continue;
+      const size = groupSize(army.men, scale);
+      const w = Math.max(size.w, sign * 3.4);
+      const h = size.h + sign;
+      const below = nationsShown() ? 5 : 9;
+      const spots = [[p.x - w / 2, p.y + below], [p.x - w - 9, p.y - h / 2], [p.x + 9, p.y - h / 2], [p.x - w / 2, p.y - h - below],
+        [p.x - w - 9, p.y + 2], [p.x + 9, p.y + 2], [p.x - w - 9, p.y - h], [p.x + 9, p.y - h]];
+      // On land if there is room, and at sea only if not
+      const ashore = (s) => provinceAt(toWorld(s[0] + w / 2, s[1] + h * 0.7));
+      const [x, y] = spots.find((s) => ashore(s) && claim(s[0], s[1], w, h)) || spots.find((s) => claim(s[0], s[1], w, h)) || spots[0];
+      camps.push({ army, x, y, w, h, scale, sign });
+    }
+  }
+
+  function drawArmies() {
+    for (const { army, x, y, w, h, scale, sign } of camps) {
+      drawSoldiers(army.nation, army.men, x + w / 2, y + (h - sign) / 2, scale);
+      if (sign) drawSign(army.men.toLocaleString('en-US'), x + w / 2, y + h - sign, sign, army === armyOf(game.you) ? '#8a6414' : '#1f4f5c');
+    }
+    // The name of the one in question, over everything
+    for (const army of new Set([picked.army, hovered.army])) {
+      const camp = camps.find((c) => c.army === army);
+      if (camp) drawSign(army.name, camp.x + camp.w / 2, camp.y + camp.h - 2, 18, '#1f4f5c');
+    }
+  }
+
+  const armyAt = (x, y) => camps.find((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)?.army || null;
 
   function unrestBox(v) {
     const p = toScreen(v.middle);
@@ -208,6 +257,8 @@
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(isShowing('unrest') ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
+    camps = [];
+    if (game.you) placeArmies();
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -279,9 +330,10 @@
     drawAssetsEverywhere(tier > 1);
     if (!game.you) return;
     if (isShowing('unrest')) drawUnrest();
+    drawArmies();
     drawRevolts();
     drawFlag();
   }
 
-  Object.assign(window.GAME, { cityShown, drawLabels, revoltAt });
+  Object.assign(window.GAME, { cityShown, drawLabels, revoltAt, armyAt });
 })();

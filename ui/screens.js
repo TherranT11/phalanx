@@ -8,7 +8,8 @@
     TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
-    fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw
+    fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
+    armyOf, postOf
   } = window.GAME;
 
   function read(hash) {
@@ -111,6 +112,10 @@
   $('sheetHome').addEventListener('click', () => {
     const city = whereIs(game.reading);
     visit({ city }, city);
+  });
+  $('sheetArmy').addEventListener('click', () => {
+    const army = armyOf(game.reading);
+    visit({ army }, postOf(army));
   });
   $('sheetAssets').addEventListener('click', (e) => {
     const asset = assets[e.target.dataset.asset];

@@ -602,6 +602,42 @@ function check(what, good, seen) {
     check('a roll below the unrest is a revolt of its size', world.dice.every((share, i) => Math.abs(share - i / 6) < 0.05), world.dice);
     check('revolts are beaten, and wear down', world.beaten === 30000 && world.over, world);
 
+    // The standing armies
+    const standing = await ask(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const { armies: text, looks } = window.CONTENT.armies;
+      const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife(G.newLife(game.you)); };
+      begin('france/Napoleone Buonaparte');
+      const name = (a) => a.nation.id + ' ' + a.name;
+      const led = (who) => { const a = G.armyOf(G.personByKey(who)); return a && a.name + (G.leaderOf(a).name === who.split('/')[1] ? ' led' : '') + ' ' + G.postOf(a).name; };
+      const out = {
+        count: G.armies.length, men: G.armies.reduce((n, a) => n + a.men, 0),
+        none: G.nations.filter((n) => !text[n.id] || !looks[n.id] || !G.armies.some((a) => a.nation === n)).map((n) => n.id),
+        broken: G.armies.filter((a) => !(a.men >= 1000) || a.posts.some(([, c]) => !c) || a.leaders.some(([, p]) => !p) || a.sent.some((p) => !p)).map(name),
+        leaderless: G.armies.filter((a) => !G.leaderOf(a)).map(name),
+        idle: G.people.filter((p) => p.standing.id === 'officers' && !G.placeOf(p).ladder.endsWith('avy') && !G.armyOf(p)).map((p) => p.name),
+        sailors: G.people.filter((p) => p.standing.id === 'officers' && G.placeOf(p).ladder.endsWith('avy') && G.armyOf(p)).map((p) => p.name),
+        abroad: G.armies.flatMap((a) => G.officersOf(a).filter((p) => p.nation !== a.nation)).map((p) => p.name),
+        spring: [led('france/Napoleone Buonaparte'), led('austria/Ernst Gideon von Laudon'), led('russia/Alexander Suvorov')],
+        twice: []
+      };
+      for (; game.turn < 16; game.turn++) {
+        const leaders = G.armies.map(G.leaderOf).filter(Boolean);
+        out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
+        if (game.turn === 2) out.autumn = [led('austria/Ernst Gideon von Laudon'), led('poland/Tadeusz Kościuszko')];
+        if (game.turn === 14) out.lafayette = G.armyOf(G.personByKey('france/Gilbert, Marquis of Lafayette'));
+      }
+      G.setLife(null);
+      return out;
+    });
+    console.log('     ' + JSON.stringify(standing));
+    check('every nation has an army, in a real place, under real people', standing.count > 90 && !standing.none.length && !standing.broken.length, standing);
+    check('nearly every army has a general, and nobody has two', standing.leaderless.length <= 5 && !standing.twice.length, standing);
+    check('every officer on land serves in an army of their own, and sailors in none', ![standing.idle, standing.sailors, standing.abroad].some((l) => l.length), standing);
+    check('armies and generals move as history did', standing.spring.join() === 'Army of Burgundy Dijon,Army of Croatia led Karlstadt,Suvorov’s Corps led Galatz' &&
+      standing.autumn.join() === 'Army of the Danube led Belgrade,Army of Lithuania led Brest-Litovsk' && standing.lafayette === null, standing);
+
     // Officers: through the tab, as Napoleon
     await ask(() => {
       window.sessionStorage.clear();
@@ -614,19 +650,56 @@ function check(what, good, seen) {
     await page.click('#tabActions');
     await page.click('#tabCharacter');
     check('the sheet has Wealth, Influence and Command above Legacy', /WEALTH\s+2\s+INFLUENCE\s+1\s+COMMAND\s+4\s+LEGACY\s+8/i.test(await sheet()), await sheet());
+    await page.click('#sheetArmy');
+    await page.waitForTimeout(1000);
+    const card = () => page.innerText('#card');
+    check('his sheet leads to his army', /Army of Burgundy/.test(await card()) && /You serve in this army/.test(await card()) && /Led by\s+Gottfried von Kessel/.test(await card()) && /11,000/.test(await card()) && /Nicolas Lefort/.test(await card()), await card());
+    await shot('army');
+    await ask(() => window.GAME.select());
+    const camp = await ask(() => {
+      const G = window.GAME;
+      const start = performance.now();
+      for (let i = 0; i < 20; i++) G.drawLabels();
+      const each = (performance.now() - start) / 20;
+      for (let y = 120; y < 800; y += 6) for (let x = 400; x < 1100; x += 6) if (G.armyAt(x, y)?.name === 'Army of Burgundy') return { x: x + 6, y: y + 6, each };
+      return { each };
+    });
+    await page.mouse.click(camp.x, camp.y);
+    check('clicking an army on the map opens it', /Army of Burgundy/.test(await card()), [camp, await card()]);
+    check('a frame is drawn in good time', camp.each < 30, camp);
+    await page.click('#card button:has-text("Gottfried von Kessel")');
+    check('and its general’s sheet says so', /ARMY\s+Army of Burgundy\s+Leads 11,000 men/i.test(await sheet()), await sheet());
+    await page.click('#btnNation');
+    await page.waitForTimeout(900);
     await ask(() => { const G = window.GAME; G.game.life.revolts = { Brittany: 50000 }; G.select({ province: G.provinces.find((v) => v.name === 'Brittany') }); });
     check('a province shows its unrest and revolt', /Unrest\s+4 of 6\s+Revolt\s+50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
     const clicked = await ask(() => {
       const G = window.GAME;
       const v = G.provinces.find((o) => o.name === 'Brittany');
       G.select();
-      const sizes = [5000, 10000, 20000, 60000, 90000].map((n) => G.rebelSize(n, 1).army.length);
+      const sizes = [5000, 10000, 20000, 60000, 90000].map((n) => G.groupSize(n, 1).figures);
+      // The first soldier's flag must fit in the picture, down to its far end
+      const pixels = (n) => {
+        G.ctx.save();
+        G.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        G.ctx.fillStyle = '#00ff00';
+        G.ctx.fillRect(0, 0, 800, 600);
+        G.drawSoldiers(G.nationNamed('france'), n, 400, 300, 2);
+        const { data } = G.ctx.getImageData(0, 0, 800, 600);
+        G.ctx.restore();
+        let red = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i] === 216 && data[i + 1] === 52 && data[i + 2] === 58) red++;
+        return red;
+      };
+      const flag = pixels(5000);
+      G.redraw();
       const p = G.toScreen(v.middle);
       const start = performance.now();
       for (const o of G.provinces) G.drawRebels(o, 60000, 700, 400, 0.5);
-      return { sizes, x: p.x + 4, y: p.y - 8, each: (performance.now() - start) / G.provinces.length, hit: G.revoltAt(p.x, p.y)?.name, miss: G.revoltAt(p.x, p.y + 300) };
+      return { flag, sizes, x: p.x + 4, y: p.y - 8, each: (performance.now() - start) / G.provinces.length, hit: G.revoltAt(p.x, p.y)?.name, miss: G.revoltAt(p.x, p.y + 300) };
     });
     check('a figure stands for every 10,000 rebels', clicked.sizes.join() === '1,1,2,6,6' && clicked.hit === 'Brittany' && clicked.miss === null && clicked.each < 5, clicked);
+    check('a lone flag is drawn whole', clicked.flag > 800, clicked.flag);
     await page.mouse.click(clicked.x, clicked.y);
     check('clicking the rebels opens their province', /50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
     await ask(() => { const G = window.GAME; G.game.life.revolts = {}; G.select(); });
