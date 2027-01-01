@@ -16,6 +16,16 @@ window.CONTENT.unrest = {
     calming: 15 // −1, while it is more restless than it began
   },
 
+  // Rebels on the map: three colours from the pole outwards, for a nation or a province.
+  // Others carry their nation's colour, white and red.
+  flags: {
+    france: ['#2f55a4', '#f6f0e2', '#d8343a'],
+    'Austrian Netherlands': ['#26221f', '#eac23e', '#c8302f'],
+    Hungary: ['#3c8a52', '#f6f0e2', '#c8302f'],
+    Leinster: ['#2f8a4e', '#f6f0e2', '#2f8a4e'], Ulster: ['#2f8a4e', '#f6f0e2', '#2f8a4e'], 'Munster and Connacht': ['#2f8a4e', '#f6f0e2', '#2f8a4e']
+  },
+  turbans: ['ottoman', 'egypt', 'tripoli', 'tunis', 'algiers', 'morocco', 'persia'], // where they wear them
+
   // In the spring of 1789: for a whole nation, then for provinces that differ
   nations: {
     france: 2, britain: 1, spain: 1, portugal: 1, dutch: 2, austria: 1, prussia: 1, saxony: 1, bavaria: 1, hanover: 0, germany: 1, poland: 2, russia: 1, sweden: 1, denmark: 0, swiss: 1,

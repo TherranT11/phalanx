@@ -5,7 +5,7 @@
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
-    isShowing, unrestIn, inRevolt, revoltIn
+    isShowing, unrestIn, inRevolt, revoltIn, rebelSize, drawRebels
   } = window.GAME;
 
   let taken = [];
@@ -139,29 +139,44 @@
     }
   }
 
-  /** A red banner over every province in revolt, with how many have risen. */
+  /** Where the rebels of a province stand on the screen, with their number below them. */
   function revoltBox(v) {
     const p = toScreen(v.middle);
-    const w = nationsShown() ? 50 : 62;
-    return { x: p.x - w / 2, y: p.y - 27, w, h: 18 };
+    const scale = nationsShown() ? 0.145 : Math.min(0.36, 0.145 + 0.048 * cam.scale / minScale());
+    const { w, h } = rebelSize(revoltIn(v), scale);
+    const sign = nationsShown() ? 12 : 14;
+    const wide = Math.max(w, sign * 3.5);
+    return { x: p.x - wide / 2, y: p.y - (h + sign) / 2, w: wide, h: h + sign, scale, sign };
   }
 
   function drawRevolts() {
-    for (const v of inRevolt()) {
-      const { x, y, w, h } = revoltBox(v);
+    const armies = inRevolt().map((v) => ({ v, box: revoltBox(v) })).sort((a, b) => a.box.y + a.box.h - b.box.y - b.box.h);
+    for (const { v, box: { x, y, w, h, scale, sign } } of armies) {
+      if (x > viewport.w || x + w < 0 || y > viewport.h || y + h < 0) continue;
+      drawRebels(v, revoltIn(v), x + w / 2, y + (h - sign) / 2, scale);
+    }
+    // All the numbers after all the armies, so that none is hidden
+    for (const { v, box: { x, y, w, h, sign } } of armies) {
+      const middle = x + w / 2;
       ctx.fillStyle = '#9c1c16';
       ctx.strokeStyle = '#ffe2a0';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.rect(x, y, w, h);
+      ctx.rect(middle - sign * 1.75, y + h - sign, sign * 3.5, sign);
       ctx.fill();
       ctx.stroke();
-      ctx.font = '700 ' + (nationsShown() ? 11 : 13) + "px 'Inter', system-ui, sans-serif";
+      ctx.font = '700 ' + (sign - 3) + "px 'Inter', system-ui, sans-serif";
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fff3d8';
-      ctx.fillText(revoltIn(v).toLocaleString('en-US'), x + w / 2, y + h / 2 + 0.5);
+      ctx.fillText(revoltIn(v).toLocaleString('en-US'), middle, y + h - sign / 2 + 0.5);
     }
   }
+
+  /** The province whose rebels are at a point of the screen, if any. */
+  const revoltAt = (x, y) => (game.you && inRevolt().find((v) => {
+    const b = revoltBox(v);
+    return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+  })) || null;
 
   function unrestBox(v) {
     const p = toScreen(v.middle);
@@ -268,5 +283,5 @@
     drawFlag();
   }
 
-  Object.assign(window.GAME, { cityShown, drawLabels });
+  Object.assign(window.GAME, { cityShown, drawLabels, revoltAt });
 })();

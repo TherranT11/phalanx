@@ -34,7 +34,7 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 - **What actions cost and earn, and how far ships sail:** `data/actions.js`.
 - **Ranks, wars and the odds of a fight:** `data/officers.js`.
 - **Everybody's Wealth, Influence and Command to begin with:** `data/stats.js`.
-- **Unrest in each province, and how big revolts are:** `data/unrest.js`, and `unrest` in `data/timeline.js`.
+- **Unrest in each province, how big revolts are, and the rebels' flags:** `data/unrest.js`, and `unrest` in `data/timeline.js`.
 - **Events, and who dies or rises because of them:** `data/timeline.js`.
 - **Invented people:** `data/names.js` has the posts each nation fills, and the names used. They
   come out the same every time. Changing a list of names changes who they are, and a saved
