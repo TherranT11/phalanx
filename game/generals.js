@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    game, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
+    game, standingOf, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
     nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
     ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege
   } = window.GAME;
@@ -215,7 +215,7 @@
 
   // --- You -------------------------------------------------------------------
 
-  setCareerNow(() => (yourArmy() ? 'general' : game.you.standing.id));
+  setCareerNow(() => (yourArmy() ? 'general' : standingOf(game.you)));
   addCareer('general', { doing: { march, besiege, train, raise, patrol, request } });
   addCareer('commanders', { season() { game.life.wealth += BATTLES.pay; } });
 

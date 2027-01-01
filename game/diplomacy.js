@@ -4,7 +4,7 @@
  * game.life from then on. What rulers do about it is in rulers.js.
  */
 (() => {
-  const { CONTENT, game, nations, nationNamed, cities, provinces, areNeighbours, crownOf, diedOn, statsOf, raiseUnrest } = window.GAME;
+  const { CONTENT, game, nations, nationNamed, cities, provinces, areNeighbours, crownOf, diedOn, standingOf, statsOf, raiseUnrest } = window.GAME;
   const RULES = CONTENT.diplomacy;
   const { fronts } = CONTENT.officers;
   const isOn = (f, turn) => f.from <= turn && (f.to === null || turn <= f.to);
@@ -19,10 +19,12 @@
     if (crown && diedOn(crown) === null) return crown;
     const standing = RULES.assemblies[nation.id];
     if (!standing) return null;
-    const able = nation.people.filter((p) => p.standing.id === standing && diedOn(p) === null);
+    const able = nation.people.filter((p) => standingOf(p) === standing && diedOn(p) === null);
     const influence = (p) => statsOf(p).influence + (p === game.you ? 0.5 : 0); // a tie goes to you
     return able.sort((a, b) => influence(b) - influence(a))[0] || null;
   }
+  /** Whether the politicians of a nation choose who leads it. */
+  const isRepublic = (nation) => Boolean(RULES.assemblies[nation.id]) && (!crownOf(nation) || diedOn(crownOf(nation)) !== null);
   const influenceOf = (nation) => (headOf(nation) ? statsOf(headOf(nation)).influence : RULES.nobody);
   const ruledNations = (p) => nations.filter((n) => headOf(n) === p);
   /** Whether you decide for a nation. */
@@ -196,7 +198,7 @@
   const frontsNow = () => [...fronts.filter((f) => !isWar(f) && isOn(f, game.turn)), ...state().wars.map((w) => ({ name: w.name, sides: [...w.a, ...w.b], in: placesOf(w) }))];
 
   Object.assign(window.GAME, {
-    DEALS: RULES, headOf, influenceOf, ruledNations, isYours, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, allied,
+    DEALS: RULES, headOf, influenceOf, ruledNations, isYours, isRepublic, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, allied,
     goodwill, addGoodwill, truceOf, list, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isOccupied, coloursNow, frontsNow, isWar, upper
   });
 })();

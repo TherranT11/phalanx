@@ -8,7 +8,7 @@ a lieutenant or an innkeeper.
 
 So far you can choose someone, meet their family, travel, and watch history unfold season
 by season up to the winter of 1792. Everyone has three actions a season. Business owners,
-officers and generals have a full set of them: other careers can only travel so far. Armies march
+officers, generals, politicians and ministers have a full set of them, and rulers deal with other nations. Armies march
 and fight by themselves, in the wars of history and those that rulers begin. The online world is not open yet.
 
 Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing to install or build.
@@ -37,6 +37,7 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 - **Standing armies, their generals, uniforms and flags:** `data/armies.js`.
 - **How far armies march, their zones, battle cards, Morale, sieges, rulers' orders and what generals' actions do:** `data/battles.js`.
 - **National Treasuries:** `data/treasury.js`.
+- **What politicians and ministers can do, laws and offices:** `data/politics.js`.
 - **Coalitions, Goodwill, and what war and peace cost:** `data/diplomacy.js`. The wars of history are under `fronts` in `data/officers.js`, and players who rule can change them.
 - **Everybody's Wealth, Influence and Command to begin with:** `data/stats.js`.
 - **Unrest in each province, how big revolts are, and the rebels' flags:** `data/unrest.js`, and `unrest` in `data/timeline.js`.

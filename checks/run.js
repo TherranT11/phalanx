@@ -16,37 +16,53 @@ function check(what, good, seen) {
 
 (async () => {
   const browser = await chromium.launch();
+  const helping = [0, 1, 2].map(() => chromium.launch());
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // Fonts come from the web, and may be out of reach here
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   page.setDefaultTimeout(5000);
-  const shot = (name) => (process.env.SHOTS ? page.waitForTimeout(900).then(() => page.screenshot({ path: path.join(process.env.SHOTS, name + '.png') })) : null);
-  const texts = (selector) => page.locator(selector).allInnerTexts();
-  const arrive = (screen) => page.waitForFunction((s) => window.GAME.game.screen === s, screen);
-  const ask = (f, arg) => page.evaluate(f, arg);
+  /** What can be done with a page. */
+  const handle = (page) => {
+    const shot = (name) => (process.env.SHOTS ? page.waitForTimeout(900).then(() => page.screenshot({ path: path.join(process.env.SHOTS, name + '.png') })) : null);
+    const texts = (selector) => page.locator(selector).allInnerTexts();
+    const arrive = (screen) => page.waitForFunction((s) => window.GAME.game.screen === s, screen);
+    const ask = (f, arg) => page.evaluate(f, arg);
 
-  /** On to the next season. If the army you serve in fights, its staff does it for you. */
-  async function advance() {
-    await page.click('#btnAdvance');
-    if (!(await page.isVisible('#battleWindow'))) return;
-    await page.click('#btnStaff');
-    await page.click('#btnBattleOver');
-  }
+    /** On to the next season. If the army you serve in fights, its staff does it for you. */
+    async function advance() {
+      await page.click('#btnAdvance');
+      if (!(await page.isVisible('#battleWindow'))) return;
+      await page.click('#btnStaff');
+      await page.click('#btnBattleOver');
+    }
+    const actions = () => page.innerText('#actions');
+    return { shot, texts, arrive, ask, advance, actions };
+  };
+  const { shot, texts, arrive, ask, advance, actions } = handle(page);
 
   try {
     // The long ones, which need nothing but the rules, each in a page of their own at the same time
-    const aside = async (f) => {
-      const own = await browser.newPage();
-      own.on('pageerror', (e) => errors.push(e.message));
-      await own.goto(PAGE, { waitUntil: 'domcontentloaded' });
-      const found = await own.evaluate(f);
-      await own.close();
-      return found;
+    // and shared between three browsers, as pages of one take turns. Whichever is free takes the next
+    const queue = [];
+    const aside = (f) => new Promise((resolve, reject) => { queue.push({ f, resolve, reject }); });
+    const serve = async (launching) => {
+      const helper = await launching;
+      while (queue.length) {
+        const { f, resolve, reject } = queue.shift();
+        try {
+          const own = await helper.newPage({ viewport: { width: 1500, height: 900 } });
+          own.on('pageerror', (e) => errors.push(e.message));
+          own.setDefaultTimeout(5000);
+          await own.goto(PAGE, { waitUntil: 'domcontentloaded' });
+          resolve(await f(own));
+          await own.close();
+        } catch (e) { reject(e); }
+      }
     };
     const apart = {
-      army: aside(() => {
+      army: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key) => {
@@ -124,8 +140,8 @@ function check(what, good, seen) {
         out.wound = game.life.left === 1 && game.life.wealth === 3;
         G.setLife(null);
         return out;
-      }),
-      world: aside(() => {
+      })),
+      world: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const { people: own } = window.CONTENT.stats;
@@ -189,8 +205,8 @@ function check(what, good, seen) {
         }
         G.setLife(null);
         return out;
-      }),
-      standing: aside(() => {
+      })),
+      standing: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const { armies: text, looks } = window.CONTENT.armies;
@@ -217,8 +233,8 @@ function check(what, good, seen) {
         }
         G.setLife(null);
         return out;
-      }),
-      posts: aside(() => {
+      })),
+      posts: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck: 'posts' }); };
@@ -245,8 +261,8 @@ function check(what, good, seen) {
         out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you), game.life.log.some((e) => e.text === 'You are given command of the Army of Provence.'));
         G.setLife(null);
         return out;
-      }),
-      coast: aside(() => {
+      })),
+      coast: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const box = document.createElement('canvas').getContext('2d');
         const { x0, x1, y0, y1 } = G.WORLD;
@@ -256,8 +272,8 @@ function check(what, good, seen) {
           if (G.isLand(p) !== box.isPointInPath(G.landPath, p.x, p.y)) odd++;
         }
         return odd;
-      }),
-      war: aside(() => {
+      })),
+      war: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key, luck = 'war') => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
@@ -281,6 +297,7 @@ function check(what, good, seen) {
           for (let t = 0; t < 15; t++) {
             const was = G.snapshot();
             const size = new Map(G.armies.map((a) => [a, a.men]));
+            const coming = new Map(G.armies.map((a) => [a, G.columnsTo(a).reduce((m, c) => m + c.men, 0)]));
             const range = G.marchOf(false) * 1.01 + G.BATTLES.retreat * G.KM;
             G.passSeason();
             const fought = game.life.log.filter((e) => e.turn === game.turn && /^Battle/.test(e.text));
@@ -288,7 +305,7 @@ function check(what, good, seen) {
             for (const a of G.standing()) {
               if (G.far(a, was.get(a)) > range) seen.jumps++;
               if (!(a.morale >= 0 && a.morale <= 10 && Number.isInteger(a.morale)) || a.men % 100 || a.men < 1000 || !G.provinceAt(a)) out.bad.push(a.id + ' ' + game.turn + ' ' + a.men + ' ' + a.morale + ' ' + a.x + ',' + a.y);
-              if (a.men > size.get(a) + 30000) out.bad.push('grew ' + a.id);
+              if (a.men > size.get(a) + 40000 + coming.get(a)) out.bad.push('grew ' + a.id);
               const p = G.leaderOf(a);
               if (p && G.handOf(p).length > G.statsOf(p).command) out.bad.push('hand ' + p.name);
               if (p && G.statsOf(p).wealth < 0) out.bad.push('poor ' + p.name);
@@ -365,8 +382,8 @@ function check(what, good, seen) {
         out.many = many(1);
         G.setLife(null);
         return out;
-      }),
-      general: aside(() => {
+      })),
+      general: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
@@ -408,10 +425,10 @@ function check(what, good, seen) {
         out.not = ['march', 'raise', 'train', 'patrol', 'request'].some((w) => G.act(w, G.armies[0]));
         G.setLife(null);
         return out;
-      })
+      }))
     };
     Object.assign(apart, {
-      sieges: aside(() => {
+      sieges: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
@@ -469,8 +486,8 @@ function check(what, good, seen) {
         }
         G.setLife(null);
         return out;
-      }),
-      orders: aside(() => {
+      })),
+      orders: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
@@ -557,8 +574,8 @@ function check(what, good, seen) {
         game.turn = 0;
         G.setLife(null);
         return out;
-      }),
-      rulers: aside(() => {
+      })),
+      rulers: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
         const n = G.nationNamed;
@@ -649,8 +666,176 @@ function check(what, good, seen) {
         out.size = JSON.stringify(game.life).length;
         G.setLife(null);
         return out;
-      })
+      }))
     });
+    apart.politics = aside((own) => own.evaluate(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const n = G.nationNamed;
+      const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); };
+      const again = (i) => { game.life.luck = 'x' + i; game.life.ran = []; game.life.left = 3; game.life.log = []; };
+      const last = () => game.life.log.at(-1)?.text || '';
+      const france = n('france');
+      const province = (name) => G.provinces.find((v) => v.name === name);
+      const out = { bad: [] };
+      const MIRABEAU = 'france/Honoré, Count of Mirabeau';
+      const NECKER = 'france/Jacques Necker';
+      // Speeches come out as often as they say, calm or stir, and a 1 while stirring means prison
+      begin(MIRABEAU, 'a');
+      const v = G.here().province;
+      game.life.influence = 6;
+      const said = G.speechChance();
+      const count = { calm: 0, jailed: 0, once: true };
+      for (let i = 0; i < 600; i++) { again(i); game.life.unrest = {}; const was = G.unrestIn(v); G.act('speak', false); if (G.unrestIn(v) === was - 1) count.calm++; if (G.act('speak', false)) count.once = false; }
+      for (let i = 0; i < 600; i++) { again(i); game.life.unrest = {}; game.life.revolts = {}; game.life.arrested = false; G.act('speak', true); if (game.life.arrested) count.jailed++; if (game.life.arrested !== /Rolled|arrested/.test(last())) out.bad.push(last()); }
+      out.speech = [said, Math.round(count.calm / 6), Math.round(count.jailed / 6), count.once];
+      game.life.arrested = true;
+      G.passSeason();
+      out.jail = game.life.left;
+      // A pamphlet
+      begin(MIRABEAU, 'b');
+      let read = 0;
+      for (let i = 0; i < 600; i++) { again(i); game.life.wealth = 1; game.life.influence = 5; G.act('publish'); read += game.life.influence - 5; if (game.life.wealth) out.bad.push('free pamphlet'); }
+      out.pamphlet = Math.round(read / 6);
+      // Laws: one a year, and each does what it says
+      const law = (id, setUp) => {
+        for (let i = 0; i < 200; i++) {
+          begin(MIRABEAU, 'law' + id + i);
+          game.life.treasury.france = 50;
+          if (setUp) setUp();
+          const was = { unrest: new Map(G.provinces.map((o) => [o, G.unrestIn(o)])), men: new Map(G.armies.map((a) => [a, a.men])), income: G.incomeOf(france), influence: game.life.influence, legacy: game.life.legacy };
+          G.act('propose', id);
+          if (!/It passes/.test(last())) continue;
+          const changed = G.provinces.filter((o) => G.unrestIn(o) !== was.unrest.get(o) || G.revoltIn(o));
+          return [changed.length, changed.every((o) => o.nation === france && (G.revoltIn(o) || Math.abs(G.unrestIn(o) - was.unrest.get(o)) === 1)), G.treasuryOf(france), G.incomeOf(france) >= was.income + 5 - changed.length ? 'richer' : G.incomeOf(france) - was.income,
+            G.armies.filter((a) => a.men === was.men.get(a) + 10000).length > 2, game.life.influence - was.influence, game.life.legacy - was.legacy, Boolean(G.whyNoLaw(france, id))].join();
+        }
+        return 'never';
+      };
+      out.laws = ['nobles', 'bread', 'militia', 'trade'].map((id) => law(id));
+      out.earns = G.fromLaws(france, 'earns');
+      // Restless provinces make the ruler listen
+      begin(MIRABEAU, 'c');
+      const before = [G.crisis(france), G.appealChance()];
+      for (const o of G.provincesOf(france)) game.life.unrest[o.name] = 4;
+      out.crisis = [...before, G.crisis(france), G.appealChance()];
+      // Denouncing: one loses 1 Influence, and a minister with none falls
+      const necker = G.personByKey(NECKER);
+      let won = 0;
+      const told = G.denounceChance(necker);
+      for (let i = 0; i < 600; i++) { again(i); game.life.sway = {}; const was = [game.life.influence, G.statsOf(necker).influence]; G.act('accuse', necker); const d = [game.life.influence - was[0], G.statsOf(necker).influence - was[1]]; if (d[1] === -1 && !d[0]) won++; else if (d[0] !== -1 || d[1]) out.bad.push('denounced ' + d); game.life.influence = was[0]; }
+      out.denounce = [told, Math.round(won / 6)];
+      game.life.sway = { [NECKER]: 1 - G.statsAtFirst(necker).influence };
+      for (let i = 0; G.standingOf(necker) === 'ministers' && i < 50; i++) { again(i); G.act('accuse', necker); }
+      out.fell = [G.careerOf(necker), G.standingOf(necker), G.ministers(france).includes(necker), G.act('accuse', necker)].join();
+      // Office: only in the capital. Whoever held it goes, and you act as a minister
+      begin(MIRABEAU, 'd');
+      game.life.at = G.cities.find((c) => c.name === 'Marseille').id;
+      const away = G.act('seek', 'finance');
+      game.life.at = france.capital.id;
+      const puysegur = G.holderOf(france, 'war');
+      for (let i = 0; G.careerNow() === 'notables' && i < 100; i++) { again(i); G.act('seek', 'war'); }
+      out.office = [away, G.careerNow(), G.careerOf(game.you), G.officeOf(game.you), G.careerOf(puysegur), G.act('publish')].join();
+      // 1 Wealth for 15,000 men under a minister of war, and no more than 50,000 a season
+      game.life.left = 3;
+      game.life.treasury.france = 20;
+      const army = G.fundable(france)[0];
+      const deals = JSON.stringify(G.funding(game.you));
+      G.act('fund', army, 30000);
+      G.act('fund', army, 15000);
+      out.fund = [deals, JSON.stringify(G.funding(game.you)), G.treasuryOf(france), G.columnsTo(army).map((c) => c.men).join('+'), G.act('fund', army, 15000)].join();
+      // Ministers: taxes, works, pockets
+      begin(NECKER, 'e');
+      game.life.treasury.france = 20;
+      const calmest = G.taxable()[0];
+      const quiet = G.unrestIn(calmest);
+      G.act('tax', calmest);
+      out.tax = [G.treasuryOf(france), G.revoltIn(calmest) ? 'revolt' : G.unrestIn(calmest) - quiet, G.act('tax', calmest)].join();
+      const angriest = G.improvable()[0];
+      const angry = G.unrestIn(angriest);
+      G.act('works', angriest);
+      out.works = [G.treasuryOf(france), G.unrestIn(angriest) - angry].join();
+      out.ordinary = G.funding(game.you).map((d) => d.join(':')).join();
+      let caught = 0;
+      for (let i = 0; i < 600; i++) {
+        again(i); game.life.posts = {}; game.life.influence = 7; game.life.wealth = 0; game.life.treasury.france = 5;
+        G.act('pocket');
+        if (G.careerNow() === 'notables') { caught++; if (game.life.influence !== 5 || game.life.wealth || G.treasuryOf(france) !== 5) out.bad.push('caught'); } else if (game.life.wealth !== 3 || G.treasuryOf(france)) out.bad.push('pocketed');
+      }
+      out.caught = Math.round(caught / 6);
+      // Advice: the nation does it, not you
+      begin('france/Armand, Count of Montmorin', 'f');
+      game.life.treasury.france = 40;
+      const [spain, prussia] = [n('spain'), n('prussia')];
+      const wish = (what, to, done) => { for (let i = 0; i < 300 && !done(); i++) { again(i); G.act('advise', what, to); } return last(); };
+      out.advice = [wish('subsidy', spain, () => G.treasuryOf(france) === 20), G.goodwill(france, spain), wish('declare', prussia, () => game.life.declared.length)].join('|');
+      G.passSeason();
+      out.war = G.atWar(france, prussia);
+      wish('peace', prussia, () => !G.atWar(france, prussia));
+      out.peace = [G.atWar(france, prussia), G.act('declare', france, n('sweden')), G.officeOf(game.you)].join();
+      // In the Republic a second arrest can be the last
+      begin('france/Emmanuel Joseph Sieyès', 'g');
+      for (let t = 0; t < 14; t++) G.passSeason();
+      out.blade = [0, 0];
+      const monarchy = G.isRepublic(n('spain'));
+      for (let i = 0; i < 600; i++) { game.life.luck = 'b' + i; game.life.dead = ''; game.life.arrests = i % 2; G.jail(false); if (game.life.dead) out.blade[i % 2]++; }
+      out.blade = [out.blade[0], Math.round(out.blade[1] / 3), monarchy, G.isRepublic(france)].join();
+      // Your subjects ask you to sign their laws, and your ministers leave your treasury alone
+      begin('russia/Catherine II', 'h');
+      let asked = 0;
+      for (let t = 0; t < 15; t++) {
+        G.passSeason();
+        for (const q of game.life.news.splice(0)) if (q.ask) { if (q.ask.kind === 'law') asked++; G.answer(q, q.ask.kind === 'law'); }
+      }
+      out.signed = [asked > 0, G.lawsOf(n('russia')).passed.length > 0, game.life.log.some((e) => /^You sign/.test(e.text))].join();
+      // The computer's people: some rise, some fall, and nobody breaks anything
+      out.rivals = { laws: 0, falls: 0, offices: 0, denounced: 0 };
+      for (let k = 0; k < 6; k++) {
+        begin(k % 2 ? NECKER : MIRABEAU, 'z' + k);
+        for (let t = 0; t < 15; t++) {
+          G.passSeason();
+          const copy = JSON.parse(JSON.stringify(game.life));
+          G.setLife(copy);
+          for (const p of G.people) { const i = G.statsOf(p).influence; if (!(i >= 0 && i <= Math.max(10, G.statsAtFirst(p).influence))) out.bad.push(p.name + ' ' + i); }
+          for (const o of G.nations) if (!(G.treasuryOf(o) >= 0)) out.bad.push('treasury ' + o.id);
+          for (const c of game.life.columns) if (!(c.men > 0)) out.bad.push('column');
+        }
+        for (const e of game.life.log) {
+          if (/undefined|NaN|null|\[object/.test(e.text)) out.bad.push(e.text);
+          if (/passes a law/.test(e.text)) out.rivals.laws++;
+          if (/fall from office/.test(e.text)) out.rivals.falls++;
+          if (/ is now .*in place of/.test(e.text)) out.rivals.offices++;
+          if (/ denounces you /.test(e.text)) out.rivals.denounced++;
+        }
+      }
+      G.setLife(null);
+      return out;
+    }));
+    // A politician and a minister, as they are played
+    const played = (who, tries) => aside(async (own) => {
+      await own.evaluate((h) => { window.location.hash = h; }, 'play/' + who);
+      await own.click('#btnBegin');
+      await own.click('#tabActions');
+      const titles = await own.locator('#actionList h3').allInnerTexts();
+      const results = [];
+      for (const text of tries) {
+        await own.click(`#actionList button:enabled:text-is("${text}")`);
+        results.push(await own.innerText('#actionResult'));
+      }
+      return [titles.join(), ...results];
+    });
+    apart.mirabeau = played('france/honore-count-of-mirabeau', ['Calm: −1 Unrest', 'Propose', 'Denounce']);
+    apart.necker = played('france/jacques-necker', ['Levy', 'Fund', 'Advise']);
+    apart.nations = aside(async (own) => {
+      const lost = [];
+      for (const hash of await own.evaluate(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id))) {
+        await own.evaluate((h) => { window.location.hash = h; }, hash);
+        await own.waitForTimeout(60);
+        if (!(await own.evaluate(() => window.GAME.game.screen === 'map' && Number.isFinite(window.GAME.cam.scale)))) lost.push(hash);
+      }
+      return lost;
+    });
+    helping.forEach(serve);
     Object.values(apart).forEach((p) => p.catch(() => {})); // each is waited for below
 
     await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
@@ -984,7 +1169,6 @@ function check(what, good, seen) {
     await arrive('map');
     await page.click('#btnBegin');
     await page.click('#tabActions');
-    const actions = () => page.innerText('#actions');
     const wealth = async () => Number(await page.innerText('[data-fact="Wealth"]'));
     check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract' && /3 left/.test(await actions()) && (await wealth()) === 8, await actions());
     await page.waitForTimeout(1450);
@@ -1096,6 +1280,24 @@ function check(what, good, seen) {
     check('nobody in business is idle', !years.idle.length, years.idle);
 
     // Officers: the rules
+    const mirabeau = await apart.mirabeau;
+    check('a politician has five actions and Travel', mirabeau[0] === 'Travel,Give a Speech,Publish a Pamphlet,Propose a Law,Denounce a Minister,Seek Office' && /^You speak to the people of Provence/.test(mirabeau[1]) && /^You propose a law, Tax the Nobles/.test(mirabeau[2]) && /^You denounce/.test(mirabeau[3]), mirabeau);
+    const neckers = await apart.necker;
+    check('a minister has five actions and Travel', neckers[0] === 'Travel,Levy a Tax,Public Works,Fund an Army,Advise the Ruler,Line Your Pockets' && /\+15 to the National Treasury/.test(neckers[1]) && /^You spend 1 .*10,000 men form up in Paris/.test(neckers[2]) && /^You advise Louis XVI/.test(neckers[3]), neckers);
+    const pol = await apart.politics;
+    const about = (a, b) => Math.abs(a - b) < 7;
+    check('speeches work as often as they say, once a season in each province, and a 1 is prison', about(pol.speech[0], pol.speech[1]) && pol.speech[0] > 10 && about(pol.speech[2], 17) && pol.speech[3] && pol.jail === 1, pol);
+    check('a pamphlet is read on a 5 or 6', about(pol.pamphlet, 33), pol.pamphlet);
+    check('laws do what they say, one a year', pol.laws[0].startsWith('2,true,50,') && /,1,3,true$/.test(pol.laws[0]) && /^\d\d?,true,20,/.test(pol.laws[1]) && /^3,true,50,.*,true,1,3,true$/.test(pol.laws[2]) && pol.laws[3] === '0,true,50,-3,false,1,3,true' && pol.earns === 1, pol.laws);
+    check('unrest makes the ruler listen', pol.crisis[2] === 3 && pol.crisis[3] > pol.crisis[1] + 20, pol.crisis);
+    check('denouncing costs one side Influence, and ministers fall', about(...pol.denounce) && pol.fell === 'Former minister,notables,false,false', [pol.denounce, pol.fell]);
+    check('office is won in the capital, and its holder goes', pol.office === 'false,ministers,Minister of War,war,Former minister,false', pol.office);
+    check('1 Wealth raises 10,000 men, or 15,000 for a minister of war, up to 50,000', pol.fund === '[[1,15000],[2,30000],[3,45000],[4,50000]],[[1,5000]],17,30000+15000,false' && pol.ordinary === '1:10000,2:20000,3:30000,4:40000,5:50000', [pol.fund, pol.ordinary]);
+    check('taxes, works and pockets', /^35,(1|revolt),false$/.test(pol.tax) && pol.works === '25,-1' && about(pol.caught, 17), pol);
+    check('rulers follow advice', /sends 20 Wealth from its treasury.*\|3\|.*declares war on Prussia/.test(pol.advice) && pol.war && pol.peace === 'false,false,foreign', [pol.advice, pol.war, pol.peace]);
+    check('a second arrest in the Republic can be the last', /^0,(2[6-9]|3\d|40),false,true$/.test(pol.blade), pol.blade);
+    check('a ruler is asked to sign laws', pol.signed === 'true,true,true', pol.signed);
+    check('the computer’s politicians and ministers scheme, and break nothing', !pol.bad.length && Object.values(pol.rivals).every((k) => k > 0), [pol.bad.slice(0, 5), pol.rivals]);
     const army = await apart.army;
     console.log('     ' + JSON.stringify(army));
     check('every officer has a rank, and somebody over them', !army.noSuperior.length && !army.odd.length && !army.lost.length, army);
@@ -1381,13 +1583,7 @@ function check(what, good, seen) {
     await page.click('#tabActions');
 
     // As one person from every nation, in turn
-    const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
-    const lost = [];
-    for (const hash of firsts) {
-      await ask((h) => { window.location.hash = h; }, hash);
-      await page.waitForTimeout(60);
-      if (!(await ask(() => window.GAME.game.screen === 'map' && Number.isFinite(window.GAME.cam.scale)))) lost.push(hash);
-    }
+    const lost = await apart.nations;
     check('every nation can be played', !lost.length, lost);
     for (const hash of ['people/ragusa', 'people/ottoman', 'play/malta/emmanuel-de-rohan-polduc', 'play/russia/' + 'catherine-ii']) {
       await ask((h) => { window.location.hash = h; }, hash);
@@ -1399,6 +1595,7 @@ function check(what, good, seen) {
   }
   check('no errors on the page', !errors.length, errors);
   await browser.close();
+  for (const helper of helping) await (await helper).close();
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exitCode = failed ? 1 : 0;
 })();

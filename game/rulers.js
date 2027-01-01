@@ -37,6 +37,9 @@
 
   // --- Envoys and subsidies --------------------------------------------------
 
+  let listening = null; // the nation whose ruler is following a minister's advice
+  const mayAct = (by) => isYours(by) || listening === by;
+
   const did = (what, by, to) => what + by.id + '/' + to.id;
   function whyNoGift(what, by, to) {
     if (goodwill(by, to) >= RULES.most) return 'Goodwill is as high as it goes.';
@@ -49,13 +52,13 @@
     return ' Goodwill with ' + to.short + ' is now ' + plain(goodwill(by, to)) + '.';
   };
   function envoy(by, to) {
-    if (!isYours(by) || whyNoGift('envoy', by, to)) return '';
+    if (!mayAct(by) || whyNoGift('envoy', by, to)) return '';
     game.life.ran.push(did('envoy', by, to));
     const { won, words } = deal(by, to, 'envoy');
     return 'Your envoy to ' + to.short + ' is ' + (won ? 'well received ' : 'sent home ') + words + '.' + (won ? better(by, to) : '');
   }
   function subsidy(by, to) {
-    if (!isYours(by) || whyNoGift('subsidy', by, to)) return '';
+    if (!mayAct(by) || whyNoGift('subsidy', by, to)) return '';
     game.life.ran.push(did('subsidy', by, to));
     fillTreasury(by, -RULES.subsidy);
     fillTreasury(to, RULES.subsidy);
@@ -82,7 +85,7 @@
     return { come: able.filter(comes), stay: able.filter((n) => !comes(n)) };
   }
   function declare(by, on) {
-    if (!isYours(by) || whyNoWar(by, on)) return '';
+    if (!mayAct(by) || whyNoWar(by, on)) return '';
     game.life.declared.push([by.id, on.id]);
     return 'You declare war on ' + on.short + '. It begins when the season ends.';
   }
@@ -158,7 +161,7 @@
     note(by.short + ' and ' + to.short + ' make peace. ' + termsInWords(terms, by) + (still ? ' The war goes on without ' + (still === by ? to : by).short + '.' : ''), (isYours(by) ? to : by).id);
   }
   function peace(by, to, terms) {
-    if (!isYours(by) || !canTreat(by, to) || (terms.kind === 'province' && !askable(by, to).some((v) => v.name === terms.province)) || game.life.ran.includes(did('peace', by, to))) return '';
+    if (!mayAct(by) || !canTreat(by, to) || (terms.kind === 'province' && !askable(by, to).some((v) => v.name === terms.province)) || game.life.ran.includes(did('peace', by, to))) return '';
     game.life.ran.push(did('peace', by, to));
     const { won, words } = deal(by, to, 'peace', bonusOf(by, to, terms));
     if (won) makePeace(by, to, terms);
@@ -208,6 +211,14 @@
     return 'You call your coalition to war. ' + answers.map(({ n, won, words }) => n.short + (won ? ' comes ' : ' stays at home ') + words).join('. ') + '.';
   }
 
+  /** A ruler follows their minister's advice. Returns what came of it. */
+  function advised(by, what, to) {
+    listening = by;
+    const text = { envoy, subsidy, declare, peace }[what](by, to, { kind: 'keep' });
+    listening = null;
+    return text.replace(/^Your envoy/, 'The envoy').replace(/^You send/, by.short + ' sends').replace('from your treasury', 'from its treasury').replace(/^You declare/, by.short + ' declares').replace('your peace', 'the peace');
+  }
+
   addCommon({ envoy, subsidy, declare, peace, invite, expel, enlist, quit, call });
 
   // --- Questions for you -----------------------------------------------------
@@ -219,11 +230,16 @@
   const happens = (texts) => { game.life.missed = game.life.missed.filter((t) => !texts.includes(t)); };
   const warNamed = (id) => wars().map((w) => w.war).find((w) => w.id === id) || null;
 
+  const answers = {};
+  /** What comes of a kind of question asked elsewhere: a function of what was asked, and whether you said yes. */
+  const addAnswer = (kind, job) => { answers[kind] = job; };
+
   /** What you said to a question. */
   function answer({ ask: q }, yes) {
     const n = q.nation && nationNamed(q.nation);
     game.unsaved = true;
-    if (q.kind === 'war') {
+    if (answers[q.kind]) answers[q.kind](q, yes);
+    else if (q.kind === 'war') {
       if (!yes) return note('You keep ' + n.short + ' out of ' + fronts[q.front].name + '.');
       const begun = startFront(q.front, q.others.map(nationNamed), n);
       if (begun) happens(q.restore);
@@ -411,6 +427,6 @@
   });
 
   Object.assign(window.GAME, {
-    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, termsInWords, ledBy, callable, answer, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
+    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
   });
 })();

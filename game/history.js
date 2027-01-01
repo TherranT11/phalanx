@@ -34,7 +34,7 @@
       }
       events.push(e);
       for (const key of e.dies || []) died.set(personByKey(key), e.turn);
-      for (const [key, post] of Object.entries(e.becomes || {})) careers.set(personByKey(key), post);
+      for (const [key, post] of Object.entries(e.becomes || {})) careers.set(personByKey(key), { post, turn: e.turn });
       if (e.ruler) rulers.set(e.nation, e.ruler);
       if (e.name) names.set(e.nation, e.name);
       if ('crown' in e) crowns.set(e.nation, e.crown && personByKey(e.crown));
@@ -47,7 +47,14 @@
   const eventsSoFar = () => history().events.slice().sort((a, b) => b.turn - a.turn);
   /** The turn someone died in, or null while they live. */
   const diedOn = (p) => history().died.get(p) ?? null;
-  const careerOf = (p) => (p === game.you && game.life?.career) || history().careers.get(p) || game.life?.raised[keyOf(p)] || p.position;
+  /** The office someone has won or lost in this campaign, unless history has moved them on since: [standing, title, turn], or null. */
+  function postOf(p) {
+    const post = game.life?.posts[keyOf(p)];
+    return post && !(history().careers.get(p)?.turn > post[2]) ? post : null;
+  }
+  const careerOf = (p) => postOf(p)?.[1] || (p === game.you && game.life?.career) || history().careers.get(p)?.post || game.life?.raised[keyOf(p)] || p.position;
+  /** The id of someone's standing now, which changes when ministers fall and politicians rise. */
+  const standingOf = (p) => postOf(p)?.[0] || (p.standing?.id === 'ministers' && /^Former/.test(careerOf(p)) ? 'notables' : p.standing?.id);
   const rulerOf = (nation) => history().rulers.get(nation) || nation.ruler;
   const nationName = (nation) => history().names.get(nation) || nation.name;
   /** The person a nation's people answer to, or null where it is nobody we know. */
@@ -57,5 +64,5 @@
   }
   const peopleOf = (city) => people.filter((p) => whereIs(p) === city && diedOn(p) === null);
 
-  Object.assign(window.GAME, { timeline, LAST_TURN, eventsSoFar, diedOn, careerOf, rulerOf, nationName, crownOf, peopleOf });
+  Object.assign(window.GAME, { timeline, LAST_TURN, eventsSoFar, diedOn, careerOf, standingOf, rulerOf, nationName, crownOf, peopleOf });
 })();
