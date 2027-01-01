@@ -9,10 +9,12 @@
 (() => {
   const {
     CONTENT, game, nations, provincesOf, nationNamed, personByKey, keyOf, chance, diedOn, careerOf, standingOf, statsOf, unrestIn, revoltIn, raiseUnrest, gainLegacy, pay, note, tell, here, DEALS,
-    onSeason, addCareer, addAnswer, askYou, headOf, influenceOf, isYours, isRepublic, seatOf, treasuryOf, fillTreasury, lawsOf, whyNoGift, whyNoWar, canTreat, advised, nameOf, dateOf,
+    onSeason, addCareer, addAnswer, askYou, headOf, influenceOf, isYours, isRepublic, isAfterTerror, seatOf, treasuryOf, fillTreasury, lawsOf, whyNoGift, whyNoWar, canTreat, advised, nameOf, dateOf,
     standing, changeArmy, groundOf, enemiesOf, many, oddsOf, easeUnrest, reserveOf, addReserve
   } = window.GAME;
   const RULES = CONTENT.politics;
+  /** A republic where politicians send each other to the guillotine. */
+  const isDeadly = (nation) => isRepublic(nation) && !isAfterTerror();
   const isActive = (p) => diedOn(p) === null && !/^Prisoner/.test(careerOf(p));
   const byInfluence = (a, b) => statsOf(b).influence - statsOf(a).influence;
   const inOrder = (nation, kind) => nation.people.filter((p) => standingOf(p) === kind && isActive(p)).sort(byInfluence);
@@ -73,7 +75,7 @@
     if (now) life.left = Math.min(life.left, 1);
     else life.arrested = true;
     let words = 'You are arrested, and have one action ' + (now ? 'this' : 'next') + ' season.';
-    if (life.arrests > 1 && isRepublic(game.nation)) {
+    if (life.arrests > 1 && isDeadly(game.nation)) {
       const roll = die('blade');
       if (roll <= RULES.guillotine) life.dead = 'Sent to the guillotine by the Revolution.';
       words = roll <= RULES.guillotine ? 'You are arrested again. Rolled ' + roll + ': you are sent to the guillotine.' : words + ' Rolled ' + roll + ': you escape the guillotine.';
@@ -107,7 +109,7 @@
     const ruined = won && !statsOf(target).influence;
     const falls = ruined && standingOf(target) === 'ministers';
     if (falls) dismiss(target);
-    return { won, falls, jailed: ruined && !falls && isRepublic(target.nation), words };
+    return { won, falls, jailed: ruined && !falls && isDeadly(target.nation), words };
   }
 
   const lawNamed = (id) => RULES.laws.find((l) => l.id === id);
@@ -207,7 +209,7 @@
     return start + (won ? 'It passes!' + passLaw(game.nation, id, game.you) : ruler() + ' refuses to sign it.');
   }
   /** Who can be denounced: ministers, and in a republic other politicians. */
-  const targets = (nation, by) => [...ministers(nation), ...(isRepublic(nation) ? politicians(nation).filter((p) => statsOf(p).influence > 0) : [])].filter((p) => p !== by);
+  const targets = (nation, by) => [...ministers(nation), ...(isDeadly(nation) ? politicians(nation).filter((p) => statsOf(p).influence > 0) : [])].filter((p) => p !== by);
   const denounceChance = (target) => oddsOf(game.life.influence - statsOf(target).influence);
   function accuse(target) {
     if (!targets(game.nation, game.you).includes(target)) return '';
@@ -316,7 +318,7 @@
       if (near || falls) note(text, target === game.you ? undefined : nation.id);
       if (target === game.you && won) tell('You are denounced', text);
     };
-    if (isRepublic(nation) && rand() * 100 < RULES.republic) return accusing(politicians(nation).find((q) => q !== p && statsOf(q).influence > 0));
+    if (isDeadly(nation) && rand() * 100 < RULES.republic) return accusing(politicians(nation).find((q) => q !== p && statsOf(q).influence > 0));
     let n = rand() * 100;
     const what = Object.keys(RULES.habits).find((id) => (n -= RULES.habits[id]) < 0);
     const angriest = quiet(nation).at(-1);

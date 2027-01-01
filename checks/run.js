@@ -33,6 +33,21 @@ function check(what, good, seen) {
     /** On to the next season. If the army you serve in fights, its staff does it for you. */
     async function advance() {
       await page.click('#btnAdvance');
+      await battles();
+      // France may have something to decide, which the checks stay out of
+      for (;;) {
+        await page.waitForTimeout(20); // one window opens a moment after another has closed
+        const open = await page.evaluate(() => {
+          const G = window.GAME;
+          const [news] = G.game.life.news;
+          if (!document.getElementById('newsWindow').open || !news) return '';
+          return news.options ? 'choice' : G.REVOLUTION.events.some((e) => e.title === news.title) ? 'result' : '';
+        });
+        if (!open) return;
+        await page.click(open === 'choice' ? '#newsOptions .option:enabled >> nth=-1' : '#btnNewsYes');
+      }
+    }
+    async function battles() {
       if (!(await page.isVisible('#battleWindow'))) return;
       if (await page.isVisible('#btnStaff')) {
         await page.click('#btnStaff');
@@ -63,6 +78,7 @@ function check(what, good, seen) {
           own.on('pageerror', (e) => errors.push(e.message));
           own.setDefaultTimeout(5000);
           await own.goto(PAGE, { waitUntil: 'domcontentloaded' });
+          await own.evaluate(() => { window.GAME.REVOLUTION.votes.luck = 0; }); // so that France decides as it did
           resolve(await f(own));
           await own.close();
         } catch (e) { reject(e); }
@@ -244,8 +260,10 @@ function check(what, good, seen) {
           const leaders = G.armies.map(G.leaderOf).filter(Boolean);
           out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
           if (game.turn === 2) out.autumn = [led('austria/Ernst Gideon von Laudon'), led('poland/Tadeusz Kościuszko')];
-          if (game.turn === 14) out.lafayette = G.armyOf(G.personByKey('france/Gilbert, Marquis of Lafayette'));
         }
+        game.turn = 14;
+        G.setLife(G.newLife(game.you)); // a campaign that knows what France decided until then
+        out.lafayette = G.armyOf(G.personByKey('france/Gilbert, Marquis of Lafayette'))?.name ?? null;
         G.setLife(null);
         return out;
       })),
@@ -683,6 +701,89 @@ function check(what, good, seen) {
         for (game.turn = 0; game.turn <= 15; game.turn++) for (const c of G.coalitions) for (const a of G.membersOf(c)) for (const b of G.membersOf(c)) if (G.atWar(a, b)) out.clash.push(a.id + b.id + game.turn);
         game.turn = 0;
         G.setLife(null);
+        return out;
+      })),
+      revolution: aside((own) => own.evaluate(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const out = { bad: [], ends: {}, steered: {}, alone: [0, 0] };
+        const still = Object.fromEntries(G.armies.map((a) => [a.id, { ...a.first, men: 0 }]));
+        const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck, armies: still }); };
+        /** Read all there is to read, and answer as told. Returns the titles. */
+        const read = (choose) => {
+          const titles = [];
+          for (let n; (n = game.life.news.shift());) {
+            titles.push(n.title);
+            if (/undefined|NaN|\bnull\b|KING|\[object/.test([n.title, n.text, ...(n.rows || []).flat(), ...(n.options || []).flatMap((o) => [o.label, o.about])].join(' '))) out.bad.push(n.text);
+            if (n.ask) G.answer(n, n.options ? choose(n) : false);
+          }
+          return titles;
+        };
+        const first = (n) => n.options.find((o) => !o.off).id;
+        const years = (choose, until = 47) => { const all = []; while (game.turn < until && !game.life.dead) { G.passSeason(); all.push(...read(choose)); } return all; };
+        const regime = () => G.revolution().regime;
+        const LUCK = 60;
+        // As it was, with no luck: every season in order
+        begin('swiss/' + G.nationNamed('swiss').people.slice().sort((a, b) => G.yearsOf(a) - G.yearsOf(b))[0].name, 'h');
+        const way = [];
+        for (let t = 0; t < 47; t++) { G.passSeason(); read(first); if (way.at(-1) !== regime()) way.push(regime()); }
+        out.way = way.join();
+        // The King decides for himself, and keeps or loses it
+        begin('france/Louis XVI', 'k');
+        G.passSeason();
+        out.king = [game.life.news[0].say, game.life.news[0].options.length].join();
+        read((n) => (n.ask.event === 'oath' ? 'charter' : first(n)));
+        out.charter = [regime(), G.nationName(game.nation), G.isYours(game.nation)].join();
+        begin('france/Louis XVI', 'k');
+        game.life.influence = 0;
+        const fate = years((n) => ({ varennes: 'stay' })[n.ask.event] || first(n), 16);
+        out.fall = [fate.includes('The Trial of Louis Capet'), /^Guillotined in Paris/.test(game.life.dead), G.isYours(game.nation)].join();
+        // Everybody takes part in their own way
+        out.says = ['Maximilien Robespierre', 'Gilbert, Marquis of Lafayette', 'Jean-Frédéric Perregaux', 'Louis Joseph'].map((name) => { begin('france/' + name, 's'); G.passSeason(); return game.life.news[0].say?.split('. ')[1] || 'only told'; });
+        begin('france/Jean-Frédéric Perregaux', 's');
+        G.passSeason();
+        const wealth = game.life.wealth;
+        const asked = game.life.news.shift();
+        G.answer(asked, asked.options[0].id);
+        out.paid = wealth - game.life.wealth;
+        // A season that ends with something open settles it, without you
+        begin('france/Maximilien Robespierre', 'o');
+        G.passSeason();
+        G.passSeason();
+        out.open = [G.decisionsSoFar().some(([id]) => id === 'oath'), game.life.news.filter((n) => n.options).length].join();
+        // Terror, and then none
+        begin('france/Emmanuel Joseph Sieyès', 't');
+        years(first, 19);
+        const before = G.isAfterTerror();
+        years(first, 30);
+        out.terror = [before, G.isAfterTerror()].join();
+        // Saved, and from before there was any of this
+        begin('france/Lazare Carnot', 'v');
+        years(first, 22);
+        const kept = JSON.parse(JSON.stringify(game.life));
+        const at = [regime(), G.diedOn(G.personByKey('france/Louis XVI')), G.decisionsSoFar().length].join();
+        G.setLife(kept);
+        out.kept = at === [regime(), G.diedOn(G.personByKey('france/Louis XVI')), G.decisionsSoFar().length].join();
+        delete kept.revolution;
+        game.turn = 15;
+        G.setLife({ ...G.newLife(game.you), ...kept });
+        out.old = [regime(), G.diedOn(G.personByKey('france/Louis XVI'))].join();
+        // With luck: it can end in every way there is, and Napoleon's name is made by his commands
+        G.REVOLUTION.votes.luck = LUCK;
+        const wishes = ['buonaparte', 'egypt', 'sword', 'directory', 'republic', 'falls', 'consul', 'emperor'];
+        for (let k = 0; k < 90; k++) {
+          begin('france/Napoleone Buonaparte', 'n' + k);
+          years((n) => (wishes.find((w) => n.options.some((o) => o.id === w && !(n.ask.event === 'crown' && w === 'consul'))) || first(n)));
+          const triumph = G.revolution().triumph && G.decisionsSoFar().some(([id, o, , w]) => id === 'toulon' && o === 'buonaparte' && w === 0);
+          if (triumph) out.steered[regime()] = (out.steered[regime()] || 0) + 1;
+        }
+        const young = G.keyOf(G.nationNamed('swiss').people.slice().sort((a, b) => G.yearsOf(a) - G.yearsOf(b))[0]);
+        for (let k = 0; k < 130; k++) {
+          begin(young, 'w' + k);
+          years(first);
+          out.ends[regime()] = (out.ends[regime()] || 0) + 1;
+          if (!G.decisionsSoFar().some(([id, o]) => id === 'italy' && o === 'buonaparte')) { out.alone[0]++; if (regime() === 'empire') out.alone[1]++; }
+        }
         return out;
       })),
       rulers: aside((own) => own.evaluate(() => {
@@ -1353,7 +1454,9 @@ function check(what, good, seen) {
     const as = (who, turn) => ask(([key, t]) => {
       const G = window.GAME;
       G.game.you = G.personByKey(key);
+      G.game.nation = G.game.you.nation;
       G.game.turn = t;
+      G.setLife(G.newLife(G.game.you)); // begun so late, France has decided as it did
       const of = (k) => { const p = G.personByKey(k); return [G.careerOf(p), G.diedOn(p)]; };
       return {
         louis: of('france/Louis XVI'), leopold: of('tuscany/Peter Leopold'), francis: of('austria/Archduke Francis'), louisCharles: of('france/Louis Charles'),
@@ -1363,7 +1466,7 @@ function check(what, good, seen) {
     const asNelson = await as('britain/Horatio Nelson', 15);
     check('by 1792 history has run its course', asNelson.louis[1] === 15 && asNelson.leopold[1] === 12 && /Francis II/.test(asNelson.francis[0]) && asNelson.france === 'French Republic' && asNelson.austria === 'Francis II', asNelson);
     const asLouis = await as('france/Louis XVI', 15);
-    check('but not for Louis, if you are him', asLouis.louis[1] === null && asLouis.louis[0] === 'King of France' && asLouis.france === 'Kingdom of France', asLouis);
+    check('but not for Louis, if you are him', asLouis.louis[1] === null && /^King of/.test(asLouis.louis[0]) && !/Republic/.test(asLouis.france), asLouis);
     const asJoseph = await as('austria/Joseph II', 15);
     check('nor for Joseph', asJoseph.leopold[0] === 'Grand Duke of Tuscany' && asJoseph.leopold[1] === null && asJoseph.austria === 'Joseph II', asJoseph);
     const facts = await ask(() => {
@@ -1416,8 +1519,12 @@ function check(what, good, seen) {
       const names = G.assets.map((a) => a.name + '/' + a.city.name);
       const before = owner('The Hofburg');
       G.game.turn = 15;
+      G.game.you = G.nationNamed('swiss').people[0];
+      G.setLife(G.newLife(G.game.you));
       const after = [owner('The Hofburg'), owner('Palace of Versailles')];
       G.game.turn = 0;
+      G.game.you = null;
+      G.setLife(null);
       const wanted = Object.entries(window.CONTENT.assets.owners).flatMap(([kind, posts]) => G.people.filter((p) => posts.includes(p.position)).map((p) => [kind, p]));
       return {
         count, total: G.assets.length,
@@ -1660,7 +1767,7 @@ function check(what, good, seen) {
     check('Seek Marriage is in the actions tab and on her page', /Chance: \d+%/.test(suitor.text) && /^\d\d,Seek Marriage \(\d+%\)$/.test(suitor.sheet) && (suitor.wed ? /^You marry / : / turns you down /).test(suitor.answer) && suitor.gone === suitor.wed, suitor);
     check('an army’s box shows its orders and their deadline', /Current Orders\s+None: its general decides/.test(suitor.ours) && /Current Orders\s+Defend Burgundy\s+Deadline\s+Spring, 1790/.test(suitor.ordered) && /Current Orders\s+Unknown/.test(suitor.theirs), suitor);
     const sultan = await apart.sultan;
-    check('the Politics tab is empty', /Nothing here yet/.test(sultan.empty) && sultan.closed, sultan);
+    check('the Politics tab shows the Revolution', /The French Revolution[\s\S]*Kingdom of France[\s\S]*Decided so far/.test(sultan.empty) && sultan.closed, sultan);
     check('a monarch sends reinforcements and creates armies', /Send Reinforcements,Create New Army/.test(sultan.titles) && !/Request/.test(sultan.titles) && /^You send reinforcements\. 20,000 men leave Constantinople/.test(sultan.sent) && /^You found the (Second )?Army of/.test(sultan.made) && sultan.card, sultan);
     check('peace offers the status quo, or a concession', /Status Quo,Offer Territorial Concession/.test(sultan.terms) && /gives up/.test(sultan.terms), sultan.terms);
     check('a report names the sides, and keeps the result until you ask', sultan.reports.length === 2 && /Battle of .+ \(1[78]\d\d\)/i.test(sultan.reports[0]) && /vs/.test(sultan.reports[0]) && !/Victory|fallen/.test(sultan.reports[0]) && /: Victory[\s\S]*fallen/.test(sultan.reports[1]) && sultan.shut, sultan.reports);
@@ -1787,6 +1894,17 @@ function check(what, good, seen) {
     check('armies do as they are told', o.atOnce === 'conquer' && o.obeyed === 'russia,true,true', o);
     check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 15 && o.ends.without === o.ends.sacked && o.ends.forgiven > 4 && o.ends.forgiven < 20 && o.reward === '2,1', o);
     check('coalitions have their heads, and never fight within', /^france:austria.* britain:dutch/.test(o.first) && /^france: britain:austria/.test(o.last) && !o.clash.length, o);
+    const v = await apart.revolution;
+    console.log('     ' + JSON.stringify(v));
+    check('with no luck the Revolution goes as it did, up to an emperor', v.way.startsWith('kingdom,constitutional,fallen,republic,directory,') && !v.bad.length, v);
+    check('the King decides for himself, and what he decides counts', /You wear the crown, and you decide.*,3$/.test(v.king) && v.charter === 'constitutional,Kingdom of the French,true' && v.fall === 'true,true,false', v);
+    check('others vote with Influence, Command or Wealth, and children are told', /^Influence 3 is worth 9/.test(v.says[0]) && /Your men stand behind you/.test(v.says[1]) && /^2 Wealth/.test(v.says[2]) && v.says[3] === 'only told' && v.paid === 2, v);
+    check('nothing is left open when a season ends', v.open === 'true,1', v.open);
+    check('the guillotine rests after the Terror', v.terror === 'false,true', v.terror);
+    check('decisions are saved, and older saves have had their history', v.kept && v.old === 'republic,15', v);
+    check('it can end in every way', ['kingdom', 'constitutional', 'republic', 'directory', 'empire'].every((id) => v.ends[id]), v.ends);
+    const won = Object.values(v.steered).reduce((n, m) => n + m, 0);
+    check('given his commands, and winning, Napoleon is Emperor about 7 times in 10, and else seldom', v.steered.empire / won > 0.55 && v.steered.empire / won < 0.88 && v.alone[1] / v.alone[0] < 0.2, v);
     const r = await apart.rulers;
     check('Goodwill begins as history had it, and throws come out as often as they say', r.first === '-3,-3,0' && r.odds.every(([said, is]) => Math.abs(said - is) < 5), r);
     check('a subsidy of 20 from the treasury buys Goodwill, and provinces fill the treasury', r.subsidy === 'true,false,-20,20,0' && !r.poor && r.income.split(',')[0] === r.income.split(',')[1], r);

@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, $, legacyOf, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
-    loadCampaign, answer, refreshOverview, fillEvents, fillActions, fillDiplomacy, coloursNow, showBattle, onBattleOver
+    loadCampaign, answer, refreshOverview, fillEvents, fillActions, fillDiplomacy, coloursNow, showBattle, onBattleOver, fillPolitics, fillCharacter, select, picked
   } = window.GAME;
 
   $('btnOnline').addEventListener('click', () => $('onlineWindow').showModal());
@@ -107,7 +107,7 @@
 
   /** The end, if you have died. */
   function showDeath() {
-    if (!game.life.dead) return;
+    if (!game.life.dead || $('deathWindow').open) return;
     $('deathTitle').textContent = game.you.name + ' is dead';
     $('deathText').textContent = game.life.dead + ' You leave a Legacy of ' + legacyOf(game.you) + '.';
     $('deathWindow').showModal();
@@ -134,14 +134,27 @@
       return;
     }
     const [news] = game.life.news;
-    if (!news) return;
+    if (!news) {
+      showDeath(); // if the last of it was your own
+      return;
+    }
     $('newsTitle').textContent = news.title;
     $('newsText').textContent = news.text;
     $('newsRows').replaceChildren(...(news.rows || []).flatMap(([name, value]) => [make('dt', '', name), make('dd', '', value)]));
+    $('newsSay').textContent = news.say || '';
+    $('newsOptions').replaceChildren(...(news.options || []).map((o) => {
+      const b = make('button', 'option');
+      b.type = 'button';
+      b.disabled = Boolean(o.off);
+      b.append(make('b', '', o.label), make('small', '', o.about + (o.off ? ' You cannot afford it.' : '')));
+      b.addEventListener('click', () => $('newsWindow').close(o.id));
+      return b;
+    }));
+    $('btnNewsYes').hidden = Boolean(news.options);
     $('newsWindow').classList.toggle('large', Boolean(news.large));
     $('btnNewsYes').textContent = news.yes || 'OK';
     $('btnNewsNo').textContent = news.no || '';
-    $('btnNewsNo').hidden = !news.ask;
+    $('btnNewsNo').hidden = !news.ask || Boolean(news.options);
     $('newsWindow').returnValue = '';
     $('newsWindow').showModal();
   }
@@ -154,11 +167,14 @@
     const news = game.life.news.shift();
     if (news?.ask) {
       const held = coloursNow();
-      answer(news, $('newsWindow').returnValue === 'yes');
+      answer(news, news.options ? $('newsWindow').returnValue : $('newsWindow').returnValue === 'yes');
       if (coloursNow() !== held) refreshOverview();
       fillEvents();
       fillActions();
       fillDiplomacy();
+      fillPolitics();
+      fillCharacter();
+      select(picked); // who rules may have changed
     }
     keepPlace();
     showNews();

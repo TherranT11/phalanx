@@ -350,7 +350,7 @@ body[data-screen='map'] #campaign {
 .window form { margin-top: 16px; }
 #openingWindow p { font-size: 16px; line-height: 1.6; }
 .window form { display: flex; flex-wrap: wrap; gap: 10px; }
-.window p:empty, .window dl:empty { display: none; }
+.window p:empty, .window dl:empty, .window.large dl:empty { display: none; }
 .window.large { width: 820px; padding: 36px 44px; text-align: center; }
 .window.large h2 { font-size: 40px; }
 .window.large p { font-size: 20px; }
@@ -367,3 +367,23 @@ body[data-screen='map'] #campaign {
 
 #version { position: fixed; right: 8px; bottom: 6px; font-size: 11.5px; color: #f6ead0; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #btnMarry { margin-top: 12px; }
+
+/* The French Revolution: choices in a window, and the politics tab */
+#newsSay { font-style: italic; }
+#newsOptions { display: grid; gap: 10px; }
+#newsOptions:empty { display: none; }
+#newsOptions .option { display: block; width: 100%; padding: 13px 18px; color: #2a2118; font: inherit; text-align: left; background: rgba(255, 250, 235, 0.7); border: 1px solid rgba(42, 33, 24, 0.45); border-radius: 4px; cursor: pointer; }
+#newsOptions .option:hover:enabled, #newsOptions .option:focus-visible { background: #fff6da; border-color: #7a3b1d; }
+#newsOptions .option:disabled { cursor: not-allowed; opacity: 0.55; }
+#newsOptions b { display: block; font-size: 18px; }
+#newsOptions small { display: block; margin-top: 2px; font-size: 15px; }
+#newsOptions small:empty { display: none; }
+.mood { position: relative; height: 10px; margin: 12px 8px 4px; background: linear-gradient(90deg, #f4efe2, #cdbf9f 50%, #b3262e); border: 1px solid rgba(42, 33, 24, 0.5); border-radius: 5px; }
+.mood i { position: absolute; top: -5px; width: 6px; height: 18px; margin-left: -3px; background: #2a2118; border-radius: 2px; }
+.mood-ends { display: flex; justify-content: space-between; margin: 0 0 12px; font-size: 13px; }
+.decided { margin: 0; padding: 0; list-style: none; }
+.decided li { padding: 8px 0; border-top: 1px solid rgba(42, 33, 24, 0.2); font-size: 14px; }
+.decided b, .decided span, .decided small { display: block; }
+#politicsBody dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0; font-size: 14px; }
+#politicsBody dd { margin: 0; font-weight: 700; }
+#politicsBody h3 { margin: 12px 0 4px; font-size: 15px; }

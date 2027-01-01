@@ -226,6 +226,7 @@
       if (warBetween(...sides)) tally(warBetween(...sides), gone);
     }
     const broken = loser.armies.map(({ id }) => armyById(id)).filter((a) => !a.men);
+    if (winner.leader) game.life.victories[winner.leader] = (game.life.victories[winner.leader] || 0) + 1;
     b.rolls = learn(b, winner);
     const line = (s) => (s.leader ? personByKey(s.leader).name + ' with ' : s.revolt ? 'the rebels, ' : 'the ' + s.name + ' with ') + many(s.men) + (s.revolt ? ' strong' : '') + ' (' + totalOf(s) + ')' + (s.revolt ? ',' : '');
     const gained = b.rolls.filter((r) => r.gained).map((r) => personByKey(r.who).name);

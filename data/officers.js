@@ -35,7 +35,8 @@ window.CONTENT.officers = {
   /*
    * Where there is fighting: from the first turn to the last, counted from 0 in the spring of
    * 1789, or null while nobody knows how it ends. The first side is at war with all the others. Officers of nations not in a war can fight
-   * in it as volunteers, but in a rising (`rising: true`) only for their own nation.
+   * in it as volunteers, but in a rising (`rising: true`) only for their own nation. Those that are
+   * `decided` begin when France decides so, in revolution.js, whatever their date.
    */
   fronts: [
     { name: 'the Russo-Turkish War', from: 0, to: 9, sides: ['russia', 'ottoman'], in: ['Moldavia', 'Yedisan', 'Crimea', 'New Russia', 'Rumelia'] },
@@ -47,10 +48,10 @@ window.CONTENT.officers = {
     { name: 'the siege of Oran', from: 6, to: 10, sides: ['algiers', 'spain'], in: ['Oran and the West'] },
     { name: 'the war for the throne of Morocco', from: 12, to: null, sides: ['morocco'], in: ['Marrakesh', 'Fez'] },
     { name: 'the war for the Polish constitution', from: 12, to: 13, sides: ['poland', 'russia'], in: ['Volhynia', 'Podolia', 'Lithuania', 'Minsk and Polesia', 'Lesser Poland'] },
-    { name: 'the war of France against the kings', from: 12, to: null, sides: ['france', 'austria', 'prussia'],
+    { name: 'the war of France against the kings', from: 12, to: null, decided: true, sides: ['france', 'austria', 'prussia'],
       in: ['Picardy and Flanders', 'Austrian Netherlands', 'Champagne and Lorraine', 'Alsace', 'Rhineland'] },
-    { name: 'the war of France against Britain and the Dutch', from: 15, to: null, sides: ['france', 'britain', 'dutch'], in: ['States Brabant', 'Holland'] },
-    { name: 'the French attack on Savoy and Nice', from: 14, to: null, sides: ['france', 'sardinia'], in: ['Savoy', 'Nice', 'Provence'] },
+    { name: 'the war of France against Britain and the Dutch', from: 15, to: null, decided: true, sides: ['france', 'britain', 'dutch'], in: ['States Brabant', 'Holland'] },
+    { name: 'the French attack on Savoy and Nice', from: 14, to: null, decided: true, sides: ['france', 'sardinia'], in: ['Savoy', 'Nice', 'Provence'] },
 
     { name: 'the troubles in Paris', from: 1, to: 2, sides: ['france'], in: ['Île-de-France'], rising: true },
     { name: 'the peasant risings', from: 1, to: 1, sides: ['france'], in: ['Burgundy', 'Lyonnais and Auvergne', 'Normandy'], rising: true },

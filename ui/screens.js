@@ -9,7 +9,7 @@
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
-    armyOf, snapshot, startMarches, stopAiming, showNews, fillDiplomacy, coloursNow
+    armyOf, snapshot, startMarches, stopAiming, showNews, fillDiplomacy, fillPolitics, coloursNow
   } = window.GAME;
 
   function read(hash) {
@@ -47,6 +47,7 @@
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
     fillDiplomacy();
+    fillPolitics();
     showDeath(); // of old age
     showNews();
   }
@@ -93,6 +94,7 @@
       forgetResult();
       fillActions();
       fillCharacter();
+      fillPolitics();
       resetEvents();
       if (first) Object.assign(cam, viewOf(game.nation));
       else flyTo(viewOf(game.nation), 1.4);

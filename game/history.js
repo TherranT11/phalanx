@@ -14,6 +14,33 @@
   }).sort((a, b) => a.turn - b.turn);
   const LAST_TURN = timeline.at(-1).turn;
 
+  // What France has decided in this campaign (see revolution.js), told as events like any other
+  const { regimes, events: questions } = CONTENT.revolution;
+  const france = nationNamed('france');
+  const questionNamed = Object.fromEntries(questions.map((q) => [q.id, q]));
+  /** What came of a question: the option chosen, with the outcome it had. */
+  function outcomeOf([id, option, , n]) {
+    const question = questionNamed[id];
+    const chosen = question.options?.find((o) => o.id === option);
+    return { ...chosen, ...(chosen || question).outcomes?.[n] };
+  }
+  const decisions = () => game.life?.revolution?.past || [];
+  function decided(done) {
+    const [, , turn, , king] = done;
+    const result = outcomeOf(done);
+    const key = (name) => (name === 'KING' ? king : name && 'france/' + name);
+    const change = result.regime ? { ...regimes[result.regime], ...result } : result;
+    const e = { turn, nation: france, text: result.text, decided: true };
+    for (const what of ['ruler', 'name']) if (change[what]) e[what] = change[what];
+    if (change.crown !== undefined) e.crown = key(change.crown);
+    if (change.dies) e.dies = change.dies.map(key);
+    if (change.becomes) e.becomes = Object.fromEntries(Object.entries(change.becomes).map(([name, post]) => [key(name), post]).filter(([name]) => name));
+    return e;
+  }
+  /** Whether the Terror is over, and quarrels in the Republic no longer end on the guillotine. */
+  const isAfterTerror = () => isGiven('thermidor/fall', game.turn) || isGiven('danton/mercy', game.turn) || decisions().some(([id]) => id === 'year3');
+  const isGiven = (given, turn) => decisions().some(([id, option, when]) => id + '/' + option === given && when <= turn);
+
   const NOBODY = {}; // one for every life in which nobody has died, so that what is known is good for all of them
   let known = null; // what was worked out last, and for when and whom
 
@@ -21,7 +48,7 @@
     const skipped = game.life?.missed || [];
     const lost = game.life?.died || NOBODY; // who has died of old age, and when
     const crowned = game.life?.crowned || NOBODY;
-    if (known && known.turn === game.turn && known.you === game.you && known.missed === skipped.length && known.lost === lost && known.crowned === crowned) return known;
+    if (known && known.turn === game.turn && known.you === game.you && known.missed === skipped.length && known.lost === lost && known.crowned === crowned && known.decided === decisions().length && known.life === game.life) return known;
     const you = game.you && keyOf(game.you);
     const missed = new Set(); // events that your being here has prevented
     const gone = (key, turn) => lost[key] < turn;
@@ -31,13 +58,14 @@
     const rulers = new Map();
     const crowns = new Map();
     const names = new Map();
-    for (const e of timeline.filter((o) => o.turn <= game.turn)) {
-      if ((you && e.who === you) || gone(e.who, e.turn) || missed.has(e.after) || skipped.includes(e.text)) {
+    const all = [...timeline, ...decisions().map(decided)].filter((o) => o.turn <= game.turn).sort((a, b) => a.turn - b.turn);
+    for (const e of all) {
+      if ((e.given && !isGiven(e.given, e.turn)) || (you && e.who === you) || gone(e.who, e.turn) || missed.has(e.after) || skipped.includes(e.text)) {
         if (e.id) missed.add(e.id);
         continue;
       }
       events.push(e);
-      for (const key of e.dies || []) died.set(personByKey(key), e.turn);
+      for (const key of e.dies || []) if (key !== you && !gone(key, e.turn) && !/exile$/.test(careers.get(personByKey(key))?.post)) died.set(personByKey(key), e.turn); // you have your own way out
       for (const [key, post] of Object.entries(e.becomes || {})) if (!gone(key, e.turn)) careers.set(personByKey(key), { post, turn: e.turn });
       if (e.ruler) rulers.set(e.nation, e.ruler);
       if (e.name) names.set(e.nation, e.name);
@@ -50,7 +78,7 @@
       crowns.set(nation, personByKey(key));
       rulers.set(nation, personByKey(key).name);
     }
-    known = { turn: game.turn, you: game.you, lost, crowned, missed: skipped.length, events, died, careers, rulers, crowns, names };
+    known = { turn: game.turn, you: game.you, life: game.life, decided: decisions().length, lost, crowned, missed: skipped.length, events, died, careers, rulers, crowns, names };
     return known;
   }
 
@@ -75,5 +103,5 @@
   }
   const peopleOf = (city) => people.filter((p) => whereIs(p) === city && diedOn(p) === null);
 
-  Object.assign(window.GAME, { NOBODY, timeline, LAST_TURN, eventsSoFar, diedOn, careerOf, standingOf, rulerOf, nationName, crownOf, peopleOf });
+  Object.assign(window.GAME, { NOBODY, outcomeOf, questionNamed, isAfterTerror, timeline, LAST_TURN, eventsSoFar, diedOn, careerOf, standingOf, rulerOf, nationName, crownOf, peopleOf });
 })();
