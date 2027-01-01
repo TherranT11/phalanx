@@ -82,6 +82,7 @@
         <dt>Age</dt><dd id="sheetAge"></dd>
         <dt>Location</dt><dd><button id="sheetHome" class="link" type="button"></button><small id="sheetNation"></small></dd>
         <dt>Career</dt><dd><span id="sheetCareer"></span><small id="sheetStanding"></small></dd>
+        <dt class="in-army">Army</dt><dd class="in-army"><button id="sheetArmy" class="link" type="button"></button><small id="sheetDuty"></small></dd>
         <dt>Wealth</dt><dd id="sheetWealth"></dd>
         <dt>Influence</dt><dd id="sheetInfluence"></dd>
         <dt>Command</dt><dd id="sheetCommand"></dd>
@@ -165,7 +166,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.6.1</div>
+  <div id="version">V0.7.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -183,6 +184,7 @@
   <script src="data/officers.js"></script>
   <script src="data/stats.js"></script>
   <script src="data/unrest.js"></script>
+  <script src="data/armies.js"></script>
 
   <!-- The game -->
   <script src="game/state.js"></script>
@@ -196,13 +198,14 @@
   <script src="game/unrest.js"></script>
   <script src="game/business.js"></script>
   <script src="game/officers.js"></script>
+  <script src="game/armies.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
   <script src="map/draw-assets.js"></script>
-  <script src="map/draw-rebels.js"></script>
+  <script src="map/draw-soldiers.js"></script>
   <script src="map/draw-labels.js"></script>
 
   <!-- The page -->

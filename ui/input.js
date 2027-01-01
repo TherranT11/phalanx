@@ -4,7 +4,7 @@
 (() => {
   const {
     canvas, game, NOTHING, picked, hovered, redraw, cities, provinceAt, cam, viewport, stopFlight,
-    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, assetAt, revoltAt, select
+    clampCamera, toScreen, toWorld, zoomAt, keys, PAN_KEYS, cityShown, assetAt, revoltAt, armyAt, select
   } = window.GAME;
 
   function setHovered(target = {}) {
@@ -30,10 +30,12 @@
     return best;
   }
 
-  /** What is under the pointer: an asset first, then rebels, then a city, then a province. */
+  /** What is under the pointer: an asset first, then an army, rebels, then a city, then a province. */
   function targetAt(sx, sy) {
     const asset = assetAt(sx, sy);
     if (asset) return { asset };
+    const army = armyAt(sx, sy);
+    if (army) return { army };
     const risen = revoltAt(sx, sy);
     if (risen) return { province: risen };
     const city = cityAt(sx, sy);

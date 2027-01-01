@@ -181,7 +181,7 @@
 
   addCareer('officers', { begin, doing, season });
   Object.assign(window.GAME, {
-    OFFICERS: CONTENT.officers, inNavy, fullStrength, salary, nextRung, isGeneral, titleAt, garrison, whyNoDrill, whyNoStudy, recruits, whyNoRecruits,
+    OFFICERS: CONTENT.officers, placeOf, inNavy, fullStrength, salary, nextRung, isGeneral, titleAt, garrison, whyNoDrill, whyNoStudy, recruits, whyNoRecruits,
     superiors, superiorHere, vacancy, promotionChance, whyNoPromotion, fighting, frontHere, nearestIn, victoryChance, whyNoDanger
   });
 })();

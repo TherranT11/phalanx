@@ -1,10 +1,10 @@
 /*
- * The card on the right of the map: whichever asset, city or province is selected.
+ * The card on the right of the map: whichever army, asset, city or province is selected.
  */
 (() => {
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
-    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf
+    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, postOf, leaderOf, armyOf, officersOf, armiesIn
   } = window.GAME;
 
   function button(text, act) {
@@ -30,6 +30,11 @@
     row.append(assetIcon(a.kind), text);
     return row;
   };
+  const armyLink = (a) => {
+    const row = make('div');
+    row.append(link(a.name, { army: a }), make('small', '', people(a.men) + ' men, ' + postOf(a).name));
+    return row;
+  };
   const list = (items) => {
     const box = make('div', 'list');
     box.append(...items);
@@ -51,6 +56,24 @@
 
   /** What each kind of thing shows: a title, a note, rows of [name, value], and lists of [heading, items]. */
   const contents = {
+    army: (a) => {
+      const leader = leaderOf(a);
+      const officers = officersOf(a);
+      const post = postOf(a);
+      return {
+        title: a.name,
+        note: armyOf(game.you) === a ? (leader === game.you ? 'You lead this army.' : 'You serve in this army.') : '',
+        rows: [
+          ['Nation', nation(a.nation)],
+          ['Led by', leader ? button(leader.name, () => showCharacter(leader)) : 'Nobody for now'],
+          !leader && officers.length && ['Stands in', button(officers[0].name, () => showCharacter(officers[0]))],
+          ['Men', people(a.men)],
+          ['Posted to', link(post.name, { city: post })],
+          post.province.nation !== a.nation && ['On the land of', nationName(post.province.nation)]
+        ].filter(Boolean),
+        lists: [['Officers', officers.map(personLink)]]
+      };
+    },
     asset: (a) => {
       const owner = ownerOf(a);
       return {
@@ -80,7 +103,7 @@
         game.life.cargo && c.port && ['Pays for ' + game.life.cargo.makes, offerFor(game.life.cargo, c) + ' a load']
       ].filter(Boolean),
       action: journey(c),
-      lists: [['Assets', assetsIn(c).map((a) => assetLink(a))], ['Living here', peopleOf(c).map(personLink)]]
+      lists: [['Armies', armiesIn(c).map(armyLink)], ['Assets', assetsIn(c).map((a) => assetLink(a))], ['Living here', peopleOf(c).map(personLink)]]
     }),
     province: (v) => ({
       title: v.name,
@@ -94,12 +117,13 @@
       ].filter(Boolean),
       lists: [
         ['Cities', v.cities.map((c) => link(c.name, { city: c }))],
+        ['Armies', armiesIn(v).map(armyLink)],
         ['Assets', v.cities.flatMap(assetsIn).map((a) => assetLink(a, true))]
       ]
     })
   };
 
-  /** Select an asset, city or province, as { city }, or nothing at all. */
+  /** Select an army, asset, city or province, as { city }, or nothing at all. */
   function select(target = {}) {
     Object.assign(picked, { ...NOTHING, ...target });
     const kind = Object.keys(NOTHING).find((k) => picked[k]);
