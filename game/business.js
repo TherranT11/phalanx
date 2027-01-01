@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    CONTENT, game, cityNamed, keyOf, personByKey, legacyOf, peopleOf, careerOf, assetId, assetsIn, assetsOf, setBuilt, levelOf, dateOf,
+    CONTENT, game, cityNamed, keyOf, personByKey, legacyOf, peopleOf, careerOf, standingOf, fromLaws, assetId, assetsIn, assetsOf, setBuilt, levelOf, dateOf,
     RULES, addCareer, here, far, note, lucky, pay, gainLegacy
   } = window.GAME;
   const { farms, works, land } = CONTENT.assets;
@@ -17,7 +17,7 @@
 
   const isReady = (a) => (a.ready || 0) <= game.turn;
   const isHarvest = () => game.turn % 4 === 2;
-  const earnings = (a) => RULES.earns[a.kind.id] + levelOf(a) - 1 + (a.kind.id === 'farm' && isHarvest() ? RULES.harvest : 0);
+  const earnings = (a) => RULES.earns[a.kind.id] + levelOf(a) - 1 + (a.kind.id === 'farm' && isHarvest() ? RULES.harvest : 0) + fromLaws(game.nation, 'earns');
   const working = () => assetsOf(game.you).filter((a) => RULES.earns[a.kind.id]);
   const hasTrade = () => !working().some((a) => !a.built);
   const TRADE = 'trade';
@@ -27,7 +27,7 @@
     const all = working().map((a) => ({
       id: assetId(a), name: a.name, city: a.city, earns: earnings(a), why: isReady(a) ? '' : 'Being built until ' + dateOf(a.ready)
     }));
-    if (hasTrade()) all.unshift({ id: TRADE, name: 'your trade as ' + careerOf(game.you).toLowerCase(), city: game.you.home, earns: RULES.trade, why: '' });
+    if (hasTrade()) all.unshift({ id: TRADE, name: 'your trade as ' + careerOf(game.you).toLowerCase(), city: game.you.home, earns: RULES.trade + fromLaws(game.nation, 'earns'), why: '' });
     for (const b of all) {
       if (b.city !== here()) b.why ||= 'You are not in ' + b.city.name;
       if (game.life.ran.includes(b.id)) b.why ||= 'Done for this season';
@@ -76,7 +76,7 @@
   const owesFavour = (p) => Boolean(game.life) && (Boolean(owing(p)) || game.life.favours?.includes(keyOf(p)));
   const borrowers = () => peopleOf(here()).filter((p) => p !== game.you && !owesFavour(p));
 
-  const isInOffice = (p) => ['rulers', 'ministers', 'commanders'].includes(p.standing.id) || careerOf(p).startsWith('Governor of');
+  const isInOffice = (p) => ['rulers', 'ministers', 'commanders'].includes(standingOf(p)) || careerOf(p).startsWith('Governor of');
   function bidChance() {
     const { chance: first, perLegacy, favour, most } = RULES.contract;
     const friend = game.nation.people.some((p) => isInOffice(p) && owesFavour(p));

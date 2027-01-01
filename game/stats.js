@@ -1,6 +1,6 @@
 /*
  * Everybody's Wealth, Influence and Command. Yours change with what you do; other people
- * keep what they began with, in data/stats.js, but for what generals spend on their armies.
+ * begin as in data/stats.js, and change with battles, politics and what generals spend.
  */
 (() => {
   const { CONTENT, game, chance, keyOf, ageOf, relationsOf } = window.GAME;
@@ -31,7 +31,7 @@
   const statsOf = (p) => {
     if (p === game.you && game.life) return game.life;
     const first = statsAtFirst(p);
-    return { ...first, wealth: first.wealth - (game.life?.spent[keyOf(p)] || 0), command: first.command + (game.life?.learned[keyOf(p)] || 0) };
+    return { influence: first.influence + (game.life?.sway[keyOf(p)] || 0), wealth: first.wealth - (game.life?.spent[keyOf(p)] || 0), command: first.command + (game.life?.learned[keyOf(p)] || 0) };
   };
   /** Somebody gains 1 Command, up to the most there is. Returns whether they did. */
   function learnCommand(p) {

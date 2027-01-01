@@ -47,6 +47,12 @@
     seen: {}, // army id or province: when your patrols last saw who is there
     columns: [], // reinforcements on their way: { army, men, x, y }
     battle: null, // the battle you are in, or have yet to read about: see battles.js
+    posts: {}, // person: [standing, title, turn], for those who have won or lost an office: see politics.js
+    sway: {}, // person: the Influence others have gained or lost
+    laws: {}, // nation: { last, passed }, when it last passed a law, and all it has
+    funded: {}, // nation: how many men its ministers have paid for this season
+    arrested: false,
+    arrests: 0, // how often you have been
     treasury: {}, // nation: what is in it, once it has changed
     owners: {}, // province: the nation that holds it, where it is not its own
     sieges: {}, // province: { by, done }, the nation besieging it and for how many seasons
@@ -186,9 +192,11 @@
     game.turn++;
     game.unsaved = true;
     ending.forEach((job) => job());
-    life.left = life.wounded ? 1 : RULES.perSeason;
+    life.left = life.wounded || life.arrested ? 1 : RULES.perSeason;
     if (life.wounded) note('You are recovering from your wound, and have one action this season.');
+    if (life.arrested) note('You are let out of prison late, and have one action this season.');
     life.wounded = false;
+    life.arrested = false;
     life.ran = [];
     careers[game.you.standing.id]?.season?.();
     seasonal.forEach((job) => job());

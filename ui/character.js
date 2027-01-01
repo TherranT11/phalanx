@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName, people, whereIs, isGeneral, statsOf, assets, assetsOf, levelOf,
+    $, game, make, ageOf, legacyOf, relationsOf, careerOf, standingOf, standings, crownOf, diedOn, dateOf, nationName, standingName, people, whereIs, isGeneral, statsOf, assets, assetsOf, levelOf,
     owing, owesFavour, armyOf, leaderOf, isRaised
   } = window.GAME;
 
@@ -72,7 +72,7 @@
     $('sheetHome').textContent = whereIs(p).name;
     $('sheetNation').textContent = nationName(whereIs(p).province.nation);
     $('sheetCareer').textContent = careerOf(p) || (parseInt(ageOf(p).replace('about ', ''), 10) < 16 ? 'Still a child' : 'None');
-    $('sheetStanding').textContent = (p === game.you && isGeneral()) || isRaised(p) ? 'Generals and Admirals' : p.standing ? standingName(p.standing, p.nation) : 'Family';
+    $('sheetStanding').textContent = (p === game.you && isGeneral()) || isRaised(p) ? 'Generals and Admirals' : p.standing ? standingName(standings.find((s) => s.id === standingOf(p)), p.nation) : 'Family';
     const army = died === null ? armyOf(p) : null;
     for (const el of document.querySelectorAll('.in-army')) el.hidden = !army;
     if (army) {
