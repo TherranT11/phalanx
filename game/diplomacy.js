@@ -177,6 +177,11 @@
     if (province && !(province.name in war.taken)) war.taken[province.name] = loser.id;
   }
 
+  /** Whether a province is held only by force: its war is not over, so that no peace has settled whose it is. */
+  const isOccupied = (v) => v.nation !== v.home && state().wars.some((w) => w.taken[v.name] && w.taken[v.name] !== v.nation.id);
+  /** Changes whenever the map would be drawn in other colours. */
+  const coloursNow = () => provinces.filter((v) => v.nation !== v.home).map((v) => v.name + v.nation.id + isOccupied(v)).join();
+
   // --- Where officers can fight ----------------------------------------------
 
   /** Where a war is fought: where history had it, or else along the border, or at the seats of both sides. */
@@ -192,6 +197,6 @@
 
   Object.assign(window.GAME, {
     DEALS: RULES, headOf, influenceOf, ruledNations, isYours, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, allied,
-    goodwill, addGoodwill, truceOf, list, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, frontsNow, isWar, upper
+    goodwill, addGoodwill, truceOf, list, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isOccupied, coloursNow, frontsNow, isWar, upper
   });
 })();

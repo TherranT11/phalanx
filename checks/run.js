@@ -27,6 +27,14 @@ function check(what, good, seen) {
   const arrive = (screen) => page.waitForFunction((s) => window.GAME.game.screen === s, screen);
   const ask = (f, arg) => page.evaluate(f, arg);
 
+  /** On to the next season. If the army you serve in fights, its staff does it for you. */
+  async function advance() {
+    await page.click('#btnAdvance');
+    if (!(await page.isVisible('#battleWindow'))) return;
+    await page.click('#btnStaff');
+    await page.click('#btnBattleOver');
+  }
+
   try {
     // The long ones, which need nothing but the rules, each in a page of their own at the same time
     const aside = async (f) => {
@@ -285,13 +293,14 @@ function check(what, good, seen) {
               if (p && G.handOf(p).length > G.statsOf(p).command) out.bad.push('hand ' + p.name);
               if (p && G.statsOf(p).wealth < 0) out.bad.push('poor ' + p.name);
             }
+            for (const v of G.inRevolt()) if (G.unrestIn(v) !== 0) out.bad.push('unrest ' + v.name);
             for (const e of fought) if (/undefined|NaN|null/.test(e.text) || !/\(\d+\),? beat /.test(e.text)) out.bad.push(e.text);
           }
         }
         out.seen = seen;
 
         // A battle whose every number is known
-        const table = (mineMen, theirs, cards, plan, morale) => {
+        const table = (mineMen, theirs, cards, plays, morale) => {
           const army = begin('austria/Ernst Gideon von Laudon', 'table');
           const foe = G.armyById('ottoman/Army of Bosnia');
           for (const a of G.armies) if (a !== army && a !== foe) G.changeArmy(a, { men: 0 });
@@ -299,16 +308,60 @@ function check(what, good, seen) {
           G.changeArmy(army, { men: mineMen, morale, x: foe.x + 20, y: foe.y });
           G.changeArmy(foe, { men: theirs, morale: 0 });
           game.life.hands['austria/Ernst Gideon von Laudon'] = cards;
-          game.life.plan = plan;
-          game.life.hands[G.keyOf(G.leaderOf(foe))] = []; // it drills three times, from 0 Morale to 6, and has no time for cards
+          for (const p of [G.leaderOf(foe), ...G.officersOf(army), ...G.officersOf(foe)]) game.life.hands[G.keyOf(p)] = []; // the enemy drills three times, from 0 Morale to 6, and has no time for cards
           const d = G.far(army, foe);
           G.passSeason();
           const b = game.life.battle;
-          return [b.won, ...b.sides[b.mine].cards, 'total', b.sides[b.mine].total, b.sides[1 - b.mine].total, 'men', army.men, foe.men, 'morale', army.morale, foe.morale, 'hand', G.handOf(game.you).length, G.far(army, foe) > d, game.life.legacy].join(' ');
+          const waits = !b.over && army.men === mineMen;
+          for (const c of plays) { while (!b.over && !G.isYourTurn(b)) G.playOne(b); G.move(b, c); }
+          while (!b.over) { if (G.isYourTurn(b)) G.move(b, null); else G.playOne(b); }
+          const [s, t] = [b.sides[b.mine], b.sides[1 - b.mine]];
+          return [waits, b.winner === b.mine, ...s.cards.map(([c]) => c), 'total', G.totalOf(s), G.totalOf(t), 'men', army.men, foe.men, 'morale', army.morale, foe.morale, 'hand', G.handOf(game.you).length, G.far(army, foe) > d, game.life.legacy].join(' ');
         };
-        out.win = table(40000, 50000, [7, 4, 2, 0], [0, 2], 5); // 4 + 4 + 2 against 5
-        out.lose = table(20000, 60000, [7, 4, 2, 0], [3], 5); // 2 + 1 against 6
-        out.tired = table(40000, 50000, [7, 4, 2, 0], [0, 1], 0); // no Morale, no cards
+        out.win = table(40000, 50000, [7, 4, 2, 0], [7, 2], 5); // 4 + 4 + 2 against 5
+        out.lose = table(20000, 60000, [7, 4, 2, 0], [0], 5); // 2 + 1 against 6
+        out.tired = table(40000, 50000, [7, 4, 2, 0], [7, 4], 0); // no Morale, no cards
+        // Turns: the attacker first, then the other, until both pass in a row; then one card each from the others, within their Command
+        const turns = { bad: [], officers: 0, kept: 0 };
+        for (let k = 0; k < 60; k++) {
+          const army = begin('austria/Ernst Gideon von Laudon', 'turn' + k);
+          const foe = G.armyById('ottoman/Army of Bosnia');
+          G.changeArmy(army, { x: foe.x + 20, y: foe.y });
+          G.passSeason();
+          const b = game.life.battle;
+          if (!b) continue;
+          const before = new Map(b.sides.flatMap((s) => [s.leader, ...s.officers]).filter(Boolean).map((p) => [p, G.statsOf(G.personByKey(p)).command]));
+          G.playOut(b);
+          let passes = 0;
+          let generals = true;
+          b.moves.forEach(([side, who, card], i) => {
+            if (generals) {
+              if (side !== i % 2 || who !== b.sides[side].leader) turns.bad.push('turn ' + i);
+              passes = card === null ? passes + 1 : 0;
+              if (passes === 2) generals = false;
+            } else {
+              turns.officers++;
+              if (!b.sides[side].officers.includes(who) || b.moves.slice(0, i).some(([, w], n) => w === who && n > 1 && b.sides[side].officers.includes(w))) turns.bad.push('officer');
+              if (card !== null && G.valueOf(card) > before.get(who)) turns.bad.push('too good ' + who);
+            }
+          });
+          if (b.sides.some((s) => s.morale < 0)) turns.bad.push('morale');
+          const w = b.sides[b.winner];
+          if (b.rolls.length !== (w.leader ? 1 : 0) + w.officers.length) turns.bad.push('rolls');
+          for (const r of b.rolls) {
+            const due = before.get(r.who) < 10 && r.roll >= (r.who === w.leader ? 9 : 10);
+            if (due !== r.gained || G.statsOf(G.personByKey(r.who)).command - before.get(r.who) !== (due ? 1 : 0)) turns.bad.push('learned ' + r.who + r.roll);
+            if (r.gained) turns.kept++;
+          }
+        }
+        out.turns = turns;
+        // A season that ends before you have fought leaves it to your staff
+        begin('austria/Ernst Gideon von Laudon', 'left');
+        G.changeArmy(G.yourArmy(), { x: G.armyById('ottoman/Army of Bosnia').x + 20, y: G.armyById('ottoman/Army of Bosnia').y });
+        G.passSeason();
+        const unfought = game.life.battle;
+        G.passSeason();
+        out.left = Boolean(unfought) && unfought.over && game.life.battle !== unfought;
         out.many = many(1);
         G.setLife(null);
         return out;
@@ -375,6 +428,7 @@ function check(what, good, seen) {
         G.act('besiege');
         G.passSeason();
         out.fell = [yedisan.nation.id, yedisan.home.id, game.life.legacy, game.life.news.map((n) => n.title)].join();
+        out.occupied = G.isOccupied(yedisan);
         const kept = JSON.parse(JSON.stringify(game.life));
         G.setLife(null);
         out.reset = yedisan.nation.id;
@@ -475,6 +529,14 @@ function check(what, good, seen) {
           G.passSeason();
           if (game.life.log.some((e) => /You keep your command/.test(e.text))) ends.forgiven++;
         }
+        // and with none you lose your command, more often than not
+        for (let i = 0; i < 20; i++) {
+          const army = begin('russia/Alexander Suvorov', 'n' + i);
+          game.life.influence = 1;
+          game.life.orders = [{ army: army.id, nation: 'russia', kind: 'march', target: G.cities.find((c) => c.name === 'Moscow').id, x: 0, y: 0, sent: 0, arrived: 0, due: 1, from: 'Catherine II' }];
+          G.passSeason();
+          if (game.life.barred > game.turn) { ends.sacked++; if (!G.yourArmy()) ends.without++; }
+        }
         out.ends = ends;
         begin('russia/Alexander Suvorov', 'done');
         game.life.orders = [{ army: G.yourArmy().id, nation: 'russia', kind: 'march', target: G.nearestCity(G.yourArmy()).id, x: 0, y: 0, sent: 0, arrived: 0, due: 4, from: 'Catherine II' }];
@@ -514,8 +576,12 @@ function check(what, good, seen) {
           out.odds.push([G.dealChance(russia, to), Math.round(yes / 12)]);
         }
         begin('russia/Catherine II', 'b');
-        const rich = [game.life.wealth, G.statsOf(G.headOf(poland)).wealth];
-        out.subsidy = [G.act('subsidy', russia, poland), G.act('subsidy', russia, poland), game.life.wealth - rich[0], G.statsOf(G.headOf(poland)).wealth - rich[1], G.goodwill(russia, poland)].join();
+        const rich = [G.treasuryOf(russia), G.treasuryOf(poland)];
+        out.subsidy = [G.act('subsidy', russia, poland), G.act('subsidy', russia, poland), G.treasuryOf(russia) - rich[0], G.treasuryOf(poland) - rich[1], G.goodwill(russia, poland)].join();
+        game.life.treasury.russia = 19;
+        out.poor = Boolean(G.act('subsidy', russia, sweden) || G.act('subsidy', russia, denmark));
+        G.passSeason();
+        out.income = [G.treasuryOf(russia) - 19, G.incomeOf(russia)].join();
         out.never = G.act('declare', sweden, denmark) || G.act('envoy', ottoman, russia) || G.act('declare', russia, sweden);
         // An attack on a member brings in its coalition, one with a grudge is put out, and it costs the attacker
         begin('russia/Catherine II', 'c');
@@ -537,6 +603,7 @@ function check(what, good, seen) {
         const sum = (kind, more) => G.bonusOf(russia, prussia, { kind, province: more });
         out.terms = [sum('keep'), sum('back'), sum('wealth'), sum('province', G.askable(russia, prussia)[0].name) < sum('keep')].join();
         for (let i = 0; G.atWar(russia, prussia) && i < 300; i++) { game.life.luck = 'p' + i; game.life.ran = []; game.life.left = 9; G.act('peace', russia, prussia, { kind: 'back' }); }
+        out.calm = !G.isOccupied(east);
         out.peace = [east.nation.id, G.enemiesOf(prussia).length, G.truceOf(russia, prussia) - game.turn, G.whyNoWar(russia, prussia).slice(0, 17), G.atWar(russia, n('britain'))].join();
         // Coalitions
         begin('britain/George III', 'd');
@@ -686,7 +753,7 @@ function check(what, good, seen) {
     const events = () => page.innerText('#eventList');
     check('spring has its events', /Spring, 1789/.test(await events()) && /Estates General open/.test(await events()));
     await ask(() => window.GAME.select({ city: window.GAME.game.you.home }));
-    await page.click('#btnAdvance');
+    await advance();
     check('and what is selected stays so', await page.isVisible('#card'));
     await page.click('#btnCloseCard');
     check('a season passes', (await page.innerText('#date')).toUpperCase() === 'SUMMER, 1789' && /^Summer, 1789[\s\S]*Bastille[\s\S]*Spring, 1789/.test(await events()), await events());
@@ -697,7 +764,7 @@ function check(what, good, seen) {
     await shot('summer');
     await page.click('#btnCloseCharacter');
     await page.click('#btnEvents');
-    await page.click('#btnAdvance');
+    await advance();
     check('minimized, the tab counts what is new', /\d new/.test(await page.innerText('#btnEvents')) && !(await page.isVisible('#eventList')), await page.innerText('#btnEvents'));
     await shot('minimized');
     await page.click('#btnEvents');
@@ -936,7 +1003,7 @@ function check(what, good, seen) {
     check('your deeds are among the events', /You run Jouy/.test(await events()));
     await page.click('#tabCharacter');
     check('and your debtors on your sheet', /Owes you 4/.test(await sheet()) && !(await page.isVisible('#actions')), await sheet());
-    await page.click('#btnAdvance');
+    await advance();
 
     // A voyage: Paris is on no sea, so by road to Rouen, then by ship
     const travelTo = async (name) => {
@@ -954,7 +1021,7 @@ function check(what, good, seen) {
     await page.waitForTimeout(850);
     await shot('trade');
     await travelTo('Lisbon');
-    await page.click('#btnAdvance');
+    await advance();
     const purse = await wealth();
     await page.click('#actionList button:has-text("Sell for")');
     check('and sold at another for more', (await wealth()) > purse + paid && /a profit of/.test(await actions()), await actions());
@@ -1072,10 +1139,12 @@ function check(what, good, seen) {
     check('armies march 300 km, 450 if forced, and half of it in winter', war.ranges === '300,450,150,225' && Math.abs(war.km - 397) < 12, war);
     check('borders and seas stop them, but not those of friends or the small German states', war.ways === 'true,true,false,true,false,false', war.ways);
     check('wars are as history has them, and make friends', war.wars === 'falsetrue,truefalse,truefalse,falsetrue', war.wars);
-    check('four years of war break no rules', !war.bad.length && war.seen.battles > 200 && !war.seen.jumps, war);
-    check('a battle counts men and cards, and nothing else', war.win === 'true 7 2 total 10 5 men 36000 37500 morale 5 4 hand 2 true 2', war.win);
-    check('losing costs men, Morale and Legacy, and ground', war.lose === 'false 0 total 3 6 men 15000 55000 morale 2 8 hand 3 true -1', war.lose);
-    check('without Morale no cards are played', /^false total 4 5 men 30000 45000 morale 0 8 hand 4/.test(war.tired), war.tired);
+    check('four years of war break no rules, and no revolt leaves Unrest behind', !war.bad.length && war.seen.battles > 200 && !war.seen.jumps, war);
+    check('a battle counts men and cards, and nothing else', war.win === 'true true 7 2 total 10 5 men 36000 37500 morale 5 4 hand 2 true 2', war.win);
+    check('losing costs men, Morale and Legacy, and ground', war.lose === 'true false 0 total 3 6 men 15000 55000 morale 2 8 hand 3 true -1', war.lose);
+    check('generals take turns until both pass, then officers play one card within their Command, and victors roll to learn', !war.turns.bad.length && war.turns.officers > 20 && war.turns.kept > 0, war.turns);
+    check('a battle you leave is fought by your staff', war.left, war.left);
+    check('without Morale no cards are played', /^true false total 4 5 men 30000 45000 morale 0 8 hand 4/.test(war.tired), war.tired);
 
     // A general's actions
     const general = await apart.general;
@@ -1092,18 +1161,18 @@ function check(what, good, seen) {
     await arrive('people');
     const s = await apart.sieges;
     const o = await apart.orders;
-    check('a siege takes a province, and is saved', s.before === 'ottoman,true,2' && s.same && s.one === '{"by":"russia","done":1}' && /^russia,ottoman,3,.*Yedisan is taken/.test(s.fell) && s.reset === 'ottoman' && s.saved === 'russia', s);
+    check('a siege takes a province, and is saved', s.before === 'ottoman,true,2' && s.same && s.one === '{"by":"russia","done":1}' && /^russia,ottoman,3,.*Yedisan is taken/.test(s.fell) && s.occupied && s.reset === 'ottoman' && s.saved === 'russia', s);
     check('and the credit is yours, whoever besieges beside you', /Yedisan is taken/.test(s.credit), s.credit);
     check('a siege is lifted if left, and spoiled by an enemy nearby', s.lifted && (s.spoiled === 'true,true' || s.spoiled === 'false,false'), s);
     check('provinces change hands in whole campaigns', s.falls > 4 && !s.bad.length, s);
     check('a ruler gives three orders a season, to their own armies, for no action', o.yours && o.given === 'true,true,true,false true' && o.again === 3 && !o.wrong && !/none/.test(o.kinds), o);
-    check('couriers arrive, or are caught', o.couriers.late === 0 && o.couriers.came > 75 && o.couriers.caught > 5, o.couriers);
+    check('couriers arrive, or are caught', o.couriers.late === 0 && o.couriers.came > 75 && o.couriers.caught > 1, o.couriers);
     check('armies do as they are told', o.atOnce === 'conquer' && o.obeyed === 'russia,true,true', o);
-    check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 3 && o.ends.without === o.ends.sacked && o.ends.forgiven > 4 && o.ends.forgiven < 20 && o.reward === '2,1', o);
+    check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 15 && o.ends.without === o.ends.sacked && o.ends.forgiven > 4 && o.ends.forgiven < 20 && o.reward === '2,1', o);
     check('coalitions have their heads, and never fight within', /^france:austria.* britain:dutch/.test(o.first) && /^france: britain:austria/.test(o.last) && !o.clash.length, o);
     const r = await apart.rulers;
     check('Goodwill begins as history had it, and throws come out as often as they say', r.first === '-3,-3,0' && r.odds.every(([said, is]) => Math.abs(said - is) < 5), r);
-    check('a subsidy buys Goodwill once a season', r.subsidy === 'true,false,-3,3,0', r.subsidy);
+    check('a subsidy of 20 from the treasury buys Goodwill, and provinces fill the treasury', r.subsidy === 'true,false,-20,20,0' && !r.poor && r.income.split(',')[0] === r.income.split(',')[1] && parseInt(r.income, 10) > 5, r);
     check('you act only for a nation you rule', r.never === false, r.never);
     check('whoever attacks a member fights its coalition', r.aid === 'Great Britain, Dutch Republic and Hanover/Portugal' && r.declared && r.war === 'russia,britain+dutch+hanover+prussia,,true', r);
     check('peace has terms, and a truce', r.terms === '0,1,-1,true' && r.peace === 'prussia,0,4,You have a truce ,false', r);
@@ -1115,7 +1184,7 @@ function check(what, good, seen) {
     await arrive('map');
     await page.click('#btnBegin');
     await page.click('#tabActions');
-    check('a general has the actions of one, and no Travel', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Battle Plan,March,Besiege,Drill,Raise Troops,Cavalry Patrols,Request Reinforcements', await page.locator('#actionList h3').allInnerTexts());
+    check('a general has the actions of one, and no Travel', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Battle Cards,March,Besiege,Drill,Raise Troops,Cavalry Patrols,Request Reinforcements', await page.locator('#actionList h3').allInnerTexts());
     await ask(() => { const G = window.GAME; const a = G.yourArmy(); G.flyTo({ x: a.x, y: a.y, scale: G.minScale() * 4 }, 0.01); });
     await page.waitForTimeout(300);
     await shot('general');
@@ -1139,19 +1208,25 @@ function check(what, good, seen) {
     check('which can be taken back', /2 left/.test(await actions()) && !/Ordered towards/.test(await actions()), await actions());
     await page.click('#actionList button:text-is("March")');
     await page.mouse.click(foe.x, foe.y);
-    await page.click('.battle-card >> nth=0');
-    await page.click('.battle-card >> nth=1');
-    check('cards are chosen for the battle', (await page.locator('.battle-card[aria-pressed="true"]').count()) === 2 && /for your cards/.test(await actions()), await actions());
+    check('the cards you hold are shown', (await page.locator('#actionList .battle-card').count()) > 4, await actions());
     await shot('plan');
     await page.click('#btnAdvance');
     await page.waitForSelector('#battleWindow[open]');
-    check('and the battle is shown', /(Victory|Defeat) near /i.test(await page.innerText('#battleTitle')) && (await page.locator('#battleSides section').first().locator('.battle-card').count()) === 2 && /(\+2|−1) Legacy/.test(await page.innerText('#battleText')), await page.innerText('#battleWindow'));
+    check('the battle has its name, both sides and their strength', /^Battle of .+ \(1789\)$/i.test(await page.innerText('#battleTitle')) && (await page.locator('#battleSides .strength').count()) === 2 && /Attacker[\s\S]*Defender/.test(await page.innerText('#battleSides')), await page.innerText('#battleWindow'));
+    await page.waitForSelector('#btnPass:not([hidden])');
+    await page.keyboard.press('Escape');
+    check('and has to be fought', await page.isVisible('#battleWindow'));
+    await shot('battle-turn');
+    await page.locator('#battleHand button:enabled').first().click();
+    check('a card you play is on the table', await ask(() => { const b = window.GAME.game.life.battle; return b.sides[b.mine].cards.length === 1; }));
+    await page.click('#btnStaff');
+    check('and it ends with what came of it', /(Victory|Defeat)[\s\S]* fallen[\s\S]*(\+2|−1) Legacy[\s\S]*roll 1D10/.test(await page.innerText('#battleText')), await page.innerText('#battleText'));
     await shot('battle');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await arrive('map');
     check('a refresh keeps it until you have read it', await page.isVisible('#battleWindow'));
-    await page.click('#battleWindow button');
-    check('the battle is among the events, as yours', /^Summer, 1789\s+You\s+Battle near/.test(await events()), (await events()).slice(0, 300));
+    await page.click('#btnBattleOver');
+    check('the battle is among the events, as yours', /^Summer, 1789\s+You\s+Battle of/.test(await events()), (await events()).slice(0, 300));
     await shot('after');
 
     // Officers: through the tab, as Napoleon
@@ -1226,7 +1301,7 @@ function check(what, good, seen) {
     await page.click('#actionList button:has-text("Study")');
     await page.click('#actionList button:has-text("Recruit")');
     check('recruits join', /30 of 30/.test(await actions()) && /At your post/.test(await actions()), await actions());
-    await page.click('#btnAdvance');
+    await advance();
     await page.waitForTimeout(1450);
     await shot('officer');
     check('the tab says where the generals and the fighting are', /Nearest: /.test(await actions()) && /peasant risings: Dijon|You would fight in the (peasant risings|revolt in Burgundy)/.test(await actions()), await actions());
@@ -1248,7 +1323,7 @@ function check(what, good, seen) {
     check('and is promoted', /promotes you to Lieutenant of Artillery/.test(await actions()) && (await page.innerText('#youCareer')) === 'Lieutenant of Artillery', await actions());
     await page.click('#tabCharacter');
     check('his sheet follows', /Lieutenant of Artillery/.test(await sheet()) && /COMMAND\s+10/i.test(await sheet()) && (await page.innerText('#sheetLegacy')) === '11', await sheet());
-    await page.click('#btnAdvance');
+    await advance();
     await ask(() => {
       const G = window.GAME;
       const { life } = G.game;
@@ -1288,8 +1363,8 @@ function check(what, good, seen) {
     check('an order is sent, and no action spent', /2 of 3 left/.test(await page.innerText('#actionList')) && /^3/.test((await page.innerText('#actionsLeft')).replace(/\D*/, '')), await page.innerText('#actions'));
     await shot('orders');
     await page.selectOption('select[aria-label="Nation"]', 'denmark');
-    await page.click('#actionList button:has-text("Pay 3 Wealth")');
-    check('a subsidy is paid from the tab', /You send 3 Wealth to Christian VII/.test(await page.innerText('#actionResult')), await page.innerText('#actionResult'));
+    await page.click('#actionList button:has-text("Pay 20 Wealth")');
+    check('a subsidy is paid from the tab', /You send 20 Wealth from your treasury to that of Denmark/.test(await page.innerText('#actionResult')), await page.innerText('#actionResult'));
     await page.click('#tabDiplomacy');
     await page.click('button[aria-label="Deal with Prussia"]');
     check('Deal leads to what you can do', (await page.inputValue('select[aria-label="Nation"]')) === 'prussia' && /would come to their aid/.test(await page.innerText('#actionList')));

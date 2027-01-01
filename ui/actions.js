@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select, careerNow
+    $, game, make, redraw, RULES, here, wayTo, withinReach, act, onAct, standingName, showCharacter, showTabs, select, careerNow, CARDS
   } = window.GAME;
 
   let result = ''; // of the last action this season
@@ -120,5 +120,12 @@
     $('tabActions').focus();
   });
 
-  Object.assign(window.GAME, { para, doer, chooser, action, row, place, addPanel, addExtra, fillActions, showActions, forgetResult });
+  /** A battle card, to look at. */
+  function battleCard(card) {
+    const box = make('span', 'battle-card');
+    box.append(make('b', '', String(CARDS[card][1])), CARDS[card][0]);
+    return box;
+  }
+
+  Object.assign(window.GAME, { battleCard, para, doer, chooser, action, row, place, addPanel, addExtra, fillActions, showActions, forgetResult });
 })();

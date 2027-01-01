@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, nations, nationName, rulerOf, headOf, crownOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, goodwill, truceOf, dateOf, plain, nameOf, isYours, yourNations, dealWith, provincesOf, showCharacter, showTabs, flyTo, viewOf
+    $, game, make, nations, nationName, rulerOf, headOf, crownOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, goodwill, truceOf, dateOf, plain, nameOf, isYours, yourNations, dealWith, treasuryOf, incomeOf, provincesOf, showCharacter, showTabs, flyTo, viewOf
   } = window.GAME;
 
   const NAMES = { war: 'At War', coalition: 'Coalition', neutral: 'Neutral' };
@@ -38,6 +38,7 @@
     const foes = enemiesOf(n);
     const facts = [
       foes.length ? 'At war with ' + names(foes) : 'At peace',
+      'Treasury ' + treasuryOf(n),
       coalitionOf(n) && coalitionOf(n).name,
       truceOf(game.nation, n) && 'Truce with you until ' + dateOf(truceOf(game.nation, n)).replace(',', ''),
       !provincesOf(n).length && 'Conquered'
@@ -62,7 +63,7 @@
     const own = coalitionOf(yours);
     const foes = enemiesOf(yours);
     $('dealYours').textContent = nationName(yours) + ' is ' + (foes.length ? 'at war with ' + names(foes) : 'at peace') +
-      (own ? ', and ' + (own.head === yours ? 'leads' : 'belongs to') + ' the ' + own.name + '.' : ', and belongs to no coalition.');
+      (own ? ', and ' + (own.head === yours ? 'leads' : 'belongs to') + ' the ' + own.name + '.' : ', and belongs to no coalition.') + ' Its National Treasury holds ' + treasuryOf(yours) + ' Wealth, and takes in ' + incomeOf(yours) + ' a season.';
     $('dealCoalitions').replaceChildren(...coalitions.map(coalition));
     const now = wars();
     $('dealWars').replaceChildren(...(now.length ? now.map((w) => {

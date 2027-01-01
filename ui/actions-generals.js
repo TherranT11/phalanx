@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, CARDS, valueOf, points, statsOf,
+    game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf,
     whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, seasonsAway, nearestCity,
     keepPlace, para, doer, chooser, action, row, addPanel, fillActions
   } = window.GAME;
@@ -115,38 +115,16 @@
     if (picked.army && ours.includes(picked.army)) where.value = picked.army.id;
     const ruler = monarch();
     const about = many(BATTLES.request.men) + ' men who form up in your capital and march to an army. ' + (ruler === game.you ? 'You rule here, so nobody can refuse you.'
-      : 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name + ', ' + statsOf(ruler).influence : 'your government, ' + BATTLES.request.nobody) + '. A tie goes to you.');
+      : 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you.');
     return action('Request Reinforcements', about, where, row(make('span', '', 'Chance: ' + requestChance() + '%'), doer('Request', 0, () => act('request', armyById(where.value)))),
       ...game.life.columns.map((c) => para(many(c.men) + ' men are on their way to the ' + armyById(c.army).name + ': about ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season.' : ' seasons.'))));
   }
 
-  // --- The battle plan -------------------------------------------------------
-
-  /** Your hand, to choose from for the next battle. It costs no action. */
-  function battlePlan() {
-    const hand = handOf(game.you);
-    const { plan } = game.life;
-    const most = Math.min(yourArmy().morale, hand.length);
+  function cards() {
     const box = make('div', 'hand');
-    hand.forEach((card, i) => {
-      const b = make('button', 'battle-card');
-      b.type = 'button';
-      b.append(make('b', '', String(valueOf(card))), CARDS[card][0]);
-      b.setAttribute('aria-pressed', String(plan.includes(i)));
-      b.disabled = !plan.includes(i) && plan.length >= most;
-      b.addEventListener('click', () => {
-        game.life.plan = plan.includes(i) ? plan.filter((n) => n !== i) : [...plan, i];
-        keepPlace();
-        fillActions();
-        $('actionList').querySelectorAll('.battle-card')[i].focus();
-      });
-      box.append(b);
-    });
-    const total = plan.reduce((n, i) => n + valueOf(hand[i]), 0);
-    const about = 'If enemies are still close when the season ends, you fight. Choose up to ' + most + ' of your cards to play, for 1 Morale each. Choose none, and your staff will decide. Not an action.';
-    const strength = points(yourArmy().men);
-    return action('Battle Plan', about, hand.length ? box : para('You hold no cards. Drill to draw some.', 'why'),
-      para('Your strength: ' + strength + ' for your men' + (plan.length ? ' + ' + total + ' for your cards = ' + (strength + total) : '') + '.'));
+    box.append(...handOf(game.you).map(battleCard));
+    return action('Battle Cards', 'If an enemy is still within ' + BATTLES.zone + ' km when the season ends, there is a battle, and you play these one at a time. Each costs 1 Morale.',
+      handOf(game.you).length ? box : para('You hold no cards. Drill to draw some.', 'why'), para('Your strength: ' + points(yourArmy().men) + ' for your men.'));
   }
 
   addPanel('general', {
@@ -155,7 +133,7 @@
       const army = yourArmy();
       return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command]];
     },
-    boxes: () => [battlePlan(), march(), besiege(), drill(), raise(), patrol(), request()]
+    boxes: () => [cards(), march(), besiege(), drill(), raise(), patrol(), request()]
   });
   addPanel('commanders', { facts: () => [], boxes: () => [para(/admiral|navy/i.test(game.you.position) ? 'Only Travel, for now. Fleets for admirals are still to come.'
     : game.life.barred > game.turn ? 'You have been dismissed, and cannot lead an army until ' + dateOf(game.life.barred).replace(',', '') + '.' : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });

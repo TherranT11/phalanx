@@ -1,5 +1,5 @@
 /*
- * How armies march, fight and grow. The rules are in game/marching.js and game/generals.js.
+ * How armies march, fight and grow. The rules are in game/marching.js, game/battles.js and game/generals.js.
  * Distances are in kilometres. Who is at war with whom is under `fronts` in data/officers.js.
  */
 window.CONTENT.battles = {
@@ -16,9 +16,12 @@ window.CONTENT.battles = {
   lost: { won: 0.1, lost: 0.25 }, // the share of men who fall. The winner never loses more than the loser
   gone: 1000, // an army with fewer left than this breaks up
 
-  morale: { first: 6, most: 10, won: 2, lost: -2 }, // and −1 for each card played
+  morale: { first: 6, most: 10, won: 2, lost: -2 }, // and −1 for each card its general plays
   rebels: { morale: 4, cards: 3 },
   legacy: { won: 2, lost: -1 },
+  // After a victory everybody who commanded rolls a die, and gains 1 Command from this upwards
+  learn: { sides: 10, commander: 9, officer: 10 },
+  near: 150, // how near you have to be to fight beside the army you serve in, if you do not lead it
 
   // [name, value, how many there are in every 40]
   cards: [

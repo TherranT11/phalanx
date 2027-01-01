@@ -9,7 +9,7 @@
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
-    armyOf, snapshot, startMarches, stopAiming, showNews, fillDiplomacy
+    armyOf, snapshot, startMarches, stopAiming, showNews, fillDiplomacy, coloursNow
   } = window.GAME;
 
   function read(hash) {
@@ -35,9 +35,9 @@
   function advanceSeason() {
     stopAiming();
     const before = snapshot();
-    const held = JSON.stringify(game.life.owners);
+    const held = coloursNow();
     passSeason();
-    if (JSON.stringify(game.life.owners) !== held) refreshOverview();
+    if (coloursNow() !== held) refreshOverview();
     startMarches(before);
     keepPlace();
     forgetResult();
@@ -53,8 +53,8 @@
   let held = ''; // who holds what, as last drawn
   onAct(() => {
     keepPlace();
-    if (held !== JSON.stringify(game.life.owners)) refreshOverview(); // a peace may hand provinces over
-    held = JSON.stringify(game.life.owners);
+    if (held !== coloursNow()) refreshOverview(); // a peace may hand provinces over
+    held = coloursNow();
     fillDiplomacy();
     fillCharacter();
     fillActions();

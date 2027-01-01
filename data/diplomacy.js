@@ -41,7 +41,7 @@ window.CONTENT.diplomacy = {
   assemblies: { france: 'notables' },
   nobody: 5, // the Influence of a ruler who is not in the game
 
-  subsidy: 3, // Wealth, for 1 Goodwill
+  subsidy: 20, // Wealth from one treasury to the other, for 1 Goodwill
   war: {
     declared: -2, friends: -2, // Goodwill lost with whoever you attack, and with their friends
     yearly: 4 // seasons after which Unrest rises by 1 at the seat of everybody at war, again and again
@@ -49,7 +49,7 @@ window.CONTENT.diplomacy = {
   peace: {
     truce: 4, // seasons
     goodwill: 1,
-    wealth: 5, demand: 1, // how much can be demanded, and what that takes off the roll
+    wealth: 20, demand: 1, // how much can be demanded of a treasury, and what that takes off the roll
     most: 5, // the most that battles and provinces can add to a roll, or take away
     tired: 1 // added to it for every year the war has lasted
   },

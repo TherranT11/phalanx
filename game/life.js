@@ -42,11 +42,12 @@
     spent: {}, // person: the Wealth that other generals have spent on their armies
     army: '', // id of the army you lead
     march: null, // where it is going this season: { x, y, forced }
-    plan: [], // the cards you would play in a battle this season, by their place in your hand
+    learned: {}, // person: the Command others have gained in battle
     raises: 0, // how often you have raised troops this season
     seen: {}, // army id or province: when your patrols last saw who is there
     columns: [], // reinforcements on their way: { army, men, x, y }
-    battle: null, // your last battle, until you have read about it
+    battle: null, // the battle you are in, or have yet to read about: see battles.js
+    treasury: {}, // nation: what is in it, once it has changed
     owners: {}, // province: the nation that holds it, where it is not its own
     sieges: {}, // province: { by, done }, the nation besieging it and for how many seasons
     siege: false, // whether your army besieges this season
@@ -174,9 +175,14 @@
     return true;
   }
 
+  const leaving = [];
+  /** Do something just before a season ends. */
+  const onLeaving = (job) => leaving.push(job);
+
   /** On to the next season: new actions, and whatever falls due. */
   function passSeason() {
     const { life } = game;
+    leaving.forEach((job) => job());
     game.turn++;
     game.unsaved = true;
     ending.forEach((job) => job());
@@ -189,6 +195,6 @@
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, passSeason
+    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, onLeaving, passSeason
   });
 })();

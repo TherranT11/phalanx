@@ -89,5 +89,5 @@
     const at = s.lastIndexOf(': ');
     return [s.slice(0, at), s.slice(at + 2).split(' ').map(Number)];
   }));
-  window.CONTENT.stats = { people: Object.fromEntries(Object.entries(people).map(([id, text]) => [id, read(text)])), posts, standings, family };
+  window.CONTENT.stats = { people: Object.fromEntries(Object.entries(people).map(([id, text]) => [id, read(text)])), posts, standings, family, most: 10 }; // the most Command anybody can learn
 })();
