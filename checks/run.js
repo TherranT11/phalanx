@@ -616,6 +616,19 @@ function check(what, good, seen) {
     check('the sheet has Wealth, Influence and Command above Legacy', /WEALTH\s+2\s+INFLUENCE\s+1\s+COMMAND\s+4\s+LEGACY\s+8/i.test(await sheet()), await sheet());
     await ask(() => { const G = window.GAME; G.game.life.revolts = { Brittany: 50000 }; G.select({ province: G.provinces.find((v) => v.name === 'Brittany') }); });
     check('a province shows its unrest and revolt', /Unrest\s+4 of 6\s+Revolt\s+50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
+    const clicked = await ask(() => {
+      const G = window.GAME;
+      const v = G.provinces.find((o) => o.name === 'Brittany');
+      G.select();
+      const sizes = [5000, 10000, 20000, 60000, 90000].map((n) => G.rebelSize(n, 1).army.length);
+      const p = G.toScreen(v.middle);
+      const start = performance.now();
+      for (const o of G.provinces) G.drawRebels(o, 60000, 700, 400, 0.5);
+      return { sizes, x: p.x + 4, y: p.y - 8, each: (performance.now() - start) / G.provinces.length, hit: G.revoltAt(p.x, p.y)?.name, miss: G.revoltAt(p.x, p.y + 300) };
+    });
+    check('a figure stands for every 10,000 rebels', clicked.sizes.join() === '1,1,2,6,6' && clicked.hit === 'Brittany' && clicked.miss === null && clicked.each < 5, clicked);
+    await page.mouse.click(clicked.x, clicked.y);
+    check('clicking the rebels opens their province', /50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
     await ask(() => { const G = window.GAME; G.game.life.revolts = {}; G.select(); });
     await page.click('#tabActions');
     check('an officer has six actions', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Drill Your Men,Study,Recruit,Seek Promotion,Volunteer for Danger' && /24 of 30/.test(await actions()), await actions());
@@ -627,7 +640,7 @@ function check(what, good, seen) {
     await page.click('#btnAdvance');
     await page.waitForTimeout(1450);
     await shot('officer');
-    check('the tab says where the generals and the fighting are', /Nearest: /.test(await actions()) && /peasant risings: Dijon|You would fight in the peasant risings/.test(await actions()), await actions());
+    check('the tab says where the generals and the fighting are', /Nearest: /.test(await actions()) && /peasant risings: Dijon|You would fight in the (peasant risings|revolt in Burgundy)/.test(await actions()), await actions());
     // So that he lives through this one, and is promoted
     await ask(() => {
       const G = window.GAME;
