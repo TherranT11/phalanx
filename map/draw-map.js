@@ -3,10 +3,9 @@
  */
 (() => {
   const {
-    CAMPAIGN, TRIBES, ctx, INK, SEA, toneOf, game, redraw, project, landPath, lakePath, riverPath,
-    empirePath, peaks, WORLD, cam, viewport, MARGIN, minScale, wholeEmpire, provinces,
-    onChange, surveySettlements, drawSettlements
-  } = window.PHALANX;
+    nations, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
+    peaks, WORLD, cam, viewport, MARGIN, minScale, wholeMap
+  } = window.GAME;
 
   const landFill = (() => {
     let gradient = null;
@@ -22,34 +21,10 @@
     };
   })();
 
-  // Everything outside the empires
+  // Land that no nation governs
   const beyond = new Path2D();
   beyond.rect(-4000, -4000, 8000, 8000);
-  beyond.addPath(empirePath);
-
-  /** Provinces that have broken away, or been taken since, in the colours of whoever holds them. */
-  function drawChangedHands(c, px) {
-    for (const v of provinces.filter((o) => o.power !== o.homeland)) {
-      c.save();
-      c.clip(v.homeland.path);
-      c.clip(v.path);
-      c.fillStyle = landFill();
-      c.fill(v.path);
-      c.fillStyle = toneOf(v.power).fill;
-      c.fill(v.path);
-      c.strokeStyle = '#4f7f8e';
-      c.lineWidth = Math.min(2.6, 0.7 + (1 / px) * 0.45) * px;
-      c.stroke(riverPath);
-      const yours = v.power === game.player;
-      for (const [colour, width] of [[yours ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)', yours ? 9 : 7], [toneOf(v.power).line, 4]]) {
-        c.strokeStyle = colour;
-        c.lineWidth = width * px; // half falls outside the clip
-        c.stroke(v.path);
-        c.stroke(v.homeland.path);
-      }
-      c.restore();
-    }
-  }
+  beyond.addPath(governedPath);
 
   function drawTerrain(c, view, w, h, ratio) {
     const px = 1 / view.scale; // one screen pixel, in world units
@@ -75,31 +50,17 @@
     c.save();
     c.clip(landPath);
 
-    // Lands beyond the frontier are dimmed.
+    // Ungoverned land is dimmed.
     c.save();
     c.clip(beyond, 'evenodd');
     c.fillStyle = 'rgba(52, 50, 40, 0.4)';
     c.fillRect(-4000, -4000, 8000, 8000);
-    // Their peoples' outlines overrun the frontier, so they are drawn in here too.
-    const foreign = TRIBES.filter((t) => !t.breakaway); // for those, see drawChangedHands
-    for (const tribe of foreign) {
-      c.fillStyle = toneOf(tribe).fill;
-      c.fill(tribe.path);
-    }
-    for (const tribe of foreign) {
-      c.strokeStyle = 'rgba(38, 28, 16, 0.75)';
-      c.lineWidth = 1.8 * px;
-      c.setLineDash([6 * px, 5 * px]);
-      c.stroke(tribe.path);
-    }
-    c.setLineDash([]);
     c.restore();
 
-    for (const power of CAMPAIGN.powers) {
-      c.fillStyle = toneOf(power).fill;
-      c.fill(power.path);
+    for (const nation of nations) {
+      c.fillStyle = nation.fill;
+      c.fill(nation.path);
     }
-    drawSettlements(c, px, landFill());
 
     c.strokeStyle = '#4f7f8e';
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
@@ -107,23 +68,22 @@
 
     c.strokeStyle = 'rgba(38, 14, 12, 0.92)';
     c.lineWidth = 2.2 * px;
-    for (const power of CAMPAIGN.powers) {
+    for (const nation of nations) {
       c.save();
-      c.clip(power.path);
-      c.stroke(power.borders);
+      c.clip(nation.path);
+      c.stroke(nation.borders);
       c.restore();
     }
 
-    // The player's frontier is edged in gold, and drawn last to stay on top.
-    for (const power of [...CAMPAIGN.powers].sort((a, b) => (a === game.player) - (b === game.player))) {
-      c.strokeStyle = power === game.player ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
-      c.lineWidth = (power === game.player ? 7 : 5) * px;
-      c.stroke(power.path);
-      c.strokeStyle = toneOf(power).line;
+    // Your own border is edged in gold, and drawn last to stay on top.
+    for (const nation of [...nations].sort((a, b) => (a === game.nation) - (b === game.nation))) {
+      c.strokeStyle = nation === game.nation ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
+      c.lineWidth = (nation === game.nation ? 7 : 5) * px;
+      c.stroke(nation.path);
+      c.strokeStyle = '#33261a';
       c.lineWidth = 2.6 * px;
-      c.stroke(power.path);
+      c.stroke(nation.path);
     }
-    drawChangedHands(c, px);
     c.restore();
 
     c.fillStyle = SEA;
@@ -185,19 +145,13 @@
 
   function refreshOverview() {
     // Rendered larger than the camera limits, since wide windows see past them.
-    const whole = wholeEmpire();
+    const whole = wholeMap();
     const w = Math.max(viewport.w, (WORLD.x1 - WORLD.x0) * MARGIN * whole.scale);
     const h = Math.max(viewport.h, (WORLD.y1 - WORLD.y0) * whole.scale);
     renderLayer(overview, whole, w, h, viewport.dpr);
     sharp.view = null;
     redraw();
   }
-
-  /** Redraw the ground if a people has settled or left, or a province has changed hands. */
-  function refreshSettlements() {
-    if (surveySettlements(provinces)) refreshOverview();
-  }
-  onChange(() => { if (game.screen === 'campaign') refreshSettlements(); });
 
   function blit(layer) {
     const k = cam.scale / layer.view.scale;
@@ -219,8 +173,7 @@
     ctx.scale(cam.scale, cam.scale);
     ctx.translate(-cam.x, -cam.y);
     ctx.clip(landPath);
-    ctx.clip((v.homeland || v.power).path);
-    if (!v.homeland) ctx.clip(beyond, 'evenodd');
+    ctx.clip(v.nation.path);
     ctx.fillStyle = fill;
     ctx.fill(v.path);
     if (edge) {
@@ -228,12 +181,12 @@
       ctx.strokeStyle = edge;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 7 / cam.scale; // half falls outside the clip
-      for (const path of [v.path, (v.homeland || v.power).path, landPath]) ctx.stroke(path);
+      for (const path of [v.path, v.nation.path, landPath]) ctx.stroke(path);
     }
     ctx.restore();
   }
 
-  Object.assign(window.PHALANX, {
-    sharp, overview, renderLayer, refreshOverview, refreshSettlements, blit, isSharp, drawProvince
+  Object.assign(window.GAME, {
+    sharp, overview, renderLayer, refreshOverview, blit, isSharp, drawProvince
   });
 })();

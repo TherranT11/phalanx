@@ -1,16 +1,14 @@
 /*
- * The world: coastlines, provinces, farms and mountains, placed on the map.
+ * The world: nations, provinces, cities and mountains, placed on the map.
  *
  * Longitude/latitude run through a conic projection once, at load, giving
  * "world" units. The camera then turns world into screen.
  */
 (() => {
-  const { DATA, ARMIES, CAMPAIGN, TRIBES, EVERYONE } = window.PHALANX;
+  const { CONTENT } = window.GAME;
+  const { coast, shapes, mountains } = CONTENT;
 
-  const GEO = window.EMPIRE_GEO;
-  const PROVINCES = window.EMPIRE_PROVINCES;
-
-  // Lambert conformal conic; one degree of latitude is about 40 world units, times mapScale.
+  // Lambert conformal conic; one degree of latitude is about 40 world units.
   const RAD = Math.PI / 180;
   const project = (() => {
     const p1 = 32 * RAD;
@@ -19,7 +17,7 @@
     const lat0 = 41;
     const t = (lat) => Math.tan(Math.PI / 4 + lat / 2);
     const n = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(t(p2) / t(p1));
-    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n) * CAMPAIGN.mapScale;
+    const radius = (lat) => (40 / RAD) * (Math.cos(p1) / n) * Math.pow(t(p1) / t(lat * RAD), n);
     const r0 = radius(lat0);
     return (lon, lat) => {
       const r = radius(lat);
@@ -28,9 +26,10 @@
     };
   })();
 
-  function shapePath(shapes, close) {
+  /** Lines or outlines, each a flat list of longitude, latitude... in 1/100 degree. */
+  function shapePath(lines, close) {
     const path = new Path2D();
-    for (const s of shapes) {
+    for (const s of lines) {
       for (let i = 0; i < s.length; i += 2) {
         const p = project(s[i] / 100, s[i + 1] / 100);
         if (i === 0) path.moveTo(p.x, p.y);
@@ -41,96 +40,57 @@
     return path;
   }
 
-  const landPath = shapePath(GEO.land, true);
-  const lakePath = shapePath(GEO.lakes, true);
-  const riverPath = shapePath(GEO.rivers, false);
+  const landPath = shapePath(coast.land, true);
+  const lakePath = shapePath(coast.lakes, true);
+  const riverPath = shapePath(coast.rivers, false);
 
-  /** Part of a river between the vertices nearest to `from` and `to`. */
-  function riverSection({ along, from, to }) {
-    const flat = GEO.courses[along];
-    const pts = [];
-    for (let i = 0; i < flat.length; i += 2) pts.push([flat[i] / 100, flat[i + 1] / 100]);
-    const nearest = (q) => {
-      let best = 0;
-      pts.forEach((p, i) => {
-        const d = (k) => Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]);
-        if (d(i) < d(best)) best = i;
-      });
-      return best;
+  // Cities worth a name on the whole map, and those worth one a little closer
+  const GREAT_CITY = 150;
+  const LARGE_CITY = 40;
+
+  const governedPath = new Path2D(); // all the land that belongs to somebody
+  const nations = CONTENT.nations.map((n) => {
+    const nation = {
+      ...n,
+      great: Boolean(n.great),
+      fill: n.colour + 'b8',
+      middle: project(...n.at),
+      path: shapePath(shapes.nations[n.id].outline, true),
+      borders: shapePath(shapes.nations[n.id].borders, false)
     };
-    const a = nearest(from);
-    const b = nearest(to);
-    return a <= b ? pts.slice(a, b + 1) : pts.slice(b, a + 1).reverse();
-  }
-
-  // Each people beyond the frontier has a seat, shown once you zoom in.
-  for (const { seat: [name, modern, lon, lat, population, tier = 3] } of TRIBES) {
-    DATA.cities.push({ name, modern, lon, lat, tier, port: false, population });
-  }
-  for (const tribe of TRIBES) {
-    tribe.ring = tribe.outline;
-    tribe.path = shapePath([tribe.ring.flat().map((v) => v * 100)], true);
-  }
-
-  const empirePath = new Path2D();
-  for (const power of CAMPAIGN.powers) {
-    power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
-    power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
-    power.borders = shapePath(PROVINCES.borders[power.id].map((line) => line.flat().map((v) => v * 100)), false);
-    empirePath.addPath(power.path);
-  }
-
-  function inside(ring, lon, lat) {
-    let hit = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [x1, y1] = ring[i];
-      const [x2, y2] = ring[j];
-      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
-    }
-    return hit;
-  }
-
-  for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
-
-  const powerAt = (lon, lat) => EVERYONE.find((p) => inside(p.ring, lon, lat)) || null;
-
-  const flatten = (line) => line.flat().map((v) => v * 100);
-  // `power` holds a province now, and `homeland` is the one whose outline it is part of.
-  const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
-    name,
-    power: powerAt(lon, lat),
-    homeland: powerAt(lon, lat),
-    capital: DATA.cities.find((c) => c.name === CAMPAIGN.provincialCapitals[name]),
-    store: 0, // grain held in the provincial capital
-    unrest: 0,
-    path: shapePath([flatten(PROVINCES.outlines[name])], true)
-  }));
-  // Every city belongs to the province it stands in, and brings its people with it.
-  for (const v of provinces) {
-    v.cities = DATA.cities.filter((c) =>
-      powerAt(c.lon, c.lat) === v.power && inside(PROVINCES.outlines[v.name], c.lon, c.lat));
-    v.population = v.cities.reduce((sum, c) => sum + c.population, 0);
-  }
-  // What lies beyond the frontiers, one to a people. They have no farms or stores.
-  const territories = TRIBES.map((tribe) => ({
-    name: tribe.region[0],
-    power: tribe,
-    capital: DATA.cities.find((c) => c.name === tribe.seat[0]),
-    path: tribe.path
-  }));
-  const governs = new Map(provinces.map((v) => [v.capital, v])); // capital city -> province
-  const farms = provinces.flatMap((v) => (CAMPAIGN.farms[v.name] || []).map(([lon, lat], i) => (
-    { id: v.name + '-' + i, province: v, stripped: false, ...project(lon, lat) }
-  )));
-  const farmsOf = (v) => farms.filter((f) => f.province === v);
+    governedPath.addPath(nation.path);
+    nation.provinces = n.provinces.map(([name, at, list]) => {
+      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true) };
+      province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
+        name: city,
+        modern,
+        province,
+        port: Boolean(port),
+        population: thousands * 1000,
+        isCapital: city === n.capital,
+        isProvincial: i === 0,
+        tier: thousands >= GREAT_CITY || (n.great && city === n.capital) ? 1
+          : thousands >= LARGE_CITY || i === 0 || city === n.capital ? 2 : 3,
+        ...project(lon, lat)
+      }));
+      province.capital = province.cities[0];
+      province.population = province.cities.reduce((sum, c) => sum + c.population, 0);
+      return province;
+    });
+    nation.cities = nation.provinces.flatMap((v) => v.cities);
+    nation.capital = nation.cities.find((c) => c.isCapital);
+    return nation;
+  });
+  const provinces = nations.flatMap((n) => n.provinces);
+  const cities = nations.flatMap((n) => n.cities);
+  const nationNamed = (id) => nations.find((n) => n.id === id) || null;
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     if (!hit(landPath)) return null;
-    if (!hit(empirePath)) return territories.find((v) => hit(v.path)) || null;
-    return provinces.find((v) => hit(v.path) && hit(v.homeland.path)) || null;
+    return provinces.find((v) => hit(v.path) && hit(v.nation.path)) || null;
   }
 
   // Peaks are scattered along each ridge once, so they never move.
@@ -141,8 +101,8 @@
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
-    for (const { size, line } of DATA.mountains) {
-      const pts = line.map((p) => project(p[0], p[1]));
+    for (const { size, line } of mountains) {
+      const pts = line.map((p) => project(...p));
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1];
         const b = pts[i];
@@ -160,15 +120,12 @@
     peaks.sort((a, b) => a.y - b.y);
   }
 
-  const [left, right, top, bottom] = CAMPAIGN.bounds.map((p) => project(...p));
+  // How far the map can be seen: west, east, north and south. The coastline data stops near
+  // 65° north, so cities go no further than that, and the view stops a little short.
+  const [left, right, top, bottom] = [[-11, 38], [55, 31], [19, 62], [33, 26.2]].map((p) => project(...p));
   const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
 
-  const provincesOf = (power) => provinces.filter((v) => v.power === power);
-
-  const ground = ARMIES.createGround({ landPath, lakePath, peaks, bounds: WORLD });
-
-  Object.assign(window.PHALANX, {
-    project, landPath, lakePath, riverPath, empirePath, powerAt, provinces, territories, provincesOf, governs, farms,
-    farmsOf, provinceAt, peaks, WORLD, ground
+  Object.assign(window.GAME, {
+    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, cities, provinceAt, peaks, WORLD
   });
 })();

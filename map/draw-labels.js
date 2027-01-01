@@ -3,9 +3,9 @@
  */
 (() => {
   const {
-    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinces, provinceNamed, landName, governs, cam, viewport,
-    minScale, toScreen, armyBox, onRoad, characterBox, storeTag
-  } = window.PHALANX;
+    CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
+    provinceAt
+  } = window.GAME;
 
   let taken = [];
 
@@ -18,12 +18,14 @@
     return true;
   }
 
+  /** Write a name centred on `p`, or nowhere if something is there already. True if written. */
   function placeLabel(text, p, style) {
-    if (p.x < -120 || p.x > viewport.w + 120 || p.y < -40 || p.y > viewport.h + 40) return;
+    if (p.x < -120 || p.x > viewport.w + 120 || p.y < -40 || p.y > viewport.h + 40) return false;
     ctx.font = style.font;
     ctx.letterSpacing = (style.spacing || 0) + 'px';
     const w = ctx.measureText(text).width;
-    if (claim(p.x - w / 2 - 3, p.y - style.size * 0.7, w + 6, style.size * 1.3)) {
+    const free = claim(p.x - w / 2 - 3, p.y - style.size * 0.7, w + 6, style.size * 1.3);
+    if (free) {
       ctx.textAlign = 'center';
       if (style.halo) {
         ctx.strokeStyle = style.halo;
@@ -34,6 +36,7 @@
       ctx.fillText(text, p.x, p.y);
     }
     ctx.letterSpacing = '0px';
+    return free;
   }
 
   function visibleTier() {
@@ -41,16 +44,17 @@
     return zoom >= 2.4 ? 3 : zoom >= 1.35 ? 2 : 1;
   }
 
-  // Second-rank cities always show a dot, so the full map is not empty.
-  const cityShown = (city) => city.tier <= Math.max(2, visibleTier()) || city === picked.city || governs.has(city) || isColony(city);
+  // The whole map shows nations and their greatest cities, and no more.
+  const nationsShown = () => visibleTier() === 1;
+  const isYours = (city) => city === game.you?.home;
 
-  /** Whether Rome has settled a colony there; see game/annals.js. */
-  const isColony = (city) => game.annals.colony?.city === city.name;
+  const cityShown = (city) => city === picked.city || isYours(city) || (nationsShown()
+    ? city.tier === 1 || city.isCapital
+    : city.tier <= visibleTier() || city.isProvincial);
 
   function drawCityDot(city, p) {
     const active = city === picked.city || city === hovered.city;
-    const isImperial = CAMPAIGN.capitals.includes(city.name);
-    const isSquare = isImperial || governs.has(city); // squares are capitals; gold is imperial
+    const isSquare = city.isCapital || city.isProvincial; // gold squares are capitals of nations
     const r = (city.tier === 1 ? 4.6 : city.tier === 2 ? 3.7 : 3) + (active ? 1.6 : 0);
     if (city === picked.city) {
       ctx.beginPath();
@@ -62,7 +66,7 @@
     ctx.beginPath();
     if (isSquare) ctx.rect(p.x - r - 1, p.y - r - 1, r * 2 + 2, r * 2 + 2);
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = isImperial ? '#f4cf5e' : isColony(city) ? '#d8442f' : active ? '#ffe89a' : '#f6ead0';
+    ctx.fillStyle = city.isCapital ? '#f4cf5e' : active ? '#ffe89a' : '#f6ead0';
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.5;
@@ -71,14 +75,11 @@
 
   function drawCityLabel(city, p) {
     const size = city.tier === 1 ? 14 : 12.5;
-    const text = city.name + (isColony(city) ? ' (colony)' : '');
+    const text = city.name;
     ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
     const w = ctx.measureText(text).width;
     const active = city === picked.city || city === hovered.city;
-    // Capitals keep their label in a crowd, unless an army would cover more than its edge.
-    const covered = () => game.armies.map(armyBox).some((b) =>
-      p.x + 21 < b.x + b.w && p.x + w - 3 > b.x && p.y + size / 2 > b.y - b.flag && p.y - size / 2 < b.y + b.h);
-    const forced = active || (CAMPAIGN.capitals.includes(city.name) && !covered());
+    const forced = active || city.isCapital || isYours(city); // these keep their label in a crowd
     // Try right, left, above, then below the dot.
     const spots = [
       [p.x + 9, p.y], [p.x - 9 - w, p.y], [p.x - w / 2, p.y - 15], [p.x - w / 2, p.y + 15]
@@ -94,64 +95,95 @@
     ctx.fillText(text, spot[0], spot[1]);
   }
 
+  // A flag in your nation's colour flies over the city you live in.
+  function flagBox() {
+    const p = toScreen(game.you.home);
+    return { x: p.x - 3, y: p.y - 41, w: 34, h: 35 };
+  }
+
+  function drawFlag() {
+    const { x, y } = toScreen(game.you.home);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = '#f4cf5e';
+    ctx.beginPath();
+    ctx.rect(x - 1.5, y - 38, 3, 33);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 1.5, y - 37);
+    ctx.quadraticCurveTo(x + 9, y - 41, x + 15, y - 37);
+    ctx.quadraticCurveTo(x + 22, y - 33, x + 29, y - 37);
+    ctx.lineTo(x + 29, y - 20);
+    ctx.quadraticCurveTo(x + 22, y - 16, x + 15, y - 20);
+    ctx.quadraticCurveTo(x + 9, y - 24, x + 1.5, y - 20);
+    ctx.closePath();
+    ctx.fillStyle = game.you.nation.colour;
+    ctx.fill();
+    ctx.stroke();
+  }
+
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    // Labels keep clear of armies and travellers.
-    taken = game.armies.map(armyBox).map((b) => ({ x: b.x, y: b.y - b.flag, w: b.w, h: b.h + b.flag + 7 }));
-    taken.push(...game.characters.filter(onRoad).map(characterBox));
-    taken.push(...provinces.filter((v) => v.power.playable).map(storeTag));
+    taken = game.you ? [flagBox()] : []; // labels keep clear of your flag
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
-    const shown = DATA.cities
+    const shown = cities
       .filter(cityShown)
       .map((city) => ({ city, p: toScreen(city) }))
       .filter(({ p }) => p.x > -150 && p.x < viewport.w + 150 && p.y > -30 && p.y < viewport.h + 30);
     const priority = (c) => {
       if (c === picked.city || c === hovered.city) return 0;
-      if (CAMPAIGN.capitals.includes(c.name)) return 1;
-      return governs.has(c) || isColony(c) ? 2 : c.tier + 1;
+      if (c.isCapital || isYours(c)) return 1;
+      return c.isProvincial ? 2 : c.tier + 1;
     };
     shown.sort((a, b) => priority(a.city) - priority(b.city));
 
-    for (const { p } of shown) taken.push({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 });
+    const dots = shown.map(({ p }) => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 }));
+    const provincesFirst = !nationsShown(); // above their capitals, and over any dot
+    if (!provincesFirst) taken.push(...dots);
     const cityLabels = shown.filter(({ city }) =>
       city.tier <= tier || priority(city) <= 2);
     // Great cities outrank region names; everything else gives way to them.
-    for (const { city, p } of cityLabels) if (priority(city) <= 2) drawCityLabel(city, p);
+    const first = provincesFirst ? 1 : 2;
+    for (const { city, p } of cityLabels) if (priority(city) <= first) drawCityLabel(city, p);
 
-    const regionSize = Math.min(22, 12.5 + zoom * 1.8);
+    const regionSize = provincesFirst ? Math.min(17, 8.5 + zoom * 1.5) : Math.min(22, 12.5 + zoom * 1.8);
     const at = ([, lon, lat]) => toScreen(project(lon, lat));
-    for (const r of CAMPAIGN.regions) {
-      placeLabel(landName(provinceNamed(r[0])), at(r), {
+    for (const land of nationsShown() ? nations : provinces) {
+      const p = toScreen(land.middle);
+      const style = {
         font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
         size: regionSize,
         spacing: 1,
         color: '#35120d',
         halo: 'rgba(240, 214, 176, 0.5)'
-      });
+      };
+      // A nation's name moves up or down a little to find room, but stays on its own land
+      const moves = [0, 20, -20, 38, -38].filter((dy) => !dy || (land.short && provinceAt(toWorld(p.x, p.y + dy))?.nation === land));
+      moves.some((dy) => placeLabel(land.short || land.name, { x: p.x, y: p.y + dy }, style));
     }
-    for (const s of DATA.seas) {
+    if (provincesFirst) taken.push(...dots);
+    for (const s of CONTENT.seas) {
       placeLabel(s[0], at(s), {
         font: "italic 600 " + (regionSize + 1) + "px Georgia, serif",
         size: regionSize,
         color: '#c4e0e0'
       });
     }
-    const peoples = [...TRIBES.filter((t) => !t.breakaway).map((t) => t.region), ...CAMPAIGN.peoples].map((n) => [n[0], at(n)]);
-    for (const { tribe, at: middle } of settlementsNow()) peoples.push([tribe.region[0], toScreen(middle)]);
-    for (const [name, p] of peoples) {
-      placeLabel(name, p, {
+    for (const people of CONTENT.beyond) {
+      placeLabel(people[0], at(people), {
         font: "italic 600 " + (regionSize - 0.5) + "px Georgia, serif",
         size: regionSize,
         color: '#f1e6cb',
         halo: 'rgba(40, 34, 24, 0.6)'
       });
     }
-    for (const { city, p } of cityLabels) if (priority(city) > 2) drawCityLabel(city, p);
+    for (const { city, p } of cityLabels) if (priority(city) > first) drawCityLabel(city, p);
     if (tier >= 2) {
-      for (const r of DATA.rivers) {
+      for (const r of CONTENT.rivers) {
         placeLabel(r[0], at(r), {
           font: 'italic 600 12.5px Georgia, serif',
           size: 12.5,
@@ -161,7 +193,8 @@
       }
     }
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
+    if (game.you) drawFlag();
   }
 
-  Object.assign(window.PHALANX, { cityShown, drawLabels });
+  Object.assign(window.GAME, { cityShown, drawLabels });
 })();
