@@ -264,7 +264,8 @@ body[data-screen='map'] #campaign {
 #actions .why { margin-top: 6px; font-weight: 600; color: #741c16; }
 .action .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .action .row > :is(span, select) { flex: 1; min-width: 0; }
-.action > select { width: 100%; margin-top: 8px; }
+.action > :is(select, input) { width: 100%; margin-top: 8px; }
+.action > input { padding: 5px 8px; font: inherit; color: inherit; background: #fbf5e2; border: 1px solid #b19c6d; border-radius: 6px; }
 .action .btn { flex: none; padding: 6px 10px; font-size: 13px; }
 #card > div > .btn { margin-top: 10px; padding: 8px 12px; font-size: 13.5px; }
 .btn:disabled { cursor: not-allowed; filter: grayscale(1); opacity: 0.5; }

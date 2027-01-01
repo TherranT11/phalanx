@@ -58,6 +58,7 @@
     if (held !== coloursNow()) refreshOverview(); // a peace may hand provinces over
     held = coloursNow();
     fillDiplomacy();
+    fillPolitics();
     fillCharacter();
     fillActions();
     fillEvents();
@@ -66,6 +67,7 @@
     if ($('actionResult').textContent.startsWith('You travel')) flyTo({ x, y, scale: cam.scale }, 0.8);
     if (game.acting) $('actionResult').focus();
     showDeath();
+    showNews(); // if what you did was worth a window
   });
 
   /** Select something and take the map to its city, close enough to see it. */

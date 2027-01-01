@@ -57,6 +57,10 @@
     marriages: [], // whoever you have married, latest last
     sway: {}, // person: the Influence others have gained or lost
     laws: {}, // nation: { last, passed }, when it last passed a law, and all it has
+    faction: null, // the one you are in: see factions.js
+    ownFaction: null, // the one you founded
+    support: {}, // faction: its Support, once that has changed
+    garrison: null, // when you last won over the soldiers in the capital
     funded: {}, // nation: how many men its ministers have paid for this season
     arrested: false,
     arrests: 0, // how often you have been

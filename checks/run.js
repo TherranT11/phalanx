@@ -1250,7 +1250,113 @@ function check(what, good, seen) {
       }
       return [titles.join(), ...results];
     });
-    apart.mirabeau = played('france/honore-count-of-mirabeau', ['Calm: −1 Unrest', 'Propose', 'Denounce']);
+    apart.mirabeau = played('france/honore-count-of-mirabeau', ['Calm: −1 Unrest', 'Join', 'Propose']);
+    apart.club = aside(async (own) => {
+      await own.evaluate(() => { window.location.hash = 'play/france/honore-count-of-mirabeau'; });
+      await own.click('#btnBegin');
+      await own.click('#tabActions');
+      await own.evaluate(() => { const G = window.GAME; G.game.life.wealth = 9; G.game.life.at = G.nationNamed('france').capital.id; G.fillActions(); });
+      await own.fill('input[aria-label="Name of your faction"]', 'The <b>Lanterns</b>');
+      await own.selectOption('select[aria-label="Cause"]', 'order');
+      const kept = await own.inputValue('input[aria-label="Name of your faction"]');
+      await own.click('#actionList button:text-is("Found It")');
+      const founded = await own.innerText('#actionResult');
+      await own.evaluate(() => { const G = window.GAME; G.game.life.support.own = 10; G.fillActions(); });
+      await own.selectOption('select[aria-label="Demand"]', { label: 'Dismiss Jacques Necker' });
+      await own.click('#actionList button:text-is("March!")');
+      const marched = await own.innerText('#newsWindow');
+      await own.click('#btnNewsYes');
+      await own.click('#tabPolitics');
+      return { kept, founded, marched, politics: await own.innerText('#politics'), bold: await own.locator('#politics b b').count() };
+    });
+    apart.factions = aside((own) => own.evaluate(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const france = G.nationNamed('france');
+      const begin = (key, luck, turn = 0) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = turn; G.setLife({ ...G.newLife(game.you), luck }); game.life.at = game.nation.capital.id; };
+      const again = (i) => { game.life.luck = 'x' + i; game.life.ran = []; game.life.left = 3; game.life.news = []; game.life.arrested = false; };
+      const named = (list) => list.map((f) => f.id).join();
+      const out = { bad: [] };
+      const ROBESPIERRE = 'france/Maximilien Robespierre';
+      begin(ROBESPIERRE, 'a');
+      out.start = named(G.factionsOf(france));
+      // Only the influential can found one
+      game.life.wealth = 9;
+      out.poor = [G.act('foundFaction', 'Mine', 'people'), (game.life.influence = 8, G.act('foundFaction', '  ', 'people')), G.act('foundFaction', 'Mine', 'people'), game.life.wealth, G.leadsFaction(), G.supportOf(G.yourFaction()), G.act('joinFaction', 'jacobins')].join();
+      G.act('leaveFaction');
+      out.left = [G.yourFaction(), named(G.factionsOf(france))].join('|');
+      // Joining, and what it is worth
+      game.life.left = 3;
+      const before = G.appealChance();
+      G.act('joinFaction', 'jacobins');
+      game.life.support.jacobins = 6;
+      out.joined = [G.leaderOfFaction(G.yourFaction()).name, G.leadsFaction(), G.backing(), G.backing('nobles'), G.backing('trade'), G.appealChance() > before, G.factionVotes(1), G.factionVotes(-1), /need|lead/i.test(G.whyNoUprising())].join();
+      game.turn = 5;
+      out.byTurn = [G.leaderOfFaction(G.yourFaction())?.name, named(G.factionsOf(france))].join('|'); // you have not earned it
+      // Taking it over, as often as it says
+      let won = 0;
+      game.life.influence = 5;
+      const said = G.takeoverChance();
+      for (let i = 0; i < 400; i++) { again(i); game.life.influence = 5; game.life.faction = { id: 'jacobins', leads: false, tried: null }; G.act('takeOver'); if (G.leadsFaction()) won++; else if (game.life.influence !== 4 || G.act('takeOver')) out.bad.push('tried twice'); }
+      out.takeover = [said, won / 4];
+      // Rallying
+      begin(ROBESPIERRE, 'b');
+      G.act('joinFaction', 'jacobins');
+      let more = 0;
+      const rallies = G.rallyChance();
+      for (let i = 0; i < 400; i++) { again(i); game.life.support.jacobins = 4; G.act('rally'); more += G.supportOf(G.yourFaction()) - 4; }
+      out.rally = [rallies, more / 4];
+      // Marching: as often as it says, and only where the government is
+      const march = (set, demand) => {
+        begin(ROBESPIERRE, 'm');
+        game.life.faction = { id: 'jacobins', leads: true, tried: null };
+        set();
+        game.life.support.jacobins = 6;
+        const chance = G.marchChance();
+        const guard = G.guardOf();
+        let wins = 0;
+        let jailed = 0;
+        for (let i = 0; i < 400; i++) {
+          again(i); game.life.posts = {}; game.life.laws = {}; game.life.unrest = {}; game.life.revolts = {}; game.life.support.jacobins = 6; game.life.treasury.france = 99;
+          if (!G.act('march', demand)) { out.bad.push('no march'); break; }
+          const text = game.life.log.at(-1).text;
+          const good = /gives way/.test(text);
+          if (good) wins++; else if (game.life.arrested) jailed++;
+          if (G.supportOf(G.yourFaction()) !== 3 || !game.life.news.length || good !== (demand.startsWith('law') ? /becomes law/ : demand.startsWith('office') ? /You are now/ : /dismissed/).test(text)) out.bad.push(text);
+          if (/undefined|NaN|null/.test(text)) out.bad.push(text);
+        }
+        return [chance, wins / 4, jailed > 0, guard.total, guard.men];
+      };
+      out.law = march(() => {}, 'law:bread');
+      out.won = march(() => { game.life.garrison = 0; }, 'law:nobles');
+      out.office = march(() => { game.life.garrison = 0; }, 'office:war');
+      out.dismiss = march(() => { game.life.garrison = 0; }, 'dismiss:france/Jacques Necker');
+      game.life.at = G.cities.find((c) => c.name === 'Lyon').id;
+      again(1);
+      game.life.support.jacobins = 9;
+      out.far = [G.act('march', 'law:bread'), G.whyNoUprising()].join();
+      // The soldiers stay won over for a season more, and no longer
+      begin(ROBESPIERRE, 'g');
+      game.life.faction = { id: 'jacobins', leads: true, tried: null };
+      for (let i = 0; i < 300 && !G.isWonOver(); i++) { again(i); game.life.wealth = 5; game.life.influence = 6; G.act('winGarrison'); if (!G.isWonOver() && !game.life.arrested) out.bad.push('let off'); }
+      out.garrison = [G.isWonOver(), game.life.wealth, (G.passSeason(), G.isWonOver()), (G.passSeason(), G.isWonOver())].join();
+      // History's leaders begin with theirs, and keep it
+      begin('britain/Charles James Fox', 'f');
+      out.fox = [G.yourFaction().id, G.leadsFaction(), G.factionVotes(0)].join();
+      // The computer's rise too, and everything stays within bounds
+      out.risings = 0;
+      for (let k = 0; k < 3; k++) {
+        begin('russia/Catherine II', 'w' + k);
+        for (let t = 0; t < 30; t++) {
+          G.passSeason();
+          for (const q of game.life.news.splice(0)) if (q.ask) G.answer(q, false);
+          for (const f of G.nations.flatMap(G.factionsOf)) if (!(G.supportOf(f) >= 0 && G.supportOf(f) <= 10)) out.bad.push(f.id);
+        }
+        out.risings += game.life.log.filter((e) => /leads .* through /.test(e.text)).length;
+      }
+      G.setLife(null);
+      return out;
+    }));
     apart.necker = played('france/jacques-necker', ['Levy', 'Fund', 'Advise']);
     apart.years = aside((own) => own.evaluate(() => {
       const G = window.GAME;
@@ -1872,7 +1978,17 @@ function check(what, good, seen) {
 
     // Officers: the rules
     const mirabeau = await apart.mirabeau;
-    check('a politician has five actions and Travel', mirabeau[0] === 'Travel,Give a Speech,Publish a Pamphlet,Propose a Law,Denounce a Minister,Seek Office' && /^You speak to the people of Provence/.test(mirabeau[1]) && /^You propose a law, Tax the Nobles/.test(mirabeau[2]) && /^You denounce/.test(mirabeau[3]), mirabeau);
+    check('a politician has six actions and Travel', mirabeau[0].startsWith('Travel,Give a Speech,Publish a Pamphlet,Join or Found a Faction,Petition the Ruler,Lead a March,Denounce a Minister') && /^You speak to the people of Provence/.test(mirabeau[1]) && /^You join the Jacobins, led by Emmanuel Joseph Sieyès/.test(mirabeau[2]) && /^You propose a law, Tax the Nobles/.test(mirabeau[3]), mirabeau);
+    const fac = await apart.factions;
+    const asSaid = ([said, was]) => Math.abs(said - was) < 7;
+    check('founding a faction takes Influence 8, 3 Wealth and a name', fac.start === 'jacobins,court' && fac.poor === 'false,false,true,6,true,2,false' && fac.left === '|jacobins,court', fac);
+    check('a faction helps with petitions and votes, but not against its cause', fac.joined === 'Emmanuel Joseph Sieyès,false,2,3,2,true,6,0,true' && fac.byTurn === 'Emmanuel Joseph Sieyès|jacobins,court,cordeliers,society', fac);
+    check('taking one over and rallying work as often as they say', asSaid(fac.takeover) && asSaid(fac.rally), fac);
+    check('marches work as often as they say, and do what was asked', [fac.law, fac.won, fac.office, fac.dismiss].every((m) => asSaid(m) && m[2]) && fac.law[4] > 0 && !fac.won[4] && fac.won[0] > fac.law[0] && /^false,Go to Paris/.test(fac.far), fac);
+    check('soldiers are won over for two seasons', fac.garrison === 'true,4,true,false', fac.garrison);
+    check('leaders of 1789 begin with their factions, and the computer’s march too', fac.fox === 'whigs,true,10' && fac.risings > 0 && !fac.bad.length, fac);
+    const club = await apart.club;
+    check('a faction can be founded and led from the tab', club.kept === 'The <b>Lanterns</b>' && /^You found a faction in Paris: The <b>Lanterns<\/b>/.test(club.founded) && /Jacques Necker is dismissed/.test(club.marched) && /\(yours\)/.test(club.politics) && /Jacobins/.test(club.politics) && !club.bold, club);
     const neckers = await apart.necker;
     check('a minister has five actions and Travel', neckers[0] === 'Travel,Levy a Tax,Public Works,Fund an Army,Advise the Ruler,Line Your Pockets' && /\+15 to the National Treasury/.test(neckers[1]) && /^You spend 2 .*10,000 men form up in Paris/.test(neckers[2]) && /^You advise Louis XVI/.test(neckers[3]), neckers);
     const aged = await apart.years;

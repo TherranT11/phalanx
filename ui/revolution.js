@@ -1,9 +1,23 @@
 /*
- * The politics tab: how the French Revolution stands, and what has been decided so far.
+ * The politics tab: the factions of your nation, how the French Revolution stands, and what has been decided so far.
  * The rules are in game/revolution.js.
  */
 (() => {
-  const { $, game, make, dateOf, nationNamed, rulerOf, REVOLUTION, revolution, moodInWords, decisionsSoFar, questionNamed, showCharacter, showTabs } = window.GAME;
+  const { $, game, make, FACTIONS, factionsOf, yourFaction, causeOf, leaderOfFaction, supportOf, dateOf, nationNamed, rulerOf, REVOLUTION, revolution, moodInWords, decisionsSoFar, questionNamed, showCharacter, showTabs } = window.GAME;
+
+  /** The factions of a nation, yours first. */
+  function factions(nation) {
+    const list = factionsOf(nation);
+    const box = make('ul', 'decided');
+    box.append(...list.map((f) => {
+      const item = make('li');
+      const leader = leaderOfFaction(f);
+      const own = yourFaction()?.id === f.id;
+      item.append(make('b', '', f.name + (own ? ' (yours)' : '')), make('span', '', 'Support ' + supportOf(f) + ' of ' + FACTIONS.most + '. ' + causeOf(f).name + '.'), make('small', '', leader ? 'Led by ' + (leader === game.you ? 'you' : leader.name) : 'Nobody well known leads it'));
+      return item;
+    }));
+    return [make('h3', '', 'Factions in ' + nation.short), list.length ? box : make('p', 'note', 'None yet.')];
+  }
 
   function fillPolitics() {
     if (!game.debating) return; // built when the tab opens
@@ -32,8 +46,9 @@
     });
     const list = make('ul', 'decided');
     list.append(...decided);
-    $('politicsBody').replaceChildren(make('h3', '', 'The French Revolution'), facts, scale, ends, fame, make('h3', '', 'Decided so far'),
-      decided.length ? list : make('p', 'note', 'Nothing yet. The Estates General have only just met.'));
+    $('politicsBody').replaceChildren(...factions(game.nation), make('h3', '', 'The French Revolution'), facts, scale, ends, fame, make('h3', '', 'Decided so far'),
+      decided.length ? list : make('p', 'note', 'Nothing yet. The Estates General have only just met.'),
+      ...(game.nation.id === 'france' ? [] : factions(nationNamed('france'))));
   }
 
   function showPolitics(open) {

@@ -10,7 +10,7 @@
   const {
     CONTENT, game, nations, provincesOf, nationNamed, personByKey, keyOf, chance, diedOn, careerOf, standingOf, statsOf, unrestIn, revoltIn, raiseUnrest, gainLegacy, pay, note, tell, here, DEALS,
     onSeason, addCareer, addAnswer, askYou, headOf, influenceOf, isYours, isRepublic, isAfterTerror, seatOf, treasuryOf, fillTreasury, lawsOf, whyNoGift, whyNoWar, canTreat, advised, nameOf, dateOf,
-    standing, changeArmy, groundOf, enemiesOf, many, oddsOf, easeUnrest, reserveOf, addReserve
+    yourFaction, addSupport, backing, standing, changeArmy, groundOf, enemiesOf, many, oddsOf, easeUnrest, reserveOf, addReserve
   } = window.GAME;
   const RULES = CONTENT.politics;
   /** A republic where politicians send each other to the guillotine. */
@@ -177,8 +177,11 @@
 
   const ruler = () => nameOf(game.nation);
   const leads = () => isYours(game.nation);
-  const appeal = () => crisis(game.nation);
-  const appealChance = () => (leads() ? 100 : oddsOf(game.life.influence + appeal() - influenceOf(game.nation)));
+  /** What unrest and your faction add when you ask something of the ruler, for a law or for anything else. */
+  const appeal = (law) => crisis(game.nation) + backing(law);
+  const appealChance = (law) => (leads() ? 100 : oddsOf(game.life.influence + appeal(law) - influenceOf(game.nation)));
+  /** Being turned away brings people to your faction. */
+  const refused = () => (yourFaction() ? addSupport(yourFaction(), 1) : '');
   const againstRuler = (bonus) => contest(game.you, ruler(), influenceOf(game.nation), bonus);
 
   function whyNoSpeech() {
@@ -199,14 +202,14 @@
     if (once('pamphlet') || !pay(cost)) return '';
     mark('pamphlet');
     const roll = die('pamphlet');
-    return 'You publish a pamphlet. Rolled ' + roll + ': ' + (roll >= from ? 'everybody is reading it.' + inWords(sway(game.you, 1)) : 'hardly anybody reads it.');
+    return 'You publish a pamphlet. Rolled ' + roll + ': ' + (roll >= from ? 'everybody is reading it.' + inWords(sway(game.you, 1)) + (yourFaction() ? addSupport(yourFaction(), 1) : '') : 'hardly anybody reads it.');
   }
   function propose(id) {
     if (!lawNamed(id) || once('law') || whyNoLaw(game.nation, id)) return '';
     mark('law');
-    const { won, words } = leads() ? { won: true, words: '' } : againstRuler(appeal());
+    const { won, words } = leads() ? { won: true, words: '' } : againstRuler(appeal(id));
     const start = 'You propose a law, ' + lawNamed(id).name + (words && ' ' + words) + '. ';
-    return start + (won ? 'It passes!' + passLaw(game.nation, id, game.you) : ruler() + ' refuses to sign it.');
+    return start + (won ? 'It passes!' + passLaw(game.nation, id, game.you) : ruler() + ' refuses to sign it.' + refused());
   }
   /** Who can be denounced: ministers, and in a republic other politicians. */
   const targets = (nation, by) => [...ministers(nation), ...(isDeadly(nation) ? politicians(nation).filter((p) => statsOf(p).influence > 0) : [])].filter((p) => p !== by);
@@ -225,7 +228,7 @@
     if (!RULES.offices[office] || whyNoOffice()) return '';
     mark('office');
     const { won, words } = againstRuler(appeal());
-    return 'You ask ' + ruler() + ' for office ' + words + '. ' + (won ? appoint(game.you, office) : 'You are turned away.');
+    return 'You ask ' + ruler() + ' for office ' + words + '. ' + (won ? appoint(game.you, office) : 'You are turned away.' + refused());
   }
 
   const taxable = () => quiet(game.nation);
@@ -372,6 +375,6 @@
 
   Object.assign(window.GAME, {
     POLITICS: RULES, politicians, ministers, crisis, appealChance, whyNoSpeech, speechChance, whyNoLaw, targets, denounceChance, whyNoOffice, holderOf, officeOf, taxable, improvable, taxOf, perWealth, funding, fundable, ADVICE,
-    whyNoAdvice, adviceChance, sway, jail
+    whyNoAdvice, adviceChance, sway, jail, contest, passLaw, takeOffice: appoint, dismissMinister: dismiss, die, settled, inWords
   });
 })();

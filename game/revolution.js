@@ -11,7 +11,7 @@
   const {
     CONTENT, game, nationNamed, provinces, provincesOf, personByKey, keyOf, yearsOf, diedOn, crownOf, statsOf, learnCommand, chance, note, tell, gainLegacy, pay, outcomeOf, questionNamed,
     onSeason, onLeaving, onLife, raiseUnrest, easeUnrest, fillTreasury, addReserve, warBetween, atWar, coalitions, coalitionOf, breakOut, quits, comesIn, settleWith, isYours,
-    addAnswer, armies, armyById, yourArmy, leaderOf, appoint, appointGenerals, nearestCity, many, recount, sway, OFFICERS, titleAt, aGeneral, plain
+    addAnswer, armies, armyById, yourArmy, leaderOf, appoint, appointGenerals, nearestCity, many, recount, sway, OFFICERS, titleAt, aGeneral, plain, yourFaction, withThe, factionVotes
   } = window.GAME;
   const RULES = CONTENT.revolution;
   const france = nationNamed('france');
@@ -76,6 +76,12 @@
     if (path === 'military') return { how: 'vote', votes: command * perPoint, words: verb + '. Your men stand behind you: Command ' + command + ' is worth ' + command * perPoint + ' votes.' };
     if (path === 'economics') return game.life.wealth < wealth ? null : { how: 'buy', votes: bought, words: verb + '. ' + wealth + ' Wealth in the right pockets is worth ' + bought + ' votes.' };
     return { how: 'vote', votes: influence * perPoint, words: verb + '. Influence ' + influence + ' is worth ' + influence * perPoint + ' votes.' };
+  }
+
+  /** What your faction adds to a vote, in words. */
+  function backers() {
+    const name = withThe(yourFaction());
+    return name[0].toUpperCase() + name.slice(1) + ' add ' + factionVotes(0) + ' more, unless you ask for what they are against.';
   }
 
   // --- Deciding --------------------------------------------------------------
@@ -208,7 +214,7 @@
       if (say?.how === 'decide' || say?.how === 'you') chosen = wanted || offered.at(-1);
       else if (say?.how === 'try' && !wanted?.tries) chosen = wanted || offered.at(-1);
       else {
-        if (wanted && (say.how !== 'buy' || pay(RULES.votes.wealth))) counted.find((c) => c.o === wanted).votes += say.votes;
+        if (wanted && (say.how !== 'buy' || pay(RULES.votes.wealth))) counted.find((c) => c.o === wanted).votes += say.votes + factionVotes(wanted.lean);
         counted.sort((a, b) => b.votes - a.votes);
         chosen = counted[0].o;
         rows.push(...counted.map(({ o, votes }) => [o.label, votes + (o === wanted ? ' (yours)' : '')]));
@@ -249,7 +255,7 @@
         const is = standing();
         const affordable = (o) => !o.cost || life.wealth >= o.cost;
         life.news.push({
-          title: e.title, text: e.text, large: true, turn: game.turn, ask: { kind: 'revolution', event: e.id }, say: say.words,
+          title: e.title, text: e.text, large: true, turn: game.turn, ask: { kind: 'revolution', event: e.id }, say: say.words + (['vote', 'buy'].includes(say.how) && yourFaction() ? ' ' + backers() : ''),
           options: [...open(e, is).map((o) => ({ id: o.id, label: (isAsked(e) && o.his[0]) || o.label, about: (isAsked(e) && o.his[1]) || o.about + moves(o), off: !affordable(o) })), ...(say.how === 'vote' || say.how === 'buy' ? [{ id: ABSTAIN, label: 'Stay out of it', about: '' }] : [])]
         });
         return;
