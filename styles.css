@@ -350,7 +350,15 @@ body[data-screen='map'] #campaign {
 .window form { margin-top: 16px; }
 #openingWindow p { font-size: 16px; line-height: 1.6; }
 .window form { display: flex; flex-wrap: wrap; gap: 10px; }
-.window p:empty { display: none; }
+.window p:empty, .window dl:empty { display: none; }
+.window.large { width: 820px; padding: 36px 44px; text-align: center; }
+.window.large h2 { font-size: 40px; }
+.window.large p { font-size: 20px; }
+.window.large dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 24px 0; padding: 20px 0; border: solid rgba(42, 33, 24, 0.25); border-width: 1px 0; font-size: 18px; line-height: 1.35; }
+.window.large dt { text-align: right; }
+.window.large dd { margin: 0; font-weight: 700; text-align: left; }
+.window.large form { justify-content: center; }
+.window.large .btn { min-width: 160px; padding: 13px 20px; font-size: 17px; }
 #savedList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #savedList li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(255, 248, 226, 0.6); border: 1px solid #b19c6d; border-radius: 4px; }
 #savedList div { flex: 1; font-size: 15px; }

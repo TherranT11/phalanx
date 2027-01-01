@@ -37,8 +37,8 @@ window.CONTENT.battles = {
   found: { cost: 3, cadre: 1000, wealth: 1, influence: 1 },
   pay: 3, // Wealth a season for generals and admirals
 
-  // Seasons of siege a province takes: 2, or 3 or 4 if it has this many townspeople
-  siege: { sizes: [60000, 150000], seasons: [2, 3, 4], legacy: 3 },
+  // Seasons of siege a province takes: 2, or 3 or 4 if it has this many townspeople. Generals can add up to `forts`
+  siege: { sizes: [60000, 150000], seasons: [2, 3, 4], legacy: 3, forts: 2 },
 
   orders: {
     perSeason: 3, // and they cost no actions
@@ -55,6 +55,6 @@ window.CONTENT.battles = {
   },
 
   // Generals played by the computer
-  staff: { answers: 500, drillTo: 6, drillAtWar: 8 }, // how far off they go to fight, and the Morale they drill to
+  staff: { answers: 500, drillTo: 6, drillAtWar: 8, unrest: 4 }, // how far off they go to fight, the Morale they drill to, and the Unrest from which they keep order
   historic: 420 // a battle that history tells of is not fought if its two armies are further apart than this
 };

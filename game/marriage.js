@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    CONTENT, game, everyone, isParent, partnersOf, relationsOf, yearsOf, keyOf, diedOn, careerOf, statsOf, whereIs, here, atWar, addGoodwill, isYours, chance, gainLegacy, addCommon
+    CONTENT, game, everyone, isParent, partnersOf, relationsOf, yearsOf, keyOf, diedOn, careerOf, statsOf, whereIs, here, atWar, addGoodwill, isYours, gainLegacy, addCommon, twoDice, oddsOf
   } = window.GAME;
   const RULES = CONTENT.marriage;
   const CLERGY = /^(Clergyman|Priest|Pope|Grand Master|Cardinal)|bishop/i;
@@ -43,20 +43,14 @@
   }
   const bonusFor = (p) => favours(p).reduce((n, [, more]) => n + more, 0);
   /** How often, in 100, the answer is yes. A tie is a yes. */
-  function marriageChance(p) {
-    const lead = game.life.influence + bonusFor(p) - statsOf(p).influence;
-    let wins = 0;
-    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + lead >= b) wins++;
-    return Math.round(wins / 0.36);
-  }
+  const marriageChance = (p) => oddsOf(game.life.influence + bonusFor(p) - statsOf(p).influence);
   const hasAsked = () => game.life.ran.includes('marry');
 
   function marry(p) {
     const { life, you } = game;
     if (whyNoMarriage() || hasAsked() || !matches().includes(p)) return '';
     life.ran.push('marry');
-    const rand = chance(life.luck + 'marry' + keyOf(p) + game.turn);
-    const [mine, theirs] = [1, 2].map(() => 1 + Math.floor(rand() * 6));
+    const [mine, theirs] = twoDice('marry' + keyOf(p) + game.turn);
     const { wealth, influence } = statsOf(p);
     const more = bonusFor(p);
     const [a, b] = [mine + life.influence + more, theirs + influence];

@@ -15,7 +15,7 @@ window.CONTENT.politics = {
   laws: [
     { id: 'nobles', name: 'Tax the Nobles', about: '+5 to the National Treasury every season. Unrest +1 in the two calmest provinces, where nobles are strongest.', forGood: true, income: 5 },
     { id: 'bread', name: 'Bread for the Poor', about: '30 from the National Treasury, for −1 Unrest in every province.', cost: 30 },
-    { id: 'militia', name: 'Raise the Militia', about: '+10,000 men for every army inside the nation. Unrest +1 in three provinces.', men: 10000, restless: 3 },
+    { id: 'militia', name: 'Raise the Militia', about: '+10,000 men for every army inside the nation, the largest first, while Manpower lasts. Unrest +1 in three provinces.', men: 10000, restless: 3 },
     { id: 'trade', name: 'Free Trade', about: 'Business owners earn 1 more from everything they run. The National Treasury takes in 3 less a season.', forGood: true, income: -3, earns: 1 }
   ],
 

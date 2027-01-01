@@ -10,10 +10,9 @@
   const {
     CONTENT, game, nations, provincesOf, nationNamed, personByKey, keyOf, chance, diedOn, careerOf, standingOf, statsOf, unrestIn, revoltIn, raiseUnrest, gainLegacy, pay, note, tell, here, DEALS,
     onSeason, addCareer, addAnswer, askYou, headOf, influenceOf, isYours, isRepublic, seatOf, treasuryOf, fillTreasury, lawsOf, whyNoGift, whyNoWar, canTreat, advised, nameOf, dateOf,
-    standing, changeArmy, groundOf, enemiesOf
+    standing, changeArmy, groundOf, enemiesOf, many, oddsOf, easeUnrest, reserveOf, addReserve
   } = window.GAME;
   const RULES = CONTENT.politics;
-  const many = (n) => n.toLocaleString('en-US');
   const isActive = (p) => diedOn(p) === null && !/^Prisoner/.test(careerOf(p));
   const byInfluence = (a, b) => statsOf(b).influence - statsOf(a).influence;
   const inOrder = (nation, kind) => nation.people.filter((p) => standingOf(p) === kind && isActive(p)).sort(byInfluence);
@@ -24,12 +23,6 @@
 
   let thrown = 0; // tells apart what the computer's people throw in one season
   const die = (what) => 1 + Math.floor(chance(game.life.luck + what + game.turn + '/' + game.life.left + '/' + thrown++)() * 6);
-  /** How often, in 100, a die and so much more matches another die. */
-  function oddsOf(ahead) {
-    let good = 0;
-    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + ahead >= b) good++;
-    return Math.round(good / 0.36);
-  }
   const sum = (roll, influence, bonus) => roll + ' + ' + influence + (bonus ? ' + ' + bonus : '') + ' = ' + (roll + influence + bonus);
   function contest(p, name, influence, bonus = 0) {
     const own = statsOf(p).influence;
@@ -93,7 +86,6 @@
   const once = (what) => game.life.ran.includes(what);
   const spent = (what) => (once(what) ? 'Once a season is enough.' : '');
   const mark = (what) => game.life.ran.push(what);
-  const calm = (v) => { game.life.unrest[v.name] = Math.max(0, unrestIn(v) - 1); };
   const restless = (v) => !revoltIn(v) && unrestIn(v) > 0;
   const quiet = (nation) => provincesOf(nation).filter((v) => !revoltIn(v)).sort((a, b) => unrestIn(a) - unrestIn(b));
 
@@ -102,7 +94,7 @@
     const [mine, needed] = [roll + statsOf(p).influence, RULES.speech + unrestIn(v)];
     const good = mine >= needed;
     if (good && stir) raiseUnrest(v, 'speech' + keyOf(p) + thrown);
-    else if (good) calm(v);
+    else if (good) easeUnrest(v);
     return { roll, good, words: '(' + sum(roll, statsOf(p).influence, 0) + ', against ' + RULES.speech + ' + ' + (needed - RULES.speech) + ' = ' + needed + ')' };
   }
   const happened = (v) => (revoltIn(v) ? ' ' + many(revoltIn(v)) + ' rise in revolt!' : ' Unrest is now ' + unrestIn(v) + '.');
@@ -126,16 +118,21 @@
     if (lawNamed(id).forGood && passed.includes(id)) return 'This is the law already.';
     if (last !== null && game.turn - last < RULES.law.every) return 'One law a year. The next can pass in ' + dateOf(last + RULES.law.every).replace(',', '') + '.';
     if (treasuryOf(nation) < (lawNamed(id).cost || 0)) return 'The National Treasury holds only ' + treasuryOf(nation) + '.';
-    return id === 'militia' && !atHome(nation).length ? 'No army is inside the nation.' : '';
+    if (id !== 'militia') return '';
+    return !atHome(nation).length ? 'No army is inside the nation.' : reserveOf(nation) < lawNamed(id).men ? 'There is less than 1 Manpower left.' : '';
   }
   function passLaw(nation, id, p) {
     const law = lawNamed(id);
     game.life.laws[nation.id] = { last: game.turn, passed: [...new Set([...lawsOf(nation).passed, id])] };
     if (law.cost) fillTreasury(nation, -law.cost);
     if (id === 'nobles') quiet(nation).slice(0, 2).forEach((v) => raiseUnrest(v, 'law'));
-    if (id === 'bread') provincesOf(nation).filter(restless).forEach(calm);
+    if (id === 'bread') provincesOf(nation).filter(restless).forEach(easeUnrest);
     if (id === 'militia') {
-      atHome(nation).forEach((a) => changeArmy(a, { men: a.men + law.men }));
+      for (const a of atHome(nation).sort((x, y) => y.men - x.men)) {
+        if (reserveOf(nation) < law.men) break;
+        addReserve(nation, -law.men);
+        changeArmy(a, { men: a.men + law.men });
+      }
       const left = quiet(nation);
       for (let i = 0; i < law.restless && left.length; i++) raiseUnrest(left.splice(Math.floor(chance(game.life.luck + 'militia' + nation.id + game.turn + i)() * left.length), 1)[0], 'law');
     }
@@ -146,7 +143,7 @@
 
   const taxOf = (p) => (officeOf(p) === 'finance' ? RULES.tax.finance : RULES.tax.raises);
   const perWealth = (p) => (officeOf(p) === 'war' ? RULES.fund.war : RULES.fund.men);
-  const room = (nation) => RULES.fund.most - (game.life.funded[nation.id] || 0);
+  const room = (nation) => Math.min(RULES.fund.most - (game.life.funded[nation.id] || 0), Math.floor(reserveOf(nation) / 5000) * 5000);
   /** What a minister could raise for an army now: [[Wealth, men]]. */
   function funding(p) {
     const list = [];
@@ -160,6 +157,7 @@
   function fundArmy(p, army, [wealth, men]) {
     const seat = seatOf(p.nation);
     fillTreasury(p.nation, -wealth);
+    addReserve(p.nation, -men);
     game.life.funded[p.nation.id] = (game.life.funded[p.nation.id] || 0) + men;
     game.life.columns.push({ army: army.id, men, x: seat.x, y: seat.y });
     return many(men) + ' men form up in ' + seat.name + ' and will march to the ' + army.name + '.';
@@ -170,7 +168,7 @@
   }
   function build(nation, v) {
     fillTreasury(nation, -RULES.works);
-    calm(v);
+    easeUnrest(v);
   }
 
   // --- You -------------------------------------------------------------------

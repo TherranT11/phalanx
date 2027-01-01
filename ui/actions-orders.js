@@ -4,7 +4,7 @@
 (() => {
   const {
     dateOf, picked, yourArmy, yourArmies, armyById, orderOf, couriers, wordsOf, ORDER_KINDS, ordersLeft, choicesFor, giveOrder, ridesFor, here, BATTLES, master,
-    keepPlace, para, chooser, action, row, addExtra, fillActions, fillEvents, make, select
+    keepPlace, para, chooser, action, row, addExtra, fillActions, fillEvents, make, select, enemiesOf, many, costOfKeeping
   } = window.GAME;
 
   let chosen = { army: null, kind: 'destroy' }; // kept while you look around
@@ -42,7 +42,8 @@
     const out = couriers().filter((o) => o.yours);
     return [action('Orders', ordersLeft() + ' of ' + perSeason + ' left this season. They cost no actions. A courier rides about ' + courier + ' km a season, and may be caught in a revolt or on enemy land. An order carried out is worth +' + obeyed + ' Legacy to you.',
       who, para(now ? 'Now: ' + wordsOf(now) + '.' : 'Now: no orders. Its general decides.'), kind,
-      chosen.kind === 'free' ? null : options.length ? target : para(({ suppress: 'There is no revolt.', join: 'It is your only army.' })[chosen.kind] || 'You are at war with nobody.', 'why'),
+      ['free', 'disband'].includes(chosen.kind) ? null : options.length ? target : para(({ suppress: 'There is no revolt.', join: 'It is your only army.' })[chosen.kind] || (enemiesOf(army.nation).length ? 'No enemy land borders yours.' : 'You are at war with nobody.'), 'why'),
+      chosen.kind === 'disband' && para('Its ' + many(army.men) + ' men go back to your Manpower, its general is free for another army, and you save ' + costOfKeeping(army) + ' Wealth a season. Once the order arrives, this cannot be undone.'),
       options.length ? row(make('span', '', 'Arrives in ' + seasons + (seasons === 1 ? ' season' : ' seasons')), give) : null,
       ...out.map((o) => para('On the road to the ' + armyById(o.army).name + ': ' + wordsOf(o) + '.')))];
   }

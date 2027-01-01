@@ -6,7 +6,7 @@
 (() => {
   const {
     game, dateOf, provinces, cityNamed, provinceAt, chance, lucky, far, here, note, gainLegacy, headOf, influenceOf, rulerOf, revoltIn, inRevolt, onSeasonEnd, standing, armyById,
-    yourArmy, recount, nearestCity, atWar, BATTLES, KM, ZONE, points, tell, siegeLength, siegeOf, seatOf, ruledNations
+    yourArmy, recount, nearestCity, atWar, BATTLES, KM, ZONE, points, tell, siegeLength, siegeOf, seatOf, ruledNations, twoDice, mayTake, addReserve, changeArmy, many, asManpower
   } = window.GAME;
   const { orders: RULES } = BATTLES;
   const provinceNamed = (name) => provinces.find((v) => v.name === name) || null;
@@ -22,7 +22,7 @@
     },
     conquer: {
       name: 'Conquer a province', find: provinceNamed, says: (v) => 'Conquer ' + v.name, goal: (v) => v.capital,
-      stands: (o, v, army) => (v.nation === army.nation ? 'done' : atWar(v.nation, army.nation) ? '' : 'void')
+      stands: (o, v, army) => (v.nation === army.nation ? 'done' : atWar(v.nation, army.nation) && mayTake(army.nation, v) ? '' : 'void')
     },
     defend: {
       name: 'Defend a province', find: provinceNamed, says: (v) => 'Defend ' + v.name, goal: (v) => v.capital,
@@ -40,6 +40,7 @@
       name: 'Join another army', find: armyById, says: (a) => 'Join the ' + a.name, goal: (a) => a,
       stands: (o, a, army) => (!a.men ? 'void' : far(army, a) < ZONE ? 'done' : '')
     },
+    disband: { name: 'Disband Army', find: () => null, says: () => 'Disband', goal: () => null, stands: () => 'done' },
     free: { name: 'Act as you think best', find: () => null, says: () => 'Act as you think best', goal: () => null, stands: () => 'done' }
   };
   const targetOf = (o) => KINDS[o.kind].find(o.target);
@@ -55,6 +56,14 @@
   const ridesFor = (from, army) => Math.min(RULES.longest, Math.max(1, Math.ceil((far(from, army) - ZONE) / (RULES.courier * KM))));
   const drop = (o) => { game.life.orders = game.life.orders.filter((p) => p !== o); };
 
+  /** An army breaks up, and its men are Manpower again. Its general is free for another. */
+  function disband(army) {
+    addReserve(army.nation, army.men);
+    note('The ' + army.name + ' is disbanded. Its ' + many(army.men) + ' men go home: +' + asManpower(army.men) + ' Manpower.', army.nation.id);
+    changeArmy(army, { men: 0 });
+    recount();
+  }
+
   function arrive(o) {
     const army = armyById(o.army);
     const before = orderOf(army);
@@ -62,6 +71,11 @@
     o.arrived = game.turn;
     if (o.kind === 'destroy') o.size = targetOf(o).men;
     o.due = game.turn + RULES.patience + (o.kind === 'conquer' ? siegeLength(targetOf(o)) : 0);
+    if (o.kind === 'disband') {
+      drop(o);
+      disband(army);
+      return;
+    }
     if (o.yours) note('Your order reaches the ' + army.name + ': ' + wordsOf(o) + '.');
     if (o.kind === 'free') drop(o);
     if (army !== yourArmy() || o.yours) return;
@@ -93,7 +107,7 @@
     const own = (list) => list.filter((v) => v.nation === army.nation);
     switch (kind) {
       case 'destroy': return near(standing().filter((a) => atWar(a.nation, army.nation)), (a) => a, (a) => a.id, (a) => a.name + ' (' + a.nation.short + ')');
-      case 'conquer': return near(provinces.filter((v) => atWar(v.nation, army.nation)), capital, (v) => v.name, (v) => v.name + ' (' + v.nation.short + ')');
+      case 'conquer': return near(provinces.filter((v) => atWar(v.nation, army.nation) && mayTake(army.nation, v)), capital, (v) => v.name, (v) => v.name + ' (' + v.nation.short + ')');
       case 'defend': return near(own(provinces.slice()), capital, (v) => v.name, (v) => v.name);
       case 'suppress': return near(own(inRevolt()), (v) => v.middle, (v) => v.name, (v) => v.name);
       case 'march': return near(provinces.filter((v) => v.nation === army.nation || atWar(v.nation, army.nation)).map(capital), (c) => c, (c) => c.id, (c) => c.name);
@@ -169,7 +183,7 @@
     const revolt = nearest(inRevolt().filter((v) => v.nation === army.nation), (v) => v.middle);
     const pressed = nearest(provinces.filter((v) => v.nation === army.nation && siegeOf(v)), capital);
     const foe = nearest(standing().filter((a) => atWar(a.nation, army.nation) && points(a.men) <= points(army.men) + 2), (a) => a);
-    const prize = nearest(provinces.filter((v) => atWar(v.nation, army.nation)), capital);
+    const prize = nearest(provinces.filter((v) => atWar(v.nation, army.nation) && mayTake(army.nation, v)), capital);
     const command = (kind, target) => send(army, kind, target, seat, { from: ruler.name });
     if (revolt) command('suppress', revolt.name);
     else if (pressed) command('defend', pressed.name);
@@ -182,8 +196,7 @@
     const ruler = master();
     if (!ruler) return;
     const { life } = game;
-    const rand = chance(life.luck + 'answer' + game.turn);
-    const [mine, theirs] = [1, 2].map(() => 1 + Math.floor(rand() * 6));
+    const [mine, theirs] = twoDice('answer' + game.turn);
     const fame = life.victory !== null && game.turn - life.victory <= RULES.fameLasts ? RULES.fame : 0;
     const [a, b] = [mine + life.influence + fame, theirs + ruler.influence];
     const name = yourArmy().name;

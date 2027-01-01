@@ -5,9 +5,8 @@
 (() => {
   const {
     $, game, make, nationNamed, personByKey, statsOf, dateOf, points, totalOf, areHidden, turnOf, isYourTurn, holding, playable, move, playOne, playOut, CARDS, valueOf, armyById, battleCard, redraw,
-    fillEvents, fillActions, fillCharacter, select, picked
+    fillEvents, fillActions, fillCharacter, select, picked, many
   } = window.GAME;
-  const many = (n) => n.toLocaleString('en-US');
   const PAUSE = 900; // milliseconds before the computer plays
   const nameOf = (key) => personByKey(key).name;
   let waiting = null;

@@ -6,12 +6,11 @@
 (() => {
   const {
     CONTENT, game, addReserve, project, cities, provinceAt, far, note, inRevolt, atWar, allied, onSeasonEnd,
-    standing, armyById, changeArmy, recount, yourArmy
+    standing, armyById, changeArmy, recount, yourArmy, many
   } = window.GAME;
   const RULES = CONTENT.battles;
   const KM = far(project(19, 46), project(19, 47)) / 111.2; // map units in a kilometre
   const ZONE = RULES.zone * KM;
-  const many = (n) => n.toLocaleString('en-US');
 
   // --- Marching --------------------------------------------------------------
 
@@ -119,7 +118,7 @@
       const army = armyById(c.army);
       if (!army.men) {
         addReserve(army.nation, c.men);
-        note('The ' + army.name + ' is no more, and its reinforcements return to the reserves.', army.nation.id);
+        note('The ' + army.name + ' is no more, and its reinforcements go home.', army.nation.id);
         return false;
       }
       const d = far(c, army);

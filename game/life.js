@@ -19,7 +19,8 @@
   const careers = {};
   let careerNow = () => game.you.standing.id; // generals.js knows better: whoever leads an army acts as a general
   const setCareerNow = (find) => { careerNow = find; };
-  const addCareer = (standing, career) => { careers[standing] = career; };
+  /** What a career adds. More can be added to it later. */
+  const addCareer = (standing, career) => { careers[standing] = { ...careers[standing], ...career, doing: { ...careers[standing]?.doing, ...career.doing } }; };
 
   const newLife = (p) => ({
     luck: Math.random().toString(36).slice(2), // settles every throw of the dice, so that a refresh cannot change one
@@ -61,6 +62,7 @@
     reports: [], // battles on your nation's land that you have yet to read about
     treasury: {}, // nation: what is in it, once it has changed
     owners: {}, // province: the nation that holds it, where it is not its own
+    forts: {}, // province: how many seasons longer its walls hold, where somebody has worked on them
     sieges: {}, // province: { by, done }, the nation besieging it and for how many seasons
     siege: false, // whether your army besieges this season
     orders: [], // from rulers to armies, on their way or being carried out: see orders.js
@@ -92,9 +94,20 @@
   const tidy = (text) => text.replace(/\bthe (?=\S+’s Corps)/gi, ''); // for armies named after somebody
   const note = (text, nation) => game.life.log.push({ turn: game.turn, text: tidy(text), nation });
   /** Put something in front of the player, in a window of its own. */
-  const tell = (title, text) => game.life.news.push({ title, text: tidy(text) });
+  const tell = (title, text, more) => game.life.news.push({ title, text: tidy(text), ...more });
   /** True so many times in 100. */
   const lucky = (what, percent) => chance(game.life.luck + what)() * 100 < percent;
+  /** Yours and theirs, whenever two people contend. */
+  function twoDice(what) {
+    const rand = chance(game.life.luck + what);
+    return [1, 2].map(() => 1 + Math.floor(rand() * 6));
+  }
+  /** How often, in 100, a die and so much more matches another die. */
+  function oddsOf(ahead) {
+    let good = 0;
+    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + ahead >= b) good++;
+    return Math.round(good / 0.36);
+  }
   const pay = (amount) => {
     if (game.life.wealth < amount) return false;
     game.life.wealth -= amount;
@@ -213,6 +226,6 @@
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, onLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, onLeaving, passSeason
+    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, onLife, here, far, note, tell, lucky, twoDice, oddsOf, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, onLeaving, passSeason
   });
 })();

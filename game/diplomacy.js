@@ -4,7 +4,7 @@
  * game.life from then on. What rulers do about it is in rulers.js.
  */
 (() => {
-  const { CONTENT, game, nations, nationNamed, cities, provinces, areNeighbours, crownOf, diedOn, standingOf, statsOf, raiseUnrest } = window.GAME;
+  const { CONTENT, game, nations, nationNamed, cities, provinces, areNeighbours, crownOf, diedOn, standingOf, statsOf, raiseUnrest, list, provincesOf } = window.GAME;
   const RULES = CONTENT.diplomacy;
   const { fronts } = CONTENT.officers;
   const isOn = (f, turn) => f.from <= turn && (f.to === null || turn <= f.to);
@@ -111,7 +111,8 @@
 
   // --- Changing it -----------------------------------------------------------
 
-  const list = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] || '');
+  /** A nation's name as it is said: 'the Ottoman Empire'. */
+  const called = (n) => (/Empire|Republic|States/.test(n.short) ? 'the ' : '') + n.short;
   const names = (them) => list(them.map((n) => n.short));
 
   /** Whether a nation could come into a war on a side without fighting its friends. */
@@ -171,6 +172,16 @@
     return foe ? nation.short + ' is at war with ' + foe.short + ', a member.' : '';
   }
 
+  /** A battle has been fought in a war: how many men each nation lost, by id. */
+  function tally(war, lost) {
+    war.battles = (war.battles || 0) + 1;
+    war.fought = { ...war.fought };
+    war.fallen = { ...war.fallen };
+    for (const [id, men] of Object.entries(lost)) {
+      war.fought[id] = (war.fought[id] || 0) + 1;
+      war.fallen[id] = (war.fallen[id] || 0) + men;
+    }
+  }
   /** A battle won, or a province taken, by one nation from another. */
   function scored(winner, loser, province) {
     const war = warBetween(winner, loser);
@@ -181,6 +192,19 @@
 
   /** Whether a province is held only by force: its war is not over, so that no peace has settled whose it is. */
   const isOccupied = (v) => v.nation !== v.home && state().wars.some((w) => w.taken[v.name] && w.taken[v.name] !== v.nation.id);
+  /**
+   * The provinces of a nation that hang together: its settled ones, and all it has occupied that
+   * can be reached from them by land. Anything else it holds is cut off.
+   */
+  function reachOf(nation) {
+    const all = provincesOf(nation);
+    const settled = all.filter((v) => !isOccupied(v));
+    const found = new Set(settled.length ? settled : all);
+    for (const v of found) for (const o of all) if (!found.has(o) && areNeighbours(v, o)) found.add(o); // which goes through those just added as well
+    return found;
+  }
+  /** Whether a nation could be given a province, or take it: only beside its own land, unless it was its own to begin with. */
+  const mayTake = (nation, v) => v.home === nation || [...reachOf(nation)].some((o) => areNeighbours(o, v));
   /** Changes whenever the map would be drawn in other colours. */
   const coloursNow = () => provinces.filter((v) => v.nation !== v.home).map((v) => v.name + v.nation.id + isOccupied(v)).join();
 
@@ -199,6 +223,6 @@
 
   Object.assign(window.GAME, {
     DEALS: RULES, headOf, influenceOf, ruledNations, isYours, isRepublic, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, allied,
-    goodwill, addGoodwill, truceOf, list, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isOccupied, coloursNow, frontsNow, isWar, upper
+    goodwill, addGoodwill, truceOf, names, called, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, tally, reachOf, mayTake, isOccupied, coloursNow, frontsNow, isWar, upper
   });
 })();
