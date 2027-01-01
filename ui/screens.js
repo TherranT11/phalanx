@@ -7,7 +7,8 @@
   const {
     TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
-    findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening
+    findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening,
+    assetKinds, assets, showAssets, redraw
   } = window.GAME;
 
   function read(hash) {
@@ -37,6 +38,12 @@
     fillCharacter();
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
+  }
+
+  /** Select something and take the map to its city, close enough to see it. */
+  function visit(target, city) {
+    select(target);
+    flyTo({ x: city.x, y: city.y, scale: Math.max(cam.scale, minScale() * 3.4) }, 0.8);
   }
 
   function syncScreen(first) {
@@ -70,11 +77,23 @@
   }
 
   $('btnStart').addEventListener('click', () => { window.location.hash = 'nations'; });
+  for (const k of assetKinds) {
+    const option = make('option', '', 'All ' + k.plural);
+    option.value = k.id;
+    $('assetFilter').append(option);
+  }
+  $('assetFilter').addEventListener('change', (e) => {
+    showAssets(e.target.value);
+    redraw();
+  });
   $('btnAdvance').addEventListener('click', advanceSeason);
   $('sheetHome').addEventListener('click', () => {
     const { home } = game.reading;
-    select({ city: home });
-    flyTo({ x: home.x, y: home.y, scale: Math.max(cam.scale, minScale() * 2.4) }, 0.8);
+    visit({ city: home }, home);
+  });
+  $('sheetAssets').addEventListener('click', (e) => {
+    const asset = assets[e.target.dataset.asset];
+    if (asset) visit({ asset }, asset.city);
   });
   $('btnWhole').addEventListener('click', () => flyTo(wholeMap(), 0.7));
   $('btnNation').addEventListener('click', () => flyTo(viewOf(game.nation), 0.7));

@@ -30,7 +30,7 @@
   };
 
   // What is selected, and what is under the pointer: at most one thing each.
-  const NOTHING = { city: null, province: null };
+  const NOTHING = { asset: null, city: null, province: null };
   const picked = { ...NOTHING };
   const hovered = { ...NOTHING };
 

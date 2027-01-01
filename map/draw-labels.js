@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
-    provinceAt
+    provinceAt, drawAssetsBeside, drawAssetsEverywhere
   } = window.GAME;
 
   let taken = [];
@@ -48,7 +48,7 @@
   const nationsShown = () => visibleTier() === 1;
   const isYours = (city) => city === game.you?.home;
 
-  const cityShown = (city) => city === picked.city || isYours(city) || (nationsShown()
+  const cityShown = (city) => city === (picked.city || picked.asset?.city) || isYours(city) || (nationsShown()
     ? city.tier === 1 || city.isCapital
     : city.tier <= visibleTier() || city.isProvincial);
 
@@ -192,7 +192,9 @@
         });
       }
     }
+    drawAssetsBeside(tier === 3 ? shown : [], claim);
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
+    drawAssetsEverywhere(tier > 1);
     if (game.you) drawFlag();
   }
 

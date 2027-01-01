@@ -30,6 +30,7 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 - **Legacy:** `legacy` in `data/names.js` for each post, and `legacyOf` in `data/people.js` for
   particular people.
 - **What each campaign opens with:** `data/openings.js`.
+- **Buildings, farms, ports and shipyards:** `data/assets.js`.
 - **Events, and who dies or rises because of them:** `data/timeline.js`.
 - **Invented people:** `data/names.js` has the posts each nation fills, and the names used. They
   come out the same every time. Changing a list of names changes who they are, and a saved

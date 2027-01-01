@@ -66,6 +66,10 @@
       <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
       <button class="btn" type="button" id="btnWhole">Whole Map</button>
       <button class="btn" type="button" id="btnNation">My Nation</button>
+      <select id="assetFilter" aria-label="Assets on the map">
+        <option value="close">Assets: up close</option>
+        <option value="none">Assets: hidden</option>
+      </select>
     </div>
 
     <section id="character" class="parchment" aria-labelledby="sheetName" hidden>
@@ -79,6 +83,10 @@
         <dt>Legacy</dt><dd id="sheetLegacy"></dd>
       </dl>
       <p id="sheetNote"></p>
+      <div id="sheetOwns">
+        <h3>Assets</h3>
+        <ul id="sheetAssets"></ul>
+      </div>
       <h3>Relationships</h3>
       <ul id="sheetRelations"></ul>
       <p id="sheetAlone" class="note">Nobody known.</p>
@@ -133,7 +141,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.2.2</div>
+  <div id="version">V0.3.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -146,6 +154,7 @@
   <script src="data/families.js"></script>
   <script src="data/openings.js"></script>
   <script src="data/timeline.js"></script>
+  <script src="data/assets.js"></script>
 
   <!-- The game -->
   <script src="game/state.js"></script>
@@ -153,11 +162,13 @@
   <script src="game/people.js"></script>
   <script src="game/families.js"></script>
   <script src="game/history.js"></script>
+  <script src="game/assets.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
+  <script src="map/draw-assets.js"></script>
   <script src="map/draw-labels.js"></script>
 
   <!-- The page -->

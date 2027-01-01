@@ -228,6 +228,64 @@ function check(what, good, seen) {
     await page.waitForTimeout(100);
     check('a long career leaves the date alone', await ask(() => document.getElementById('topLeft').getBoundingClientRect().right < document.getElementById('date').getBoundingClientRect().left));
 
+    // Assets
+    const property = await ask(() => {
+      const G = window.GAME;
+      G.game.turn = 0;
+      G.game.you = null;
+      const count = {};
+      for (const a of G.assets) count[a.kind.id] = (count[a.kind.id] || 0) + 1;
+      const at = (v, id) => v.cities.flatMap(G.assetsIn).filter((a) => a.kind.id === id);
+      const owner = (name) => { const o = G.ownerOf(G.assets.find((a) => a.name === name)); return o.name || o; };
+      const names = G.assets.map((a) => a.name + '/' + a.city.name);
+      const before = owner('The Hofburg');
+      G.game.turn = 15;
+      const after = [owner('The Hofburg'), owner('Palace of Versailles')];
+      G.game.turn = 0;
+      const wanted = Object.entries(window.CONTENT.assets.owners).flatMap(([kind, posts]) => G.people.filter((p) => posts.includes(p.position)).map((p) => [kind, p]));
+      return {
+        count, total: G.assets.length,
+        bare: G.provinces.filter((v) => !at(v, 'capitol').length || !at(v, 'farm').length || v.capital !== at(v, 'capitol').find((a) => a.city === v.capital)?.city).map((v) => v.name),
+        noPort: G.cities.filter((c) => c.port !== G.assetsIn(c).some((a) => a.kind.id === 'port')).map((c) => c.name),
+        twice: names.filter((n, i) => names.indexOf(n) !== i),
+        unknown: Object.keys(window.CONTENT.assets.land).filter((n) => !G.provinces.some((v) => v.name === n)),
+        landless: wanted.filter(([kind, p]) => !G.assetsOf(p).some((a) => a.kind.id === kind)).map(([kind, p]) => p.nation.id + ' ' + p.position),
+        owners: [owner('Jouy Cotton Works'), owner('Palace of Versailles'), before, ...after]
+      };
+    });
+    console.log('     ' + JSON.stringify(property));
+    check('every province has a capitol building and farms', !property.bare.length && !property.unknown.length, property);
+    check('every harbour has a port, and nothing is there twice', !property.noPort.length && !property.twice.length, property);
+    check('everyone whose living needs an asset has one', !property.landless.length, property.landless);
+    check('owners are right, and change with the crown', property.owners.join() === 'Christophe-Philippe Oberkampf,Louis XVI,Joseph II,Archduke Francis,The State', property.owners);
+
+    await ask(() => { window.location.hash = 'play/france/christophe-philippe-oberkampf'; });
+    await page.waitForTimeout(100);
+    await page.click('#btnBegin');
+    await page.click('#tabCharacter');
+    await page.click('#sheetAssets button');
+    await page.waitForTimeout(950);
+    check('Go to Asset leads to it', /Jouy Cotton Works/i.test(await page.innerText('#cardTitle')) && /Printed cottons/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await shot('asset');
+    await page.click('#card .link:has-text("Versailles")');
+    check('a city lists its assets', /Palace of Versailles/.test(await page.innerText('#card')) && /Sèvres/.test(await page.innerText('#card')));
+    await page.click('#btnCloseCharacter');
+    await page.click('#btnNation');
+    await page.waitForTimeout(850);
+    await shot('assets-nation');
+    const badge = await ask(() => {
+      const G = window.GAME;
+      for (let y = 140; y < 800; y += 6) for (let x = 400; x < 1100; x += 6) { const a = G.assetAt(x, y); if (a) return { x, y, name: a.name }; }
+      return null;
+    });
+    await page.mouse.click(badge.x, badge.y);
+    check('a badge on the map opens its asset', (await page.innerText('#cardTitle')).toLowerCase() === badge.name.toLowerCase(), badge);
+    await page.selectOption('#assetFilter', 'shipyard');
+    await page.click('#btnWhole');
+    await page.waitForTimeout(850);
+    await shot('shipyards');
+    await page.selectOption('#assetFilter', 'close');
+
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
     const lost = [];

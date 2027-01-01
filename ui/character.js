@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName
+    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName, assets, assetsOf
   } = window.GAME;
 
   const years = (age) => (age === '1' ? '1 year old' : age);
@@ -18,6 +18,32 @@
     go.setAttribute('aria-label', 'Go to ' + person.name);
     go.addEventListener('click', () => showCharacter(person));
     li.append(text, go);
+    return li;
+  }
+
+  /** A kind of asset's badge, as on the map. */
+  function assetIcon(kind) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'badge');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', kind.icon);
+    path.setAttribute('fill-rule', 'evenodd');
+    svg.append(path);
+    return svg;
+  }
+
+  function assetRow(a) {
+    const li = make('li');
+    const text = make('span');
+    text.append(make('b', '', a.name), a.name.includes(a.city.name) ? '' : ', ' + a.city.name);
+    const go = make('button', 'btn', 'Go to Asset');
+    go.type = 'button';
+    go.setAttribute('aria-label', 'Go to ' + a.name);
+    go.dataset.asset = assets.indexOf(a); // screens.js goes there
+    li.append(assetIcon(a.kind), text, go);
     return li;
   }
 
@@ -39,6 +65,10 @@
     $('sheetStanding').textContent = p.standing ? standingName(p.standing, p.nation) : 'Family';
     $('sheetLegacy').textContent = legacyOf(p);
     $('sheetNote').textContent = p.note;
+
+    const owned = assetsOf(p);
+    $('sheetOwns').hidden = !owned.length;
+    $('sheetAssets').replaceChildren(...owned.map(assetRow));
 
     const relations = relationsOf(p);
     const crown = crownOf(p.nation);
@@ -72,5 +102,5 @@
   });
   $('btnBackToYou').addEventListener('click', () => showCharacter(game.you));
 
-  Object.assign(window.GAME, { fillCharacter, showCharacter });
+  Object.assign(window.GAME, { fillCharacter, showCharacter, assetIcon });
 })();
