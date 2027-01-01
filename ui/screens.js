@@ -1,109 +1,67 @@
 /*
- * Moving between screens: home, choice of era and character, the campaign and its tabs.
+ * Moving between screens. The address decides which, so Back and Refresh both work:
+ *   nothing = home, #nations = choice of nation, #people/france = choice of person,
+ *   #play/france/louis-xvi = the map, as that person.
  */
 (() => {
   const {
-    ERA, eraInAddress, CAMPAIGN, $, TONES, game, yourself, symbolOf, fillChooser, loadCampaign, cam,
-    viewport, stopFlight, minScale, wholeEmpire, viewOf, clampCamera, zoomAt, flyTo, keys,
-    homeView, refreshOverview, refreshSettlements, select, notify, showDate, setHovered, showTab, showHand,
-    clearBattle, clearRequest, showRequest, clearPetition, showPetition, clearLineEnded, showLineEnded, clearBirth, showBirth, clearDesertion, showDesertion, picked, openSheet, closeMenus, clearEvent, showEvent, clearMarches, fillMapKey, clearFall, showFall
-  } = window.PHALANX;
+    TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
+    clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows
+  } = window.GAME;
 
-  function setPlayer(power) {
-    if (power === game.player) return;
-    game.player = power;
-    if (power) {
-      $('factionName').textContent = power.name;
-      $('crisisText').textContent = 'There is no ' + CAMPAIGN.words.ruler + ', and no ' + CAMPAIGN.words.heir + '.';
-      $('factionSymbol').replaceChildren(symbolOf(power));
-      $('topBar').style.setProperty('--tone', TONES[power.tone].banner);
-    }
-    refreshOverview();
+  function read(hash) {
+    const [name, nationId, personId] = hash.slice(1).split('/');
+    const nation = nationNamed(nationId);
+    const you = personIn(nation, personId);
+    if (name === 'play' && you) return { screen: 'map', nation, you };
+    if ((name === 'play' || name === 'people') && nation) return { screen: 'people', nation, you: null };
+    return { screen: name ? 'nations' : 'home', nation: null, you: null };
   }
 
-  function goToOnMap(c) {
-    showTab('map');
-    select({ character: c });
-    flyTo({ x: c.x, y: c.y, scale: Math.max(cam.scale, minScale() * 2.4) }, 0.8);
+  function showYou() {
+    $('topBar').style.setProperty('--tone', game.nation.colour);
+    $('youName').textContent = game.you.name;
+    $('youPosition').textContent = game.you.position + ', ' + game.nation.short;
+    $('date').textContent = dateOf(game.turn);
+    $('legend').replaceChildren(...nations.filter((n) => n.great || n === game.nation).map((n) => {
+      const key = make('span', '', n.short + (n === game.nation ? ' (yours)' : ''));
+      key.style.setProperty('--swatch', n.colour);
+      return key;
+    }));
   }
 
-  // The address decides the screen, so Back and Refresh both work:
-  // nothing = home, #eras = choice of era, #choose/<era> = choice of character,
-  // #campaign/west = playing someone in the West.
   function syncScreen(first) {
-    if ((eraInAddress() || ERA) !== ERA) {
-      window.location.reload(); // each era has a map of its own
-      return;
-    }
-    const [name, id] = window.location.hash.slice(1).split('/');
-    const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
-    game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'chooser';
+    const before = game.nation;
+    Object.assign(game, read(window.location.hash));
     document.body.dataset.screen = game.screen;
-    document.body.classList.toggle('map-only', Boolean(CAMPAIGN.mapOnly)); // hides all that needs a game
-    clearMarches();
-    clearBattle();
-    clearRequest();
-    clearPetition();
-    clearLineEnded();
-    clearBirth();
-    clearDesertion();
-    clearEvent();
-    clearFall();
-    closeMenus();
+    document.title = game.you ? game.you.name + ' – ' + TITLE : TITLE;
+    closeWindows();
     stopFlight();
     keys.clear();
     setHovered();
     select();
-    setPlayer(power);
-    showTab('map');
-    if (power) {
-      loadCampaign();
-      refreshSettlements();
-      notify([]);
-      showDate();
-      fillMapKey();
-      showHand();
-      showRequest();
-      showPetition();
-      showLineEnded();
-      showBirth();
-      showDesertion();
-      showEvent();
-      showFall();
-      if (first) Object.assign(cam, viewOf(power));
-      else flyTo(viewOf(power), 1.4);
+    if (game.nation !== before) refreshOverview(); // its border is in gold
+    if (game.screen === 'map') {
+      showYou();
+      if (first) Object.assign(cam, viewOf(game.nation));
+      else flyTo(viewOf(game.nation), 1.4);
     } else {
+      game.turn = 0;
       Object.assign(cam, homeView());
-      if (game.screen === 'chooser') {
-        loadCampaign();
-        fillChooser();
-      }
+      if (game.screen === 'people') fillPeople(game.nation);
     }
     clampCamera();
-    // The button just pressed is now hidden, so hand keyboard focus on.
-    if (!first && game.screen === 'chooser') (CAMPAIGN.mapOnly ? $('sides').querySelector('button') : $('btnBegin')).focus({ preventScroll: true });
-    if (!first && game.screen === 'eras') $('eraList').querySelector('button:enabled').focus();
+    // What was just clicked is now hidden, so hand keyboard focus on.
+    if (!first) ({ home: $('btnStart'), nations: $('nationList').querySelector('a'), people: $('peopleList').querySelector('a'), map: $('you') })[game.screen].focus({ preventScroll: true });
   }
 
-  $('btnStart').addEventListener('click', () => { window.location.hash = 'eras'; });
-  $('btnHome').addEventListener('click', () => { window.location.hash = ''; });
-  $('btnWhole').addEventListener('click', () => flyTo(wholeEmpire(), 0.7));
+  $('btnStart').addEventListener('click', () => { window.location.hash = 'nations'; });
+  $('you').addEventListener('click', () => select({ person: game.you }));
+  $('btnWhole').addEventListener('click', () => flyTo(wholeMap(), 0.7));
+  $('btnNation').addEventListener('click', () => flyTo(viewOf(game.nation), 0.7));
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1 / 1.4));
-  $('btnDetails').addEventListener('click', () => {
-    openSheet(picked.character);
-    showTab('characters');
-  });
-  $('youName').addEventListener('click', () => {
-    openSheet(yourself());
-    showTab('characters');
-  });
-  $('sheets').addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go-to]');
-    if (go) goToOnMap(game.characters.find((c) => c.id === go.dataset.goTo));
-  });
-
   window.addEventListener('hashchange', () => syncScreen(false));
 
-  Object.assign(window.PHALANX, { syncScreen });
+  Object.assign(window.GAME, { syncScreen });
 })();

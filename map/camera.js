@@ -3,7 +3,7 @@
  * `cam` is the middle of the view in world units; `viewport` is the window's size.
  */
 (() => {
-  const { DATA, reducedMotion, TOP_BAR, redraw, project, powerAt, WORLD } = window.PHALANX;
+  const { reducedMotion, TOP_BAR, redraw, project, WORLD } = window.GAME;
 
   const cam = { x: 0, y: 0, scale: 1 };
   const viewport = { w: 0, h: 0, dpr: 1 };
@@ -19,21 +19,21 @@
   const minScale = () => Math.max(fitScale(), viewport.w / ((WORLD.x1 - WORLD.x0) * MARGIN));
   const maxScale = () => minScale() * 9;
 
-  function wholeEmpire() {
+  function wholeMap() {
     const scale = minScale();
     return { x: (WORLD.x0 + WORLD.x1) / 2, y: (WORLD.y0 + WORLD.y1) / 2 - TOP_BAR / 2 / scale, scale };
   }
 
-  /** The closest view that holds every city of a power. */
-  function viewOf(power) {
-    const own = DATA.cities.filter((c) => powerAt(c.lon, c.lat) === power);
+  /** The closest view that holds every city of a nation. */
+  function viewOf(nation) {
+    const own = nation.cities;
     const xs = own.map((c) => c.x);
     const ys = own.map((c) => c.y);
     const x0 = Math.min(...xs);
     const x1 = Math.max(...xs);
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys);
-    const scale = Math.min((viewport.w - 160) / (x1 - x0), (viewport.h - TOP_BAR - 160) / (y1 - y0));
+    const scale = Math.min(maxScale(), (viewport.w - 160) / (x1 - x0 || 1), (viewport.h - TOP_BAR - 160) / (y1 - y0 || 1));
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - TOP_BAR / 2 / scale, scale };
   }
 
@@ -86,10 +86,10 @@
 
   let homeTime = 0;
 
-  // The home screen looks down on the Mediterranean and drifts slowly.
+  // The home screen looks down on Europe and drifts slowly.
   function homeView() {
     const a = homeTime * 0.05;
-    const p = project(15 + Math.sin(a) * 9, 41 + Math.sin(a * 0.7) * 2.5);
+    const p = project(12 + Math.sin(a) * 9, 47 + Math.sin(a * 0.7) * 2.5);
     return { x: p.x, y: p.y, scale: minScale() * 1.9 };
   }
 
@@ -126,8 +126,8 @@
     }
   }
 
-  Object.assign(window.PHALANX, {
-    cam, viewport, stopFlight, MARGIN, minScale, wholeEmpire, viewOf, clampCamera, toScreen,
+  Object.assign(window.GAME, {
+    cam, viewport, stopFlight, MARGIN, minScale, wholeMap, viewOf, clampCamera, toScreen,
     toWorld, zoomAt, flyTo, keys, PAN_KEYS, homeView, driftHome, moveCamera
   });
 })();

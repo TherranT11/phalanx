@@ -3,550 +3,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ROME: Rise and Fall</title>
+  <title>Crowns and Cannon</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="styles.css" rel="stylesheet" />
 </head>
-<body>
-  <!-- Faction symbols: the legionary eagle for the West, the Chi-Rho for the East,
-       a legion's standard for the Republic -->
-  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-    <symbol id="symbol-west" viewBox="0 0 48 48">
-      <g fill="currentColor">
-        <path d="M24 19C20 19 17 16 14 11 11 7 7 6 3 6c1 4 3 6 5 7-2 0-3 0-4-.4C5 16 7 18 10 19c-1 .4-2 .4-3 .2C9 24 14 27 20 27l1 5-4 5 7-2 7 2-4-5 1-5c6 0 11-3 13-7.800-1 .2-2 .2-3-.2 3-1 5-3 6-6.400-1 .4-2 .4-4 .4 2-1 4-3 5-7-4 0-8 1-11 5-3 5-6 8-10 8z"/>
-        <path d="M24 18.500c-2.200 0-3.200-1.800-3.200-3.700 0-2.300 1.500-3.800 3.500-3.800 1.900 0 3 1 3.300 2.500l2.400 1.600-2.600.5c-.2 1.700-1.400 2.900-3.400 2.900z"/>
-        <path d="M14 39h20v2.500H14zM22.700 41h2.600v6h-2.600z"/>
-      </g>
-    </symbol>
-    <symbol id="symbol-rome" viewBox="0 0 48 48">
-      <path fill="currentColor" d="M22.500 3h3v4h12v10.500h-12V20h3.500v2.500h-3.500V29a5 5 0 0 1 0 9.500V46h-3v-7.500a5 5 0 0 1 0-9.500v-6.500H19V20h3.500v-2.500h-12V7h12z"/>
-    </symbol>
-    <!-- The sign of Tanit -->
-    <symbol id="symbol-carthage" viewBox="0 0 48 48">
-      <g fill="none" stroke="currentColor" stroke-width="3.400" stroke-linejoin="round" stroke-linecap="round">
-        <circle cx="24" cy="11" r="7"/><path d="M8 15v6h32v-6M24 21 10 44h28z"/>
-      </g>
-    </symbol>
-    <!-- A shield, for any nation without a symbol of its own -->
-    <symbol id="symbol-nation" viewBox="0 0 48 48">
-      <path fill="currentColor" d="M24 4 8 9v14c0 10 6 17 16 21 10-4 16-11 16-21V9zm-11 9 9-3v12h-9zm13 13h9c-1 6-4 9-9 12z"/>
-    </symbol>
-    <symbol id="symbol-east" viewBox="0 0 48 48">
-      <g fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round">
-        <circle cx="24" cy="24" r="21.500" stroke-width="2"/>
-        <path d="M24 39V9.500h3.500a5.500 5.500 0 0 1 0 11H24M14 18l20 17M34 18 14 35"/>
-      </g>
-    </symbol>
-  </svg>
-
-  <canvas id="map" aria-label="Map of the Roman world"></canvas>
+<body data-screen="home">
+  <canvas id="map" aria-label="Map of Europe, North Africa and the near East in 1789"></canvas>
 
   <main id="home" class="screen menu">
-    <h1 class="display">ROME: <span>Rise and Fall</span></h1>
-    <p>From a city on the Tiber to an empire coming apart. Feed the legions, hold the frontiers, and choose which peoples to fight, to pay and to settle.</p>
-    <button id="btnStart" type="button">Start Campaign</button>
-    <button id="btnLoad" type="button">Load Game</button>
+    <h1 class="display">Crowns <span>and</span> Cannon</h1>
+    <p>Spring, 1789. Be a king or a lieutenant, a minister or a merchant, in any of thirty-three nations on the eve of revolution.</p>
+    <nav aria-label="Play">
+      <button id="btnOnline" type="button">Join the Online World</button>
+      <button id="btnLoad" type="button">Load Campaign</button>
+      <button id="btnStart" type="button">Start Campaign</button>
+    </nav>
   </main>
 
-  <main id="eras" class="screen menu">
-    <h1 class="display">Select Era</h1>
-    <div id="eraList"></div>
+  <main id="nations" class="screen menu">
+    <h1 class="display">Choose Your Faction</h1>
+    <div id="nationList"></div>
     <a href="#">Back</a>
   </main>
 
-  <main id="chooser" class="screen menu">
-    <h1 id="chooserTitle" class="display">Choose Your Character</h1>
-    <p id="chooserEra"></p>
-    <div id="sides"></div>
-    <section id="chosen" class="parchment" aria-live="polite">
-      <div>
-        <h2 id="chosenName" class="display"></h2>
-        <p id="chosenDuties"></p>
-        <p id="chosenFamily" class="note"></p>
-      </div>
-      <button id="btnBegin" class="btn" type="button">Begin</button>
-    </section>
-    <a href="#eras">Back</a>
+  <main id="people" class="screen menu">
+    <h1 id="peopleTitle" class="display"></h1>
+    <p id="peopleNote"></p>
+    <div id="paths" role="group" aria-label="Show"></div>
+    <div id="peopleList" class="parchment"></div>
+    <a href="#nations">Back to factions</a>
   </main>
 
-  <div id="empire" class="screen">
+  <div id="campaign" class="screen">
     <header id="topBar">
-      <div class="left">
-        <div id="faction" class="display">
-          <span id="factionSymbol"></span>
-          <span class="names"><span id="factionName"></span><button id="youName" type="button" title="Open your character"></button><span id="youCareer"></span></span>
-        </div>
-        <nav aria-label="Campaign">
-          <button type="button" data-tab="map">Map</button>
-          <button type="button" data-tab="characters">Characters</button>
-          <button type="button" data-tab="court">Court</button>
-          <button type="button" data-tab="treasury">Treasury</button>
-          <button type="button" data-tab="diplomacy">Diplomacy</button>
-          <button type="button" data-tab="events">Events</button>
-        </nav>
-      </div>
-      <div id="date" class="display" aria-live="polite"></div>
-      <div class="right">
-        <span id="treasuryBox" class="display" title="Wealth in the treasury">Treasury: <b id="treasury"></b></span>
-        <span id="moraleBox" class="display" title="Each battle card you play costs 1 Morale">Morale: <b id="morale"></b></span>
-        <button id="btnTurn" type="button">Advance Turn</button>
-        <div id="gear">
-          <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" stroke-width="3.4"/><path d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4M4.600 4.600l2.800 2.800M16.600 16.600l2.800 2.800M4.600 19.400l2.800-2.800M16.600 7.400l2.800-2.800" stroke-width="3.600"/></g></svg>
-          </button>
-          <div id="gearMenu" class="parchment" hidden>
-            <button id="btnSaveGame" class="btn" type="button">Save Game</button>
-            <button id="btnQuitGame" class="btn" type="button">Quit Game</button>
-            <p id="saveStatus" role="status"></p>
-          </div>
+      <button id="you" type="button">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 4 8 9v14c0 10 6 17 16 21 10-4 16-11 16-21V9zm-11 9 9-3v12h-9zm13 13h9c-1 6-4 9-9 12z"/></svg>
+        <span><b id="youName" class="display"></b><small id="youPosition"></small></span>
+      </button>
+      <div id="date" class="display"></div>
+      <div id="gear">
+        <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.300 2h3.400l.5 2.700 1.700.7L18.200 3.800l2.400 2.400-1.600 2.300.7 1.700 2.700.5v3.400l-2.700.5-.7 1.700 1.600 2.300-2.400 2.400-2.300-1.600-1.700.7-.5 2.700h-3.400l-.5-2.700-1.700-.7-2.300 1.600-2.400-2.400L5 16.300l-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700-1.600-2.300 2.400-2.400 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
+        </button>
+        <div id="gearMenu" class="parchment" hidden>
+          <button id="btnSave" class="btn" type="button">Save Campaign</button>
+          <button id="btnHome" class="btn" type="button">Quit to Home</button>
+          <p id="saveStatus" role="status"></p>
         </div>
       </div>
     </header>
 
-    <div id="crisis" role="status" hidden>
-      <b class="display">Succession Crisis</b>
-      <span id="crisisText"></span>
+    <div id="tools" class="parchment">
+      <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
+      <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
+      <button class="btn" type="button" id="btnWhole">Whole Map</button>
+      <button class="btn" type="button" id="btnNation">My Nation</button>
     </div>
 
-    <main id="page" hidden>
-      <h1 id="pageTitle" class="display"></h1>
-      <p id="pageEmpty">Nothing here yet.</p>
-      <div id="sheets" hidden></div>
-      <div id="treasuryPage" hidden></div>
-      <div id="eventsPage" hidden></div>
-      <div id="senatePage" hidden>
-        <p id="senateSubtitle"></p>
-        <section id="senateCounts" aria-label="Summary"></section>
-        <div class="columns">
-          <section class="ledger" aria-label="The chamber">
-            <header>
-              <h2 id="chamberTitle"></h2>
-              <span><i id="chamberView"></i> <button id="btnChamberView" class="small" type="button"></button></span>
-            </header>
-            <div class="inside">
-              <svg id="chamber" viewBox="0 0 700 360" role="img" aria-label="The chamber, with a seat for each senator"></svg>
-              <div id="dossier"></div>
-              <div id="partyKey"></div>
-            </div>
-          </section>
-          <aside>
-            <section class="ledger" aria-label="Bills">
-              <header><h2>Motions &amp; Legislation</h2><i>Majority: 51</i></header>
-              <div class="inside">
-                <div id="billList"></div>
-                <div id="voteCounts"></div>
-                <div id="voteBar"></div>
-                <div id="bribeRow"><select id="bribeParty" aria-label="Party to bribe"></select><button id="btnBribe" type="button">Bribe (−15)</button></div>
-                <div id="voteRow"><button id="btnSpeech" type="button">Deliver Oration</button><button id="btnVote" type="button">Call Vote</button></div>
-                <div id="senateHelp"></div>
-              </div>
-            </section>
-            <section class="ledger">
-              <header><h2 id="recordTitle"></h2><button id="btnClearRecord" class="small" type="button">Clear</button></header>
-              <ol id="senateLog"></ol>
-            </section>
-          </aside>
-        </div>
-      </div>
-      <div id="diplomacyPage" hidden>
-        <p id="diplomacySubtitle"></p>
-        <section id="diplomacyCounts" aria-label="Summary"></section>
-        <section id="conflicts" class="ledger" aria-label="Ongoing conflicts" hidden></section>
-        <section class="toolbar" aria-label="Filter and search">
-          <div id="peopleFilters"></div>
-          <input id="peopleSearch" type="search" placeholder="Search people, ruler, province…" aria-label="Search peoples" />
-        </section>
-        <div class="columns">
-          <section class="ledger" aria-label="Peoples">
-            <header><h2 id="peopleShown"></h2><i>Click a row to send an envoy</i></header>
-            <div class="scroll"><table>
-              <thead><tr><th>People</th><th>Ruler</th><th>Your provinces nearby</th><th>With you</th><th id="withRival"></th><th>Action</th></tr></thead>
-              <tbody id="peopleRows"></tbody>
-            </table></div>
-          </section>
-          <aside>
-            <section class="ledger">
-              <header><h2>Relations</h2><button id="btnClearLevel" class="small" type="button">Clear</button></header>
-              <div id="levelKey"></div>
-              <p class="aside">Attacking a people means war. A people whose host is destroyed sues for peace.<span id="settlingNote"> Those who settle are paid 1 Wealth a year for each legion in their host. Miss a payment and relations fall by 1; each one made restores 1. If it comes to war, they revolt where they settled.</span></p>
-            </section>
-            <section class="ledger">
-              <header><h2>Diplomatic Log</h2><button id="btnClearLog" class="small" type="button">Clear</button></header>
-              <ol id="diplomacyLog"></ol>
-            </section>
-          </aside>
-        </div>
-      </div>
-    </main>
+    <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
+      <button id="btnCloseCard" type="button" aria-label="Close">×</button>
+      <h2 id="cardTitle" class="display"></h2>
+      <div id="cardBody"></div>
+    </aside>
 
-    <div id="mapUI">
-      <div id="tools" class="parchment">
-        <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
-        <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
-        <button class="btn" type="button" id="btnWhole">Whole Map</button>
-        <span class="gap"></span>
-        <button class="btn" type="button" id="btnHome">Home</button>
-      </div>
-
-      <section id="cityCard" class="parchment card" aria-live="polite" hidden>
-        <button id="btnCloseCity" class="close" type="button" aria-label="Close">×</button>
-        <h2 class="display" id="cityName"></h2>
-        <dl>
-          <dt>Today</dt><dd id="cityModern"></dd>
-          <dt>Held by</dt><dd id="cityHolder"></dd>
-          <dt>People</dt><dd id="cityPopulation"></dd>
-          <dt>Supply by</dt><dd id="cityAccess"></dd>
-          <dt class="governor">Capital of</dt><dd class="governor" id="cityCapital"></dd>
-          <dt class="governor">In store</dt><dd class="governor" id="cityStore"></dd>
-          <dt class="host">Here now</dt><dd class="host" id="cityPeople"></dd>
-        </dl>
-      </section>
-
-      <section id="provinceCard" class="parchment card" aria-live="polite" hidden>
-        <button id="btnCloseProvince" class="close" type="button" aria-label="Close">×</button>
-        <h2 class="display" id="provinceName"></h2>
-        <dl>
-          <dt>Held by</dt><dd id="provinceHolder"></dd>
-          <dt>Capital</dt><dd id="provinceCapital"></dd>
-          <dt class="roman steward">Governor</dt><dd class="roman steward" id="provinceGovernor"></dd>
-          <dt class="roman people">People</dt><dd class="roman people" id="provincePopulation"></dd>
-          <dt class="towns">Cities</dt><dd class="towns" id="provinceCities"></dd>
-          <dt class="settlers">Settled by</dt><dd class="settlers" id="provinceSettlers"></dd>
-          <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
-          <dt class="roman">Eats</dt><dd class="roman"><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
-          <dt class="roman">Farms</dt><dd class="roman" id="provinceFarms"></dd>
-          <dt class="roman assets">Assets</dt><dd class="roman assets" id="provinceAssets"></dd>
-          <dt class="roman">Unrest</dt><dd class="roman"><span id="provinceUnrest"></span><small id="provinceOdds"></small></dd>
-          <dt class="roman own">Treasury</dt><dd class="roman own" id="provinceTreasury"></dd>
-          <dt class="roman own">Tax yields</dt><dd class="roman own" id="provinceTax"></dd>
-          <dt class="roman own">Built</dt><dd class="roman own" id="provinceWorks"></dd>
-          <dt class="tribe">Ruler</dt><dd class="tribe" id="provinceRuler"></dd>
-          <dt class="tribe">Relations</dt><dd class="tribe" id="provinceRelations"></dd>
-          <dt class="tribe retake">History</dt><dd class="tribe retake" id="provinceRetake"></dd>
-        </dl>
-      </section>
-
-      <section id="armyCard" class="parchment card" aria-live="polite" hidden>
-        <button id="btnCloseArmy" class="close" type="button" aria-label="Close">×</button>
-        <h2 class="display" id="armyName"></h2>
-        <dl>
-          <dt>Side</dt><dd id="armyHolder"></dd>
-          <dt class="unknown">Strength</dt><dd class="unknown">Unknown Strength</dd>
-          <dt>Commander</dt><dd id="armyCommander"></dd>
-          <dt class="known">Legions</dt><dd class="known"><span id="armyLegions"></span><small id="armyMen"></small></dd>
-          <dt class="known loyal fed">Food</dt><dd class="known loyal fed"><span id="armyFood"></span><small id="armyFoodNote"></small></dd>
-          <dt class="known loyal fed">In reach</dt><dd class="known loyal fed" id="armySources"></dd>
-          <dt class="orders">Orders</dt><dd class="orders"><span id="armyOrders"></span><small id="armyCourier"></small></dd>
-        </dl>
-        <p id="armyHunger" class="hint problem known loyal fed"></p>
-        <button id="btnRequisition" class="btn known loyal fed" type="button">Requisition nearest farm</button>
-        <div id="armyMerges" class="known loyal"></div>
-        <button id="btnHalt" class="btn known loyal" type="button">Cancel march</button>
-        <p id="armyHint" class="hint known loyal"></p>
-      </section>
-
-      <section id="farmCard" class="parchment card" aria-live="polite" hidden>
-        <button id="btnCloseFarm" class="close" type="button" aria-label="Close">×</button>
-        <h2 class="display" id="farmName"></h2>
-        <dl>
-          <dt>Held by</dt><dd id="farmHolder"></dd>
-          <dt>Crop</dt><dd id="farmCrop"></dd>
-          <dt>Harvest</dt><dd id="farmHarvest"></dd>
-        </dl>
-        <div id="farmTakers"></div>
-        <p id="farmHint" class="hint"></p>
-      </section>
-
-      <section id="characterCard" class="parchment card" aria-live="polite" hidden>
-        <button id="btnCloseCharacter" class="close" type="button" aria-label="Close">×</button>
-        <h2 class="display" id="characterName"></h2>
-        <span class="title" id="characterTitle"></span>
-        <dl>
-          <dt>Location</dt><dd id="characterPlace"></dd>
-          <dt>Age</dt><dd id="characterAge"></dd>
-          <dt>Command</dt><dd id="characterCommand"></dd>
-          <dt>Influence</dt><dd id="characterInfluence"></dd>
-          <dt>Wealth</dt><dd id="characterWealth"></dd>
-          <dt class="own">Action</dt><dd class="own" id="characterAction"></dd>
-        </dl>
-        <div id="characterJoins"></div>
-        <button id="btnLeave" class="btn" type="button">Leave the army</button>
-        <button id="btnStay" class="btn" type="button">Cancel travel</button>
-        <button id="btnDetails" class="btn" type="button">Open character</button>
-        <p id="characterHint" class="hint"></p>
-      </section>
-
-      <section id="notice" class="parchment" role="status" hidden>
-        <button id="btnCloseNotice" class="close" type="button" aria-label="Close">×</button>
-        <div id="noticeLines"></div>
-      </section>
-
-      <section id="hand" tabindex="0" aria-label="Battle cards" hidden>
-        <p id="handOwner"></p>
-        <div id="handCards" class="cards"></div>
-      </section>
-
-      <div id="legend" class="parchment"></div>
-
-      <div id="mapFilter" class="parchment" role="group" aria-labelledby="filterName">
-        <span id="filterName">Filter by</span>
-        <button class="btn" type="button" data-view="factions" aria-pressed="true">Factions</button>
-        <button class="btn" type="button" data-view="relations" aria-pressed="false">Relations</button>
-      </div>
-    </div>
-
-    <button id="btnSkip" type="button" hidden>Skip</button>
-
-    <dialog id="idleWindow" class="parchment window" aria-labelledby="idleTitle">
-      <h2 id="idleTitle" class="display">Advance the turn?</h2>
-      <div id="idleLines"></div>
-      <p>Proceed?</p>
-      <div class="choices">
-        <button id="btnProceed" class="btn" type="button">Proceed</button>
-        <button id="btnGoBack" class="btn" type="button">Go Back</button>
-      </div>
-    </dialog>
-
-    <dialog id="actionWindow" class="parchment window" aria-labelledby="actionTitle">
-      <form method="dialog">
-        <h2 id="actionTitle" class="display"></h2>
-        <div id="actionForm"></div>
-        <p id="actionProblem" role="alert"></p>
-        <div class="choices">
-          <button id="btnGiveOrder" class="btn" type="submit"></button>
-          <button id="btnCancelAction" class="btn" type="button">Cancel</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="requestWindow" class="parchment window" aria-labelledby="requestTitle">
-      <form method="dialog">
-        <h2 id="requestTitle" class="display">A request for taxes</h2>
-        <p id="requestText"></p>
-        <div id="requestForm"></div>
-        <div class="choices"><button id="btnAnswer" class="btn" type="submit">Answer</button></div>
-      </form>
-    </dialog>
-
-    <dialog id="envoyWindow" class="parchment window" aria-labelledby="envoyPeople">
-      <header>
-        <div><p id="envoyFrom"></p><h2 id="envoyPeople" class="display"></h2></div>
-        <button id="btnCloseEnvoy" type="button" aria-label="Close">×</button>
-      </header>
-      <dl id="envoyFacts"></dl>
-      <div id="envoyMission"></div>
-      <div id="envoyActions"></div>
-    </dialog>
-
-    <dialog id="petitionWindow" class="parchment window" aria-labelledby="petitionTitle">
-      <form method="dialog">
-        <h2 id="petitionTitle" class="display"></h2>
-        <p id="petitionText"></p>
-        <p id="petitionNote" class="note"></p>
-        <div class="choices">
-          <button class="btn" type="submit" value="yes">Welcome them</button>
-          <button class="btn" type="submit" value="no">Turn them away</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="lineWindow" class="parchment window" aria-labelledby="lineTitle">
-      <form method="dialog">
-        <h2 id="lineTitle" class="display">Your line has ended</h2>
-        <p>You have died, and leave no wife, husband or child to follow you. Who will you be now?</p>
-        <div id="lineForm"></div>
-        <div class="choices"><button class="btn" type="submit">Continue</button></div>
-      </form>
-    </dialog>
-
-    <dialog id="fallWindow" class="parchment window" aria-labelledby="fallTitle">
-      <form method="dialog">
-        <h2 id="fallTitle" class="display"></h2>
-        <p id="fallText"></p>
-        <p>To try again, load a saved game or start a new campaign from the home screen.</p>
-        <div class="choices"><button class="btn" type="submit">Return Home</button></div>
-      </form>
-    </dialog>
-
-    <dialog id="birthWindow" class="parchment window" aria-labelledby="birthTitle">
-      <form method="dialog">
-        <h2 id="birthTitle" class="display">Congratulations!</h2>
-        <p id="birthText"></p>
-        <label class="field"><span>Name</span><span class="naming"><input id="birthName" type="text" maxlength="20" autocomplete="off" /><b id="birthSurname"></b></span></label>
-        <div class="choices"><button class="btn" type="submit">Name the child</button><button id="btnRandomName" class="btn" type="button">Random Name</button></div>
-        <p id="birthProblem" class="problem" role="status"></p>
-      </form>
-    </dialog>
-
-    <dialog id="eventWindow" class="parchment window" aria-labelledby="eventTitle">
-      <form method="dialog">
-        <header>
-          <p id="eventKind"></p>
-          <h2 id="eventTitle" class="display"></h2>
-        </header>
-        <p id="eventText"></p>
-        <p id="eventEffect"></p>
-        <ul id="eventLines"></ul>
-        <p id="eventAsk"></p>
-        <div id="eventChoices" class="choices"></div>
-      </form>
-    </dialog>
-
-    <dialog id="desertWindow" class="parchment window" aria-labelledby="desertTitle">
-      <form method="dialog">
-        <h2 id="desertTitle" class="display">Desertion</h2>
-        <p id="desertText"></p>
-        <div class="choices">
-          <button class="btn" type="submit" value="yes">Yes</button>
-          <button class="btn" type="submit" value="no">No</button>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
-      <h2 id="quitTitle" class="display">Quit this game?</h2>
-      <p>You have changes since your last save.</p>
-      <p id="quitStatus" role="status"></p>
-      <div class="choices">
-        <button id="btnSaveAndQuit" class="btn" type="button">Save and quit</button>
-        <button id="btnQuitAnyway" class="btn" type="button">Quit without saving</button>
-        <button id="btnKeepPlaying" class="btn" type="button">Keep playing</button>
-      </div>
-    </dialog>
-
-    <dialog id="battle" class="parchment" aria-labelledby="battleTitle">
-      <h2 id="battleTitle" class="display"></h2>
-      <div id="combatants"></div>
-      <p id="battleStatus" role="status"></p>
-      <div id="battleHand" aria-label="Your hand"></div>
-      <div class="choices">
-        <button id="btnPlayCard" class="btn" type="button">Play Battle Card</button>
-        <button id="btnPass" class="btn" type="button">Pass</button>
-        <button id="btnLeaveBattle" class="btn" type="button">Continue</button>
-      </div>
-    </dialog>
+    <div id="legend" class="parchment"></div>
   </div>
 
-  <dialog id="loadWindow" class="parchment window" aria-labelledby="loadTitle">
-    <h2 id="loadTitle" class="display">Load Game</h2>
-    <p id="noSaves">No saved games yet. While playing, open the gear menu and choose Save Game.</p>
-    <ul id="savedGames"></ul>
-    <div class="choices"><button id="btnCloseLoad" class="btn" type="button">Close</button></div>
+  <dialog id="onlineWindow" class="parchment window" aria-labelledby="onlineTitle">
+    <h2 id="onlineTitle" class="display">The Online World is not open yet</h2>
+    <p>This will be one map shared by every player, with a new turn every eight hours. For now, you can start a campaign of your own.</p>
+    <form method="dialog"><button class="btn">Close</button></form>
   </dialog>
+
+  <dialog id="loadWindow" class="parchment window" aria-labelledby="loadTitle">
+    <h2 id="loadTitle" class="display">Load Campaign</h2>
+    <p id="noSaves">No saved campaigns yet. While playing, open the gear menu and choose Save Campaign.</p>
+    <ul id="savedList"></ul>
+    <form method="dialog"><button class="btn">Close</button></form>
+  </dialog>
+
+  <div id="version">V0.2.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
-  <div id="version">V0.1.3.22</div>
-
-  <script src="data/eras.js"></script>
   <script src="data/coastlines.js"></script>
-  <script src="data/geography.js"></script>
-  <script src="data/fall-of-the-empire/population.js"></script>
-  <script src="data/fall-of-the-empire/world.js"></script>
-  <script src="data/fall-of-the-empire/provinces.js"></script>
-  <script src="data/fall-of-the-empire/characters.js"></script>
-  <script src="data/fall-of-the-empire/peoples.js"></script>
-  <script src="data/republic.js"></script>
-  <script src="data/rise-of-the-republic/world.js"></script>
-  <script src="data/rise-of-the-republic/provinces.js"></script>
-  <script src="data/rise-of-the-republic/characters.js"></script>
-  <script src="data/rise-of-the-republic/peoples.js"></script>
-  <script src="data/rise-of-the-republic/senate.js"></script>
-  <script src="data/rise-of-the-republic/assets.js"></script>
-  <script src="data/rise-of-the-republic/annals.js"></script>
-  <script src="data/age-of-revolution/shapes.js"></script>
-  <script src="data/age-of-revolution/world.js"></script>
-  <script src="data/choose-era.js"></script>
+  <script src="data/mountains.js"></script>
+  <script src="data/shapes.js"></script>
+  <script src="data/nations.js"></script>
+  <script src="data/people.js"></script>
+  <script src="data/names.js"></script>
 
-  <!-- Rules and artwork for each kind of thing -->
-  <script src="rules/armies.js"></script>
-  <script src="rules/supply.js"></script>
-  <script src="rules/unrest.js"></script>
-  <script src="rules/battle.js"></script>
-  <script src="rules/court.js"></script>
-  <script src="rules/characters.js"></script>
-  <script src="rules/diplomacy.js"></script>
-  <script src="rules/senate.js"></script>
-  <script src="rules/annals.js"></script>
-
-  <!-- The game itself: state, orders and turns -->
+  <!-- The game -->
   <script src="game/state.js"></script>
   <script src="game/world.js"></script>
-  <script src="game/unrest.js"></script>
-  <script src="game/household.js"></script>
-  <script src="game/history.js"></script>
-  <script src="game/annals.js"></script>
-  <script src="game/journeys.js"></script>
-  <script src="game/succession.js"></script>
-  <script src="game/hands.js"></script>
-  <script src="game/governing.js"></script>
-  <script src="game/relations.js"></script>
-  <script src="game/settling.js"></script>
-  <script src="game/allies.js"></script>
-  <script src="game/envoys.js"></script>
-  <script src="game/titles.js"></script>
-  <script src="game/couriers.js"></script>
-  <script src="game/legions.js"></script>
-  <script src="game/breakaway.js"></script>
-  <script src="game/wars.js"></script>
-  <script src="game/senate.js"></script>
-  <script src="game/marriage.js"></script>
-  <script src="game/births.js"></script>
-  <script src="game/elections.js"></script>
-  <script src="game/service.js"></script>
-  <script src="game/assets.js"></script>
-  <script src="game/actions.js"></script>
-  <script src="game/dispatches.js"></script>
-  <script src="game/merging.js"></script>
-  <script src="game/relief.js"></script>
-  <script src="game/rival.js"></script>
-  <script src="game/aging.js"></script>
-  <script src="game/year-events.js"></script>
-  <script src="game/battles.js"></script>
-  <script src="game/foraging.js"></script>
-  <script src="game/hunting.js"></script>
-  <script src="game/turns.js"></script>
-  <script src="game/events.js"></script>
-  <script src="game/save.js"></script>
-  <script src="game/saved-games.js"></script>
+  <script src="game/people.js"></script>
+  <script src="game/saves.js"></script>
 
-  <!-- Everything drawn on the map -->
+  <!-- The map -->
   <script src="map/camera.js"></script>
-  <script src="map/tones.js"></script>
-  <script src="map/settlements.js"></script>
   <script src="map/draw-map.js"></script>
-  <script src="map/draw-units.js"></script>
-  <script src="map/draw-supply.js"></script>
   <script src="map/draw-labels.js"></script>
 
-  <!-- Boxes, pages, mouse and screens -->
-  <script src="ui/hand.js"></script>
-  <script src="ui/actions.js"></script>
-  <script src="ui/governing.js"></script>
-  <script src="ui/envoys.js"></script>
-  <script src="ui/marriage.js"></script>
-  <script src="ui/career.js"></script>
-  <script src="ui/diplomacy.js"></script>
-  <script src="ui/births.js"></script>
-  <script src="ui/assets.js"></script>
-  <script src="ui/page-characters.js"></script>
-  <script src="ui/senate.js"></script>
-  <script src="ui/cards.js"></script>
+  <!-- The page -->
+  <script src="ui/card.js"></script>
   <script src="ui/input.js"></script>
-  <script src="ui/events.js"></script>
-  <script src="ui/tabs.js"></script>
-  <script src="ui/year-event.js"></script>
-  <script src="ui/fall.js"></script>
-  <script src="ui/battle.js"></script>
-  <script src="ui/game-menu.js"></script>
-  <script src="ui/chooser.js"></script>
-  <script src="ui/map-filter.js"></script>
-  <script src="ui/turn.js"></script>
+  <script src="ui/choosing.js"></script>
+  <script src="ui/windows.js"></script>
   <script src="ui/screens.js"></script>
 
-  <!-- Starts it all -->
-  <script src="empire.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>
