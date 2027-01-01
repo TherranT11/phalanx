@@ -93,6 +93,7 @@
         <dt>Command</dt><dd id="sheetCommand"></dd>
         <dt>Legacy</dt><dd id="sheetLegacy"></dd>
       </dl>
+      <button id="btnMarry" class="btn" type="button" hidden>Seek Marriage</button>
       <p id="sheetNote"></p>
       <div id="sheetOwns">
         <h3>Assets</h3>
@@ -202,7 +203,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.13.0</div>
+  <div id="version">V0.14.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -213,6 +214,7 @@
   <script src="data/people.js"></script>
   <script src="data/names.js"></script>
   <script src="data/families.js"></script>
+  <script src="data/marriage.js"></script>
   <script src="data/openings.js"></script>
   <script src="data/timeline.js"></script>
   <script src="data/assets.js"></script>
@@ -249,6 +251,8 @@
   <script src="game/rulers.js"></script>
   <script src="game/politics.js"></script>
   <script src="game/raising.js"></script>
+  <script src="game/aging.js"></script>
+  <script src="game/marriage.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
@@ -270,6 +274,7 @@
   <script src="ui/actions-rulers.js"></script>
   <script src="ui/actions-politics.js"></script>
   <script src="ui/actions-raising.js"></script>
+  <script src="ui/actions-marriage.js"></script>
   <script src="ui/diplomacy.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>

@@ -3,18 +3,18 @@
  * begin as in data/stats.js, and change with battles, politics and what generals spend.
  */
 (() => {
-  const { CONTENT, game, chance, keyOf, ageOf, relationsOf } = window.GAME;
+  const { CONTENT, game, chance, keyOf, yearsOf, familyOf } = window.GAME;
   const { people, posts, standings, family } = CONTENT.stats;
   const NONE = [0, 0, 0];
 
-  const age = (p) => parseInt(ageOf(p, 0).replace('about ', ''), 10);
+  const age = (p) => yearsOf(p, 0);
 
   function atFirst(p) {
     const own = people[p.nation.id]?.[p.name];
-    if (own) return own;
+    if (own || p.stats) return own || p.stats;
     if (!p.standing) {
       if (age(p) < family.grownAt) return NONE;
-      const near = relationsOf(p).filter((r) => r.person.standing).map((r) => atFirst(r.person));
+      const near = familyOf(p).filter((r) => r.person.standing).map((r) => atFirst(r.person));
       const share = (i) => Math.round(Math.max(0, ...near.map((s) => s[i])) * family.share);
       return [Math.max(1, share(0)), share(1), 0];
     }

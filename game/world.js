@@ -102,7 +102,8 @@
   const cities = nations.flatMap((n) => n.cities);
   const citiesById = new Map(cities.map((c) => [c.id, c]));
   const cityNamed = (id) => citiesById.get(id) || null;
-  const nationNamed = (id) => nations.find((n) => n.id === id) || null;
+  const nationsById = new Map(nations.map((n) => [n.id, n]));
+  const nationNamed = (id) => nationsById.get(id) || null;
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
@@ -133,6 +134,17 @@
     const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
     const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.home.path)) || null;
     return found && isLand(p) ? found : null;
+  }
+
+  let held = { owners: undefined, by: new Map() };
+  /** The provinces a nation has now. Asked for so often that it is worked out only when one changes hands. Do not change the list. */
+  function provincesOf(nation) {
+    const owners = game.life?.owners;
+    if (held.owners !== owners || !held.by.size) {
+      held = { owners, by: new Map(nations.map((n) => [n, []])) };
+      for (const v of provinces) held.by.get(v.nation).push(v);
+    }
+    return held.by.get(nation);
   }
 
   // Peaks are scattered along each ridge once, so they never move.
@@ -168,6 +180,6 @@
   const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, cities, cityNamed, isLand, provinceAt, peaks, WORLD
+    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, provincesOf, cities, cityNamed, isLand, provinceAt, peaks, WORLD
   });
 })();

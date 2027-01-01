@@ -65,7 +65,7 @@
     return life.world;
   }
 
-  const pair = (a, b) => [a.id, b.id].sort().join('/');
+  const pair = (a, b) => (a.id < b.id ? a.id + '/' + b.id : b.id + '/' + a.id);
   let known = { state: null, count: 0, pairs: new Set() };
   /** Everybody at war, as pairs. Asked for so often that it is worked out only when wars change. */
   function fighting() {

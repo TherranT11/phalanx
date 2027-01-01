@@ -4,7 +4,7 @@
  * `x`, `y`, `men` and `morale` are always as they are now. How they march: marching.js.
  */
 (() => {
-  const { CONTENT, game, nations, cities, provinceAt, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, onLife, nationNamed, cityNamed, statsOf, ageOf } = window.GAME;
+  const { CONTENT, game, nations, cities, provinceAt, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, onLife, nationNamed, cityNamed, statsOf, yearsOf } = window.GAME;
 
   const NAVAL = /admiral|navy/i;
   const nearCity = (name, nation) => {
@@ -150,7 +150,7 @@
     const score = (p) => [planned.has(p) ? 1 : 0, aGeneral(p) ? 0 : 1, -rank(p), serving.get(p) === army ? 0 : 1, far(p.home, army)];
     const better = (a, b) => score(a).map((n, i) => n - score(b)[i]).find(Boolean) || 0;
     const soldiers = free.filter((p) => onLand(p) && (p !== game.you || aGeneral(p))).sort(better);
-    const grown = (p) => parseInt(ageOf(p).replace('about ', ''), 10) >= 18;
+    const grown = (p) => yearsOf(p) >= 18;
     return soldiers[0] || free.filter((p) => p.standing.id === 'rulers' && p !== game.you && grown(p) && statsOf(p).command > 0)
       .sort((a, b) => statsOf(b).command - statsOf(a).command)[0] || null;
   }
