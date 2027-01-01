@@ -25,7 +25,7 @@
     if (nation === v.home) delete owners[v.name];
     else owners[v.name] = nation.id;
     delete game.life.sieges[v.name];
-    if (!provinces.some((o) => o.nation === loser)) note(loser.short + ' has lost its last province.', loser.id);
+    if (loser !== nation && !provinces.some((o) => o.nation === loser)) note(loser.short + ' has lost its last province.', loser.id);
   }
 
   onSeasonEnd(() => {

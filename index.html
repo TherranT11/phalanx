@@ -46,6 +46,7 @@
         <button id="tabActions" class="tab" type="button" aria-expanded="false" aria-controls="actions">Actions</button>
         <button id="tabCharacter" class="tab" type="button" aria-expanded="false" aria-controls="character">Character</button>
         <button id="tabDiplomacy" class="tab" type="button" aria-expanded="false" aria-controls="diplomacy">Diplomacy</button>
+        <button id="tabPolitics" class="tab" type="button" aria-expanded="false" aria-controls="politics">Politics</button>
       </div>
       <div id="date" class="display"></div>
       <div id="topRight">
@@ -123,6 +124,12 @@
       <div id="dealNations"></div>
     </section>
 
+    <section id="politics" class="parchment" aria-labelledby="politicsTitle" hidden>
+      <button id="btnClosePolitics" class="close" type="button" aria-label="Close">×</button>
+      <h2 id="politicsTitle" class="display">Politics</h2>
+      <p class="note">Nothing here yet.</p>
+    </section>
+
     <div id="side">
       <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
         <button id="btnCloseCard" class="close" type="button" aria-label="Close">×</button>
@@ -165,7 +172,7 @@
     <div id="battleSides"></div>
     <p id="battleText" role="status"></p>
     <div id="battleHand" class="hand"></div>
-    <div id="battleButtons"><button id="btnPass" class="btn" type="button">Pass</button> <button id="btnStaff" class="btn plain" type="button">Leave It to Your Staff</button> <button id="btnBattleOver" class="btn" type="button">OK</button></div>
+    <div id="battleButtons"><button id="btnPass" class="btn" type="button">Pass</button> <button id="btnStaff" class="btn plain" type="button">Leave It to Your Staff</button> <button id="btnResult" class="btn" type="button">Result</button> <button id="btnBattleOver" class="btn" type="button">OK</button> <button id="btnBattleSkip" class="btn plain" type="button"></button></div>
   </dialog>
 
   <dialog id="newsWindow" class="parchment window" aria-labelledby="newsTitle">
@@ -195,7 +202,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.12.0</div>
+  <div id="version">V0.13.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -241,6 +248,7 @@
   <script src="game/generals.js"></script>
   <script src="game/rulers.js"></script>
   <script src="game/politics.js"></script>
+  <script src="game/raising.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
@@ -261,6 +269,7 @@
   <script src="ui/actions-orders.js"></script>
   <script src="ui/actions-rulers.js"></script>
   <script src="ui/actions-politics.js"></script>
+  <script src="ui/actions-raising.js"></script>
   <script src="ui/diplomacy.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>

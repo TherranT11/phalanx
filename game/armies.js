@@ -4,7 +4,7 @@
  * `x`, `y`, `men` and `morale` are always as they are now. How they march: marching.js.
  */
 (() => {
-  const { CONTENT, game, nations, cities, provinceAt, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, statsOf, ageOf } = window.GAME;
+  const { CONTENT, game, nations, cities, provinceAt, people, personByKey, diedOn, careerOf, placeOf, far, keyOf, OFFICERS, isGeneral, note, onSeason, onLife, nationNamed, cityNamed, statsOf, ageOf } = window.GAME;
 
   const NAVAL = /admiral|navy/i;
   const nearCity = (name, nation) => {
@@ -31,9 +31,22 @@
   }));
 
   const armyById = (id) => armies.find((a) => a.id === id) || null;
-  for (const army of armies) {
+  const live = (army) => {
     for (const key of Object.keys(army.first)) Object.defineProperty(army, key, { get: () => (game.life?.armies[army.id] || army.first)[key] });
+    return army;
+  };
+  armies.forEach(live);
+  const ofHistory = armies.length; // those after these were founded in this campaign
+  /** Put in the armies founded in this campaign, and no others. */
+  function muster() {
+    armies.length = ofHistory;
+    for (const { id, name, nation, city, men } of game.life?.founded || []) {
+      const start = cityNamed(city);
+      armies.push(live({ id, name, nation: nationNamed(nation), start, first: { x: start.x, y: start.y, men, morale: CONTENT.battles.morale.first }, leaders: [], sent: [] }));
+    }
+    recount();
   }
+  onLife(muster);
   function changeArmy(army, change) {
     game.life.armies[army.id] = { ...(game.life.armies[army.id] || army.first), ...change };
   }
@@ -88,7 +101,8 @@
       leaders.set(mine, game.you);
       busy.add(game.you);
     }
-    for (const army of armies.filter((a) => a.men > 0 && !leaders.has(a))) {
+    // New armies first, so that history takes nobody away from them
+    for (const army of [...armies.slice(ofHistory), ...armies.slice(0, ofHistory)].filter((a) => a.men > 0 && !leaders.has(a))) {
       const p = meantFor(army).findLast(([turn, who]) => turn <= game.turn && fit(who) && !busy.has(who))?.[1] || null;
       leaders.set(army, p);
       if (p) busy.add(p);
@@ -141,6 +155,21 @@
       .sort((a, b) => statsOf(b).command - statsOf(a).command)[0] || null;
   }
 
+  const byRank = (a, b) => (aGeneral(b) - aGeneral(a)) || rank(b) - rank(a) || statsOf(b).command - statsOf(a).command;
+  /** Everybody a nation could still give an army to, generals first. */
+  function unassigned(nation) {
+    const busy = new Set(commands().values());
+    return nation.people.filter((p) => p !== game.you && onLand(p) && fit(p) && !busy.has(p)).sort(byRank);
+  }
+  /** Give an army to somebody, who is made a general if they are not one. Returns whether they were. */
+  function appoint(p, army) {
+    const promoted = !aGeneral(p);
+    if (promoted) game.life.raised[keyOf(p)] = OFFICERS.ladders[placeOf(p).ladder].at(-1)[0];
+    game.life.generals[army.id] = [keyOf(p), game.turn];
+    recount();
+    return promoted;
+  }
+
   /** Every nation fills its empty commands, the largest armies first. */
   function appointGenerals() {
     for (const army of standing().filter((a) => !leaderOf(a)).sort((a, b) => b.men - a.men)) {
@@ -148,14 +177,16 @@
       if (!p) continue;
       const was = careerOf(p);
       const promoted = p.standing.id === 'officers' && !aGeneral(p);
-      if (promoted) game.life.raised[keyOf(p)] = OFFICERS.ladders[placeOf(p).ladder].at(-1)[0];
-      game.life.generals[army.id] = [keyOf(p), game.turn];
-      known = null;
+      if (promoted) appoint(p, army);
+      else {
+        game.life.generals[army.id] = [keyOf(p), game.turn];
+        recount();
+      }
       if (p === game.you) note('You are given command of the ' + army.name + '.');
       else note(p.name + (promoted ? ', ' + was + ', is made ' + careerOf(p) + ' and' : ' is') + ' given command of the ' + army.name + '.', army.nation.id);
     }
   }
   onSeason(appointGenerals);
 
-  Object.assign(window.GAME, { isRaised, appointGenerals, armies, standing, armyById, changeArmy, recount, yourArmy, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn });
+  Object.assign(window.GAME, { isRaised, aGeneral, unassigned, appoint, muster, appointGenerals, armies, standing, armyById, changeArmy, recount, yourArmy, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn });
 })();

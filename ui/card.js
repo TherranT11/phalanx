@@ -5,7 +5,7 @@
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
     levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
-    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, wordsOf, nationNamed
+    careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, wordsOf, nationNamed
   } = window.GAME;
 
   function button(text, act) {
@@ -60,7 +60,7 @@
   function requestButton(army) {
     const ask = button('Request Reinforcements (' + requestChance() + '%)', () => act('request', army));
     ask.className = 'btn';
-    ask.disabled = game.life.left < 1;
+    ask.disabled = game.life.left < 1 || reserveOf(army.nation) < BATTLES.request.men;
     return ask;
   }
 
@@ -87,7 +87,7 @@
           land !== a.nation && ['On the land of', nationName(land)],
           ...columnsTo(a).map((c) => ['On the way', people(c.men) + ' men, ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season' : ' seasons')])
         ].filter(Boolean),
-        action: canRequest(a) && requestButton(a),
+        action: window.GAME.sendFrom(a) || (canRequest(a) && requestButton(a)),
         lists: [['Officers', officers.map(personLink)]]
       };
     },

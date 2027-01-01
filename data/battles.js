@@ -10,7 +10,7 @@ window.CONTENT.battles = {
   zone: 75, // how near an enemy may come before they are stopped, and there is a battle
   ferry: 25, // the widest water an army can cross
   openTo: ['germany'], // too small and divided to keep anybody's army out
-  retreat: 120, // how far a beaten army falls back
+  retreat: 1.5, // times as far as a season's march: how far a beaten army falls back towards a provincial capital
 
   perMan: 10000, // men for each point in a battle
   lost: { won: 0.1, lost: 0.25 }, // the share of men who fall. The winner never loses more than the loser
@@ -32,7 +32,9 @@ window.CONTENT.battles = {
   drill: { morale: 2, cards: 2 }, // one or the other
   raise: { men: 10000, costs: [1, 2, 3] }, // Wealth for the first time in a season, the second and the third
   patrol: 300, // how far cavalry patrols see
-  request: { men: 10000 },
+  request: { men: 10000 }, // from the reserves
+  // A new army: what it costs the treasury, the men its general begins with, and what an officer promoted to lead it gains
+  found: { cost: 3, cadre: 1000, wealth: 1, influence: 1 },
   pay: 3, // Wealth a season for generals and admirals
 
   // Seasons of siege a province takes: 2, or 3 or 4 if it has this many townspeople

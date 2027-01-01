@@ -5,12 +5,13 @@
 (() => {
   const {
     canvas, ctx, SEA, game, picked, hovered, redraw, cam, viewport, stopFlight, minScale, clampCamera,
-    driftHome, moveCamera, sharp, overview, renderLayer, refreshOverview, blit, isSharp, drawProvince,
+    driftHome, moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawProvince,
     drawLabels, syncScreen
   } = window.GAME;
 
   let lastTime = 0;
   let lastMove = 0;
+  const last = { x: 0, y: 0, scale: 0 }; // the view last drawn
 
   function draw() {
     ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
@@ -33,11 +34,11 @@
     else driftHome(dt);
     if (game.needsDraw) {
       game.needsDraw = false;
-      if (!isSharp()) lastMove = now;
+      if (cam.x !== last.x || cam.y !== last.y || cam.scale !== last.scale) lastMove = now;
+      Object.assign(last, cam);
       draw();
     } else if (!isSharp() && now - lastMove > 120) {
-      renderLayer(sharp, cam, viewport.w, viewport.h, viewport.dpr);
-      draw();
+      if (sharpen()) draw();
     }
     requestAnimationFrame(frame);
   }

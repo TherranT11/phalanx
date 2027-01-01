@@ -91,7 +91,7 @@
   }
   function fund() {
     const [armies, deals] = [fundable(game.nation), funding(game.you)];
-    const about = '1 Wealth from the National Treasury for every ' + many(perWealth(game.you)) + ' men, up to ' + many(RULES.fund.most) + ' men a season. They form up in the capital and march to the army.';
+    const about = RULES.fund.cost + ' Wealth from the National Treasury for every ' + many(perWealth(game.you)) + ' men, up to ' + many(RULES.fund.most) + ' men a season. They form up in the capital and march to the army.';
     if (!armies.length || !deals.length) return action('Fund an Army', about, why(!armies.length ? 'There is no army.' : treasuryOf(game.nation) ? 'No more men can be raised this season.' : 'The National Treasury is empty.'));
     return action('Fund an Army', about, pick('army', 'Army to fund', armies.map((a) => [a.id, a.name + ': ' + many(a.men)])),
       row(pick('men', 'Men', deals.map(([wealth, men]) => [men, many(men) + ' men for ' + wealth])), doer('Fund', 0, () => act('fund', armyById(chosen.army), Number(chosen.men)))));

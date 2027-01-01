@@ -23,12 +23,12 @@ window.CONTENT.politics = {
   offices: {
     foreign: { name: 'Foreign Minister', is: [/Foreign/, /Prime Minister|Chief Minister|First Secretary|State Chancellor|Vice-Chancellor|^Chancellor$|Vizier|Grand Pensionary/], about: '+2 when you advise the ruler' },
     finance: { name: 'Minister of Finance', is: [/Financ/, /Treasur/], about: 'taxes raise 15, not 10' },
-    war: { name: 'Minister of War', is: [/Minister of War|War Council/, /Navy|Admiral|of the army/], about: 'every 1 Wealth raises 15,000 men, not 10,000' }
+    war: { name: 'Minister of War', is: [/Minister of War|War Council/, /Navy|Admiral|of the army/], about: 'every 2 Wealth raises 15,000 men, not 10,000' }
   },
   advice: 2, // what a foreign minister adds to the roll
   tax: { raises: 10, finance: 15 },
   works: 10, // Wealth from the treasury, for 1 Unrest
-  fund: { cost: 1, men: 10000, war: 15000, most: 50000 }, // Wealth from the treasury for so many men, and the most a nation can raise this way in a season
+  fund: { cost: 2, men: 10000, war: 15000, most: 50000 }, // Wealth from the treasury for so many men, and the most a nation can raise this way in a season
   pockets: { takes: 5, gives: 3, caught: 1, influence: -2 }, // caught on this or less on a die
 
   // The computer's: how many politicians of each nation act each season, and how often in 100 they do what

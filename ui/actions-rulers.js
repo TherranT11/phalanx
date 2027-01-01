@@ -4,11 +4,11 @@
 (() => {
   const {
     game, act, nations, nationNamed, influenceOf, goodwill, relationOf, truceOf, dateOf, coalitions, coalitionOf, wars, sideIn, warBetween, whyNotIn, names, atWar, yourNations, nameOf,
-    dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, termsInWords, ledBy, callable, plain, hasRun, treasuryOf, incomeOf, DEALS, make, para, doer, chooser, action, row, addExtra, fillActions, showActions
+    dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, termsInWords, ledBy, callable, plain, hasRun, treasuryOf, incomeOf, DEALS, make, para, doer, chooser, action, row, addExtra, fillActions, showActions
   } = window.GAME;
 
   const STANDS = { war: 'At war', coalition: 'In your coalition', neutral: 'Neutral' };
-  const chosen = { by: null, to: null, terms: 'keep', province: '' }; // kept while you look around
+  const chosen = { by: null, to: null, terms: 'keep', province: '', gift: '' }; // kept while you look around
   const odds = (by, to, bonus) => make('span', '', 'Chance ' + dealChance(by, to, bonus) + '%');
   const why = (text) => para(text, 'why');
 
@@ -25,14 +25,18 @@
     const about = 'End the war, with a truce of a year. Battles won and provinces taken make it easier, and harsh terms harder.';
     if (!canTreat(by, to)) return action('Offer Peace', about, why('Only whoever leads a side can speak for it. Talk to ' + names([nationNamed(warBetween(by, to)[sideIn(warBetween(by, to), to)][0])]) + '.'));
     const lands = askable(by, to);
+    const gifts = concedable(by, to);
     if (!lands.some((v) => v.name === chosen.province)) chosen.province = lands.length ? lands[0].name : '';
-    if (chosen.terms === 'province' && !lands.length) chosen.terms = 'keep';
-    const terms = { kind: chosen.terms, province: chosen.province };
-    const kinds = [['keep', 'Keep what you hold'], ['back', 'Give it all back'], ['wealth', 'Demand ' + DEALS.peace.wealth + ' Wealth'], ...(lands.length ? [['province', 'Demand a province']] : [])];
+    if (!gifts.some((v) => v.name === chosen.gift)) chosen.gift = gifts.length ? gifts[0].name : '';
+    if ((chosen.terms === 'province' && !lands.length) || (chosen.terms === 'concede' && !gifts.length)) chosen.terms = 'keep';
+    const terms = { kind: chosen.terms, province: chosen.terms === 'concede' ? chosen.gift : chosen.province };
+    const kinds = [['keep', 'Status Quo'], ...(gifts.length ? [['concede', 'Offer Territorial Concession']] : []), ['back', 'Give it all back'], ['wealth', 'Demand ' + DEALS.peace.wealth + ' Wealth'], ...(lands.length ? [['province', 'Demand a province']] : [])];
     const parts = [['Goodwill', goodwill(by, to)], ...peaceBonus(by, to, terms)].filter(([, n]) => n);
     return action('Offer Peace', about,
       keep(chooser('Terms', [['Terms', kinds]]), chosen.terms, (v) => { chosen.terms = v; }),
       chosen.terms === 'province' && keep(chooser('Province', [['Nearest to you first', lands.map((v) => [v.name, v.name])]]), chosen.province, (v) => { chosen.province = v; }),
+      chosen.terms === 'concede' && keep(chooser('Province to give', [['Beside their land', gifts.map((v) => [v.name, v.name])]]), chosen.gift, (v) => { chosen.gift = v; }),
+      !gifts.length && para('None of your provinces lies beside their land, so you have none to offer.', 'note'),
       para(termsInWords(terms, by) + (parts.length ? ' On your roll: ' + parts.map(([name, n]) => name + ' ' + plain(n)).join(', ') + '.' : '')),
       hasRun('peace', by, to) ? why('Once a season is enough.') : row(odds(by, to, bonusOf(by, to, terms)), doer('Offer Peace', 0, () => act('peace', by, to, terms))));
   }

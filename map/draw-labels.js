@@ -6,7 +6,7 @@
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
     layers, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
-    reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, ZONE, couriers, nationNamed
+    reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, foesOf, ZONE, couriers, nationNamed
   } = window.GAME;
 
   let taken = [];
@@ -208,9 +208,13 @@
     return { x: was.x + (army.x - was.x) * e, y: was.y + (army.y - was.y) * e };
   }
 
-  /** The ground an army holds: an enemy who enters it has to stop. */
+  /**
+   * The ground an army holds: an enemy who enters it has to stop. Shown for the army that is
+   * selected, or that you are about to march with, and for enemies a season's march from it.
+   */
   function drawZones() {
-    if (nationsShown()) return;
+    const army = picked.army || (window.GAME.aiming() && yourArmy());
+    if (!army || nationsShown()) return;
     const ring = (p, colour, strong) => {
       const { x, y } = toScreen(p);
       const r = ZONE * cam.scale;
@@ -226,12 +230,9 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
     };
-    const mine = armyOf(game.you);
-    for (const army of standing().filter(armyShown)) {
-      const colour = atWar(army.nation, game.nation) ? '#b3201a' : army === mine ? '#ffd45e' : '#f6ead0';
-      ring(shownAt(army), colour, army === picked.army || army === hovered.army || army === mine);
-    }
-    for (const v of inRevolt()) ring(v.middle, v.nation === game.nation ? '#b3201a' : '#f6ead0', false);
+    const near = (p) => Math.hypot(p.x - army.x, p.y - army.y) < ZONE * 6;
+    for (const foe of foesOf(army).filter(near)) ring(foe.nation ? shownAt(foe) : foe, '#b3201a', false);
+    ring(shownAt(army), atWar(army.nation, game.nation) ? '#b3201a' : '#ffd45e', true);
   }
 
   /** Where your army may march, while you choose, and the way it is going once you have. */

@@ -126,10 +126,10 @@
     showNews();
   });
 
-  /** Whatever you have yet to read, one window at a time: your battle first, then the rest. */
+  /** Whatever you have yet to read, one window at a time: your battle first, then others in your nation, then the rest. */
   function showNews() {
     if (!game.life || ['openingWindow', 'deathWindow', 'battleWindow', 'newsWindow'].some((id) => $(id).open)) return;
-    if (game.life.battle) {
+    if (game.life.battle || game.life.reports.length) {
       showBattle();
       return;
     }

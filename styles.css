@@ -196,7 +196,7 @@ body[data-screen='map'] #campaign {
 #saveStatus:empty { display: none; }
 .problem { color: #8f2a20; }
 
-#tools, #character, #actions, #diplomacy, #side, #legend { position: fixed; }
+#tools, #character, #actions, #diplomacy, #politics, #side, #legend { position: fixed; }
 .reading #legend { display: none; }
 #tools { top: 68px; left: 12px; display: flex; gap: 6px; padding: 7px; }
 @media (max-width: 1120px) { /* keep clear of the events tab, and of the date */
@@ -207,7 +207,7 @@ body[data-screen='map'] #campaign {
 }
 
 .note { font-size: 13.5px; color: #58422a; }
-#character, #actions, #diplomacy, #card { overflow-y: auto; padding: 14px 16px; }
+#character, #actions, #diplomacy, #politics, #card { overflow-y: auto; padding: 14px 16px; }
 :is(#character, #actions, #diplomacy, #card) dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; margin: 10px 0 0; }
 :is(#character, #actions, #diplomacy, #card) dt { color: #6a5236; }
 :is(#character, #actions, #diplomacy, #card) dd { margin: 0; font-weight: 600; }
@@ -226,6 +226,7 @@ body[data-screen='map'] #campaign {
 #battleSides section.moving { box-shadow: 0 0 0 2px #c79a4b; }
 #battleSides .strength { margin: 4px 0 0; font-size: 44px; font-weight: 700; line-height: 1.1; color: #741c16; }
 .versus { font-size: 22px; color: #741c16; }
+.battle-card.back { border-color: #f0dca8; outline: 1px solid #6b4a24; background: repeating-linear-gradient(45deg, #741c16 0 6px, #8d2a20 6px 12px); }
 .battle-card small { font-size: 10.5px; color: #58422a; }
 #battleHand { min-height: 74px; margin: 10px 0 14px; }
 #battleHand button:hover:enabled { border-color: #741c16; background: #ffefbd; }
@@ -235,7 +236,7 @@ body[data-screen='map'] #campaign {
 #map.aiming { cursor: crosshair; }
 
 /* Your character, or another */
-#character, #actions, #diplomacy { top: 126px; left: 12px; width: 360px; max-height: calc(100vh - 140px); }
+#character, #actions, #diplomacy, #politics { top: 126px; left: 12px; width: 360px; max-height: calc(100vh - 140px); }
 #character p { margin: 10px 0 0; }
 #character #sheetWho { margin: 0 30px 0 0; }
 #character p:empty { display: none; }
@@ -243,7 +244,7 @@ body[data-screen='map'] #campaign {
 #character dt, #character h3 { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6a5236; }
 #sheetName { margin: 0; font-size: 20px; line-height: 1.2; outline: none; }
 #sheetLegacy, #sheetWealth, #sheetInfluence, #sheetCommand, [data-fact='Wealth'], [data-fact='Influence'], [data-fact='Command'] { font-size: 18px; }
-:is(#actions, #diplomacy) h2 { margin: 0 30px 0 0; font-size: 20px; }
+:is(#actions, #diplomacy, #politics) h2 { margin: 0 30px 0 0; font-size: 20px; }
 #actions p { margin: 4px 0 0; }
 #actions p:empty { display: none; }
 #actionsLeft { font-weight: 600; color: #741c16; }
@@ -300,7 +301,7 @@ body[data-screen='map'] #campaign {
 #layers .btn[aria-pressed='true']::before { background: #ffd45e; border-color: #ffd45e; }
 #layers .btn[aria-pressed='false'] { filter: saturate(0.35) brightness(0.9); }
 #assetFilter:disabled { opacity: 0.5; }
-:is(#eventNation, #assetFilter, .action select) { padding: 5px 8px; font: inherit; color: inherit; background: #f7edd2; border: 1px solid #b19c6d; border-radius: 6px; }
+:is(#eventNation, #assetFilter, .action select, #card select) { padding: 5px 8px; font: inherit; color: inherit; background: #f7edd2; border: 1px solid #b19c6d; border-radius: 6px; }
 #eventNation { margin: 0 14px 8px; }
 #eventList { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; }
 #eventList h3 { margin: 10px 0 4px; font-size: 14px; }

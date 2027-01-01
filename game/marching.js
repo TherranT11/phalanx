@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    CONTENT, game, project, cities, provinceAt, far, note, inRevolt, atWar, allied, onSeasonEnd,
+    CONTENT, game, addReserve, project, cities, provinceAt, far, note, inRevolt, atWar, allied, onSeasonEnd,
     standing, armyById, changeArmy, recount, yourArmy
   } = window.GAME;
   const RULES = CONTENT.battles;
@@ -118,7 +118,8 @@
     life.columns = life.columns.filter((c) => {
       const army = armyById(c.army);
       if (!army.men) {
-        note('The ' + army.name + ' is no more, and its reinforcements go home.', army.nation.id);
+        addReserve(army.nation, c.men);
+        note('The ' + army.name + ' is no more, and its reinforcements return to the reserves.', army.nation.id);
         return false;
       }
       const d = far(c, army);

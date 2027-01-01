@@ -1,5 +1,5 @@
 /*
- * The National Treasury of every nation. Its provinces fill it, and its ruler and ministers spend it.
+ * The National Treasury of every nation, and its reserves: troops that belong to no army. Its provinces fill it, and its ruler and ministers spend it.
  * Numbers are in data/treasury.js.
  */
 (() => {
@@ -20,7 +20,26 @@
     game.life.treasury[nation.id] = treasuryOf(nation) + change;
     return Math.abs(change);
   }
-  onSeason(() => { for (const n of nations) fillTreasury(n, incomeOf(n)); });
 
-  Object.assign(window.GAME, { lawsOf, fromLaws, treasuryOf, incomeOf, fillTreasury });
+  // --- Reserves --------------------------------------------------------------
+
+  const { first, grows, most, step } = RULES.reserves;
+  /** How many troops a nation has that belong to no army. */
+  const reserveOf = (nation) => game.life?.reserves[nation.id] ?? Math.ceil(nation.provinces.length * first / step) * step;
+  function addReserve(nation, n) {
+    game.life.reserves[nation.id] = Math.max(0, reserveOf(nation) + n);
+  }
+  /** The numbers that could be sent from them: 10,000, 20,000 and so on. */
+  const detachments = (nation) => Array.from({ length: Math.floor(reserveOf(nation) / step) }, (_, i) => (i + 1) * step);
+  /** How many more there are each season. */
+  const recruitsOf = (nation) => Math.max(0, Math.min(held(nation).filter((v) => !revoltIn(v)).length * grows, held(nation).length * most - reserveOf(nation)));
+
+  onSeason(() => {
+    for (const n of nations) {
+      fillTreasury(n, incomeOf(n));
+      addReserve(n, recruitsOf(n));
+    }
+  });
+
+  Object.assign(window.GAME, { reserveOf, addReserve, detachments, recruitsOf, lawsOf, fromLaws, treasuryOf, incomeOf, fillTreasury });
 })();

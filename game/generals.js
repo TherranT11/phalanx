@@ -5,8 +5,8 @@
  */
 (() => {
   const {
-    game, standingOf, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
-    nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
+    game, standingOf, reserveOf, addReserve, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
+    nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, columnsTo, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
     ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege
   } = window.GAME;
   const many = (n) => n.toLocaleString('en-US');
@@ -112,23 +112,22 @@
   /** Your ruler, if they are in the game and alive. */
   const monarch = () => headOf(game.nation);
   const theirInfluence = () => influenceOf(game.nation);
-  /** How often, in 100, a request is granted. */
+  /** How often, in 100, a request is granted. Rulers need not ask: see raising.js. */
   function requestChance() {
-    if (monarch() === game.you) return 100;
     let good = 0;
     for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + game.life.influence >= b + theirInfluence()) good++;
     return Math.round(good / 0.36);
   }
-  const canRequest = (army) => Boolean(yourArmy()) && Boolean(seatOf(game.nation)) && army.nation === game.nation && army.men > 0;
+  const canRequest = (army) => monarch() !== game.you && Boolean(yourArmy()) && Boolean(seatOf(game.nation)) && army.nation === game.nation && army.men > 0;
   function request(army) {
-    if (!canRequest(army)) return '';
     const { men } = BATTLES.request;
+    if (!canRequest(army) || reserveOf(army.nation) < men) return '';
     const capital = seatOf(game.nation);
     const send = () => {
+      addReserve(army.nation, -men);
       game.life.columns.push({ army: army.id, men, x: capital.x, y: capital.y });
       return many(men) + ' men form up in ' + capital.name + ' and will march to the ' + army.name + '.';
     };
-    if (monarch() === game.you) return 'You give the order. ' + send();
     const rand = chance(game.life.luck + 'request' + game.turn + '/' + game.life.left);
     const [mine, theirs] = [1, 2].map(() => 1 + Math.floor(rand() * 6));
     const [a, b] = [mine + game.life.influence, theirs + theirInfluence()];
@@ -197,7 +196,8 @@
       const leader = leaderOf(army);
       const drillTo = foes.length ? staff.drillAtWar : staff.drillTo;
       for (; left > 0; left--) {
-        if (army.men < army.first.men * 0.9 && groundOf(army).nation === army.nation && spend(leader, 1)) changeArmy(army, { men: Math.min(army.first.men, army.men + raising.men) });
+        const due = army.first.men - columnsTo(army).reduce((n, c) => n + c.men, 0); // less whoever is already on the way
+        if (army.men < due - army.first.men * 0.1 && groundOf(army).nation === army.nation && spend(leader, 1)) changeArmy(army, { men: Math.min(due, army.men + raising.men) });
         else if (army.morale < drillTo) changeArmy(army, { morale: Math.min(morale.most, army.morale + drill.morale) });
         else if (handOf(leader).length < statsOf(leader).command) drawCards(leader, drill.cards);
         else break;
