@@ -4,7 +4,7 @@
 (() => {
   const {
     game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf,
-    whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, reserveOf, seasonsAway, nearestCity,
+    whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, reserveOf, orderOf, wordsOf, deadlineOf, seasonsAway, nearestCity,
     keepPlace, para, doer, chooser, action, row, addPanel, fillActions
   } = window.GAME;
   const many = (n) => n.toLocaleString('en-US');
@@ -131,7 +131,9 @@
     stays: true, // generals march, and do not travel
     facts: () => {
       const army = yourArmy();
-      return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command]];
+      const orders = orderOf(army);
+      return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command],
+        ...(orders ? [['Current Orders', wordsOf(orders)], ['Deadline', deadlineOf(orders)]] : [])];
     },
     boxes: () => [cards(), march(), besiege(), drill(), raise(), patrol(), request()].filter(Boolean)
   });

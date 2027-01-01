@@ -6,7 +6,7 @@
  */
 (() => {
   const {
-    CONTENT, game, project, isLand, provinces, cities, chance, whereIs, legacyOf, statsAtFirst, setBuilt
+    CONTENT, game, project, isLand, provinces, cities, chance, whereIs, legacyOf, statsAtFirst, setBuilt, NOBODY
   } = window.GAME;
   const RULES = CONTENT.actions;
 
@@ -48,6 +48,9 @@
     columns: [], // reinforcements on their way: { army, men, x, y }
     battle: null, // the battle you are in, or have yet to read about: see battles.js
     posts: {}, // person: [standing, title, turn], for those who have won or lost an office: see politics.js
+    died: NOBODY, // person: the turn they died of old age in
+    crowned: NOBODY, // nation: [who, turn], where somebody has followed a ruler who did
+    marriages: [], // whoever you have married, latest last
     sway: {}, // person: the Influence others have gained or lost
     laws: {}, // nation: { last, passed }, when it last passed a law, and all it has
     funded: {}, // nation: how many men its ministers have paid for this season

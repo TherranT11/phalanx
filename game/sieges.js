@@ -20,10 +20,11 @@
 
   /** Give a province to a nation. */
   function hand(v, nation) {
-    const { owners } = game.life;
+    const owners = { ...game.life.owners }; // a new one each time, by which world.js knows
     const loser = v.nation;
     if (nation === v.home) delete owners[v.name];
     else owners[v.name] = nation.id;
+    game.life.owners = owners;
     delete game.life.sieges[v.name];
     if (loser !== nation && !provinces.some((o) => o.nation === loser)) note(loser.short + ' has lost its last province.', loser.id);
   }
@@ -62,5 +63,5 @@
     }
   });
 
-  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, hand, provincesOf: (n) => provinces.filter((v) => v.nation === n) });
+  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, hand });
 })();

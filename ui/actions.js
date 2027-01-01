@@ -73,6 +73,9 @@
   const extras = [];
   /** Boxes that come first, whatever the career: a function that returns them. */
   const addExtra = (boxes) => extras.push(boxes);
+  const closing = [];
+  /** Boxes that come last, whatever the career. */
+  const addLast = (boxes) => closing.push(boxes);
   const addPanel = (standing, panel) => { panels[standing] = panel; };
 
   function fillActions() {
@@ -80,6 +83,7 @@
     $('tabActions').textContent = 'Actions: ' + left;
     $('advanceLeft').textContent = left === 1 ? '1 action left' : left + ' actions left';
     $('actionsLeft').textContent = left ? left + ' left this season' : 'None left. Advance Season for ' + RULES.perSeason + ' more.';
+    if (!game.acting) return; // the rest is built when the tab opens
     const panel = panels[careerNow()];
     $('actionFacts').replaceChildren(...[['Wealth', wealth], ['Influence', influence], ['Command', command], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
       const dd = make('dd', '', String(value));
@@ -89,7 +93,7 @@
     $('actionResult').textContent = result;
     const more = extras.flatMap((boxes) => boxes());
     $('actionList').replaceChildren(...more, ...(panel?.stays ? [] : [travel()]), ...(panel ? panel.boxes()
-      : [para('Only Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')].filter(() => !more.length)));
+      : [para('Only Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')].filter(() => !more.length)), ...closing.flatMap((boxes) => boxes()));
     redraw();
   }
 
@@ -127,5 +131,5 @@
     return box;
   }
 
-  Object.assign(window.GAME, { battleCard, para, doer, chooser, action, row, place, addPanel, addExtra, fillActions, showActions, forgetResult });
+  Object.assign(window.GAME, { battleCard, para, doer, chooser, action, row, place, addPanel, addExtra, addLast, fillActions, showActions, forgetResult });
 })();

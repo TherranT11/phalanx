@@ -47,6 +47,7 @@
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
     fillDiplomacy();
+    showDeath(); // of old age
     showNews();
   }
 

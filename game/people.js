@@ -87,10 +87,10 @@
   }
   const people = nations.flatMap((n) => n.people);
 
-  /** The city someone is in: only you move about. */
-  const whereIs = (p) => (p === game.you && game.life ? cityNamed(game.life.at) : p.home);
   /** How data/families.js and data/timeline.js refer to someone. */
   const keyOf = (p) => p.nation.id + '/' + p.name;
+  /** The city someone is in. Only you move about, and whoever you marry lives at your home. */
+  const whereIs = (p) => (p === game.you && game.life ? cityNamed(game.life.at) : !p.standing && game.life?.marriages.includes(keyOf(p)) ? game.you.home : p.home);
   const personIn = (nation, id) => nation?.people.find((p) => p.id === id) || null;
   /** What a nation calls a standing: a republic has no throne. */
   const standingName = (standing, nation) => (ways[nation.id].republic && standing.republic) || standing.name;

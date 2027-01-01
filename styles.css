@@ -358,3 +358,4 @@ body[data-screen='map'] #campaign {
 #savedList .plain { color: #6e1812; background: none; border-color: #a5685a; box-shadow: none; }
 
 #version { position: fixed; right: 8px; bottom: 6px; font-size: 11.5px; color: #f6ead0; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#btnMarry { margin-top: 12px; }

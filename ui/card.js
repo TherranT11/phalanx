@@ -5,7 +5,7 @@
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
     levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
-    careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, wordsOf, nationNamed
+    careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, deadlineOf, couriers, wordsOf, isYours, matches, nationNamed
   } = window.GAME;
 
   function button(text, act) {
@@ -64,6 +64,18 @@
     return ask;
   }
 
+  /** What an army has been told to do, and by when. Other nations keep theirs to themselves. */
+  function ordersOf(army) {
+    if (army.nation !== game.nation && !isYours(army.nation)) return [['Current Orders', 'Unknown']];
+    const o = orderOf(army);
+    const coming = couriers().find((c) => c.army === army.id);
+    return [
+      ['Current Orders', o ? wordsOf(o) : leaderOf(army) === game.you ? 'None: you decide' : 'None: its general decides'],
+      o && ['Deadline', deadlineOf(o)],
+      coming && ['New Orders', wordsOf(coming) + '. The courier is on the road']
+    ];
+  }
+
   /** What each kind of thing shows: a title, a note, rows of [name, value], and lists of [heading, items]. */
   const contents = {
     army: (a) => {
@@ -83,7 +95,7 @@
           ['Morale', known ? a.morale + ' of ' + BATTLES.morale.most : 'Unknown'],
           ['Battle Cards', known ? String(leader ? handOf(leader).length : 0) : 'Unknown'],
           [isAt(a, city) ? 'At' : 'Near', link(city.name, { city })],
-          a.nation === game.nation && orderOf(a) && ['Orders', wordsOf(orderOf(a))],
+          ...ordersOf(a),
           land !== a.nation && ['On the land of', nationName(land)],
           ...columnsTo(a).map((c) => ['On the way', people(c.men) + ' men, ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season' : ' seasons')])
         ].filter(Boolean),
@@ -120,7 +132,7 @@
         game.life.cargo && c.port && ['Pays for ' + game.life.cargo.makes, offerFor(game.life.cargo, c) + ' a load']
       ].filter(Boolean),
       action: journey(c),
-      lists: [['Armies', armiesIn(c).map(armyLink)], ['Assets', assetsIn(c).map((a) => assetLink(a))], ['Living here', peopleOf(c).map(personLink)]]
+      lists: [['Armies', armiesIn(c).map(armyLink)], ['Assets', assetsIn(c).map((a) => assetLink(a))], ['Living here', peopleOf(c).map(personLink)], ['You could marry', matches().filter((p) => whereIs(p) === c).map(personLink)]]
     }),
     province: (v) => ({
       title: v.name,

@@ -48,6 +48,8 @@
 
   /** The order an army is carrying out, or null. */
   const orderOf = (army) => (game.life?.orders || []).find((o) => o.army === army.id && o.arrived !== null) || null;
+  /** When an order has to be carried out by, in words. */
+  const deadlineOf = (o) => dateOf(o.due) + (o.due <= game.turn ? ' (overdue)' : '');
   const couriers = () => (game.life?.orders || []).filter((o) => o.arrived === null);
   /** In how many seasons a courier arrives, if the army stays where it is. */
   const ridesFor = (from, army) => Math.min(RULES.longest, Math.max(1, Math.ceil((far(from, army) - ZONE) / (RULES.courier * KM))));
@@ -216,6 +218,8 @@
           life.influence = Math.max(life.influence, Math.min(10, life.influence + 1));
           note('You have carried out your orders: ' + wordsOf(o) + '. +1 Influence.' + gainLegacy(RULES.reward));
         }
+      } else if (o.yours && game.turn === o.due) {
+        note('The ' + army.name + ' has not carried out your order in time: ' + wordsOf(o) + '. It is still trying.');
       } else if (you && game.turn >= o.due) {
         drop(o);
         answerFor(o);
@@ -225,5 +229,5 @@
     commandYou();
   });
 
-  Object.assign(window.GAME, { ORDER_KINDS: KINDS, orderOf, couriers, wordsOf, goalOf, ridesFor, yourArmies, ordersLeft, choicesFor, giveOrder, master });
+  Object.assign(window.GAME, { ORDER_KINDS: KINDS, orderOf, deadlineOf, couriers, wordsOf, goalOf, ridesFor, yourArmies, ordersLeft, choicesFor, giveOrder, master });
 })();

@@ -5,7 +5,7 @@
  * Relatives who are not in a nation's list cannot be played, but are people all the same.
  */
 (() => {
-  const { CONTENT, game, nationNamed, cities, people, keyOf, chance, one } = window.GAME;
+  const { CONTENT, game, nations, nationNamed, cities, people, keyOf, chance, one } = window.GAME;
 
   const known = new Map(people.map((p) => [keyOf(p), p]));
   const units = []; // { father, mother, children }
@@ -81,6 +81,28 @@
   }
   for (const p of people) if (!p.real) invent(p);
 
+  // The unmarried women of every province, from data/marriage.js. Last, so that nobody else's name depends on them
+  for (const nation of nations) {
+    const way = CONTENT.ways[nation.id];
+    const { born, posts } = CONTENT.marriage;
+    for (const v of nation.provinces) {
+      const pool = CONTENT.names[(way.in || {})[v.name] || way.of];
+      for (const [i, [from, to]] of [...born, ...(v === nation.capital.province ? [born[0]] : [])].entries()) {
+        const rand = chance(nation.id + v.name + ' woman ' + i);
+        const family = one(pool.families, rand).split('/').at(-1);
+        const [position, wealth, influence] = one(posts[way.posts || 'europe'], rand);
+        let name;
+        let tries = 0;
+        do {
+          const given = new Set(++tries > 12 ? [one(pool.women, rand), one(pool.women, rand)] : [one(pool.women, rand)]);
+          name = [...given].join(' ') + ' ' + (tries > 60 ? one(pool.families, rand).split('/').at(-1) : family);
+        } while (known.has(nation.id + '/' + name));
+        const woman = addKin(nation, name, 'f', String(from + Math.floor(rand() * (to - from + 1))), one(v.cities, rand), position, false);
+        woman.stats = [wealth, influence, 0];
+      }
+    }
+  }
+
   const unitsOf = new Map();
   for (const unit of units) {
     for (const p of [unit.father, unit.mother, ...unit.children]) {
@@ -88,8 +110,16 @@
     }
   }
 
-  /** Everyone somebody is tied to, closest first: { person, what }. */
-  function relationsOf(p) {
+  const isParent = (p) => (unitsOf.get(p) || []).some((u) => u.father === p || u.mother === p);
+  /** Everyone somebody has married, whether they live or not: first in this campaign, then before it. */
+  function partnersOf(p) {
+    const yours = (game.life?.marriages || []).map((key) => known.get(key)).reverse();
+    const now = p === game.you ? yours : yours.includes(p) ? [game.you] : [];
+    return [...now, ...(unitsOf.get(p) || []).map((u) => (u.father === p ? u.mother : u.mother === p ? u.father : null)).filter(Boolean)];
+  }
+
+  /** Everyone somebody was tied to as the game began, closest first: { person, what }. */
+  function familyOf(p) {
     const found = new Map();
     const add = (other, ifMan, ifWoman = ifMan) => {
       if (other && other !== p && !found.has(other)) found.set(other, other.sex === 'f' ? ifWoman : ifMan);
@@ -106,13 +136,26 @@
     for (const { from, to, what } of ties) if (from === p) add(to, what);
     return [...found].map(([person, what]) => ({ person, what }));
   }
-
-  /** Age at the start of a season. Where the month of birth is not known, one is settled on. */
-  function ageOf(p, turn = game.turn) {
-    const [year, month] = p.born.replace('c. ', '').split('-').map(Number);
-    const months = (1789 - year) * 12 + 3 + turn * 3 - (month || 1 + Math.floor(chance(keyOf(p))() * 12));
-    return (p.born.startsWith('c.') ? 'about ' : '') + Math.floor(months / 12);
+  /** The same, as it is now: with whoever you have married. */
+  function relationsOf(p) {
+    const list = familyOf(p);
+    const before = new Set(list.map((r) => r.person));
+    return [...partnersOf(p).filter((q) => !before.has(q)).map((q) => ({ person: q, what: q.sex === 'f' ? 'Wife' : 'Husband' })), ...list];
   }
+
+  const births = new Map(); // in months since the beginning of 1789
+  function bornIn(p) {
+    if (!births.has(p)) {
+      const [year, month] = p.born.replace('c. ', '').split('-').map(Number);
+      births.set(p, (year - 1789) * 12 + (month || 1 + Math.floor(chance(keyOf(p))() * 12)));
+    }
+    return births.get(p);
+  }
+  /** How many years old someone is at the start of a season. Where the month of birth is not known, one is settled on. */
+  const yearsOf = (p, turn = game.turn) => Math.floor((3 + turn * 3 - bornIn(p)) / 12);
+
+  /** The same in words: 'about 40' where the year is not certain. */
+  const ageOf = (p, turn) => (p.born.startsWith('c.') ? 'about ' : '') + yearsOf(p, turn);
 
   const { legacy } = CONTENT;
   function legacyAtFirst(p) {
@@ -135,5 +178,5 @@
   const everyone = () => [...known.values()];
   const personByKey = (key) => known.get(key) || null;
 
-  Object.assign(window.GAME, { relationsOf, ageOf, legacyOf, everyone, personByKey });
+  Object.assign(window.GAME, { familyOf, relationsOf, isParent, partnersOf, yearsOf, ageOf, legacyOf, everyone, personByKey });
 })();

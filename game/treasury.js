@@ -3,9 +3,8 @@
  * Numbers are in data/treasury.js.
  */
 (() => {
-  const { CONTENT, game, nations, provinces, revoltIn, onSeason } = window.GAME;
+  const { CONTENT, game, nations, provincesOf, revoltIn, onSeason } = window.GAME;
   const RULES = CONTENT.treasury;
-  const held = (nation) => provinces.filter((v) => v.nation === nation);
 
   const treasuryOf = (nation) => game.life?.treasury[nation.id] ?? RULES.first[nation.id] ?? RULES.others + RULES.each * nation.provinces.length;
   /** What laws a nation has passed: { last, passed }, with the turn of the last, or null. */
@@ -13,7 +12,7 @@
   /** What a nation's laws add to something, such as its `income`. */
   const fromLaws = (nation, what) => CONTENT.politics.laws.filter((l) => l[what] && lawsOf(nation).passed.includes(l.id)).reduce((n, l) => n + l[what], 0);
   /** What a nation takes in each season. */
-  const incomeOf = (nation) => Math.max(0, held(nation).filter((v) => !revoltIn(v)).length * RULES.income + (held(nation).length ? fromLaws(nation, 'income') : 0));
+  const incomeOf = (nation) => Math.max(0, provincesOf(nation).filter((v) => !revoltIn(v)).length * RULES.income + (provincesOf(nation).length ? fromLaws(nation, 'income') : 0));
   /** Add to a treasury, or take from it, but never more than there is. Returns how much it was. */
   function fillTreasury(nation, n) {
     const change = Math.max(n, -treasuryOf(nation));
@@ -32,7 +31,7 @@
   /** The numbers that could be sent from them: 10,000, 20,000 and so on. */
   const detachments = (nation) => Array.from({ length: Math.floor(reserveOf(nation) / step) }, (_, i) => (i + 1) * step);
   /** How many more there are each season. */
-  const recruitsOf = (nation) => Math.max(0, Math.min(held(nation).filter((v) => !revoltIn(v)).length * grows, held(nation).length * most - reserveOf(nation)));
+  const recruitsOf = (nation) => Math.max(0, Math.min(provincesOf(nation).filter((v) => !revoltIn(v)).length * grows, provincesOf(nation).length * most - reserveOf(nation)));
 
   onSeason(() => {
     for (const n of nations) {

@@ -68,8 +68,8 @@ function check(what, good, seen) {
         } catch (e) { reject(e); }
       }
     };
-    const apart = {
-      army: aside((own) => own.evaluate(() => {
+    // In two parts, as this is the longest: everything but lives of fighting, and those
+    const army = (part) => aside((own) => own.evaluate((fights) => {
         const G = window.GAME;
         const { game } = G;
         const begin = (key) => {
@@ -130,7 +130,12 @@ function check(what, good, seen) {
         };
         const seeds = Array.from({ length: 200 }, (_, i) => i);
         const mean = (fights) => seeds.reduce((n, i) => n + climb('france/Napoleone Buonaparte', i, fights).rank, 0) / seeds.length;
-        out.climbs = [mean(false), mean(true)];
+        if (fights) {
+          const rank = mean(true);
+          G.setLife(null);
+          return rank;
+        }
+        out.climbs = [mean(false)];
         begin('france/Napoleone Buonaparte');
         out.titles = [1, 2, 3, 4, 5, 6].map((r) => G.titleAt(r));
         climb('britain/Horatio Nelson', 1);
@@ -147,7 +152,10 @@ function check(what, good, seen) {
         out.wound = game.life.left === 1 && game.life.wealth === 3;
         G.setLife(null);
         return out;
-      })),
+      }, part));
+    const apart = {
+      army: army(false),
+      fighters: army(true),
       world: aside((own) => own.evaluate(() => {
         const G = window.GAME;
         const { game } = G;
@@ -929,6 +937,124 @@ function check(what, good, seen) {
     });
     apart.mirabeau = played('france/honore-count-of-mirabeau', ['Calm: −1 Unrest', 'Propose', 'Denounce']);
     apart.necker = played('france/jacques-necker', ['Levy', 'Fund', 'Advise']);
+    apart.years = aside((own) => own.evaluate(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); };
+      const out = {};
+      const everyone = G.everyone();
+      // Everybody is a year older every four seasons, and has one birthday in them
+      out.older = everyone.every((p) => G.yearsOf(p, 4) === G.yearsOf(p, 0) + 1 && G.yearsOf(p, 41) === G.yearsOf(p, 1) + 10);
+      // Birthdays after the 65th are fatal one time in six, and nobody younger dies of age
+      let [birthdays, deaths] = [0, 0];
+      out.young = 0;
+      out.wrong = [];
+      for (let k = 0; k < 24; k++) {
+        begin('france/Napoleone Buonaparte', 'age' + k);
+        for (let t = 0; t < 12; t++) {
+          const old = everyone.filter((p) => G.diedOn(p) === null);
+          if (k < 3) G.passSeason();
+          else { game.turn++; G.growOld(); } // the rest of a season is slow, and has nothing to do with it
+          const gone = new Set(Object.keys(game.life.died).filter((key) => game.life.died[key] === game.turn));
+          const due = old.filter((p) => G.yearsOf(p) > 65 && G.yearsOf(p) > G.yearsOf(p, game.turn - 1) && (G.diedOn(p) === null || gone.has(G.keyOf(p))));
+          birthdays += due.length;
+          deaths += gone.size;
+          out.young += [...gone].filter((key) => !due.includes(G.personByKey(key))).length;
+          if (G.standing().some((a) => G.leaderOf(a) && G.diedOn(G.leaderOf(a)) !== null)) out.wrong.push('led by the dead');
+          for (const n of G.nations) {
+            const crown = G.crownOf(n);
+            if (crown && game.life.crowned[n.id] && G.diedOn(crown) !== null) out.wrong.push(n.id + ' is ruled by the dead');
+          }
+        }
+      }
+      out.rate = deaths / birthdays;
+      // What somebody did in history does not happen once they are dead, nor does whatever follows from it
+      begin('france/Napoleone Buonaparte', 'x');
+      const says = (text) => G.eventsSoFar().some((e) => e.text.includes(text));
+      game.turn = 9;
+      out.history = [says('The old Dey dies'), says('Adam Smith dies')];
+      game.life.died = { 'algiers/Muhammad ben Othman': 2, 'britain/Adam Smith': 2 };
+      out.history.push(says('The old Dey dies'), says('Adam Smith dies'), G.diedOn(G.personByKey('britain/Adam Smith')));
+      out.history = out.history.join();
+      // You grow old as well, and sons follow their fathers
+      const fates = { lived: 0, died: 0 };
+      out.heir = '';
+      const grow = () => { for (let t = 0; t < 4; t++) { game.turn++; G.growOld(); } };
+      for (let k = 0; k < 60; k++) {
+        begin('georgia/Prince Giorgi', 'heir' + k);
+        grow();
+        if (!out.heir && game.life.died['georgia/Erekle II']) out.heir = [G.headOf(game.nation) === game.you, G.careerOf(game.you), G.isYours(game.nation), game.life.news.some((o) => o.title === 'Power is yours')].join();
+        begin('georgia/Erekle II', 'old' + k);
+        grow();
+        fates[game.life.dead ? 'died' : 'lived']++;
+        if (game.life.dead) out.dead = game.life.dead;
+      }
+      out.fates = fates;
+      // Marriage: women of 16 to 45, in every nation, and never family, the married or the enemy
+      begin('france/Napoleone Buonaparte', 'm');
+      const all = G.matches();
+      out.matches = [all.length > 300, all.every((p) => p.sex === 'f' && G.yearsOf(p) >= 16 && G.yearsOf(p) <= 45), new Set(all.map((p) => p.nation)).size === G.nations.length, all.some((p) => G.isParent(p)),
+        G.relationsOf(game.you).some((q) => all.includes(q.person))].join();
+      const bride = all.find((p) => p.nation === game.nation && p.stats && p.stats[0] > 3);
+      const said = G.marriageChance(bride);
+      let yes = 0;
+      for (let i = 0; i < 1500; i++) {
+        begin('france/Napoleone Buonaparte', 'b' + i);
+        G.act('marry', bride);
+        yes += game.life.marriages.length;
+      }
+      out.chance = [said, Math.round(yes / 15)];
+      for (let i = 0; !game.life.marriages.length || !out.once; i++) {
+        begin('france/Napoleone Buonaparte', 'c' + i);
+        G.act('marry', bride);
+        if (!game.life.marriages.length) out.once = G.act('marry', all[5]) === false && game.life.left === 2;
+      }
+      const now = G.relationsOf(game.you).find((q) => q.person === bride);
+      out.wed = [now.what, G.relationsOf(bride).some((q) => q.person === game.you && q.what === 'Husband'), game.life.wealth === 2 + bride.stats[0], G.whereIs(bride) === game.you.home, G.whyNoMarriage() !== '', G.act('marry', all[6])].join();
+      game.life.died = { [G.keyOf(bride)]: 0 };
+      out.widowed = G.whyNoMarriage() === '' && !G.matches().includes(bride);
+      const why = (key) => { begin(key, 'w'); return G.whyNoMarriage(); };
+      out.why = [/^You are married to Marie Antoinette/.test(why('france/Louis XVI')), /Church/.test(why('papal/Pius VI')), /too young/.test(why('france/Louis Joseph'))].join();
+      const woman = G.people.find((p) => !p.real && p.sex === 'f' && !G.isParent(p) && G.yearsOf(p, 0) < 45) || G.personByKey('britain/Mary Wollstonecraft');
+      begin(G.keyOf(woman), 'w');
+      out.men = G.matches().length > 50 && G.matches().every((p) => p.sex === 'm' && G.yearsOf(p) >= 16);
+      // Overdue orders
+      begin('russia/Catherine II', 'o');
+      const army = G.armyById('russia/Suvorov’s Corps');
+      const far = G.choicesFor(army, 'conquer').at(-1)[0];
+      G.giveOrder(army, 'conquer', far);
+      for (let t = 0; t < 4 && !G.orderOf(army); t++) G.passSeason();
+      const order = G.orderOf(army);
+      out.order = Boolean(order) && [G.deadlineOf(order) === G.dateOf(order.due), G.wordsOf(order) === 'Conquer ' + far].join();
+      if (order) order.due = game.turn;
+      out.overdue = Boolean(order) && / \(overdue\)$/.test(G.deadlineOf(order));
+      G.setLife(null);
+      return out;
+    }));
+    apart.suitor = aside(async (own) => {
+      await own.evaluate(() => { window.location.hash = 'play/france/napoleone-buonaparte'; });
+      await own.click('#btnBegin');
+      await own.click('#tabActions');
+      const box = '#actionList section:has(h3:text-is("Seek Marriage"))';
+      const text = await own.innerText(box);
+      await own.click(box + ' .link');
+      const sheet = [await own.innerText('#sheetAge'), await own.innerText('#btnMarry')].join();
+      await own.click('#btnMarry');
+      const answer = await own.innerText('#actionResult');
+      const wed = await own.evaluate(() => Boolean(window.GAME.spouseOf(window.GAME.game.you)));
+      const gone = (await own.locator(box).count()) === 0;
+      await own.evaluate(() => { const G = window.GAME; G.select({ army: G.standing().find((a) => a.nation === G.game.nation && !G.orderOf(a)) }); });
+      const ours = await own.innerText('#card');
+      await own.evaluate(() => {
+        const G = window.GAME;
+        const a = G.standing().find((o) => o.nation === G.game.nation);
+        G.game.life.orders = [{ army: a.id, nation: 'france', kind: 'defend', target: 'Burgundy', x: 0, y: 0, sent: 0, arrived: 0, due: 4, from: 'Louis XVI' }];
+        G.select({ army: a });
+      });
+      const ordered = await own.innerText('#card');
+      await own.evaluate(() => { const G = window.GAME; G.select({ army: G.standing().find((a) => a.nation.id === 'russia') }); });
+      return { text, sheet, answer, wed, gone, ours, ordered, theirs: await own.innerText('#card') };
+    });
     apart.sultan = aside(async (own) => {
       await own.evaluate(() => { window.location.hash = 'play/ottoman/selim-iii'; });
       await own.click('#btnBegin');
@@ -1154,7 +1280,7 @@ function check(what, good, seen) {
           if (/^(Father|Mother)$/.test(what) && (gap < 14 || gap > 65)) bad.families.push([p.name, person.name, gap]);
           if (!p.real && /^(Husband|Wife|Father|Mother|Son|Daughter|Brother|Sister)$/.test(what) && !G.relationsOf(person).some((r) => r.person === p)) bad.families.push([p.name, person.name]);
         }
-        if (!p.real && !G.relationsOf(p).length) bad.alone.push(p.name);
+        if (!p.real && !p.stats && !G.relationsOf(p).length) bad.alone.push(p.name);
       }
       for (const e of G.timeline) for (const k of [e.who, e.crown, ...(e.dies || []), ...Object.keys(e.becomes || {})]) if (k && !G.personByKey(k)) bad.keys.push(k);
       for (const k of [...window.CONTENT.women, ...Object.keys(window.CONTENT.legacyOf)]) if (!G.personByKey(k)) bad.keys.push(k);
@@ -1307,7 +1433,7 @@ function check(what, good, seen) {
     await page.click('#btnBegin');
     await page.click('#tabActions');
     const wealth = async () => Number(await page.innerText('[data-fact="Wealth"]'));
-    check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract' && /3 left/.test(await actions()) && (await wealth()) === 8, await actions());
+    check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract,Seek Marriage' && /3 left/.test(await actions()) && (await wealth()) === 8, await actions());
     await page.waitForTimeout(1450);
     await shot('actions');
     await page.click('#actionList button:has-text("Run: +3")');
@@ -1317,7 +1443,7 @@ function check(what, good, seen) {
     check('expanding costs, and earns more', (await wealth()) === 6 && (await page.isVisible('#actionList button:has-text("Run: +4")')), await actions());
     await page.click('#actionList button:has-text("Lend 3")');
     check('money can be lent', (await wealth()) === 3 && /They owe you 4 in Spring, 1790/.test(await actions()), await actions());
-    check('three actions, and no more', await ask(() => [...document.querySelectorAll('#actionList button')].every((b) => b.disabled)) && /0 actions left/.test(await page.innerText('#btnAdvance')));
+    check('three actions, and no more', await ask(() => [...document.querySelectorAll('#actionList .btn')].every((b) => b.disabled)) && /0 actions left/.test(await page.innerText('#btnAdvance')));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.click('#tabActions');
     check('a refresh gives none back', (await wealth()) === 3 && /None left/.test(await actions()), await actions());
@@ -1421,6 +1547,18 @@ function check(what, good, seen) {
     check('a politician has five actions and Travel', mirabeau[0] === 'Travel,Give a Speech,Publish a Pamphlet,Propose a Law,Denounce a Minister,Seek Office' && /^You speak to the people of Provence/.test(mirabeau[1]) && /^You propose a law, Tax the Nobles/.test(mirabeau[2]) && /^You denounce/.test(mirabeau[3]), mirabeau);
     const neckers = await apart.necker;
     check('a minister has five actions and Travel', neckers[0] === 'Travel,Levy a Tax,Public Works,Fund an Army,Advise the Ruler,Line Your Pockets' && /\+15 to the National Treasury/.test(neckers[1]) && /^You spend 2 .*10,000 men form up in Paris/.test(neckers[2]) && /^You advise Louis XVI/.test(neckers[3]), neckers);
+    const aged = await apart.years;
+    check('everybody is a year older every four seasons', aged.older);
+    check('after 65, one birthday in six is the last', Math.abs(aged.rate - 1 / 6) < 0.03 && !aged.young && !aged.wrong.length, aged);
+    check('the dead take no part in history', aged.history === 'true,true,false,false,2', aged.history);
+    check('you grow old too, and heirs follow', aged.heir === 'true,King of Kartli and Kakheti,true,true' && aged.fates.died > 2 && aged.fates.lived > 30 && /^Died in .+ at the age of 69\.$/.test(aged.dead), aged);
+    check('women of 16 to 45 can be asked, in every nation', aged.matches === 'true,true,true,false,false' && aged.men, aged);
+    check('proposals are accepted as often as they say', Math.abs(aged.chance[0] - aged.chance[1]) < 5, aged.chance);
+    check('a marriage brings a dowry, and only one at a time', aged.wed === 'Wife,true,true,true,true,false' && aged.once && aged.widowed && aged.why === 'true,true,true', aged);
+    check('orders have a deadline', aged.order === 'true,true' && aged.overdue, aged);
+    const suitor = await apart.suitor;
+    check('Seek Marriage is in the actions tab and on her page', /Chance: \d+%/.test(suitor.text) && /^\d\d,Seek Marriage \(\d+%\)$/.test(suitor.sheet) && (suitor.wed ? /^You marry / : / turns you down /).test(suitor.answer) && suitor.gone === suitor.wed, suitor);
+    check('an army’s box shows its orders and their deadline', /Current Orders\s+None: its general decides/.test(suitor.ours) && /Current Orders\s+Defend Burgundy\s+Deadline\s+Spring, 1790/.test(suitor.ordered) && /Current Orders\s+Unknown/.test(suitor.theirs), suitor);
     const sultan = await apart.sultan;
     check('the Politics tab is empty', /Nothing here yet/.test(sultan.empty) && sultan.closed, sultan);
     check('a monarch sends reinforcements and creates armies', /Send Reinforcements,Create New Army/.test(sultan.titles) && !/Request/.test(sultan.titles) && /^You send reinforcements\. 20,000 men leave Constantinople/.test(sultan.sent) && /^You found the (Second )?Army of/.test(sultan.made) && sultan.card, sultan);
@@ -1448,13 +1586,14 @@ function check(what, good, seen) {
     check('a second arrest in the Republic can be the last', /^0,(2[6-9]|3\d|40),false,true$/.test(pol.blade), pol.blade);
     check('a ruler is asked to sign laws', pol.signed === 'true,true,true', pol.signed);
     check('the computer’s politicians and ministers scheme, and break nothing', !pol.bad.length && Object.values(pol.rivals).every((k) => k > 0), [pol.bad.slice(0, 5), pol.rivals]);
-    const army = await apart.army;
-    console.log('     ' + JSON.stringify(army));
-    check('every officer has a rank, and somebody over them', !army.noSuperior.length && !army.odd.length && !army.lost.length, army);
+    const career = await apart.army;
+    career.climbs.push(await apart.fighters);
+    console.log('     ' + JSON.stringify(career));
+    check('every officer has a rank, and somebody over them', !career.noSuperior.length && !career.odd.length && !career.lost.length, career);
     const near = (n, percent) => Math.abs(n / 10 - percent) < 5;
-    check('fights go as often as they say', army.tally.dead > 15 && army.tally.dead < 70 && near(army.tally.wounded, 15) && near(army.tally.won / (1 - army.tally.dead / 1000), army.tally.said), army.tally);
-    check('nobody passes Captain without a victory, those who win do, and all keep their arm', army.climbs[0] > 2.5 && army.climbs[0] <= 3 && army.climbs[1] > 4 && army.titles.join() === 'Second Lieutenant of Artillery,Lieutenant of Artillery,Captain of Artillery,Major of Artillery,Colonel of Artillery,Major-General', [army.climbs, army.titles]);
-    check('setbacks, wounds and other careers’ actions', army.floor && army.wound && army.refused, army);
+    check('fights go as often as they say', career.tally.dead > 15 && career.tally.dead < 70 && near(career.tally.wounded, 15) && near(career.tally.won / (1 - career.tally.dead / 1000), career.tally.said), career.tally);
+    check('nobody passes Captain without a victory, those who win do, and all keep their arm', career.climbs[0] > 2.5 && career.climbs[0] <= 3 && career.climbs[1] > 4 && career.titles.join() === 'Second Lieutenant of Artillery,Lieutenant of Artillery,Captain of Artillery,Major of Artillery,Colonel of Artillery,Major-General', [career.climbs, career.titles]);
+    check('setbacks, wounds and other careers’ actions', career.floor && career.wound && career.refused, career);
 
     // Wealth, Influence and Command for everybody, and unrest everywhere
     const world = await apart.world;
@@ -1647,7 +1786,7 @@ function check(what, good, seen) {
     check('clicking the rebels opens their province', /50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
     await ask(() => { const G = window.GAME; G.game.life.revolts = {}; G.select(); });
     await page.click('#tabActions');
-    check('an officer has six actions', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Drill Your Men,Study,Recruit,Seek Promotion,Volunteer for Danger' && /24 of 30/.test(await actions()), await actions());
+    check('an officer has six actions', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Drill Your Men,Study,Recruit,Seek Promotion,Volunteer for Danger,Seek Marriage' && /24 of 30/.test(await actions()), await actions());
     await page.click('#actionList button:has-text("Drill")');
     check('drill adds Command', (await page.innerText('[data-fact="Command"]')) === '5', await actions());
     await page.click('#actionList button:has-text("Study")');
