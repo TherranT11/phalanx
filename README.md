@@ -2,10 +2,13 @@
 
 A turn-based strategy game of supply, war and diplomacy in the Roman world. Feed the
 legions, govern the provinces, and choose which peoples beyond the frontier to fight,
-to pay and to settle. Two of its four eras can be played so far:
+to pay and to settle. Two of its eras can be played so far:
 
 - **Rise of the Republic**, from 300 BC, in Rome or Carthage
 - **Fall of the Empire**, from 395 AD, in the Western or the Eastern Empire
+
+**Age of Revolution**, 1789, is a test of a map: Europe, North Africa and the near East, with
+33 nations to explore and nothing to play yet.
 
 You are one character, such as a consul, a legate or a senator. You give orders for
 yourself, your spouse and your children, and the computer decides for everyone else.
@@ -37,6 +40,8 @@ install or build. (The code still uses the game's first name, PHALANX.)
   in its `world.js`.
 - **Which eras can be chosen:** `data/eras.js`. To add one, fill a folder like the other
   two, list its files in `index.html`, and mark it `ready`.
+- **The map of 1789:** nations, provinces and cities are in `data/age-of-revolution/world.js`,
+  and the shapes in `shapes.js`, which is generated. `mapOnly` is what hides the rest of the game.
 - **Marriage:** the odds and the dowry are `marriage` in `rules/court.js`.
 - **Assets:** `assets` in `rules/court.js`; names and descriptions in
   `data/rise-of-the-republic/assets.js`.

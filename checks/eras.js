@@ -1,4 +1,4 @@
-// Choosing an era, and the map and people of 300 BC.
+// Choosing an era, the map and people of 300 BC, and the map of 1789.
 const check = require('./helper');
 
 check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
@@ -54,6 +54,61 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     ok('Rome can walk to Sicily by the strait, and to Carthage by way of Spain, but not to Sardinia', reach.join() === 'Capua,Taras,Mediolanon,Rhegium,Syrakousai,Lilybaeum,Carthago', reach);
   }
 
+  if (part === 'nations') {
+    await go('#eras');
+    await pg.click('.era:has-text("Age of Revolution")');
+    await wait(1500);
+    ok('asks for a nation', (await txt('#chooser h1')) === 'Choose Your Nation' && !(await vis('#chosen')));
+    ok('one card each, the great powers first', (await pg.locator('.nation').count()) === (await ev('CAMPAIGN.powers.length')) &&
+      (await pg.$$eval('.nations:first-of-type .name', (l) => l.map((e) => e.textContent).join())) === 'Kingdom of France,Great Britain and Ireland,Kingdom of Spain,Habsburg Monarchy,Kingdom of Prussia,Russian Empire,Ottoman Empire');
+    await shot('e-nations');
+    await pg.click('.nation:has-text("Kingdom of France")');
+    await wait(2300);
+    ok('opens in 1789', (await txt('#date')) === 'Spring, 1789' && (await txt('.names')).includes('Louis XVI'), [await txt('#date'), await txt('.names')]);
+    ok('with nothing on show that needs a game', !(await vis('#btnTurn')) && !(await vis('#topBar nav')) && !(await vis('#hand')) && !(await vis('#crisis')) && !(await vis('#treasuryBox')));
+    await shot('e-france');
+    const bad = await ev(`(() => {
+      const out = [];
+      for (const v of provinces) {
+        if (!v.power) out.push(v.name + ' belongs to nobody');
+        else if (!v.capital) out.push(v.name + ' has no capital');
+        else if (provinceAt(v.capital) !== v) out.push(v.name + ' capital lies in ' + provinceAt(v.capital)?.name);
+        if (v.cities.length < 2) out.push(v.name + ' has ' + v.cities.length + ' cities');
+        const [, lon, lat] = CAMPAIGN.regions.find((r) => r[0] === v.name);
+        if (provinceAt(project(lon, lat)) !== v) out.push(v.name + ' is named outside itself');
+      }
+      for (const c of DATA.cities) if (provinces.filter((v) => v.cities.includes(c)).length !== 1 || !provinceAt(c)?.cities.includes(c)) out.push(c.name + ' is not in one province');
+      for (const p of CAMPAIGN.powers) if (powerAt(...p.at) !== p) out.push(p.name + ' is named outside itself');
+      const twice = (list) => list.filter((n, i) => list.indexOf(n) !== i);
+      out.push(...twice(DATA.cities.map((c) => c.name)), ...twice(provinces.map((v) => v.name)), ...twice(CAMPAIGN.powers.map((p) => TONES[p.tone].swatch)));
+      return out;
+    })()`);
+    ok('every city and province is where it should be', !bad.length, bad);
+    const held = await ev(`Object.fromEntries(Object.entries({ Strasbourg: 'france', Nice: 'sardinia', Brussels: 'austria', Milan: 'austria', Venice: 'venice', Breslau: 'prussia',
+      Warsaw: 'poland', Danzig: 'poland', Lemberg: 'austria', Smolensk: 'russia', Kiev: 'russia', Helsingfors: 'sweden', Bergen: 'denmark', Athens: 'ottoman', Belgrade: 'ottoman', Cairo: 'egypt',
+      Dublin: 'britain', Palma: 'spain', Hanover: 'hanover', Ragusa: 'ragusa' }).map(([n, id]) => [n, powerAt(DATA.cities.find((c) => c.name === n).lon, DATA.cities.find((c) => c.name === n).lat).id === id || id]).filter(([, r]) => r !== true))`);
+    ok('the borders are those of 1789', !Object.keys(held).length, held);
+    await ev(`select({ province: provinces.find((v) => v.name === 'Brittany') })`);
+    ok('a province lists its cities', (await txt('#provinceCard')).includes('Nantes') && !(await txt('#provinceCard')).includes('Unrest'), await txt('#provinceCard'));
+    await shot('e-brittany');
+    await pg.click('#provinceCities button:has-text("Nantes")');
+    ok('and each opens its own card', (await txt('#cityName')).toLowerCase() === 'nantes' && !(await txt('#cityCard')).includes('store'), await txt('#cityCard'));
+    await pg.click('#btnWhole');
+    await wait(1300);
+    await shot('e-europe');
+    for (const [name, lon, lat, zoom] of [['germany', 11, 50, 3.6], ['italy', 12.5, 43, 3.6], ['balkans', 25, 41, 2.6], ['baltic', 22, 57, 2.2], ['africa', 10, 33, 1.8], ['east', 42, 36, 2]]) {
+      await ev(`select(), Object.assign(cam, { ...project(${lon}, ${lat}), scale: minScale() * ${zoom} }), clampCamera()`);
+      await wait(700);
+      await shot('e-' + name);
+    }
+    await go('#campaign/malta');
+    ok('a nation has an address of its own', (await ev('ERA.id + game.player.id')) === 'age-of-revolutionmalta');
+    await pg.click('#btnGear');
+    await pg.click('#btnQuitGame');
+    await wait(900);
+    ok('and quitting goes back to the nations', await vis('.nation'));
+  }
+
   if (part === 'choose') {
     await go('');
     ok('the new name', (await pg.title()) === 'ROME: Rise and Fall' && (await txt('#home h1')).replace(/ \| /, ' ').toLowerCase() === 'rome: rise and fall', await txt('#home h1'));
@@ -62,7 +117,7 @@ check(async ({ begin, part, pg, ev, ok, vis, txt, wait, shot, go }) => {
     await wait(700);
     ok('Start Campaign asks for an era', (await vis('#eras')) && (await txt('#eras h1')) === 'Select Era');
     const eras = await pg.$$eval('.era', (l) => l.map((e) => [e.querySelector('.name').textContent, e.querySelector('.years').textContent, e.disabled].join('|')));
-    ok('four eras, two greyed out', eras.join('; ') === 'Rise of the Republic|300 BC to 146 BC|false; Fall of the Republic|146 BC to 16 AD|true; Rise of the Empire|16 AD to 300 AD|true; Fall of the Empire|300 AD to 476 AD|false', eras);
+    ok('five eras, two greyed out', eras.join('; ') === 'Rise of the Republic|300 BC to 146 BC|false; Fall of the Republic|146 BC to 16 AD|true; Rise of the Empire|16 AD to 300 AD|true; Fall of the Empire|300 AD to 476 AD|false; Age of Revolution|1789, a test of the map|false', eras);
     await shot('e-eras');
     await pg.locator('.era').nth(1).click({ force: true });
     await wait(300);

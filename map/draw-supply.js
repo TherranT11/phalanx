@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    SUPPLY, ctx, INK, game, picked, hovered, redraw, provinces, farms, cam, viewport, minScale,
+    CAMPAIGN, SUPPLY, ctx, INK, game, picked, hovered, redraw, provinces, farms, cam, viewport, minScale,
     toScreen, armyPoint
   } = window.PHALANX;
 
@@ -58,6 +58,9 @@
     }
   }
 
+  /** The provinces whose stores the map shows. */
+  const storesShown = () => (CAMPAIGN.mapOnly ? [] : provinces.filter((v) => v.power.playable));
+
   /** The grain held in a provincial capital, on a tag below the city. */
   function storeTag(v) {
     const p = toScreen(v.capital);
@@ -70,7 +73,7 @@
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = "700 12px 'Inter', system-ui, sans-serif";
-    for (const v of provinces.filter((v) => v.power.playable)) {
+    for (const v of storesShown()) {
       const t = storeTag(v);
       ctx.beginPath();
       ctx.roundRect(t.x, t.y, t.w, t.h, 5);
@@ -140,6 +143,6 @@
   }
 
   Object.assign(window.PHALANX, {
-    farmBox, farmAt, drawFarms, storeTag, drawStoreTags, drawWagons
+    farmBox, farmAt, drawFarms, storeTag, storesShown, drawStoreTags, drawWagons
   });
 })();

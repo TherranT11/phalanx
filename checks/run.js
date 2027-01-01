@@ -11,7 +11,7 @@ const PARTS = {
   'couriers': ['orders', 'exceptions', 'revolt'],
   'diplomacy': ['page', 'raids', 'war', 'settle', 'bribe', 'allies', 'envoys'],
   'governing': ['tax', 'develop', 'remit', 'merge'],
-  'eras': ['choose', 'map', 'rome', 'carthage', 'saves'],
+  'eras': ['choose', 'nations', 'map', 'rome', 'carthage', 'saves'],
   'household': ['choose', 'legate', 'ruler', 'nobody', 'death', 'offices', 'old'],
   'senate': ['page', 'votes', 'honors', 'others'],
   'marriage': ['ask', 'answer'],

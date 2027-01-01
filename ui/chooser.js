@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    ERAS, ERA, EMPIRES, PEOPLE, $, TONES, game, make, provinces, roleOf, dutiesOf, canAct, beginAs
+    ERAS, ERA, CAMPAIGN, EMPIRES, PEOPLE, $, TONES, game, make, provinces, roleOf, dutiesOf, canAct, beginAs
   } = window.PHALANX;
 
   function symbolOf(power) {
@@ -12,7 +12,7 @@
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     svg.setAttribute('class', 'symbol');
     svg.setAttribute('aria-hidden', 'true');
-    use.setAttribute('href', '#symbol-' + power.id);
+    use.setAttribute('href', '#symbol-' + (document.getElementById('symbol-' + power.id) ? power.id : 'nation'));
     svg.append(use);
     return svg;
   }
@@ -79,8 +79,38 @@
     return side;
   }
 
+  /** Where there is only a map, a nation is chosen instead: one card for each, the great powers first. */
+  function nationCard(power) {
+    const own = provinces.filter((v) => v.power === power);
+    const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+    const card = make('button', 'nation parchment');
+    card.type = 'button';
+    card.style.setProperty('--tone', TONES[power.tone].swatch);
+    card.append(make('span', 'name display', power.name), make('span', 'ruler', power.ruler),
+      make('span', 'size', count(own.length, 'province', 'provinces') + ', ' + count(own.reduce((n, v) => n + v.cities.length, 0), 'city', 'cities')),
+      make('span', 'note', power.note));
+    card.addEventListener('click', () => { window.location.hash = 'campaign/' + power.id; });
+    return card;
+  }
+
+  function fillNations() {
+    const part = (title, powers) => {
+      const list = make('div', 'nations');
+      list.append(...powers.map(nationCard));
+      return [make('h2', 'display', title), list];
+    };
+    $('chooserTitle').textContent = 'Choose Your Nation';
+    $('chooserEra').textContent = ERA.name + ', ' + ERA.years + '. Explore it from any nation: every one is open to look at.';
+    $('sides').replaceChildren(...part('The Great Powers', CAMPAIGN.powers.filter((p) => p.great)),
+      ...part('Other Nations', CAMPAIGN.powers.filter((p) => !p.great)));
+  }
+
   /** Call once a new campaign is laid out. */
   function fillChooser() {
+    if (CAMPAIGN.mapOnly) {
+      fillNations();
+      return;
+    }
     $('chooserEra').textContent = ERA.name + ', ' + ERA.years + '. You give orders for this one character, and any wife, husband or children.';
     $('sides').replaceChildren(...EMPIRES.map(sideOf));
     choose(game.characters.find((c) => c.office === 'emperor' && canAct(c)) || game.characters[0]);

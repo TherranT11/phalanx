@@ -3,12 +3,12 @@
  * the empire is in a Succession Crisis for as long as it has no emperor.
  */
 (() => {
-  const { PEOPLE, game, isOwn, canAct, remember } = window.PHALANX;
+  const { CAMPAIGN, PEOPLE, game, isOwn, canAct, remember } = window.PHALANX;
 
   /** Who has a title: the player's own, if several do. */
   const holderOf = (office, power) =>
     game.characters.filter((c) => c.office === office && c.power === power).sort((a, b) => isOwn(b) - isOwn(a))[0] || null;
-  const inCrisis = (power) => power.playable && !holderOf('emperor', power);
+  const inCrisis = (power) => power.playable && !CAMPAIGN.mapOnly && !holderOf('emperor', power);
 
   /**
    * Who acts for an emperor too young to: the regent named for that empire in

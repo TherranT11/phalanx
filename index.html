@@ -29,6 +29,10 @@
         <circle cx="24" cy="11" r="7"/><path d="M8 15v6h32v-6M24 21 10 44h28z"/>
       </g>
     </symbol>
+    <!-- A shield, for any nation without a symbol of its own -->
+    <symbol id="symbol-nation" viewBox="0 0 48 48">
+      <path fill="currentColor" d="M24 4 8 9v14c0 10 6 17 16 21 10-4 16-11 16-21V9zm-11 9 9-3v12h-9zm13 13h9c-1 6-4 9-9 12z"/>
+    </symbol>
     <symbol id="symbol-east" viewBox="0 0 48 48">
       <g fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round">
         <circle cx="24" cy="24" r="21.500" stroke-width="2"/>
@@ -53,7 +57,7 @@
   </main>
 
   <main id="chooser" class="screen menu">
-    <h1 class="display">Choose Your Character</h1>
+    <h1 id="chooserTitle" class="display">Choose Your Character</h1>
     <p id="chooserEra"></p>
     <div id="sides"></div>
     <section id="chosen" class="parchment" aria-live="polite">
@@ -207,7 +211,8 @@
           <dt>Held by</dt><dd id="provinceHolder"></dd>
           <dt>Capital</dt><dd id="provinceCapital"></dd>
           <dt class="roman steward">Governor</dt><dd class="roman steward" id="provinceGovernor"></dd>
-          <dt class="roman">People</dt><dd class="roman" id="provincePopulation"></dd>
+          <dt class="roman people">People</dt><dd class="roman people" id="provincePopulation"></dd>
+          <dt class="towns">Cities</dt><dd class="towns" id="provinceCities"></dd>
           <dt class="settlers">Settled by</dt><dd class="settlers" id="provinceSettlers"></dd>
           <dt class="roman">In store</dt><dd class="roman" id="provinceStore"></dd>
           <dt class="roman">Eats</dt><dd class="roman"><span id="provinceNeed"></span><small id="provinceNeedNote" class="problem"></small></dd>
@@ -451,6 +456,8 @@
   <script src="data/rise-of-the-republic/senate.js"></script>
   <script src="data/rise-of-the-republic/assets.js"></script>
   <script src="data/rise-of-the-republic/annals.js"></script>
+  <script src="data/age-of-revolution/shapes.js"></script>
+  <script src="data/age-of-revolution/world.js"></script>
   <script src="data/choose-era.js"></script>
 
   <!-- Rules and artwork for each kind of thing -->

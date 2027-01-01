@@ -16,6 +16,11 @@
       id: 'fall-of-the-empire', name: 'Fall of the Empire', years: '300 AD to 476 AD', ready: true,
       note: 'It is 395 AD. The Empire is split in two, and peoples press on every frontier.',
       year: 395, powers: { west: 'Western Roman Empire', east: 'Eastern Roman Empire' }
+    },
+    {
+      id: 'age-of-revolution', name: 'Age of Revolution', years: '1789, a test of the map', ready: true,
+      note: 'France is bankrupt, and the old order is about to break. A map to explore, with nothing to play yet.',
+      year: 1789, powers: {} // its nations: see age-of-revolution/world.js
     }
   ];
 

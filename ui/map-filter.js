@@ -21,6 +21,11 @@
 
   function fillLegend() {
     if (!game.player) return;
+    if (CAMPAIGN.mapOnly) {
+      const shown = CAMPAIGN.powers.filter((p) => p.great || p === game.player);
+      $('legend').replaceChildren(...shown.map((p) => key(p.name + (p === game.player ? ' (yours)' : ''), TONES[p.tone].swatch)));
+      return;
+    }
     const others = CAMPAIGN.powers.filter((p) => p !== game.player);
     if (game.view === 'relations') {
       $('legend').replaceChildren(key(game.player.name + ' (yours)', OURS.swatch), ...levelKeys(), ...others.map((p) => key(p.name, TONES[p.tone].swatch)));

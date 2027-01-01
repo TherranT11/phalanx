@@ -34,6 +34,8 @@
     parthia: { fill: 'rgba(246, 128, 172, 0.62)', line: '#8a2148', swatch: '#e08cab', banner: '#b23a66' },
     rebels: { banner: '#2f3a2c' }
   };
+  // An era with many nations gives each a colour of its own
+  for (const { id, colour } of CAMPAIGN.powers.filter((p) => p.colour)) TONES[id] = { fill: colour + 'b8', line: '#33261a', swatch: colour, banner: colour };
   for (const { id, colour } of TRIBES) TONES[id] = { fill: colour + '8c', line: '#3a2c1c', swatch: colour, banner: colour };
 
   // Height of the campaign's top bar, which covers part of the map.
@@ -110,9 +112,10 @@
   }
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-  /** 395 is '395 AD', and -300 is '300 BC'. There was no year 0. */
+  /** 395 is '395 AD', -300 is '300 BC', and 1789 is just that. There was no year 0. */
   function yearName(first, since) {
     const year = first + since;
+    if (year >= 1000) return String(year);
     return year < 0 ? -year + ' BC' : (first < 0 ? year + 1 : year) + ' AD';
   }
   const dateOf = (t, first = CAMPAIGN.year) => SEASONS[t % 4] + ', ' + yearName(first, Math.floor(t / 4));

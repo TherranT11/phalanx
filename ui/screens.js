@@ -39,6 +39,7 @@
     const power = name === 'campaign' ? CAMPAIGN.powers.find((p) => p.playable && p.id === id) : null;
     game.screen = power ? 'campaign' : !name ? 'home' : name === 'eras' ? 'eras' : 'chooser';
     document.body.dataset.screen = game.screen;
+    document.body.classList.toggle('map-only', Boolean(CAMPAIGN.mapOnly)); // hides all that needs a game
     clearMarches();
     clearBattle();
     clearRequest();
@@ -80,7 +81,7 @@
     }
     clampCamera();
     // The button just pressed is now hidden, so hand keyboard focus on.
-    if (!first && game.screen === 'chooser') $('btnBegin').focus({ preventScroll: true });
+    if (!first && game.screen === 'chooser') (CAMPAIGN.mapOnly ? $('sides').querySelector('button') : $('btnBegin')).focus({ preventScroll: true });
     if (!first && game.screen === 'eras') $('eraList').querySelector('button:enabled').focus();
   }
 

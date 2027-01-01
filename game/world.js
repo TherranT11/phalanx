@@ -67,34 +67,40 @@
   for (const { seat: [name, modern, lon, lat, population, tier = 3] } of TRIBES) {
     DATA.cities.push({ name, modern, lon, lat, tier, port: false, population });
   }
+  const flatten = (line) => line.flat().map((v) => v * 100);
+  /** An outline is one ring of points, or a list of rings for land in several parts. */
+  const ringsOf = (outline) => (Array.isArray(outline[0][0]) ? outline : [outline]);
+  const pathOf = (rings) => shapePath(rings.map(flatten), true);
+
   for (const tribe of TRIBES) {
-    tribe.ring = tribe.outline;
-    tribe.path = shapePath([tribe.ring.flat().map((v) => v * 100)], true);
+    tribe.rings = ringsOf(tribe.outline);
+    tribe.path = pathOf(tribe.rings);
   }
 
   const empirePath = new Path2D();
   for (const power of CAMPAIGN.powers) {
-    power.ring = power.outline.flatMap((p) => (p.along ? riverSection(p) : [p]));
-    power.path = shapePath([power.ring.flat().map((v) => v * 100)], true);
-    power.borders = shapePath(PROVINCES.borders[power.id].map((line) => line.flat().map((v) => v * 100)), false);
+    power.rings = ringsOf(power.outline).map((ring) => ring.flatMap((p) => (p.along ? riverSection(p) : [p])));
+    power.path = pathOf(power.rings);
+    power.borders = shapePath(PROVINCES.borders[power.id].map(flatten), false);
     empirePath.addPath(power.path);
   }
 
-  function inside(ring, lon, lat) {
+  function inside(rings, lon, lat) {
     let hit = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [x1, y1] = ring[i];
-      const [x2, y2] = ring[j];
-      if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [x1, y1] = ring[i];
+        const [x2, y2] = ring[j];
+        if (y1 > lat !== y2 > lat && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) hit = !hit;
+      }
     }
     return hit;
   }
 
   for (const city of DATA.cities) Object.assign(city, project(city.lon, city.lat));
 
-  const powerAt = (lon, lat) => EVERYONE.find((p) => inside(p.ring, lon, lat)) || null;
+  const powerAt = (lon, lat) => EVERYONE.find((p) => inside(p.rings, lon, lat)) || null;
 
-  const flatten = (line) => line.flat().map((v) => v * 100);
   // `power` holds a province now, and `homeland` is the one whose outline it is part of.
   const provinces = CAMPAIGN.regions.map(([name, lon, lat]) => ({
     name,
@@ -103,12 +109,13 @@
     capital: DATA.cities.find((c) => c.name === CAMPAIGN.provincialCapitals[name]),
     store: 0, // grain held in the provincial capital
     unrest: 0,
-    path: shapePath([flatten(PROVINCES.outlines[name])], true)
+    path: pathOf(ringsOf(PROVINCES.outlines[name]))
   }));
   // Every city belongs to the province it stands in, and brings its people with it.
+  const holders = new Map(DATA.cities.map((c) => [c, powerAt(c.lon, c.lat)]));
   for (const v of provinces) {
-    v.cities = DATA.cities.filter((c) =>
-      powerAt(c.lon, c.lat) === v.power && inside(PROVINCES.outlines[v.name], c.lon, c.lat));
+    const rings = ringsOf(PROVINCES.outlines[v.name]);
+    v.cities = DATA.cities.filter((c) => holders.get(c) === v.power && inside(rings, c.lon, c.lat));
     v.population = v.cities.reduce((sum, c) => sum + c.population, 0);
   }
   // What lies beyond the frontiers, one to a people. They have no farms or stores.

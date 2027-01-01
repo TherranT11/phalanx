@@ -17,7 +17,7 @@
 
   function pointsIn(v) {
     if (pointsOf.has(v)) return pointsOf.get(v);
-    const ring = PROVINCES.outlines[v.name];
+    const ring = PROVINCES.outlines[v.name].flat(Array.isArray(PROVINCES.outlines[v.name][0][0]) ? 1 : 0);
     const lons = ring.map((p) => p[0]);
     const lats = ring.map((p) => p[1]);
     const a = project(Math.min(...lons), Math.max(...lats));

@@ -3,8 +3,8 @@
  */
 (() => {
   const {
-    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinces, provinceNamed, landName, governs, cam, viewport,
-    minScale, toScreen, armyBox, onRoad, characterBox, storeTag
+    DATA, CAMPAIGN, TRIBES, settlementsNow, ctx, INK, game, picked, hovered, project, provinceNamed, landName, governs, cam, viewport,
+    minScale, toScreen, armyBox, onRoad, characterBox, storeTag, storesShown
   } = window.PHALANX;
 
   let taken = [];
@@ -41,8 +41,13 @@
     return zoom >= 2.4 ? 3 : zoom >= 1.35 ? 2 : 1;
   }
 
+  // With many nations, the whole map shows those and their greatest cities, and no more.
+  const nationsShown = () => Boolean(CAMPAIGN.mapOnly) && visibleTier() === 1;
+
   // Second-rank cities always show a dot, so the full map is not empty.
-  const cityShown = (city) => city.tier <= Math.max(2, visibleTier()) || city === picked.city || governs.has(city) || isColony(city);
+  const cityShown = (city) => city === picked.city || (nationsShown()
+    ? city.tier === 1 || CAMPAIGN.capitals.includes(city.name)
+    : city.tier <= Math.max(2, visibleTier()) || governs.has(city) || isColony(city));
 
   /** Whether Rome has settled a colony there; see game/annals.js. */
   const isColony = (city) => game.annals.colony?.city === city.name;
@@ -100,7 +105,7 @@
     // Labels keep clear of armies and travellers.
     taken = game.armies.map(armyBox).map((b) => ({ x: b.x, y: b.y - b.flag, w: b.w, h: b.h + b.flag + 7 }));
     taken.push(...game.characters.filter(onRoad).map(characterBox));
-    taken.push(...provinces.filter((v) => v.power.playable).map(storeTag));
+    taken.push(...storesShown().map(storeTag));
 
     const zoom = cam.scale / minScale();
     const tier = visibleTier();
@@ -115,16 +120,21 @@
     };
     shown.sort((a, b) => priority(a.city) - priority(b.city));
 
-    for (const { p } of shown) taken.push({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 });
+    const dots = shown.map(({ p }) => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 }));
+    const provincesFirst = CAMPAIGN.mapOnly && !nationsShown(); // above their capitals, and over any dot
+    if (!provincesFirst) taken.push(...dots);
     const cityLabels = shown.filter(({ city }) =>
       city.tier <= tier || priority(city) <= 2);
     // Great cities outrank region names; everything else gives way to them.
-    for (const { city, p } of cityLabels) if (priority(city) <= 2) drawCityLabel(city, p);
+    const first = provincesFirst ? 1 : 2;
+    for (const { city, p } of cityLabels) if (priority(city) <= first) drawCityLabel(city, p);
 
-    const regionSize = Math.min(22, 12.5 + zoom * 1.8);
+    const regionSize = provincesFirst ? Math.min(17, 8.5 + zoom * 1.5) : Math.min(22, 12.5 + zoom * 1.8);
     const at = ([, lon, lat]) => toScreen(project(lon, lat));
-    for (const r of CAMPAIGN.regions) {
-      placeLabel(landName(provinceNamed(r[0])), at(r), {
+    const lands = nationsShown() ? CAMPAIGN.powers.map((p) => [p.short, ...p.at])
+      : CAMPAIGN.regions.map(([name, ...where]) => [landName(provinceNamed(name)), ...where]);
+    for (const r of lands) {
+      placeLabel(r[0], at(r), {
         font: "700 " + regionSize + "px 'Cinzel', Georgia, serif",
         size: regionSize,
         spacing: 1,
@@ -132,6 +142,7 @@
         halo: 'rgba(240, 214, 176, 0.5)'
       });
     }
+    if (provincesFirst) taken.push(...dots);
     for (const s of DATA.seas) {
       placeLabel(s[0], at(s), {
         font: "italic 600 " + (regionSize + 1) + "px Georgia, serif",
@@ -149,7 +160,7 @@
         halo: 'rgba(40, 34, 24, 0.6)'
       });
     }
-    for (const { city, p } of cityLabels) if (priority(city) > 2) drawCityLabel(city, p);
+    for (const { city, p } of cityLabels) if (priority(city) > first) drawCityLabel(city, p);
     if (tier >= 2) {
       for (const r of DATA.rivers) {
         placeLabel(r[0], at(r), {

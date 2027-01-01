@@ -95,6 +95,12 @@
     $('provinceGovernor').replaceChildren(governor ? linkTo(governor, governor.name) : 'None');
     const need = SUPPLY.provinceNeed(province);
     const short = province.power.playable && province.store < need;
+    $('provinceCities').replaceChildren(...province.cities.map((city) => {
+      const b = make('button', 'link', city.name);
+      b.type = 'button';
+      b.addEventListener('click', () => select({ city }));
+      return b;
+    }));
     $('provincePopulation').textContent = province.population.toLocaleString('en-US');
     $('provinceNeed').textContent = need + ' grain a season';
     $('provinceNeedNote').textContent = short ? 'Not enough in store.' : '';
@@ -287,7 +293,7 @@
     $('date').textContent = dateOf(game.turn);
     const you = yourself();
     $('youName').textContent = you?.name || '';
-    $('youCareer').textContent = you ? lineageOf(you) + ' | ' + (roleOf(you) || 'No career') : '';
+    $('youCareer').textContent = you ? lineageOf(you) + ' | ' + (roleOf(you) || 'No career') : game.player.note ? game.player.ruler : '';
     $('treasury').textContent = game.treasury[game.player.id];
     const crisis = inCrisis(game.player);
     $('crisis').hidden = !crisis;

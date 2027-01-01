@@ -8,7 +8,7 @@
   } = window.PHALANX;
 
   const armyArt = {};
-  for (const power of [...CAMPAIGN.powers, REBELS]) {
+  for (const power of [...(CAMPAIGN.mapOnly ? [] : CAMPAIGN.powers), REBELS]) {
     armyArt[power.id] = ARMIES.paintArmy(power.id, redraw);
   }
   const warriors = ARMIES.paintArmy('tribes', redraw);
