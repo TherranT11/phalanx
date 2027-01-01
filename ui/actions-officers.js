@@ -69,7 +69,7 @@
   }
 
   addPanel('officers', {
-    facts: () => [['Command', game.life.command], [crew(), game.life.men + ' of ' + fullStrength()], ['Pay', salary() + ' Wealth a season']],
+    facts: () => [[crew(), game.life.men + ' of ' + fullStrength()], ['Pay', salary() + ' Wealth a season']],
     boxes: () => [drill(), study(), recruit(), promotion(), volunteer()]
   });
 })();

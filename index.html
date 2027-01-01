@@ -67,9 +67,10 @@
       <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
       <button class="btn" type="button" id="btnWhole">Whole Map</button>
       <button class="btn" type="button" id="btnNation">My Nation</button>
-      <select id="assetFilter" aria-label="Assets on the map">
+      <select id="assetFilter" aria-label="Show on the map">
         <option value="close">Assets: up close</option>
         <option value="none">Assets: hidden</option>
+        <option value="unrest">Unrest</option>
       </select>
     </div>
 
@@ -81,9 +82,10 @@
         <dt>Age</dt><dd id="sheetAge"></dd>
         <dt>Location</dt><dd><button id="sheetHome" class="link" type="button"></button><small id="sheetNation"></small></dd>
         <dt>Career</dt><dd><span id="sheetCareer"></span><small id="sheetStanding"></small></dd>
+        <dt>Wealth</dt><dd id="sheetWealth"></dd>
+        <dt>Influence</dt><dd id="sheetInfluence"></dd>
+        <dt>Command</dt><dd id="sheetCommand"></dd>
         <dt>Legacy</dt><dd id="sheetLegacy"></dd>
-        <dt class="command">Command</dt><dd id="sheetCommand" class="command"></dd>
-        <dt class="wealth">Wealth</dt><dd id="sheetWealth" class="wealth"></dd>
       </dl>
       <p id="sheetNote"></p>
       <div id="sheetOwns">
@@ -163,7 +165,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.5.0</div>
+  <div id="version">V0.6.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -179,6 +181,8 @@
   <script src="data/assets.js"></script>
   <script src="data/actions.js"></script>
   <script src="data/officers.js"></script>
+  <script src="data/stats.js"></script>
+  <script src="data/unrest.js"></script>
 
   <!-- The game -->
   <script src="game/state.js"></script>
@@ -187,7 +191,9 @@
   <script src="game/families.js"></script>
   <script src="game/history.js"></script>
   <script src="game/assets.js"></script>
+  <script src="game/stats.js"></script>
   <script src="game/life.js"></script>
+  <script src="game/unrest.js"></script>
   <script src="game/business.js"></script>
   <script src="game/officers.js"></script>
   <script src="game/saves.js"></script>

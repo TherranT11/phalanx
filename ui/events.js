@@ -2,7 +2,7 @@
  * The events tab, on the right of the map: what has happened, by date and by nation.
  */
 (() => {
-  const { $, game, make, nations, timeline, LAST_TURN, eventsSoFar, dateOf } = window.GAME;
+  const { $, game, make, nations, nationNamed, LAST_TURN, eventsSoFar, dateOf } = window.GAME;
 
   const add = (value, text) => {
     const option = make('option', '', text);
@@ -12,7 +12,7 @@
   const YOU = 'you';
   add('', 'All nations');
   add(YOU, 'You');
-  for (const n of nations.filter((o) => timeline.some((e) => e.nation === o)).sort((a, b) => a.short.localeCompare(b.short))) add(n.id, n.short);
+  for (const n of nations.slice().sort((a, b) => a.short.localeCompare(b.short))) add(n.id, n.short);
 
   let open = true;
   let unread = 0;
@@ -28,8 +28,11 @@
 
   function fillEvents() {
     const chosen = $('eventNation').value;
-    const yours = game.life.log.map((e) => ({ ...e, nation: null })).reverse();
-    const events = [...(chosen && chosen !== YOU ? [] : yours), ...eventsSoFar().filter((e) => !chosen || e.nation.id === chosen)];
+    // Yours first, then news of your nation in this campaign, of others, and then history
+    const log = game.life.log.map((e) => ({ ...e, nation: nationNamed(e.nation) })).reverse();
+    const ours = (e) => e.nation === game.nation;
+    const all = [...log.filter((e) => !e.nation), ...log.filter(ours), ...log.filter((e) => e.nation && !ours(e)), ...eventsSoFar()];
+    const events = all.filter((e) => !chosen || (e.nation ? e.nation.id : YOU) === chosen);
     const rows = [];
     for (let turn = game.turn; turn >= 0; turn--) {
       const now = events.filter((e) => e.turn === turn);

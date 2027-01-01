@@ -4,10 +4,10 @@
  */
 (() => {
   const {
-    CONTENT, game, provinces, nationNamed, keyOf, peopleOf, people, diedOn, crownOf,
-    addCareer, here, far, lucky, chance, pay, gainLegacy
+    CONTENT, game, provinces, nationNamed, peopleOf, people, diedOn, crownOf,
+    addCareer, here, far, lucky, chance, pay, gainLegacy, inRevolt, beatRevolt
   } = window.GAME;
-  const { ladders, arms, alike, commandOf, drillTo, recruit, promotion, vacancies, danger, fronts } = CONTENT.officers;
+  const { ladders, arms, alike, drillTo, recruit, promotion, vacancies, danger, fronts } = CONTENT.officers;
 
   /** The ladder someone is on, and where: { ladder, rank }. */
   function placeOf(p) {
@@ -26,7 +26,6 @@
       ladder,
       rank,
       men: Math.round(ladders[ladder][rank][1] * 0.8),
-      command: commandOf[keyOf(p)] || 1 + rank,
       studies: 0, // and deeds: since the last promotion
       deeds: 0
     };
@@ -90,9 +89,12 @@
 
   // --- Fighting --------------------------------------------------------------
 
-  /** Every war or rising going on that you could fight in. */
-  const fighting = () => fronts.filter((f) => f.from <= game.turn && (f.to === null || game.turn <= f.to) &&
-    (!f.rising || f.sides.includes(game.nation.id)));
+  const revolts = () => inRevolt().map((v) => ({ name: 'the revolt in ' + v.name, sides: [v.nation.id], in: [v.name], rising: true, revolt: v }));
+  /** Every war, rising or revolt going on that you could fight in. */
+  function fighting() {
+    const now = fronts.filter((f) => f.from <= game.turn && (f.to === null || game.turn <= f.to));
+    return [...revolts(), ...now].filter((f) => !f.rising || f.sides.includes(game.nation.id));
+  }
   const frontHere = () => fighting().find((f) => f.in.includes(here().province.name)) || null;
   /** The nearest city to you where a war is fought. Sailors need a port, and may have none. */
   const nearestIn = (front) => front.in.flatMap((name) => provinces.find((v) => v.name === name).cities)
@@ -166,6 +168,7 @@
       if (won) {
         life.command++;
         life.deeds++;
+        if (front.revolt) beatRevolt(front.revolt);
       }
       return start + (won ? ', and win notice for your courage. +1 Command.' : ', and are driven back.') + gainLegacy(won ? danger.legacy : danger.setback) +
         ' You lose ' + lost + ' of your ' + (inNavy() ? 'crew' : 'men') + '.' + (life.wounded ? ' You are wounded, and will have one action next season.' : '');

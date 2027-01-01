@@ -6,7 +6,7 @@
  */
 (() => {
   const {
-    CONTENT, game, project, isLand, provinces, cities, chance, whereIs, legacyOf, setBuilt
+    CONTENT, game, project, isLand, provinces, cities, chance, whereIs, legacyOf, statsAtFirst, setBuilt
   } = window.GAME;
   const RULES = CONTENT.actions;
 
@@ -19,16 +19,11 @@
   const careers = {};
   const addCareer = (standing, career) => { careers[standing] = career; };
 
-  function wealthAtFirst(p) {
-    const post = Object.keys(RULES.wealth.posts).filter((k) => p.position.startsWith(k)).sort((a, b) => b.length - a.length)[0];
-    return post ? RULES.wealth.posts[post] : RULES.wealth[p.standing.id];
-  }
-
   const newLife = (p) => ({
     luck: Math.random().toString(36).slice(2), // settles every throw of the dice, so that a refresh cannot change one
     at: p.home.id,
     left: RULES.perSeason,
-    wealth: wealthAtFirst(p),
+    ...statsAtFirst(p), // wealth, influence and command
     legacy: 0, // gained or lost since the beginning
     ran: [], // what can be done once a season, and has been
     sizes: {}, // asset id: size, where it has grown
@@ -36,7 +31,9 @@
     career: '', // your position, once it has changed
     wounded: false,
     dead: '', // how you died, if you have
-    log: [], // { turn, text }
+    unrest: {}, // province: level, where it has changed
+    revolts: {}, // province: how many are in revolt
+    log: [], // { turn, text, nation }: with the nation's id if it is news of theirs
     ...careers[p.standing.id]?.begin(p)
   });
 
@@ -47,7 +44,7 @@
 
   const here = () => whereIs(game.you);
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const note = (text) => game.life.log.push({ turn: game.turn, text });
+  const note = (text, nation) => game.life.log.push({ turn: game.turn, text, nation });
   /** True so many times in 100. */
   const lucky = (what, percent) => chance(game.life.luck + what)() * 100 < percent;
   const pay = (amount) => {
@@ -117,6 +114,10 @@
 
   // --- Doing it --------------------------------------------------------------
 
+  const seasonal = [];
+  /** Do something at the start of every season, whoever you are. */
+  const onSeason = (job) => seasonal.push(job);
+
   const listeners = [];
   /** Hear about every action once it is done, as text. */
   const onAct = (listener) => listeners.push(listener);
@@ -144,9 +145,10 @@
     life.wounded = false;
     life.ran = [];
     careers[game.you.standing.id]?.season();
+    seasonal.forEach((job) => job());
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, passSeason
+    RULES, addCareer, newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, passSeason
   });
 })();

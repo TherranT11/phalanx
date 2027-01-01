@@ -4,16 +4,6 @@
 window.CONTENT.actions = {
   perSeason: 3,
 
-  // Wealth people begin with, by standing, then by how their position starts
-  wealth: {
-    rulers: 30, ministers: 15, commanders: 12, notables: 5, elites: 8, officers: 3, business: 6,
-    posts: {
-      Banker: 12, 'Court banker': 14, 'Merchant banker': 14, 'Money changer': 10, 'Banker and': 14, 'Tax farmer': 15, Shipowner: 9, 'Overseas trader': 8,
-      Ironmaster: 10, 'Cotton mill owner': 10, 'Cotton printer': 8, Manufacturer: 10, Potter: 10, 'Textile manufacturer': 8, 'Mine owner': 9,
-      Innkeeper: 4, 'Coffeehouse owner': 4, Printer: 4, Gunsmith: 4, 'Master shoemaker': 4
-    }
-  },
-
   // What running each kind of asset earns at its smallest size. Each size larger earns 1 more.
   earns: { farm: 2, manufactory: 3, shipyard: 3 },
   harvest: 1, // more from a farm in autumn

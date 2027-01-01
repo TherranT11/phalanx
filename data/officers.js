@@ -22,14 +22,6 @@ window.CONTENT.officers = {
     eastNavy: {}
   },
 
-  // Command people begin with is 1, and 1 more for each rank, but for these
-  commandOf: {
-    'france/Napoleone Buonaparte': 5, 'france/Louis-Nicolas Davout': 4, 'france/André Masséna': 4, 'france/Jean-Baptiste Bernadotte': 3, 'france/Lazare Carnot': 5,
-    'britain/Horatio Nelson': 7, 'britain/Cuthbert Collingwood': 5, 'britain/Arthur Wesley': 4, 'austria/Joseph Radetzky': 5, 'prussia/Gebhard Leberecht von Blücher': 5,
-    'prussia/August Neidhardt von Gneisenau': 4, 'hanover/Gerhard Scharnhorst': 5, 'poland/Tadeusz Kościuszko': 7, 'russia/Michael Barclay de Tolly': 5, 'russia/Pyotr Bagration': 5,
-    'russia/Matvei Platov': 5
-  },
-
   drillTo: [5, 1], // drill teaches up to this much Command, and this much more for each rank
   recruit: { cost: 1, share: 0.25 }, // of full strength
 

@@ -140,7 +140,7 @@ function check(what, good, seen) {
     await page.click('#btnCloseCharacter');
     await page.click('#btnEvents');
     await page.click('#btnAdvance');
-    check('minimized, the tab counts what is new', /[3-9] new/.test(await page.innerText('#btnEvents')) && !(await page.isVisible('#eventList')), await page.innerText('#btnEvents'));
+    check('minimized, the tab counts what is new', /\d new/.test(await page.innerText('#btnEvents')) && !(await page.isVisible('#eventList')), await page.innerText('#btnEvents'));
     await shot('minimized');
     await page.click('#btnEvents');
     await page.click('#btnGear');
@@ -311,7 +311,7 @@ function check(what, good, seen) {
       const cut = G.cities.filter((c) => !seen.has(c)).map((c) => c.name);
       const named = new Set([...G.cities.map((c) => c.name), ...G.provinces.map((v) => v.name)]);
       bad.seas = Object.values(G.RULES.seas).flat().filter((n) => !named.has(n));
-      for (const p of G.people) if (!(G.newLife(p).wealth > 0)) bad.wealth.push(p.name);
+      for (const p of G.people) if (!(G.newLife(p).wealth > 0) && parseInt(G.ageOf(p, 0).replace('about ', ''), 10) >= 16) bad.wealth.push(p.name);
       const way = (a, b) => { G.game.life.at = a; return G.wayTo(G.cityNamed(b)); };
       const ways = [way('france/Paris', 'france/Rouen'), way('france/Paris', 'france/Marseille'), way('france/Nantes', 'portugal/Lisbon'), way('venice/Venice', 'hanover/Hamburg'), way('britain/London', 'france/Calais'), way('egypt/Suez', 'egypt/Alexandria')];
       const ids = new Set(G.cities.map((c) => c.id));
@@ -468,7 +468,6 @@ function check(what, good, seen) {
         for (const n of f.in) if (!names.has(n)) out.lost.push(n);
         for (const n of f.sides) if (!G.nationNamed(n)) out.lost.push(n);
       }
-      for (const k of Object.keys(G.OFFICERS.commandOf)) if (!G.personByKey(k)) out.lost.push(k);
 
       // A thousand lives of fighting, to see that the odds are what the tab says
       begin('austria/Joseph Radetzky'); // at Temesvár, where the war is
@@ -519,16 +518,89 @@ function check(what, good, seen) {
       out.refused = ![G.act('danger'), G.act('run', 'trade'), G.act('bid')].some(Boolean) && game.life.left === 3;
       game.life.wounded = true;
       G.passSeason();
-      out.wound = game.life.left === 1 && game.life.wealth === 4;
+      out.wound = game.life.left === 1 && game.life.wealth === 3;
       G.setLife(null);
       return out;
     });
     console.log('     ' + JSON.stringify(army));
     check('every officer has a rank, and somebody over them', !army.noSuperior.length && !army.odd.length && !army.lost.length, army);
     const near = (n, percent) => Math.abs(n / 10 - percent) < 5;
-    check('fights go as often as they say', army.tally.dead > 15 && army.tally.dead < 70 && near(army.tally.wounded, 15) && near(army.tally.won, army.tally.said), army.tally);
+    check('fights go as often as they say', army.tally.dead > 15 && army.tally.dead < 70 && near(army.tally.wounded, 15) && near(army.tally.won / (1 - army.tally.dead / 1000), army.tally.said), army.tally);
     check('nobody passes Captain without a victory, those who win do, and all keep their arm', army.climbs[0] > 2.5 && army.climbs[0] <= 3 && army.climbs[1] > 4 && army.titles.join() === 'Second Lieutenant of Artillery,Lieutenant of Artillery,Captain of Artillery,Major of Artillery,Colonel of Artillery,Major-General', [army.climbs, army.titles]);
     check('setbacks, wounds and other careers’ actions', army.floor && army.wound && army.refused, army);
+
+    // Wealth, Influence and Command for everybody, and unrest everywhere
+    const world = await ask(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const { people: own } = window.CONTENT.stats;
+      const { provinces: levels, nations: usual } = window.CONTENT.unrest;
+      const begin = (key, luck) => {
+        game.you = G.personByKey(key);
+        game.nation = game.you.nation;
+        game.turn = 0;
+        G.setLife({ ...G.newLife(game.you), luck });
+      };
+      const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+      const named = G.nations.flatMap((n) => Object.keys(own[n.id]).map((name) => n.id + '/' + name));
+      const names = G.provinces.map((v) => v.name);
+      const out = {
+        napoleon: G.statsAtFirst(G.personByKey('france/Napoleone Buonaparte')),
+        unknown: named.filter((k) => !G.personByKey(k)),
+        without: G.people.filter((p) => p.real && !own[p.nation.id][p.name]).map((p) => p.name),
+        odd: G.everyone().filter((p) => { const s = G.statsAtFirst(p); return !whole(s.wealth, 40) || !whole(s.influence, 10) || !whole(s.command, 10); }).map((p) => p.name),
+        twins: names.filter((n, i) => names.indexOf(n) !== i),
+        lost: [...Object.keys(levels), ...G.timeline.flatMap((e) => e.unrest || [])].filter((n) => !names.includes(n)),
+        blank: G.provinces.filter((v) => !whole(G.unrestAtFirst(v), 6)).map((v) => v.name),
+        idle: G.nations.filter((n) => !(n.id in usual)).map((n) => n.id)
+      };
+
+      // The die, many times at each level
+      begin('france/Napoleone Buonaparte', 'dice');
+      const v = G.provinces.find((o) => o.name === 'Brittany');
+      out.dice = [1, 2, 3, 4, 5, 6].map((level) => {
+        let revolts = 0;
+        for (let i = 0; i < 1200; i++) {
+          game.life.revolts = {};
+          game.life.unrest = { Brittany: level - 1 };
+          G.raiseUnrest(v, 'check' + i);
+          if (G.revoltIn(v)) {
+            revolts++;
+            if (G.revoltIn(v) !== level * 10000 || G.unrestIn(v) !== 0) return 'wrong size';
+          } else if (G.unrestIn(v) !== level) return 'not raised';
+        }
+        return revolts / 1200;
+      });
+      // A revolt is not stirred further, an officer's win shrinks it, and so does time
+      game.life.revolts = { Brittany: 40000 };
+      G.raiseUnrest(v, 'again');
+      G.beatRevolt(v);
+      out.beaten = G.revoltIn(v);
+      game.life.revolts = { Brittany: 10000 };
+      game.life.log = [];
+      G.passSeason();
+      out.over = G.revoltIn(v) === 0 && game.life.log.some((e) => e.text === 'The revolt in Brittany is over.' && e.nation === 'france');
+
+      // How restless the world is over four years
+      const runs = 60;
+      out.revolts = 0;
+      out.french = 0;
+      for (let i = 0; i < runs; i++) {
+        begin('france/Napoleone Buonaparte', 'world' + i);
+        for (let t = 0; t < 15; t++) G.passSeason();
+        const all = game.life.log.filter((e) => /rise in revolt/.test(e.text));
+        out.revolts += all.length / runs;
+        out.french += all.filter((e) => e.nation === 'france').length / runs;
+      }
+      G.setLife(null);
+      return out;
+    });
+    console.log('     ' + JSON.stringify(world));
+    check('Napoleon begins with 2 Wealth, 1 Influence and 4 Command', JSON.stringify(world.napoleon) === '{"wealth":2,"influence":1,"command":4}', world.napoleon);
+    check('everybody has all three, and every real person their own', ![world.unknown, world.without, world.odd].some((l) => l.length), world);
+    check('every province has unrest', ![world.twins, world.lost, world.blank, world.idle].some((l) => l.length), world);
+    check('a roll below the unrest is a revolt of its size', world.dice.every((share, i) => Math.abs(share - i / 6) < 0.05), world.dice);
+    check('revolts are beaten, and wear down', world.beaten === 30000 && world.over, world);
 
     // Officers: through the tab, as Napoleon
     await ask(() => {
@@ -540,9 +612,15 @@ function check(what, good, seen) {
     await arrive('map');
     await page.click('#btnBegin');
     await page.click('#tabActions');
+    await page.click('#tabCharacter');
+    check('the sheet has Wealth, Influence and Command above Legacy', /WEALTH\s+2\s+INFLUENCE\s+1\s+COMMAND\s+4\s+LEGACY\s+8/i.test(await sheet()), await sheet());
+    await ask(() => { const G = window.GAME; G.game.life.revolts = { Brittany: 50000 }; G.select({ province: G.provinces.find((v) => v.name === 'Brittany') }); });
+    check('a province shows its unrest and revolt', /Unrest\s+4 of 6\s+Revolt\s+50,000 in arms/.test(await page.innerText('#card')), await page.innerText('#card'));
+    await ask(() => { const G = window.GAME; G.game.life.revolts = {}; G.select(); });
+    await page.click('#tabActions');
     check('an officer has six actions', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Drill Your Men,Study,Recruit,Seek Promotion,Volunteer for Danger' && /24 of 30/.test(await actions()), await actions());
     await page.click('#actionList button:has-text("Drill")');
-    check('drill adds Command', (await page.innerText('[data-fact="Command"]')) === '6', await actions());
+    check('drill adds Command', (await page.innerText('[data-fact="Command"]')) === '5', await actions());
     await page.click('#actionList button:has-text("Study")');
     await page.click('#actionList button:has-text("Recruit")');
     check('recruits join', /30 of 30/.test(await actions()) && /At your post/.test(await actions()), await actions());

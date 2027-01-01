@@ -73,12 +73,12 @@
   const addPanel = (standing, panel) => { panels[standing] = panel; };
 
   function fillActions() {
-    const { left, wealth } = game.life;
+    const { left, wealth, influence, command } = game.life;
     $('tabActions').textContent = 'Actions: ' + left;
     $('advanceLeft').textContent = left === 1 ? '1 action left' : left + ' actions left';
     $('actionsLeft').textContent = left ? left + ' left this season' : 'None left. Advance Season for ' + RULES.perSeason + ' more.';
     const panel = panels[game.you.standing.id];
-    $('actionFacts').replaceChildren(...[['Wealth', wealth], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
+    $('actionFacts').replaceChildren(...[['Wealth', wealth], ['Influence', influence], ['Command', command], ...(panel ? panel.facts() : []), ['Location', here().name]].flatMap(([name, value]) => {
       const dd = make('dd', '', String(value));
       dd.dataset.fact = name;
       return [make('dt', '', name), dd];

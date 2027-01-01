@@ -5,10 +5,11 @@
 (() => {
   const { ctx, INK, picked, hovered, cities, assetsIn, assetKinds, toScreen, viewport } = window.GAME;
 
-  let showing = 'close'; // 'close', 'none', or a kind's id
+  let showing = 'close'; // 'close', 'none', 'unrest', or a kind's id
   let badges = []; // what was last drawn: { x, y, r, kind, city }
 
   const showAssets = (what) => { showing = what; };
+  const isShowing = (what) => showing === what;
 
   function drawBadge({ x, y, r, kind, city }) {
     const list = assetsIn(city).filter((a) => a.kind === kind);
@@ -65,5 +66,5 @@
     return list[(list.indexOf(picked.asset) + 1) % list.length];
   }
 
-  Object.assign(window.GAME, { showAssets, drawAssetsBeside, drawAssetsEverywhere, assetAt });
+  Object.assign(window.GAME, { showAssets, isShowing, drawAssetsBeside, drawAssetsEverywhere, assetAt });
 })();

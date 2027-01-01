@@ -4,7 +4,7 @@
 (() => {
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
-    levelOf, wayTo, whereIs, offerFor, act, dateOf
+    levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf
   } = window.GAME;
 
   function button(text, act) {
@@ -88,8 +88,10 @@
         ['Nation', nation(v.nation)],
         ['Ruler', rulerOf(v.nation)],
         ['Capital', link(v.capital.name, { city: v.capital })],
-        ['Townspeople', 'About ' + people(v.population)]
-      ],
+        ['Townspeople', 'About ' + people(v.population)],
+        ['Unrest', unrestIn(v) + ' of 6'],
+        revoltIn(v) && ['Revolt', people(revoltIn(v)) + ' in arms']
+      ].filter(Boolean),
       lists: [
         ['Cities', v.cities.map((c) => link(c.name, { city: c }))],
         ['Assets', v.cities.flatMap(assetsIn).map((a) => assetLink(a, true))]
