@@ -216,7 +216,7 @@ body[data-screen='map'] #campaign {
 #character dl { align-items: baseline; }
 #character dt, #character h3 { font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6a5236; }
 #sheetName { margin: 0; font-size: 20px; line-height: 1.2; outline: none; }
-#sheetLegacy, #sheetWealth, #actionsWealth { font-size: 18px; }
+#sheetLegacy, #sheetWealth, #sheetCommand, [data-fact='Wealth'], [data-fact='Command'] { font-size: 18px; }
 #actions h2 { margin: 0 30px 0 0; font-size: 20px; }
 #actions p { margin: 4px 0 0; }
 #actions p:empty { display: none; }

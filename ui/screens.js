@@ -7,7 +7,7 @@
   const {
     TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
-    findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening,
+    findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw
   } = window.GAME;
 
@@ -51,6 +51,7 @@
     const { x, y } = whereIs(game.you);
     if ($('actionResult').textContent.startsWith('You travel')) flyTo({ x, y, scale: cam.scale }, 0.8);
     if (game.acting) $('actionResult').focus();
+    showDeath();
   });
 
   /** Select something and take the map to its city, close enough to see it. */
@@ -90,7 +91,10 @@
     clampCamera();
     // What was just clicked is now hidden, so hand keyboard focus on.
     if (!first) ({ home: $('btnStart'), nations: $('nationList').querySelector('a'), people: $('peopleList').querySelector('a'), map: $('you') })[game.screen].focus({ preventScroll: true });
-    if (game.screen === 'map') showOpening();
+    if (game.screen === 'map') {
+      showOpening();
+      showDeath();
+    }
   }
 
   $('btnStart').addEventListener('click', () => { window.location.hash = 'nations'; });

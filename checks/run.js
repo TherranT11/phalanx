@@ -335,12 +335,12 @@ function check(what, good, seen) {
     await page.click('#btnBegin');
     await page.click('#tabActions');
     const actions = () => page.innerText('#actions');
-    const wealth = async () => Number(await page.innerText('#actionsWealth'));
-    check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract' && /3 of 3/.test(await actions()) && (await wealth()) === 8, await actions());
+    const wealth = async () => Number(await page.innerText('[data-fact="Wealth"]'));
+    check('a cotton printer has six actions, and three to spend', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Run Your Business,Expand or Build,Trade Goods,Lend Money,Bid for a Contract' && /3 left/.test(await actions()) && (await wealth()) === 8, await actions());
     await page.waitForTimeout(1450);
     await shot('actions');
     await page.click('#actionList button:has-text("Run: +3")');
-    check('running the works earns', (await wealth()) === 11 && /You run Jouy Cotton Works/.test(await actions()) && /2 of 3/.test(await actions()), await actions());
+    check('running the works earns', (await wealth()) === 11 && /You run Jouy Cotton Works/.test(await actions()) && /2 left/.test(await actions()), await actions());
     check('but once a season', await page.isDisabled('#actionList button:has-text("Run: +3")'));
     await page.click('#actionList button:has-text("Expand: 5")');
     check('expanding costs, and earns more', (await wealth()) === 6 && (await page.isVisible('#actionList button:has-text("Run: +4")')), await actions());
@@ -362,7 +362,7 @@ function check(what, good, seen) {
     };
     await page.click('#tabActions');
     await travelTo('Rouen');
-    check('the card takes you there', (await page.innerText('#actionsPlace')) === 'Rouen' && /You are here/.test(await page.innerText('#card')), await page.innerText('#card'));
+    check('the card takes you there', (await page.innerText('[data-fact="Location"]')) === 'Rouen' && /You are here/.test(await page.innerText('#card')), await page.innerText('#card'));
     await page.click('#actionList button:has-text("Buy 1")');
     const paid = 3 - (await wealth());
     check('goods can be bought at a port', paid > 0 && /You paid/.test(await actions()), await actions());
@@ -444,6 +444,148 @@ function check(what, good, seen) {
     for (const k of ['built', 'notYet', 'refused', 'ready', 'won', 'kept', 'settled', 'soldier']) check('a life in business: ' + k, years[k], years);
     check('Legacy grows with what you do', years.legacy >= 2, years);
     check('nobody in business is idle', !years.idle.length, years.idle);
+
+    // Officers: the rules
+    const army = await ask(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const begin = (key) => {
+        game.you = G.personByKey(key);
+        game.nation = game.you.nation;
+        game.turn = 0;
+        G.setLife(G.newLife(game.you));
+      };
+      const out = { places: {}, lost: [], noSuperior: [], odd: [] };
+      for (const p of G.people.filter((q) => q.standing.id === 'officers')) {
+        begin(G.keyOf(p));
+        const { ladder, rank } = game.life;
+        out.places[p.position] = ladder + ' ' + rank;
+        if (!G.superiors().length) out.noSuperior.push(p.name);
+        if (!(game.life.men > 0 && game.life.command > 0 && G.promotionChance() >= 5 && G.promotionChance() <= 90)) out.odd.push(p.name);
+      }
+      const names = new Set(G.provinces.map((v) => v.name));
+      for (const f of G.OFFICERS.fronts) {
+        for (const n of f.in) if (!names.has(n)) out.lost.push(n);
+        for (const n of f.sides) if (!G.nationNamed(n)) out.lost.push(n);
+      }
+      for (const k of Object.keys(G.OFFICERS.commandOf)) if (!G.personByKey(k)) out.lost.push(k);
+
+      // A thousand lives of fighting, to see that the odds are what the tab says
+      begin('austria/Joseph Radetzky'); // at Temesvár, where the war is
+      const tally = { dead: 0, wounded: 0, won: 0, said: G.victoryChance(), lives: 1000 };
+      for (let i = 0; i < tally.lives; i++) {
+        G.setLife(G.newLife(game.you));
+        const { command } = game.life;
+        if (!G.act('danger')) break;
+        if (game.life.dead) tally.dead++;
+        else {
+          if (game.life.command > command) tally.won++;
+          if (game.life.wounded) tally.wounded++;
+        }
+      }
+      out.tally = tally;
+
+      // Napoleon's way up, asking a general every season he can
+      const climb = (key, seed, fights) => {
+        begin(key);
+        game.life.luck = 'check' + seed;
+        const post = game.you.home;
+        for (let turn = 0; turn < 16 && !game.life.dead; turn++) {
+          game.life.at = post.id;
+          G.act('drill');
+          G.act('study');
+          if (game.life.men < G.fullStrength() / 2) G.act('recruit');
+          // In a fighting life he wins once a year
+          if (fights && turn % 4 === 2) { game.life.deeds++; game.life.command++; }
+          if (G.superiors()[0]) game.life.at = G.superiors()[0].home.id;
+          G.act('promotion');
+          G.passSeason();
+        }
+        return game.life;
+      };
+      const seeds = Array.from({ length: 200 }, (_, i) => i);
+      const mean = (fights) => seeds.reduce((n, i) => n + climb('france/Napoleone Buonaparte', i, fights).rank, 0) / seeds.length;
+      out.climbs = [mean(false), mean(true)];
+      begin('france/Napoleone Buonaparte');
+      out.titles = [1, 2, 3, 4, 5, 6].map((r) => G.titleAt(r));
+      climb('britain/Horatio Nelson', 1);
+      out.nelson = G.careerOf(game.you);
+      // Setbacks cost Legacy, but never below nothing
+      begin('austria/Joseph Radetzky');
+      game.life.legacy = -G.legacyOf(game.you);
+      const words = G.gainLegacy(-1);
+      out.floor = G.legacyOf(game.you) === 0 && words === '';
+      begin('france/Napoleone Buonaparte');
+      out.refused = ![G.act('danger'), G.act('run', 'trade'), G.act('bid')].some(Boolean) && game.life.left === 3;
+      game.life.wounded = true;
+      G.passSeason();
+      out.wound = game.life.left === 1 && game.life.wealth === 4;
+      G.setLife(null);
+      return out;
+    });
+    console.log('     ' + JSON.stringify(army));
+    check('every officer has a rank, and somebody over them', !army.noSuperior.length && !army.odd.length && !army.lost.length, army);
+    const near = (n, percent) => Math.abs(n / 10 - percent) < 5;
+    check('fights go as often as they say', army.tally.dead > 15 && army.tally.dead < 70 && near(army.tally.wounded, 15) && near(army.tally.won, army.tally.said), army.tally);
+    check('nobody passes Captain without a victory, those who win do, and all keep their arm', army.climbs[0] > 2.5 && army.climbs[0] <= 3 && army.climbs[1] > 4 && army.titles.join() === 'Second Lieutenant of Artillery,Lieutenant of Artillery,Captain of Artillery,Major of Artillery,Colonel of Artillery,Major-General', [army.climbs, army.titles]);
+    check('setbacks, wounds and other careers’ actions', army.floor && army.wound && army.refused, army);
+
+    // Officers: through the tab, as Napoleon
+    await ask(() => {
+      window.sessionStorage.clear();
+      window.location.hash = 'people/france';
+    });
+    await arrive('people');
+    await page.click('#peopleList a:has-text("Buonaparte")');
+    await arrive('map');
+    await page.click('#btnBegin');
+    await page.click('#tabActions');
+    check('an officer has six actions', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Travel,Drill Your Men,Study,Recruit,Seek Promotion,Volunteer for Danger' && /24 of 30/.test(await actions()), await actions());
+    await page.click('#actionList button:has-text("Drill")');
+    check('drill adds Command', (await page.innerText('[data-fact="Command"]')) === '6', await actions());
+    await page.click('#actionList button:has-text("Study")');
+    await page.click('#actionList button:has-text("Recruit")');
+    check('recruits join', /30 of 30/.test(await actions()) && /At your post/.test(await actions()), await actions());
+    await page.click('#btnAdvance');
+    await page.waitForTimeout(1450);
+    await shot('officer');
+    check('the tab says where the generals and the fighting are', /Nearest: /.test(await actions()) && /peasant risings: Dijon|You would fight in the peasant risings/.test(await actions()), await actions());
+    // So that he lives through this one, and is promoted
+    await ask(() => {
+      const G = window.GAME;
+      const { life } = G.game;
+      for (let i = 0; ; i++) {
+        life.luck = 'kind' + i;
+        if (!G.lucky('death1', 4) && G.lucky('danger1', G.victoryChance()) && !G.lucky('wound1', 15) && G.lucky('promotion1', 50)) break;
+      }
+      life.command = 9;
+    });
+    await page.click('#actionList button:has-text("Volunteer")');
+    check('he fights, and wins', /win notice for your courage/.test(await actions()) && /\+2 Legacy/.test(await actions()), await actions());
+    await shot('fought');
+    await travelTo('Paris');
+    await page.click('#actionList button:has-text("Ask ")');
+    check('and is promoted', /promotes you to Lieutenant of Artillery/.test(await actions()) && (await page.innerText('#youCareer')) === 'Lieutenant of Artillery', await actions());
+    await page.click('#tabCharacter');
+    check('his sheet follows', /Lieutenant of Artillery/.test(await sheet()) && /COMMAND\s+10/i.test(await sheet()) && (await page.innerText('#sheetLegacy')) === '11', await sheet());
+    await page.click('#btnAdvance');
+    await ask(() => {
+      const G = window.GAME;
+      const { life } = G.game;
+      for (let i = 0; ; i++) { life.luck = 'cruel' + i; if (G.lucky('death2', 4)) break; }
+    });
+    await page.click('#tabActions');
+    await page.click('#actionList button:has-text("Volunteer")');
+    check('he can be killed', /is dead/.test(await page.innerText('#deathWindow')) && /Legacy of 11/.test(await page.innerText('#deathWindow')), await page.innerText('#deathWindow'));
+    await shot('death');
+    await page.keyboard.press('Escape');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    check('and a refresh does not undo it', await page.isVisible('#deathWindow'));
+    await page.click('#btnDeathLoad');
+    await arrive('home');
+    await page.waitForTimeout(100);
+    check('but a saved campaign can be loaded', await page.isVisible('#savedList button:has-text("Load")'));
+    await page.click('#loadWindow form button');
 
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
