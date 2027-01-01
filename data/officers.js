@@ -40,7 +40,7 @@ window.CONTENT.officers = {
   fronts: [
     { name: 'the Russo-Turkish War', from: 0, to: 9, sides: ['russia', 'ottoman'], in: ['Moldavia', 'Yedisan', 'Crimea', 'New Russia', 'Rumelia'] },
     { name: 'the Austro-Turkish War', from: 0, to: 5, sides: ['austria', 'ottoman'], in: ['Banat', 'Serbia', 'Wallachia', 'Bosnia', 'Croatia and Slavonia'] },
-    { name: 'the Russo-Swedish War', from: 0, to: 5, sides: ['sweden', 'russia'], in: ['Finland', 'Ingria and Novgorod', 'Estonia and Livonia'] },
+    { name: 'the Russo-Swedish War', from: 0, to: 4, sides: ['sweden', 'russia'], in: ['Finland', 'Ingria and Novgorod', 'Estonia and Livonia'] },
     { name: 'the war between Venice and Tunis', from: 0, to: 12, sides: ['venice', 'tunis'], in: ['Tunis and the Tell', 'Sahel and Kairouan'] },
     { name: 'the war for the throne of Persia', from: 0, to: null, sides: ['persia'], in: ['Fars', 'Persian Iraq'] },
     { name: 'the war of the beys', from: 0, to: 8, sides: ['egypt'], in: ['Upper Egypt', 'Middle Egypt'] },

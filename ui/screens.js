@@ -50,8 +50,12 @@
     showNews();
   }
 
+  let held = ''; // who holds what, as last drawn
   onAct(() => {
     keepPlace();
+    if (held !== JSON.stringify(game.life.owners)) refreshOverview(); // a peace may hand provinces over
+    held = JSON.stringify(game.life.owners);
+    fillDiplomacy();
     fillCharacter();
     fillActions();
     fillEvents();

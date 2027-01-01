@@ -466,6 +466,15 @@ function check(what, good, seen) {
           }
           if (game.life.log.some((e) => /You keep your command/.test(e.text))) ends.forgiven++;
         }
+        // With Influence as great as your ruler's you may be forgiven
+        for (let i = 0; i < 20; i++) {
+          const army = begin('russia/Alexander Suvorov', 'f' + i);
+          game.life.influence = 8;
+          game.life.orders = [{ army: army.id, nation: 'russia', kind: 'march', target: '', x: 0, y: 0, sent: 0, arrived: 0, due: 1, from: 'Catherine II' }];
+          game.life.orders[0].target = G.cities.find((c) => c.name === 'Moscow').id;
+          G.passSeason();
+          if (game.life.log.some((e) => /You keep your command/.test(e.text))) ends.forgiven++;
+        }
         out.ends = ends;
         begin('russia/Alexander Suvorov', 'done');
         game.life.orders = [{ army: G.yourArmy().id, nation: 'russia', kind: 'march', target: G.nearestCity(G.yourArmy()).id, x: 0, y: 0, sent: 0, arrived: 0, due: 4, from: 'Catherine II' }];
@@ -475,6 +484,7 @@ function check(what, good, seen) {
         G.passSeason();
         out.reward = [game.life.legacy - fame, game.life.influence - sway].join();
         // Coalitions
+        G.setLife(null);
         game.turn = 0;
         const members = () => G.coalitions.map((c) => c.head.id + ':' + G.membersOf(c).slice(1).map((n) => n.id).sort().join('+')).join(' ');
         out.first = members();
@@ -483,6 +493,93 @@ function check(what, good, seen) {
         out.clash = [];
         for (game.turn = 0; game.turn <= 15; game.turn++) for (const c of G.coalitions) for (const a of G.membersOf(c)) for (const b of G.membersOf(c)) if (G.atWar(a, b)) out.clash.push(a.id + b.id + game.turn);
         game.turn = 0;
+        G.setLife(null);
+        return out;
+      }),
+      rulers: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const n = G.nationNamed;
+        const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); game.life.left = 99; };
+        const out = {};
+        // Goodwill, and throws that come out as often as they say
+        begin('russia/Catherine II', 'a');
+        const [russia, sweden, denmark, ottoman, poland, venice] = ['russia', 'sweden', 'denmark', 'ottoman', 'poland', 'venice'].map(n);
+        out.first = [G.goodwill(russia, ottoman), G.goodwill(ottoman, russia), G.goodwill(russia, venice)].join();
+        out.odds = [];
+        for (const to of [ottoman, venice, n('austria')]) {
+          let yes = 0;
+          for (let i = 0; i < 1200; i++) { game.life.luck = 'e' + i; game.life.left = 9; game.life.ran = []; game.life.goodwill = {}; const was = G.goodwill(russia, to); G.act('envoy', russia, to); if (G.goodwill(russia, to) > was) yes++; game.life.log = []; }
+          game.life.goodwill = {};
+          out.odds.push([G.dealChance(russia, to), Math.round(yes / 12)]);
+        }
+        begin('russia/Catherine II', 'b');
+        const rich = [game.life.wealth, G.statsOf(G.headOf(poland)).wealth];
+        out.subsidy = [G.act('subsidy', russia, poland), G.act('subsidy', russia, poland), game.life.wealth - rich[0], G.statsOf(G.headOf(poland)).wealth - rich[1], G.goodwill(russia, poland)].join();
+        out.never = G.act('declare', sweden, denmark) || G.act('envoy', ottoman, russia) || G.act('declare', russia, sweden);
+        // An attack on a member brings in its coalition, one with a grudge is put out, and it costs the attacker
+        begin('russia/Catherine II', 'c');
+        const prussia = n('prussia');
+        G.addGoodwill(n('portugal'), prussia, -1);
+        const aid = G.aidFor(prussia, russia);
+        out.aid = [G.names(aid.come), G.names(aid.stay)].join('/');
+        const before = G.goodwill(russia, n('britain'));
+        out.declared = G.act('declare', russia, prussia) && !G.act('declare', russia, prussia) && !G.atWar(russia, prussia);
+        G.passSeason();
+        const war = G.warBetween(russia, prussia);
+        out.war = [war.a.join('+'), war.b.slice().sort().join('+'), G.coalitionOf(n('portugal')), G.goodwill(russia, n('britain')) < before].join();
+        // Terms: what is taken counts for the winner, and can be kept, or given back
+        game.life.left = 9;
+        const province = (name) => G.provinces.find((v) => v.name === name);
+        const east = G.askable(russia, prussia)[0];
+        G.hand(east, russia);
+        G.scored(russia, prussia, east);
+        const sum = (kind, more) => G.bonusOf(russia, prussia, { kind, province: more });
+        out.terms = [sum('keep'), sum('back'), sum('wealth'), sum('province', G.askable(russia, prussia)[0].name) < sum('keep')].join();
+        for (let i = 0; G.atWar(russia, prussia) && i < 300; i++) { game.life.luck = 'p' + i; game.life.ran = []; game.life.left = 9; G.act('peace', russia, prussia, { kind: 'back' }); }
+        out.peace = [east.nation.id, G.enemiesOf(prussia).length, G.truceOf(russia, prussia) - game.turn, G.whyNoWar(russia, prussia).slice(0, 17), G.atWar(russia, n('britain'))].join();
+        // Coalitions
+        begin('britain/George III', 'd');
+        const britain = n('britain');
+        for (let i = 0; !G.coalitionOf(russia) && i < 300; i++) { game.life.luck = 'i' + i; game.life.ran = []; game.life.left = 9; G.act('invite', britain, russia); }
+        out.invited = G.coalitionOf(russia)?.id;
+        out.barred = Boolean(G.act('invite', britain, n('spain')) || G.act('quit', britain));
+        out.expelled = G.act('expel', britain, russia) && G.coalitionOf(russia) === null;
+        G.act('declare', britain, n('france'));
+        G.passSeason();
+        const french = G.warBetween(britain, n('france'));
+        out.french = [french.a.join(), french.b.length].join('/');
+        game.life.left = 9;
+        out.call = [G.act('call', britain, french.id), french.a.length > 1, G.act('call', britain, french.id)].join();
+        begin('prussia/Frederick William II', 'q');
+        const friend = G.goodwill(prussia, britain);
+        out.quit = [G.act('quit', prussia), G.coalitionOf(prussia), friend - G.goodwill(prussia, britain)].join();
+        // You are asked: a partner attacked, history's wars, treaties. Nothing happens until you answer
+        begin('russia/Catherine II', 'h');
+        const asked = [];
+        for (let t = 0; t < 15; t++) {
+          G.passSeason();
+          for (const q of game.life.news.splice(0)) if (q.ask) { asked.push(q.ask.kind + game.turn); G.answer(q, false); }
+        }
+        out.refused = [['peace5', 'war12', 'treaty15'].every((k) => asked.includes(k)), G.atWar(russia, sweden), G.atWar(russia, poland), province('Greater Poland').nation.id, game.life.log.some((e) => /divide up half/.test(e.text)), G.eventsSoFar().some((e) => /divide up half|Sweden make peace/.test(e.text))].join();
+        begin('russia/Catherine II', 'h');
+        for (let t = 0; t < 15; t++) { G.passSeason(); for (const q of game.life.news.splice(0)) if (q.ask) G.answer(q, true); }
+        out.agreed = [G.atWar(russia, sweden), province('Greater Poland').nation.id, G.eventsSoFar().filter((e) => /divide up half|Sweden make peace/.test(e.text)).length].join();
+        // The most influential politician speaks for the French Republic
+        begin('france/Emmanuel Joseph Sieyès', 'r');
+        const france = n('france');
+        const led = [];
+        for (let t = 0; t < 15; t++) { G.passSeason(); led.push(G.isYours(france)); }
+        out.republic = [led[11], led[13], game.life.news.some((q) => q.title === 'Power is yours'), G.yourArmies().length > 3].join();
+        // Left alone, history goes as it did; and wars of rulers' making end some day
+        out.history = [];
+        for (let k = 0; k < 3; k++) {
+          begin('swiss/' + n('swiss').people[3].name, 'k' + k);
+          for (let t = 0; t < 15; t++) G.passSeason();
+          out.history.push([G.atWar(russia, ottoman), G.atWar(france, n('austria')), G.atWar(france, britain), province('Greater Poland').nation.id, G.membersOf(G.coalitions[0]).length, game.life.news.length].join());
+          for (const e of game.life.log) if (/undefined|NaN|null|\[object/.test(e.text)) out.history.push(e.text);
+        }
+        out.size = JSON.stringify(game.life).length;
         G.setLife(null);
         return out;
       })
@@ -1002,8 +1099,18 @@ function check(what, good, seen) {
     check('a ruler gives three orders a season, to their own armies, for no action', o.yours && o.given === 'true,true,true,false true' && o.again === 3 && !o.wrong && !/none/.test(o.kinds), o);
     check('couriers arrive, or are caught', o.couriers.late === 0 && o.couriers.came > 75 && o.couriers.caught > 5, o.couriers);
     check('armies do as they are told', o.atOnce === 'conquer' && o.obeyed === 'russia,true,true', o);
-    check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 3 && o.ends.without === o.ends.sacked && o.ends.forgiven > 0 && o.reward === '2,1', o);
+    check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 3 && o.ends.without === o.ends.sacked && o.ends.forgiven > 4 && o.ends.forgiven < 20 && o.reward === '2,1', o);
     check('coalitions have their heads, and never fight within', /^france:austria.* britain:dutch/.test(o.first) && /^france: britain:austria/.test(o.last) && !o.clash.length, o);
+    const r = await apart.rulers;
+    check('Goodwill begins as history had it, and throws come out as often as they say', r.first === '-3,-3,0' && r.odds.every(([said, is]) => Math.abs(said - is) < 5), r);
+    check('a subsidy buys Goodwill once a season', r.subsidy === 'true,false,-3,3,0', r.subsidy);
+    check('you act only for a nation you rule', r.never === false, r.never);
+    check('whoever attacks a member fights its coalition', r.aid === 'Great Britain, Dutch Republic and Hanover/Portugal' && r.declared && r.war === 'russia,britain+dutch+hanover+prussia,,true', r);
+    check('peace has terms, and a truce', r.terms === '0,1,-1,true' && r.peace === 'prussia,0,4,You have a truce ,false', r);
+    check('heads invite, expel and call, and members leave', r.invited === 'british' && !r.barred && r.expelled && /^britain\/[2-9]/.test(r.french) && /^true,true,false/.test(r.call) && r.quit === 'true,,2', r);
+    check('rulers are asked before history takes its course', r.refused === 'true,true,false,poland,false,false' && r.agreed === 'false,prussia,2', r);
+    check('the most influential politician leads the French Republic', r.republic === 'false,true,true,true', r.republic);
+    check('left alone, history goes as it did', r.history.length === 3 && r.history.every((h) => h === 'false,true,true,prussia,1,0') && r.size < 60000, r);
     await page.click('#peopleList a:has-text("Alexander Suvorov")');
     await arrive('map');
     await page.click('#btnBegin');
@@ -1166,7 +1273,7 @@ function check(what, good, seen) {
     await page.click('#btnBegin');
     await page.click('#tabDiplomacy');
     const deal = await page.innerText('#diplomacy');
-    check('the diplomacy tab shows both coalitions, the wars and every nation', /French Coalition/i.test(deal) && /British Coalition/i.test(deal) && /Russian Empire is at war with/.test(deal) && (await texts('#dealNations .stand')).length === 32 && /At War$/.test((await texts('#dealNations .stand'))[0].trim()), deal.slice(0, 500));
+    check('the diplomacy tab shows both coalitions, the wars and every nation', /French Coalition/i.test(deal) && /British Coalition/i.test(deal) && /Russian Empire is at war with/.test(deal) && (await texts('#dealNations .stand')).length === 32 && /At War\s+Goodwill −3\s+Deal$/.test((await texts('#dealNations .stand'))[0].trim()), deal.slice(0, 500));
     check('France and Britain are the heads', (await texts('.coalition .stand:has(.head)')).map((t) => t.replace(/\s+/g, ' ')).join() === 'France Head,Great Britain Head', await texts('.coalition .stand:has(.head)'));
     await shot('diplomacy');
     await page.click('#tabActions');
@@ -1180,6 +1287,22 @@ function check(what, good, seen) {
     await page.click('#actionList button:has-text("Send Order")');
     check('an order is sent, and no action spent', /2 of 3 left/.test(await page.innerText('#actionList')) && /^3/.test((await page.innerText('#actionsLeft')).replace(/\D*/, '')), await page.innerText('#actions'));
     await shot('orders');
+    await page.selectOption('select[aria-label="Nation"]', 'denmark');
+    await page.click('#actionList button:has-text("Pay 3 Wealth")');
+    check('a subsidy is paid from the tab', /You send 3 Wealth to Christian VII/.test(await page.innerText('#actionResult')), await page.innerText('#actionResult'));
+    await page.click('#tabDiplomacy');
+    await page.click('button[aria-label="Deal with Prussia"]');
+    check('Deal leads to what you can do', (await page.inputValue('select[aria-label="Nation"]')) === 'prussia' && /would come to their aid/.test(await page.innerText('#actionList')));
+    await page.click('#actionList button:has-text("Declare War")');
+    await shot('rulers');
+    await ask(() => { const G = window.GAME; G.game.life.news.push({ title: 'War?', text: 'A question.', yes: 'Go to war', no: 'Keep the peace', turn: 0, ask: { kind: 'war', front: 8, nation: 'russia', others: ['russia'], restore: [] } }); G.showNews(); });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    check('a question has to be answered', await page.isVisible('#newsWindow') && await page.isVisible('#btnNewsNo'));
+    await shot('question');
+    await page.click('#btnNewsYes');
+    await page.waitForFunction(() => window.GAME.atWar(window.GAME.nationNamed('russia'), window.GAME.nationNamed('poland')));
+    check('and the answer counts', !(await page.isVisible('#newsWindow')));
     await page.click('#tabActions');
 
     // As one person from every nation, in turn

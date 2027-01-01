@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    game, dateOf, provinces, cityNamed, provinceAt, chance, lucky, far, here, note, gainLegacy, crownOf, rulerOf, diedOn, statsOf, revoltIn, inRevolt, onSeasonEnd, standing, armyById,
+    game, dateOf, provinces, cityNamed, provinceAt, chance, lucky, far, here, note, gainLegacy, headOf, influenceOf, rulerOf, revoltIn, inRevolt, onSeasonEnd, standing, armyById,
     yourArmy, recount, nearestCity, atWar, BATTLES, KM, ZONE, points, tell, siegeLength, siegeOf, seatOf, ruledNations
   } = window.GAME;
   const { orders: RULES } = BATTLES;
@@ -151,10 +151,8 @@
 
   /** Whoever you answer to: { name, influence }, or null if that is you. */
   function master() {
-    const crown = crownOf(game.nation);
-    if (crown === game.you) return null;
-    const alive = crown && diedOn(crown) === null;
-    return { name: alive ? crown.name : rulerOf(game.nation), influence: alive ? statsOf(crown).influence : BATTLES.request.nobody };
+    const head = headOf(game.nation);
+    return head === game.you ? null : { name: head ? head.name : rulerOf(game.nation), influence: influenceOf(game.nation) };
   }
 
   /** Now and then your ruler has something for your army to do. */

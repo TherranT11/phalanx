@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, nations, nationName, rulerOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, provincesOf, showCharacter, showTabs, flyTo, viewOf
+    $, game, make, nations, nationName, rulerOf, headOf, crownOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, goodwill, truceOf, dateOf, plain, nameOf, isYours, yourNations, dealWith, provincesOf, showCharacter, showTabs, flyTo, viewOf
   } = window.GAME;
 
   const NAMES = { war: 'At War', coalition: 'Coalition', neutral: 'Neutral' };
@@ -39,10 +39,20 @@
     const facts = [
       foes.length ? 'At war with ' + names(foes) : 'At peace',
       coalitionOf(n) && coalitionOf(n).name,
+      truceOf(game.nation, n) && 'Truce with you until ' + dateOf(truceOf(game.nation, n)).replace(',', ''),
       !provincesOf(n).length && 'Conquered'
     ].filter(Boolean);
-    text.append(nationLink(n), make('small', '', rulerOf(n)), make('small', '', facts.join('. ') + '.'));
-    row.append(text, chip(relationOf(game.nation, n)));
+    text.append(nationLink(n), make('small', '', rulerOf(n) + (headOf(n) && headOf(n) !== crownOf(n) ? ', led by ' + nameOf(n) : '')), make('small', '', facts.join('. ') + '.'));
+    const end = make('div', 'stand-end');
+    end.append(chip(relationOf(game.nation, n)), make('small', '', 'Goodwill ' + plain(goodwill(game.nation, n))));
+    if (yourNations().length && !isYours(n)) {
+      const b = make('button', 'link', 'Deal');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Deal with ' + n.short);
+      b.addEventListener('click', () => dealWith(n));
+      end.append(b);
+    }
+    row.append(text, end);
     return row;
   }
 
@@ -57,7 +67,7 @@
     const now = wars();
     $('dealWars').replaceChildren(...(now.length ? now.map((w) => {
       const p = make('p');
-      p.append(make('b', '', w.name[0].toUpperCase() + w.name.slice(1)), make('small', '', w.one.short + ' against ' + names(w.others)));
+      p.append(make('b', '', w.name[0].toUpperCase() + w.name.slice(1)), make('small', '', names(w.a) + ' against ' + names(w.b)), ...(w.war.score ? [make('small', '', (w.war.score > 0 ? w.a : w.b)[0].short + ' is ahead by ' + Math.abs(w.war.score))] : []));
       return p;
     }) : [make('p', 'note', 'Europe is at peace.')]));
     const order = ['war', 'coalition', 'neutral'];

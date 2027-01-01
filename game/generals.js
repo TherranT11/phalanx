@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    game, keyOf, cities, far, chance, pay, provinces, crownOf, diedOn, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
+    game, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
     nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
     ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege
   } = window.GAME;
@@ -111,11 +111,8 @@
   // --- Reinforcements --------------------------------------------------------
 
   /** Your ruler, if they are in the game and alive. */
-  const monarch = () => {
-    const p = crownOf(game.nation);
-    return p && diedOn(p) === null ? p : null;
-  };
-  const theirInfluence = () => (monarch() ? statsOf(monarch()).influence : BATTLES.request.nobody);
+  const monarch = () => headOf(game.nation);
+  const theirInfluence = () => influenceOf(game.nation);
   /** How often, in 100, a request is granted. */
   function requestChance() {
     if (monarch() === game.you) return 100;

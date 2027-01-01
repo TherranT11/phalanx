@@ -4,10 +4,10 @@
  */
 (() => {
   const {
-    CONTENT, game, provinces, nationNamed, keyOf, peopleOf, people, diedOn, crownOf,
+    CONTENT, game, provinces, nationNamed, keyOf, peopleOf, people, diedOn, crownOf, frontsNow,
     addCareer, here, far, lucky, chance, pay, gainLegacy, inRevolt, beatRevolt
   } = window.GAME;
-  const { ladders, arms, alike, drillTo, recruit, promotion, vacancies, danger, fronts } = CONTENT.officers;
+  const { ladders, arms, alike, drillTo, recruit, promotion, vacancies, danger } = CONTENT.officers;
 
   /** The ladder someone is on, and where: { ladder, rank }. */
   function placeOf(p) {
@@ -92,8 +92,7 @@
   const revolts = () => inRevolt().map((v) => ({ name: 'the revolt in ' + v.name, sides: [v.nation.id], in: [v.name], rising: true, revolt: v }));
   /** Every war, rising or revolt going on that you could fight in. */
   function fighting() {
-    const now = fronts.filter((f) => f.from <= game.turn && (f.to === null || game.turn <= f.to));
-    return [...revolts(), ...now].filter((f) => !f.rising || f.sides.includes(game.nation.id));
+    return [...revolts(), ...frontsNow()].filter((f) => !f.rising || f.sides.includes(game.nation.id));
   }
   const frontHere = () => fighting().find((f) => f.in.includes(here().province.name)) || null;
   /** The nearest city to you where a war is fought. Sailors need a port, and may have none. */

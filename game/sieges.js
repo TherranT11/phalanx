@@ -2,11 +2,11 @@
  * Provinces change hands by siege. An army beside the capital of an enemy's province can
  * besiege it, and after enough seasons the province falls. The siege is lifted if no army of
  * its side besieges for a season, or if an enemy army is near when the season ends.
- * History hands some over too: see `owners` in data/timeline.js.
+ * Treaties hand some over too: see rulers.js.
  */
 (() => {
   const {
-    game, provinces, nations, nationNamed, cities, far, note, gainLegacy, eventsSoFar, crownOf, diedOn, onSeasonEnd, standing, yourArmy, leaderOf, atWar, BATTLES, ZONE, lately, tell
+    game, provinces, far, note, gainLegacy, onSeasonEnd, standing, yourArmy, leaderOf, atWar, scored, BATTLES, ZONE, lately, tell
   } = window.GAME;
   const { siege: RULES } = BATTLES;
 
@@ -18,12 +18,7 @@
   /** The province an army could besiege from where it is, or null. */
   const siegeFor = (army) => provinces.filter((v) => mayBesiege(army, v)).sort((a, b) => far(army, a.capital) - far(army, b.capital))[0] || null;
 
-  /** Where a nation is governed from: its capital, or its largest city left, or null if it has none. */
-  function seatOf(nation) {
-    if (nation.capital.province.nation === nation) return nation.capital;
-    return cities.filter((c) => c.province.nation === nation).sort((a, b) => b.population - a.population)[0] || null;
-  }
-
+  /** Give a province to a nation. */
   function hand(v, nation) {
     const { owners } = game.life;
     const loser = v.nation;
@@ -51,6 +46,7 @@
       }
       const from = v.nation;
       hand(v, army.nation);
+      scored(army.nation, from, v);
       const words = v.capital.name + ' falls' + (!yours && leaderOf(army) ? ' to ' + leaderOf(army).name : '') + ' after ' + (siegeLength(v) === 1 ? 'a season' : siegeLength(v) + ' seasons') + ' of siege. ' + v.name + ' passes from ' + from.short + ' to ' + army.nation.short + '.';
       if (yours) {
         const legacy = gainLegacy(RULES.legacy);
@@ -64,14 +60,7 @@
       delete life.sieges[v.name];
       note('The siege of ' + v.capital.name + ' is lifted.', v.nation.id);
     }
-    // What history hands over, if it is still there to be given
-    for (const e of eventsSoFar().filter((o) => o.turn === game.turn && o.owners)) {
-      for (const [name, from, to] of e.owners) {
-        const v = provinces.find((o) => o.name === name);
-        if (v.nation === nationNamed(from)) hand(v, nationNamed(to));
-      }
-    }
   });
 
-  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, seatOf, provincesOf: (n) => provinces.filter((v) => v.nation === n), ruledNations: (p) => nations.filter((n) => crownOf(n) === p && diedOn(p) === null) });
+  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, hand, provincesOf: (n) => provinces.filter((v) => v.nation === n) });
 })();

@@ -29,7 +29,7 @@ window.CONTENT.battles = {
   drill: { morale: 2, cards: 2 }, // one or the other
   raise: { men: 10000, costs: [1, 2, 3] }, // Wealth for the first time in a season, the second and the third
   patrol: 300, // how far cavalry patrols see
-  request: { men: 10000, nobody: 5 }, // `nobody`: the Influence of a ruler who is not in the game
+  request: { men: 10000 },
   pay: 3, // Wealth a season for generals and admirals
 
   // Seasons of siege a province takes: 2, or 3 or 4 if it has this many townspeople

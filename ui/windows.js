@@ -4,7 +4,7 @@
 (() => {
   const {
     CONTENT, $, legacyOf, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
-    loadCampaign, nationNamed, CARDS, valueOf
+    loadCampaign, answer, refreshOverview, fillEvents, fillActions, fillDiplomacy, nationNamed, CARDS, valueOf
   } = window.GAME;
 
   $('btnOnline').addEventListener('click', () => $('onlineWindow').showModal());
@@ -168,11 +168,27 @@
     if (!news) return;
     $('newsTitle').textContent = news.title;
     $('newsText').textContent = news.text;
+    $('btnNewsYes').textContent = news.yes || 'OK';
+    $('btnNewsNo').textContent = news.no || '';
+    $('btnNewsNo').hidden = !news.ask;
+    $('newsWindow').returnValue = '';
     $('newsWindow').showModal();
+  }
+  // A question has to be answered
+  for (const type of ['cancel', 'keydown']) {
+    $('newsWindow').addEventListener(type, (e) => { if (game.life?.news[0]?.ask && (type === 'cancel' || e.key === 'Escape')) e.preventDefault(); });
   }
   $('newsWindow').addEventListener('close', () => {
     if (!game.life || leaving) return;
-    game.life.news.shift();
+    const news = game.life.news.shift();
+    if (news?.ask) {
+      const held = JSON.stringify(game.life.owners);
+      answer(news, $('newsWindow').returnValue === 'yes');
+      if (JSON.stringify(game.life.owners) !== held) refreshOverview();
+      fillEvents();
+      fillActions();
+      fillDiplomacy();
+    }
     keepPlace();
     showNews();
   });

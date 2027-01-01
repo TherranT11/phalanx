@@ -89,7 +89,7 @@
     $('actionResult').textContent = result;
     const more = extras.flatMap((boxes) => boxes());
     $('actionList').replaceChildren(...more, ...(panel?.stays ? [] : [travel()]), ...(panel ? panel.boxes()
-      : [para((more.length ? 'Besides orders, only' : 'Only') + ' Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')]));
+      : [para('Only Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')].filter(() => !more.length)));
     redraw();
   }
 

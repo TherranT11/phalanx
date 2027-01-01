@@ -9,7 +9,7 @@
  */
 (() => {
   const {
-    CONTENT, game, project, cities, provinceAt, chance, keyOf, far, note, statsOf, gainLegacy, revoltIn, inRevolt, endRevolt, timeline, atWar, allied,
+    CONTENT, game, project, cities, provinceAt, chance, keyOf, far, note, statsOf, gainLegacy, revoltIn, inRevolt, endRevolt, timeline, atWar, allied, scored,
     onSeasonEnd, standing, armyById, changeArmy, recount, yourArmy, nearestCity, groundOf, leaderOf
   } = window.GAME;
   const RULES = CONTENT.battles;
@@ -229,6 +229,7 @@
       suffer(loser, cards[1 - w], RULES.lost.lost, fallen[1 - w], lost);
       for (const army of loser.armies) if (army.men) retreat(army, winner.revolt ? winner.revolt.middle : winner.lead);
     }
+    if (!winner.revolt && !loser.revolt) scored(winner.nation, loser.nation);
     const broken = loser.armies.filter((a) => !a.men);
     note('Battle near ' + city.name + ': ' + upper(line(winner, w)) + ' beat ' + line(loser, 1 - w).replace(/,$/, '') + '.' +
       (loser.revolt ? ' The revolt is over.' : '') + broken.map((a) => ' The ' + a.name + ' is no more.').join(''), mine < 0 ? winner.nation.id : undefined);
