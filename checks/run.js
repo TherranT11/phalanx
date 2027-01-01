@@ -44,6 +44,7 @@ const HELD = {
       nations: nations.length,
       coloured: nations.every((n) => /^#[0-9a-f]{6}$/i.test(n.colour)),
       capitals: nations.every((n) => n.cities.filter((c) => c.isCapital).length === 1),
+      provinces: provinces.length,
       homes: provinces.every((v) => v.cities.length === 3 && v.cities.filter((c) => c.isProvincial).length === 1),
       inside: cities.filter((c) => provinceAt(c) !== c.province).map((c) => c.name),
       under: nations.every((n) => !n.under || nations.some((o) => o.id === n.under)),
@@ -52,12 +53,13 @@ const HELD = {
     };
   });
   check('27 nations', world.nations === 27);
+  check('133 provinces', world.provinces === 133);
   check('every nation has a colour', world.coloured);
   check('every nation has one capital', world.capitals);
   check('every province has a capital and two more cities', world.homes);
   check('every city stands in its own province ' + world.inside, world.inside.length === 0);
   check('whoever controls another nation is on the map', world.under);
-  check('Paris is in Île-de-France', world.paris === 'Île-de-France');
+  check('Paris is in Île-de-France', world.paris === 'Île-de-France and the Loire');
   check('the sea belongs to nobody', world.atSea === null);
 
   const wrong = await page.evaluate((held) => Object.entries(held).flatMap(([id, places]) => places.filter(([, lon, lat]) =>

@@ -1,6 +1,6 @@
 # Europe, 1900
 
-A map of Europe, North Africa and the near East in 1900: 27 nations and 266 provinces, each
+A map of Europe, North Africa and the near East in 1900: 27 nations and 133 provinces, each
 province with a capital and two smaller cities. There is no game on it yet.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
