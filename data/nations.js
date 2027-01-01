@@ -1238,7 +1238,7 @@
       ]
     },
     {
-      id: 'ottoman', name: 'Ottoman Empire', short: 'Ottoman Empire', adjective: 'Ottoman', colour: '#8f9a3c', great: true,
+      id: 'ottoman', name: 'Ottoman Empire', short: 'Ottoman Empire', adjective: 'Ottoman', colour: '#bd5a0c', great: true,
       ruler: 'Selim III', note: 'Newly girded, at war with Austria and Russia at once.',
       capital: 'Constantinople', at: [39.83, 35.79],
       provinces: [

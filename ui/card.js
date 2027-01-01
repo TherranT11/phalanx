@@ -5,7 +5,7 @@
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
     levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
-    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, orderOf, wordsOf, nationNamed
+    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, wordsOf, nationNamed
   } = window.GAME;
 
   function button(text, act) {
@@ -126,7 +126,7 @@
       title: v.name,
       rows: [
         ['Nation', nation(v.nation)],
-        v.nation !== v.home && ['Taken from', nationName(v.home)],
+        v.nation !== v.home && [isOccupied(v) ? 'Occupied land of' : 'Taken from', nationName(v.home)],
         ['Ruler', rulerOf(v.nation)],
         ['Capital', link(v.capital.name, { city: v.capital })],
         ['Townspeople', 'About ' + people(v.population)],

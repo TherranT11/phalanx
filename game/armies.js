@@ -62,6 +62,9 @@
     }
   }
 
+  const servingIn = new Map();
+  for (const p of people) if (serving.has(p)) servingIn.set(serving.get(p), [...(servingIn.get(serving.get(p)) || []), p]);
+
   const isBarred = (p) => p === game.you && Boolean(game.life) && game.life.barred > game.turn;
   const fit = (p) => diedOn(p) === null && !isBarred(p) && !/^(Prisoner|Former)/.test(careerOf(p));
   const isOfficer = (p) => p.standing.id === 'officers' || p.standing.id === 'commanders';
@@ -110,7 +113,7 @@
     return army && army.men > 0 ? army : null;
   }
   /** Everybody else who serves in an army, highest rank first. */
-  const officersOf = (army) => people.filter((p) => leaderOf(army) !== p && isOfficer(p) && armyOf(p) === army).sort((a, b) => rank(b) - rank(a));
+  const officersOf = (army) => (servingIn.get(army) || []).filter((p) => leaderOf(army) !== p && isOfficer(p) && armyOf(p) === army).sort((a, b) => rank(b) - rank(a));
   const AT = 9; // about 25 km: near enough to a city to be in it
   const isAt = (army, city) => far(army, city) < AT && nearestCity(army) === city;
   const armiesIn = (place) => standing().filter((a) => (place.capital ? groundOf(a) === place : isAt(a, place)));

@@ -8,9 +8,9 @@
  */
 (() => {
   const {
-    CONTENT, game, nations, nationNamed, provinces, provincesOf, far, chance, lucky, pay, note, tell, keyOf, statsOf, rulerOf, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
+    CONTENT, game, nations, nationNamed, provinces, provincesOf, far, chance, lucky, note, tell, rulerOf, treasuryOf, fillTreasury, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
     DEALS: RULES, headOf, influenceOf, ruledNations, isYours, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, coalitions, membersOf, coalitionOf, relationOf,
-    goodwill, addGoodwill, truceOf, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, isWar, upper
+    goodwill, addGoodwill, truceOf, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isWar, upper
   } = window.GAME;
   const { fronts } = CONTENT.officers;
   const nameOf = (nation) => (headOf(nation) ? headOf(nation).name : rulerOf(nation));
@@ -35,22 +35,13 @@
     return { won: a >= b, words: '(' + who + ' ' + mine + ' + ' + influenceOf(by) + (extra ? ' ' + signed(extra) : '') + ' = ' + a + ', ' + nameOf(to) + ' ' + theirs + ' + ' + influenceOf(to) + ' = ' + b + ')' };
   }
 
-  /** Give Wealth to whoever rules a nation, or take it. Returns how much it was. */
-  function enrich(nation, n) {
-    const p = headOf(nation);
-    if (!p) return Math.abs(n);
-    const change = Math.max(n, -statsOf(p).wealth);
-    if (p === game.you) game.life.wealth += change;
-    else game.life.spent[keyOf(p)] = (game.life.spent[keyOf(p)] || 0) - change;
-    return Math.abs(change);
-  }
-
   // --- Envoys and subsidies --------------------------------------------------
 
   const did = (what, by, to) => what + by.id + '/' + to.id;
   function whyNoGift(what, by, to) {
     if (goodwill(by, to) >= RULES.most) return 'Goodwill is as high as it goes.';
     if (what === 'subsidy' && atWar(by, to)) return 'You are at war.';
+    if (what === 'subsidy' && treasuryOf(by) < RULES.subsidy) return 'Your treasury holds only ' + treasuryOf(by) + '.';
     return game.life.ran.includes(did(what, by, to)) ? 'Once a season is enough.' : '';
   }
   const better = (by, to) => {
@@ -64,10 +55,11 @@
     return 'Your envoy to ' + to.short + ' is ' + (won ? 'well received ' : 'sent home ') + words + '.' + (won ? better(by, to) : '');
   }
   function subsidy(by, to) {
-    if (!isYours(by) || whyNoGift('subsidy', by, to) || !pay(RULES.subsidy)) return '';
+    if (!isYours(by) || whyNoGift('subsidy', by, to)) return '';
     game.life.ran.push(did('subsidy', by, to));
-    enrich(to, RULES.subsidy);
-    return 'You send ' + RULES.subsidy + ' Wealth to ' + nameOf(to) + '.' + better(by, to);
+    fillTreasury(by, -RULES.subsidy);
+    fillTreasury(to, RULES.subsidy);
+    return 'You send ' + RULES.subsidy + ' Wealth from your treasury to that of ' + to.short + '.' + better(by, to);
   }
 
   // --- War -------------------------------------------------------------------
@@ -150,7 +142,7 @@
   }
   const termsInWords = (terms, by) => ({
     keep: 'Each side keeps what it holds.', back: 'All the land taken is given back.',
-    wealth: 'Each side keeps what it holds, and ' + by.short + ' is paid ' + RULES.peace.wealth + ' Wealth.', province: 'Each side keeps what it holds, and ' + by.short + ' is given ' + terms.province + '.'
+    wealth: 'Each side keeps what it holds, and ' + by.short + '’s treasury is paid ' + RULES.peace.wealth + ' Wealth.', province: 'Each side keeps what it holds, and ' + by.short + ' is given ' + terms.province + '.'
   })[terms.kind];
 
   function makePeace(by, to, terms) {
@@ -160,7 +152,7 @@
       const whole = both.every((id) => id === war.a[0] || id === war.b[0]);
       for (const { v, from } of fallen(war, by).flat()) if (whole || (both.includes(from.id) && both.includes(v.nation.id))) hand(v, from);
     }
-    if (terms.kind === 'wealth') enrich(by, enrich(to, -RULES.peace.wealth));
+    if (terms.kind === 'wealth') fillTreasury(by, fillTreasury(to, -RULES.peace.wealth));
     if (terms.kind === 'province') hand(provinces.find((v) => v.name === terms.province), by);
     const still = endWar(war, by, to);
     note(by.short + ' and ' + to.short + ' make peace. ' + termsInWords(terms, by) + (still ? ' The war goes on without ' + (still === by ? to : by).short + '.' : ''), (isYours(by) ? to : by).id);
@@ -362,7 +354,13 @@
       else if (e.ask && due.some(([, from, to]) => isYours(nationNamed(from)) || isYours(nationNamed(to)))) {
         misses(e);
         ask('A treaty', e.ask + ' Will you agree?', 'Agree', 'Refuse', { kind: 'treaty', owners: due, restore: [e.text] });
-      } else for (const [name, , to] of due) hand(provinces.find((v) => v.name === name), nationNamed(to));
+      } else {
+        for (const [name, from, to] of due) {
+          const v = provinces.find((o) => o.name === name);
+          hand(v, nationNamed(to));
+          if (e.armies) scored(nationNamed(to), nationNamed(from), v); // taken in war, and not yet by treaty
+        }
+      }
     }
   }
 

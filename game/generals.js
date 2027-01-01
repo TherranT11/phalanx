@@ -76,7 +76,6 @@
       return 'Your army drills until it believes in itself. +' + gained + ' Morale.';
     }
     if (whyNoCards()) return '';
-    game.life.plan = []; // it goes by places in your hand, which change
     return 'Your officers work out new ways to win. You draw ' + list(drawCards(game.you, BATTLES.drill.cards).map(cardName)) + '.';
   }
 

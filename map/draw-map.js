@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    nations, provinces, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
+    nations, provinces, isOccupied, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
     peaks, WORLD, cam, viewport, MARGIN, minScale, wholeMap
   } = window.GAME;
 
@@ -62,14 +62,14 @@
       c.fill(nation.path);
     }
 
-    // Conquered provinces take their conqueror's colour
+    // Conquered provinces take their conqueror's colour, and only faintly until there is peace
     const taken = provinces.filter((v) => v.nation !== v.home);
     for (const v of taken) {
       c.save();
       c.clip(v.home.path);
       c.fillStyle = landFill();
       c.fill(v.path);
-      c.fillStyle = v.nation.fill;
+      c.fillStyle = isOccupied(v) ? v.nation.colour + '58' : v.nation.fill;
       c.fill(v.path);
       c.restore();
     }

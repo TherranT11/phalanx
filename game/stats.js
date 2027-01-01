@@ -31,8 +31,15 @@
   const statsOf = (p) => {
     if (p === game.you && game.life) return game.life;
     const first = statsAtFirst(p);
-    return { ...first, wealth: first.wealth - (game.life?.spent[keyOf(p)] || 0) };
+    return { ...first, wealth: first.wealth - (game.life?.spent[keyOf(p)] || 0), command: first.command + (game.life?.learned[keyOf(p)] || 0) };
   };
+  /** Somebody gains 1 Command, up to the most there is. Returns whether they did. */
+  function learnCommand(p) {
+    if (statsOf(p).command >= CONTENT.stats.most) return false;
+    if (p === game.you) game.life.command++;
+    else game.life.learned[keyOf(p)] = (game.life.learned[keyOf(p)] || 0) + 1;
+    return true;
+  }
 
-  Object.assign(window.GAME, { statsAtFirst, statsOf });
+  Object.assign(window.GAME, { statsAtFirst, statsOf, learnCommand });
 })();
