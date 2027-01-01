@@ -25,7 +25,8 @@
   function fillCharacter() {
     const p = game.reading;
     $('character').hidden = !p;
-    $('you').setAttribute('aria-expanded', String(p === game.you && Boolean(p)));
+    $('tabCharacter').setAttribute('aria-expanded', String(Boolean(p)));
+    $('youCareer').textContent = game.you ? careerOf(game.you) : '';
     document.body.classList.toggle('reading', Boolean(p));
     if (!p) return;
     const died = diedOn(p);
@@ -61,10 +62,13 @@
     $('sheetName').focus();
   }
 
-  $('you').addEventListener('click', () => showCharacter(game.reading === game.you ? null : game.you));
+  // Your name and the tab both open you, or close the tab if you are already open
+  for (const id of ['you', 'tabCharacter']) {
+    $(id).addEventListener('click', () => showCharacter(game.reading === game.you ? null : game.you));
+  }
   $('btnCloseCharacter').addEventListener('click', () => {
     showCharacter();
-    $('you').focus();
+    $('tabCharacter').focus();
   });
   $('btnBackToYou').addEventListener('click', () => showCharacter(game.you));
 

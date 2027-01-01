@@ -54,6 +54,7 @@
     if (game.screen === 'map') {
       findPlace();
       showYou();
+      fillCharacter();
       resetEvents();
       if (first) Object.assign(cam, viewOf(game.nation));
       else flyTo(viewOf(game.nation), 1.4);

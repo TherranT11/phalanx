@@ -79,7 +79,7 @@ function check(what, good, seen) {
     await page.click('.person:has-text("Buonaparte")');
     await arrive('map');
     check('choosing someone leads to the map', await page.isVisible('#topBar') && page.url().endsWith('#play/france/napoleone-buonaparte'), page.url());
-    check('the bar says who you are', /Character\s+Napoleone Buonaparte/i.test(await page.innerText('#you')), await page.innerText('#you'));
+    check('the bar says who you are', /Napoleone Buonaparte\s+Second Lieutenant of Artillery/i.test(await page.innerText('#you')), await page.innerText('#you'));
     check('the year is announced', /The year is 1789/i.test(await page.innerText('#openingWindow')) && /Estates General/.test(await page.innerText('#openingText')));
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
@@ -92,6 +92,10 @@ function check(what, good, seen) {
     await shot('map');
 
     await page.click('#you');
+    check('your name opens the character tab', await page.isVisible('#character') && (await page.getAttribute('#tabCharacter', 'aria-expanded')) === 'true');
+    await page.click('#tabCharacter');
+    check('the Character tab closes it', !(await page.isVisible('#character')));
+    await page.click('#tabCharacter');
     const sheet = () => page.innerText('#character');
     check('the character tab opens on you', /This is you/.test(await sheet()) && (await page.innerText('#sheetAge')) === '19' && (await page.innerText('#sheetLegacy')) === '8' && /Second Lieutenant/.test(await sheet()), await sheet());
     check('with your family', /Joseph Buonaparte, 21, Brother[\s\S]*Pauline Buonaparte, 8, Sister/.test(await sheet()) && /Letizia Buonaparte, 38, Mother/.test(await sheet()), await sheet());
@@ -212,6 +216,17 @@ function check(what, good, seen) {
     console.log('     ' + JSON.stringify({ everyone: facts.everyone, noKin: facts.noKin }));
     for (const [what, list] of Object.entries(facts.bad)) check('nothing odd about ' + what, !list.length, list.slice(0, 12));
     check('Legacy: a King 25, Napoleon 8, a cotton printer 2', facts.legacy.join() === '25,8,2', facts.legacy);
+
+    await ask(() => {
+      window.sessionStorage.setItem('crowns-and-cannon-current-1', JSON.stringify({ nation: 'france', person: 'marie-antoinette', turn: 15, begun: true, savedTurn: 15 }));
+      window.location.hash = 'play/france/marie-antoinette';
+    });
+    await page.waitForTimeout(100);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    check('your career is up to date after a refresh', /Prisoner/.test(await page.innerText('#youCareer')), await page.innerText('#youCareer'));
+    await ask(() => { window.location.hash = 'play/saxony/camillo-marcolini'; });
+    await page.waitForTimeout(100);
+    check('a long career leaves the date alone', await ask(() => document.getElementById('topLeft').getBoundingClientRect().right < document.getElementById('date').getBoundingClientRect().left));
 
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));
