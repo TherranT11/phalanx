@@ -6,17 +6,25 @@
  */
 (() => {
   const {
-    game, provinces, far, note, gainLegacy, onSeasonEnd, standing, yourArmy, leaderOf, atWar, scored, BATTLES, ZONE, lately, tell
+    game, provinces, far, note, gainLegacy, onSeasonEnd, standing, yourArmy, leaderOf, atWar, scored, BATTLES, ZONE, lately, tell, mayTake
   } = window.GAME;
   const { siege: RULES } = BATTLES;
 
-  /** How many seasons of siege a province takes: more for more townspeople. */
-  const siegeLength = (v) => RULES.seasons[RULES.sizes.filter((n) => v.population >= n).length];
+  /** How many seasons longer a province holds out because of what generals have built there. */
+  const fortsOf = (v) => game.life?.forts[v.name] || 0;
+  const mayFortify = (v) => fortsOf(v) < RULES.forts && !siegeOf(v);
+  const fortify = (v) => { game.life.forts[v.name] = fortsOf(v) + 1; };
+  /** How many seasons of siege a province takes: more for more townspeople, and for stronger walls. */
+  const siegeLength = (v) => RULES.seasons[RULES.sizes.filter((n) => v.population >= n).length] + fortsOf(v);
   /** { by, done }: who besieges a province, and for how many seasons so far. Null if nobody. */
   const siegeOf = (v) => game.life?.sieges[v.name] || null;
-  const mayBesiege = (army, v) => atWar(army.nation, v.nation) && far(army, v.capital) < ZONE;
+  const isBefore = (army, v) => atWar(army.nation, v.nation) && far(army, v.capital) < ZONE;
+  const mayBesiege = (army, v) => isBefore(army, v) && mayTake(army.nation, v);
   /** The province an army could besiege from where it is, or null. */
   const siegeFor = (army) => provinces.filter((v) => mayBesiege(army, v)).sort((a, b) => far(army, a.capital) - far(army, b.capital))[0] || null;
+
+  /** Whether an army stands before a capital that its nation could not keep. */
+  const isTooFar = (army) => provinces.some((v) => isBefore(army, v) && !mayTake(army.nation, v));
 
   /** Give a province to a nation. */
   function hand(v, nation) {
@@ -40,15 +48,17 @@
       const now = siegeOf(v);
       const done = now && now.by === army.nation.id ? now.done + 1 : 1;
       const yours = army === yourArmy();
-      if (done < siegeLength(v)) {
+      const length = siegeLength(v);
+      if (done < length) {
         life.sieges[v.name] = { by: army.nation.id, done };
-        if (yours) note('You besiege ' + v.capital.name + ': ' + done + ' of ' + siegeLength(v) + ' seasons.');
+        if (yours) note('You besiege ' + v.capital.name + ': ' + done + ' of ' + length + ' seasons.');
         continue;
       }
       const from = v.nation;
       hand(v, army.nation);
+      delete life.forts[v.name]; // its walls are breached
       scored(army.nation, from, v);
-      const words = v.capital.name + ' falls' + (!yours && leaderOf(army) ? ' to ' + leaderOf(army).name : '') + ' after ' + (siegeLength(v) === 1 ? 'a season' : siegeLength(v) + ' seasons') + ' of siege. ' + v.name + ' passes from ' + from.short + ' to ' + army.nation.short + '.';
+      const words = v.capital.name + ' falls' + (!yours && leaderOf(army) ? ' to ' + leaderOf(army).name : '') + ' after ' + (length === 1 ? 'a season' : length + ' seasons') + ' of siege. ' + v.name + ' passes from ' + from.short + ' to ' + army.nation.short + '.';
       if (yours) {
         const legacy = gainLegacy(RULES.legacy);
         note(words + legacy);
@@ -63,5 +73,5 @@
     }
   });
 
-  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, hand });
+  Object.assign(window.GAME, { siegeLength, siegeOf, siegeFor, mayBesiege, isTooFar, fortsOf, mayFortify, fortify, hand });
 })();

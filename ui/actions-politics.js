@@ -4,13 +4,12 @@
 (() => {
   const {
     game, act, here, POLITICS: RULES, unrestIn, crisis, appealChance, whyNoSpeech, speechChance, whyNoLaw, targets, denounceChance, whyNoOffice, holderOf, officeOf, taxable, improvable, taxOf, perWealth, funding, fundable, ADVICE,
-    whyNoAdvice, adviceChance, treasuryOf, incomeOf, lawsOf, nations, nationNamed, nameOf, influenceOf, statsOf, careerOf, personByKey, keyOf, armyById, make, para, doer, chooser, action, row, addPanel, fillActions, isYours
+    whyNoAdvice, adviceChance, treasuryOf, incomeOf, lawsOf, nations, nationNamed, nameOf, influenceOf, statsOf, careerOf, personByKey, keyOf, armyById, make, para, doer, chooser, action, row, addPanel, fillActions, isYours, many, upkeepOf, plain, asManpower, reserveOf
   } = window.GAME;
 
   const chosen = { law: '', rival: '', office: 'foreign', tax: '', works: '', army: '', men: '', advice: 'envoy', to: '' }; // kept while you look around
   const odds = (n) => make('span', '', 'Chance ' + n + '%');
   const why = (text) => para(text, 'why');
-  const many = (n) => n.toLocaleString('en-US');
   const done = (what) => game.life.ran.includes(what);
 
   /** A list to choose from, which remembers what was chosen for as long as it is there. */
@@ -71,7 +70,7 @@
       whyNoOffice() ? why(whyNoOffice()) : row(odds(appealChance()), doer('Seek Office', 0, () => act('seek', chosen.office))));
   }
 
-  const treasury = () => ['Treasury', treasuryOf(game.nation) + ', +' + incomeOf(game.nation)];
+  const treasury = () => ['Treasury', treasuryOf(game.nation) + ', ' + plain(incomeOf(game.nation) - upkeepOf(game.nation)) + ' a season'];
   addPanel('notables', {
     facts: () => [['Ruler', nameOf(game.nation) + ', ' + influenceOf(game.nation)]],
     boxes: () => [speech(), pamphlet(), law(), denounce(), office()]
@@ -91,7 +90,7 @@
   }
   function fund() {
     const [armies, deals] = [fundable(game.nation), funding(game.you)];
-    const about = RULES.fund.cost + ' Wealth from the National Treasury for every ' + many(perWealth(game.you)) + ' men, up to ' + many(RULES.fund.most) + ' men a season. They form up in the capital and march to the army.';
+    const about = RULES.fund.cost + ' Wealth from the National Treasury for every ' + many(perWealth(game.you)) + ' men, up to ' + many(RULES.fund.most) + ' men a season. Every 10,000 take 1 Manpower, and there is ' + asManpower(reserveOf(game.nation)) + '. They form up in the capital and march to the army.';
     if (!armies.length || !deals.length) return action('Fund an Army', about, why(!armies.length ? 'There is no army.' : treasuryOf(game.nation) ? 'No more men can be raised this season.' : 'The National Treasury is empty.'));
     return action('Fund an Army', about, pick('army', 'Army to fund', armies.map((a) => [a.id, a.name + ': ' + many(a.men)])),
       row(pick('men', 'Men', deals.map(([wealth, men]) => [men, many(men) + ' men for ' + wealth])), doer('Fund', 0, () => act('fund', armyById(chosen.army), Number(chosen.men)))));

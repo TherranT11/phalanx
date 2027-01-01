@@ -5,12 +5,10 @@
  */
 (() => {
   const {
-    game, standingOf, reserveOf, addReserve, keyOf, cities, far, chance, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
+    game, standingOf, reserveOf, addReserve, keyOf, cities, far, pay, provinces, headOf, influenceOf, statsOf, addCareer, setCareerNow, inRevolt, revoltIn, standing, changeArmy, yourArmy,
     nearestCity, groundOf, leaderOf, BATTLES, KM, atWar, marchOf, reach, towards, columnsTo, CARDS, valueOf, handOf, drawCards, points, sum, onMarching, boundMorale,
-    ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege
+    ZONE, siegeFor, siegeOf, siegeLength, seatOf, orderOf, goalOf, mayBesiege, many, list, twoDice, oddsOf, mayTake, isTooFar, unrestIn, easeUnrest, mayFortify, fortify
   } = window.GAME;
-  const many = (n) => n.toLocaleString('en-US');
-  const list = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0]);
 
   // --- March -----------------------------------------------------------------
 
@@ -51,6 +49,7 @@
 
   function whyNoSiege() {
     if (game.life.siege) return 'Your army is besieging this season.';
+    if (!siegeFor(yourArmy()) && isTooFar(yourArmy())) return 'Your nation can only take provinces that border its own land.';
     if (!siegeFor(yourArmy())) return 'March to the capital of an enemy’s province first.';
     return game.life.march ? 'Your army is about to march.' : '';
   }
@@ -80,13 +79,14 @@
   }
 
   const raiseCost = () => BATTLES.raise.costs[Math.min(game.life.raises, BATTLES.raise.costs.length - 1)];
-  const whyNoRaise = () => (groundOf(yourArmy()).nation === game.nation ? '' : 'Your army must be in your own nation.');
+  const whyNoRaise = () => (groundOf(yourArmy()).nation !== game.nation ? 'Your army must be in your own nation.' : reserveOf(game.nation) < BATTLES.raise.men ? 'Your nation has less than 1 Manpower left.' : '');
   function raise() {
     const cost = raiseCost();
     if (whyNoRaise() || !pay(cost)) return '';
     game.life.raises++;
+    addReserve(game.nation, -BATTLES.raise.men);
     changeArmy(yourArmy(), { men: yourArmy().men + BATTLES.raise.men });
-    return many(BATTLES.raise.men) + ' recruits join your army for ' + cost + ' Wealth.';
+    return many(BATTLES.raise.men) + ' recruits join your army for ' + cost + ' Wealth and 1 Manpower.';
   }
 
   // --- Cavalry patrols -------------------------------------------------------
@@ -113,11 +113,7 @@
   const monarch = () => headOf(game.nation);
   const theirInfluence = () => influenceOf(game.nation);
   /** How often, in 100, a request is granted. Rulers need not ask: see raising.js. */
-  function requestChance() {
-    let good = 0;
-    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + game.life.influence >= b + theirInfluence()) good++;
-    return Math.round(good / 0.36);
-  }
+  const requestChance = () => oddsOf(game.life.influence - theirInfluence());
   const canRequest = (army) => monarch() !== game.you && Boolean(yourArmy()) && Boolean(seatOf(game.nation)) && army.nation === game.nation && army.men > 0;
   function request(army) {
     const { men } = BATTLES.request;
@@ -128,8 +124,7 @@
       game.life.columns.push({ army: army.id, men, x: capital.x, y: capital.y });
       return many(men) + ' men form up in ' + capital.name + ' and will march to the ' + army.name + '.';
     };
-    const rand = chance(game.life.luck + 'request' + game.turn + '/' + game.life.left);
-    const [mine, theirs] = [1, 2].map(() => 1 + Math.floor(rand() * 6));
+    const [mine, theirs] = twoDice('request' + game.turn + '/' + game.life.left);
     const [a, b] = [mine + game.life.influence, theirs + theirInfluence()];
     const who = monarch() ? monarch().name : 'the government';
     const rolls = 'You ask ' + who + ' for reinforcements: you ' + mine + ' + ' + game.life.influence + ' = ' + a + ', they ' + theirs + ' + ' + theirInfluence() + ' = ' + b + '. ';
@@ -156,6 +151,12 @@
     const answers = staff.answers * KM;
     const orders = [];
     const sent = new Set();
+    const busy = new Set(); // provinces somebody has kept in order, or fortified
+    const prizes = new Map(); // what each nation at war could take
+    const prizesOf = (nation) => {
+      if (!prizes.has(nation)) prizes.set(nation, provinces.filter((v) => atWar(v.nation, nation) && mayTake(nation, v)));
+      return prizes.get(nation);
+    };
     const go = (army, to) => {
       const p = towards(army, to, range);
       if (far(p, army) < 4) return false;
@@ -188,7 +189,7 @@
       } else if (siege && safe) besiege(siege);
       else if (!sent.has(army)) {
         const prey = foes.find(({ a }) => might(army) >= repute(a));
-        const prize = safe && provinces.filter((v) => atWar(v.nation, army.nation) && far(v.capital, army) < answers).sort((a, b) => far(a.capital, army) - far(b.capital, army))[0];
+        const prize = safe && prizesOf(army.nation).filter((v) => far(v.capital, army) < answers).sort((a, b) => far(a.capital, army) - far(b.capital, army))[0];
         // Nobody to fight and nothing to take: home, if it is away
         if (!(prey && go(army, prey.a)) && !(prize && go(army, prize.capital)) && !prey && !prize && far(army, army.start) > 4) go(army, army.start);
       }
@@ -197,10 +198,21 @@
       const drillTo = foes.length ? staff.drillAtWar : staff.drillTo;
       for (; left > 0; left--) {
         const due = army.first.men - columnsTo(army).reduce((n, c) => n + c.men, 0); // less whoever is already on the way
-        if (army.men < due - army.first.men * 0.1 && groundOf(army).nation === army.nation && spend(leader, 1)) changeArmy(army, { men: Math.min(due, army.men + raising.men) });
+        const recruits = Math.min(due - army.men, raising.men);
+        if (recruits > army.first.men * 0.1 && groundOf(army).nation === army.nation && reserveOf(army.nation) >= recruits && spend(leader, 1)) {
+          addReserve(army.nation, -recruits);
+          changeArmy(army, { men: army.men + recruits });
+        }
         else if (army.morale < drillTo) changeArmy(army, { morale: Math.min(morale.most, army.morale + drill.morale) });
         else if (handOf(leader).length < statsOf(leader).command) drawCards(leader, drill.cards);
-        else break;
+        else {
+          const v = groundOf(army);
+          if (v.nation !== army.nation || busy.has(v)) break;
+          if (unrestIn(v) >= staff.unrest && !revoltIn(v)) easeUnrest(v);
+          else if (foes.length && v === seatOf(army.nation)?.province && mayFortify(v)) fortify(v); // only there, or no war would ever be won
+          else break;
+          busy.add(v);
+        }
       }
     }
     return orders;

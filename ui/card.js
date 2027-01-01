@@ -5,7 +5,7 @@
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
     levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
-    careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, deadlineOf, couriers, wordsOf, isYours, matches, nationNamed
+    careerNow, reserveOf, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, isOccupied, orderOf, deadlineOf, couriers, wordsOf, isYours, matches, nationNamed, costOfKeeping, fortsOf, standing, coalitionOf, headOf, enemiesOf, relationOf, provincesOf, asManpower, recruitsOf, treasuryOf, incomeOf, upkeepOf, goodwill, names, plain
   } = window.GAME;
 
   function button(text, act) {
@@ -41,7 +41,12 @@
     box.append(...items);
     return box;
   };
-  const nation = (n) => nationName(n) + (n === game.nation ? ' (yours)' : '');
+  /** A nation's name, leading to its card. */
+  function nation(n) {
+    const box = make('span');
+    box.append(link(nationName(n), { nation: n }), n === game.nation ? ' (yours)' : '');
+    return box;
+  }
   const people = (n) => n.toLocaleString('en-US');
 
   /** Going there, or why not. */
@@ -78,6 +83,28 @@
 
   /** What each kind of thing shows: a title, a note, rows of [name, value], and lists of [heading, items]. */
   const contents = {
+    nation: (n) => {
+      const armies = standing().filter((a) => a.nation === n);
+      const own = coalitionOf(n);
+      const head = headOf(n);
+      const foes = enemiesOf(n);
+      const land = provincesOf(n);
+      return {
+        title: nationName(n),
+        note: n === game.nation ? 'Your nation.' : relationOf(game.nation, n) === 'war' ? 'At war with you.' : '',
+        rows: [
+          ['Ruler', head ? button(head.name, () => showCharacter(head)) : rulerOf(n)],
+          ['Manpower', asManpower(reserveOf(n)) + ', +' + asManpower(recruitsOf(n)) + ' a season'],
+          ['National Treasury', treasuryOf(n) + ' Wealth, ' + plain(incomeOf(n) - upkeepOf(n)) + ' a season'],
+          ['Provinces', String(land.length)],
+          ['Under arms', people(armies.reduce((sum, a) => sum + a.men, 0)) + ' men in ' + armies.length + (armies.length === 1 ? ' army' : ' armies')],
+          own && ['Coalition', own.name],
+          ['At war with', foes.length ? names(foes) : 'Nobody'],
+          n !== game.nation && ['Goodwill', plain(goodwill(game.nation, n)) || '0']
+        ].filter(Boolean),
+        lists: [['Armies', armies.map(armyLink)], ['Provinces', land.map((v) => link(v.name, { province: v }))]]
+      };
+    },
     army: (a) => {
       const leader = leaderOf(a);
       const officers = officersOf(a);
@@ -92,6 +119,7 @@
           ['Led by', leader ? button(leader.name, () => showCharacter(leader)) : 'Nobody yet: a general will be appointed next season'],
           !leader && officers.length && ['Stands in', button(officers[0].name, () => showCharacter(officers[0]))],
           ['Men', people(a.men)],
+          ['Upkeep', costOfKeeping(a) + ' Wealth a season'],
           ['Morale', known ? a.morale + ' of ' + BATTLES.morale.most : 'Unknown'],
           ['Battle Cards', known ? String(leader ? handOf(leader).length : 0) : 'Unknown'],
           [isAt(a, city) ? 'At' : 'Near', link(city.name, { city })],
@@ -143,6 +171,7 @@
         ['Capital', link(v.capital.name, { city: v.capital })],
         ['Townspeople', 'About ' + people(v.population)],
         siegeOf(v) && ['Besieged by', nationNamed(siegeOf(v).by).short + ', ' + siegeOf(v).done + ' of ' + siegeLength(v) + ' seasons'],
+        ['To besiege', siegeLength(v) + ' seasons' + (fortsOf(v) ? ', +' + fortsOf(v) + ' of them for its walls' : '')],
         ['Unrest', unrestIn(v) + ' of 6'],
         revoltIn(v) && ['Revolt', people(revoltIn(v)) + ' in arms'],
         revoltIn(v) && isSeen(v.name) && ['Rebels’ Morale', BATTLES.rebels.morale + ', with ' + BATTLES.rebels.cards + ' Battle Cards']

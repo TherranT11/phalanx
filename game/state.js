@@ -33,7 +33,7 @@
   };
 
   // What is selected, and what is under the pointer: at most one thing each.
-  const NOTHING = { army: null, asset: null, city: null, province: null };
+  const NOTHING = { army: null, asset: null, city: null, province: null, nation: null };
   const picked = { ...NOTHING };
   const hovered = { ...NOTHING };
 
@@ -45,6 +45,10 @@
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const dateOf = (turn) => SEASONS[turn % 4] + ', ' + (1789 + Math.floor(turn / 4));
 
+  const many = (n) => n.toLocaleString('en-US');
+  /** 'A, B and C'. */
+  const list = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] || '');
+
   function make(tag, className, text) {
     const el = document.createElement(tag);
     if (className) el.className = className;
@@ -53,6 +57,6 @@
   }
 
   window.GAME = {
-    CONTENT, TITLE, $, canvas, ctx, reducedMotion, INK, SEA, TOP_BAR, game, NOTHING, picked, hovered, layers, redraw, dateOf, make
+    CONTENT, TITLE, $, canvas, ctx, reducedMotion, INK, SEA, TOP_BAR, game, NOTHING, picked, hovered, layers, redraw, dateOf, many, list, make
   };
 })();

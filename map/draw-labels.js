@@ -9,15 +9,36 @@
     reducedMotion, redraw, standing, yourArmy, nearestCity, armyById, armyOf, atWar, foesOf, ZONE, couriers, nationNamed
   } = window.GAME;
 
-  let taken = [];
-
+  // What is taken already, by squares of the screen, so that a label is compared only with what is near it
+  const SQUARE = 80; // pixels
+  const taken = new Map();
+  /** Call `job` with each square that a box touches, until it returns true. Returns whether it did. */
+  function squares({ x, y, w, h }, job) {
+    for (let i = Math.floor(x / SQUARE); i * SQUARE < x + w; i++) for (let j = Math.floor(y / SQUARE); j * SQUARE < y + h; j++) if (job(i * 10000 + j)) return true;
+    return false;
+  }
+  function take(box) {
+    squares(box, (key) => {
+      if (taken.has(key)) taken.get(key).push(box);
+      else taken.set(key, [box]);
+    });
+  }
   /** Reserve a box for a label. Returns false if something is already there. */
   function claim(x, y, w, h) {
-    for (const b of taken) {
-      if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y) return false;
-    }
-    taken.push({ x, y, w, h });
+    const box = { x, y, w, h };
+    if (squares(box, (key) => taken.get(key)?.some((b) => x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y))) return false;
+    take(box);
     return true;
+  }
+
+  const widths = new Map(); // of texts already measured, by font
+  document.fonts.addEventListener('loadingdone', () => widths.clear());
+  /** How wide a text is in a font, which is set as well. */
+  function widthOf(font, text) {
+    ctx.font = font;
+    const key = font + text;
+    if (!widths.has(key)) widths.set(key, ctx.measureText(text).width);
+    return widths.get(key);
   }
 
   /** Write a name centred on `p`, or nowhere if something is there already. True if written. */
@@ -78,8 +99,7 @@
   function drawCityLabel(city, p) {
     const size = city.tier === 1 ? 14 : 12.5;
     const text = city.name;
-    ctx.font = (city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif";
-    const w = ctx.measureText(text).width;
+    const w = widthOf((city.tier === 1 ? '700 ' : '600 ') + size + "px 'Inter', system-ui, sans-serif", text);
     const active = city === picked.city || city === hovered.city;
     const forced = active || city.isCapital || isYours(city); // these keep their label in a crowd
     // Try right, left, above, then below the dot.
@@ -155,8 +175,7 @@
 
   /** A plate with words on it, centred on x. */
   function drawSign(text, x, y, h, colour) {
-    ctx.font = '700 ' + (h - 3) + "px 'Inter', system-ui, sans-serif";
-    const w = ctx.measureText(text).width + 9;
+    const w = widthOf('700 ' + (h - 3) + "px 'Inter', system-ui, sans-serif", text) + 9;
     ctx.fillStyle = colour;
     ctx.strokeStyle = '#ffe2a0';
     ctx.lineWidth = 1.5;
@@ -387,7 +406,8 @@
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(layers.unrest ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
+    taken.clear();
+    if (game.you) [flagBox(), ...inRevolt().map(revoltBox), ...(layers.unrest ? provinces.map(unrestBox) : [])].forEach(take); // labels keep clear of these
     camps = [];
     if (game.you) {
       placeArmies();
@@ -409,7 +429,7 @@
 
     const dots = shown.map(({ p }) => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 }));
     const provincesFirst = !nationsShown(); // above their capitals, and over any dot
-    if (!provincesFirst) taken.push(...dots);
+    if (!provincesFirst) dots.forEach(take);
     const cityLabels = shown.filter(({ city }) =>
       city.tier <= tier || priority(city) <= 2);
     // Great cities outrank region names; everything else gives way to them.
@@ -431,7 +451,7 @@
       const moves = [0, 20, -20, 38, -38].filter((dy) => !dy || (land.short && provinceAt(toWorld(p.x, p.y + dy))?.nation === land));
       moves.some((dy) => placeLabel(land.short || land.name, { x: p.x, y: p.y + dy }, style));
     }
-    if (provincesFirst) taken.push(...dots);
+    if (provincesFirst) dots.forEach(take);
     for (const s of CONTENT.seas) {
       placeLabel(s[0], at(s), {
         font: "italic 600 " + (regionSize + 1) + "px Georgia, serif",

@@ -5,7 +5,7 @@
  * thousands rise in revolt, which spends the unrest. Numbers are in data/unrest.js.
  */
 (() => {
-  const { CONTENT, game, provinces, eventsSoFar, chance, note, lucky, onSeason } = window.GAME;
+  const { CONTENT, game, provinces, eventsSoFar, chance, note, lucky, onSeason, many } = window.GAME;
   const RULES = CONTENT.unrest;
 
   const unrestAtFirst = (v) => RULES.provinces[v.name] ?? RULES.nations[v.home.id];
@@ -13,7 +13,6 @@
   /** How many are in revolt in a province, or 0. */
   const revoltIn = (v) => game.life?.revolts[v.name] || 0;
   const inRevolt = () => provinces.filter(revoltIn);
-  const many = (n) => n.toLocaleString('en-US');
 
   /** Unrest goes up by 1, at most to 6, and the die is rolled. Nothing stirs where a revolt already is. */
   function raiseUnrest(v, cause) {
@@ -31,6 +30,9 @@
       if (v.nation === game.nation) note(start + 'no revolt.', v.nation.id);
     }
   }
+
+  /** Unrest goes down by 1. */
+  const easeUnrest = (v) => { game.life.unrest[v.name] = Math.max(0, unrestIn(v) - 1); };
 
   function weaken(v, n) {
     const left = revoltIn(v) - n;
@@ -58,5 +60,5 @@
     }
   });
 
-  Object.assign(window.GAME, { unrestAtFirst, unrestIn, revoltIn, inRevolt, raiseUnrest, beatRevolt, endRevolt });
+  Object.assign(window.GAME, { unrestAtFirst, unrestIn, revoltIn, inRevolt, raiseUnrest, easeUnrest, beatRevolt, endRevolt });
 })();

@@ -155,7 +155,10 @@
     if (asset) visit({ asset }, asset.city);
   });
   $('btnWhole').addEventListener('click', () => flyTo(wholeMap(), 0.7));
-  $('btnNation').addEventListener('click', () => flyTo(viewOf(game.nation), 0.7));
+  $('btnNation').addEventListener('click', () => {
+    select({ nation: game.nation });
+    flyTo(viewOf(game.nation), 0.7);
+  });
   $('btnZoomIn').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1.4));
   $('btnZoomOut').addEventListener('click', () => zoomAt(viewport.w / 2, viewport.h / 2, 1 / 1.4));
   window.addEventListener('hashchange', () => syncScreen(false));

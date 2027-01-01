@@ -6,10 +6,9 @@
 (() => {
   const {
     CONTENT, game, nations, provincesOf, keyOf, revoltIn, standing, armyById, armies, muster, unassigned, appoint, aGeneral, careerOf, enemiesOf, isYours, seatOf, nameOf,
-    treasuryOf, fillTreasury, reserveOf, addReserve, detachments, sway, note, onSeason, addCommon, BATTLES
+    treasuryOf, fillTreasury, reserveOf, addReserve, detachments, sway, note, onSeason, addCommon, BATTLES, many
   } = window.GAME;
   const { found: RULES } = BATTLES;
-  const many = (n) => n.toLocaleString('en-US');
 
   /** Troops leave the reserves, in the capital, for an army. Returns words for it. */
   function detach(army, men) {
@@ -31,7 +30,7 @@
   /** Why a nation cannot found an army at all now, or ''. */
   function whyNoArmy(nation) {
     if (treasuryOf(nation) < RULES.cost) return 'The National Treasury holds only ' + treasuryOf(nation) + '.';
-    if (!detachments(nation).length) return 'There are not enough troops in the reserves.';
+    if (!detachments(nation).length) return 'There is less than 1 Manpower left.';
     if (!grounds(nation).length || !seatOf(nation)) return 'There is nowhere to raise it.';
     return unassigned(nation).length ? '' : 'There is nobody to lead it.';
   }

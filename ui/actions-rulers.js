@@ -4,7 +4,7 @@
 (() => {
   const {
     game, act, nations, nationNamed, influenceOf, goodwill, relationOf, truceOf, dateOf, coalitions, coalitionOf, wars, sideIn, warBetween, whyNotIn, names, atWar, yourNations, nameOf,
-    dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, termsInWords, ledBy, callable, plain, hasRun, treasuryOf, incomeOf, DEALS, make, para, doer, chooser, action, row, addExtra, fillActions, showActions
+    dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, termsInWords, ledBy, callable, plain, hasRun, treasuryOf, budgetOf, DEALS, make, para, doer, chooser, action, row, addExtra, fillActions, showActions, returning
   } = window.GAME;
 
   const STANDS = { war: 'At war', coalition: 'In your coalition', neutral: 'Neutral' };
@@ -36,6 +36,8 @@
       keep(chooser('Terms', [['Terms', kinds]]), chosen.terms, (v) => { chosen.terms = v; }),
       chosen.terms === 'province' && keep(chooser('Province', [['Nearest to you first', lands.map((v) => [v.name, v.name])]]), chosen.province, (v) => { chosen.province = v; }),
       chosen.terms === 'concede' && keep(chooser('Province to give', [['Beside their land', gifts.map((v) => [v.name, v.name])]]), chosen.gift, (v) => { chosen.gift = v; }),
+      returning(by, to).length > 0 && para('Goes back whatever you agree, as no border joins it to whoever holds it: ' + returning(by, to).map((v) => v.name).join(', ') + '.', 'note'),
+      !lands.length && para('None of their provinces borders your land, so you can demand none.', 'note'),
       !gifts.length && para('None of your provinces lies beside their land, so you have none to offer.', 'note'),
       para(termsInWords(terms, by) + (parts.length ? ' On your roll: ' + parts.map(([name, n]) => name + ' ' + plain(n)).join(', ') + '.' : '')),
       hasRun('peace', by, to) ? why('Once a season is enough.') : row(odds(by, to, bonusOf(by, to, terms)), doer('Offer Peace', 0, () => act('peace', by, to, terms))));
@@ -80,7 +82,7 @@
       action('Foreign Affairs', 'Choose a nation to deal with. Your 1D6 + Influence + Goodwill is set against their 1D6 + Influence, and a tie goes to you.',
         yours.length > 1 && keep(chooser('For', [['You speak for', yours.map((n) => [n.id, n.short])]]), by.id, (id) => { chosen.by = nationNamed(id); }),
         keep(chooser('Nation', groups), to.id, (id) => { chosen.to = nationNamed(id); }),
-        para('Your National Treasury holds ' + treasuryOf(by) + ' Wealth, and takes in ' + incomeOf(by) + ' a season.'),
+        para('Your National Treasury holds ' + treasuryOf(by) + ' Wealth, ' + budgetOf(by) + '.'),
         para(nameOf(to) + ', Influence ' + influenceOf(to) + '. Treasury ' + treasuryOf(to) + '. Goodwill ' + plain(goodwill(by, to)) + '. ' + STANDS[relationOf(by, to)] + '.' + (truceOf(by, to) ? ' Truce until ' + dateOf(truceOf(by, to)).replace(',', '') + '.' : ''))),
       gift('envoy', 'Send an Envoy', 'For +1 Goodwill, if they are well received.', 'Send Envoy', 0),
       gift('subsidy', 'Pay a Subsidy', DEALS.subsidy + ' Wealth from your National Treasury to theirs, for +1 Goodwill.', 'Pay ' + DEALS.subsidy + ' Wealth', 0),

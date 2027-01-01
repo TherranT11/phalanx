@@ -3,11 +3,10 @@
  */
 (() => {
   const {
-    $, game, make, nations, nationName, rulerOf, headOf, crownOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, goodwill, truceOf, dateOf, plain, nameOf, isYours, yourNations, dealWith, treasuryOf, incomeOf, provincesOf, showCharacter, showTabs, flyTo, viewOf
+    $, game, make, nations, nationName, rulerOf, headOf, crownOf, wars, enemiesOf, coalitions, membersOf, coalitionOf, relationOf, goodwill, truceOf, dateOf, plain, nameOf, isYours, yourNations, dealWith, treasuryOf, budgetOf, provincesOf, showCharacter, showTabs, flyTo, viewOf, list, select
   } = window.GAME;
 
   const NAMES = { war: 'At War', coalition: 'Coalition', neutral: 'Neutral' };
-  const list = (items) => (items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items.at(-1) : items[0] || '');
   const names = (them) => list(them.map((n) => n.short));
 
   /** A nation's name with its colour, leading there on the map. */
@@ -15,7 +14,10 @@
     const b = make('button', 'link nation-link', n.short);
     b.type = 'button';
     b.style.setProperty('--swatch', n.colour);
-    b.addEventListener('click', () => flyTo(viewOf(n), 0.7));
+    b.addEventListener('click', () => {
+      select({ nation: n });
+      flyTo(viewOf(n), 0.7);
+    });
     return b;
   }
   const chip = (kind, text) => make('span', 'chip ' + kind, text || NAMES[kind]);
@@ -63,7 +65,7 @@
     const own = coalitionOf(yours);
     const foes = enemiesOf(yours);
     $('dealYours').textContent = nationName(yours) + ' is ' + (foes.length ? 'at war with ' + names(foes) : 'at peace') +
-      (own ? ', and ' + (own.head === yours ? 'leads' : 'belongs to') + ' the ' + own.name + '.' : ', and belongs to no coalition.') + ' Its National Treasury holds ' + treasuryOf(yours) + ' Wealth, and takes in ' + incomeOf(yours) + ' a season.';
+      (own ? ', and ' + (own.head === yours ? 'leads' : 'belongs to') + ' the ' + own.name + '.' : ', and belongs to no coalition.') + ' Its National Treasury holds ' + treasuryOf(yours) + ' Wealth, ' + budgetOf(yours) + '.';
     $('dealCoalitions').replaceChildren(...coalitions.map(coalition));
     const now = wars();
     $('dealWars').replaceChildren(...(now.length ? now.map((w) => {

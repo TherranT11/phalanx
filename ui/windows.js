@@ -137,6 +137,8 @@
     if (!news) return;
     $('newsTitle').textContent = news.title;
     $('newsText').textContent = news.text;
+    $('newsRows').replaceChildren(...(news.rows || []).flatMap(([name, value]) => [make('dt', '', name), make('dd', '', value)]));
+    $('newsWindow').classList.toggle('large', Boolean(news.large));
     $('btnNewsYes').textContent = news.yes || 'OK';
     $('btnNewsNo').textContent = news.no || '';
     $('btnNewsNo').hidden = !news.ask;

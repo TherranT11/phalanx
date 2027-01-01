@@ -5,9 +5,8 @@
   const {
     game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf,
     whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, reserveOf, orderOf, wordsOf, deadlineOf, seasonsAway, nearestCity,
-    keepPlace, para, doer, chooser, action, row, addPanel, fillActions
+    keepPlace, para, doer, chooser, action, row, addPanel, fillActions, many, unrestIn, whyNoOrder, whyNoFort, prey, pressChance, whyNoPress, groundOfYours, asManpower
   } = window.GAME;
-  const many = (n) => n.toLocaleString('en-US');
 
   // --- Choosing where to march -----------------------------------------------
 
@@ -98,8 +97,29 @@
   function raise() {
     const { men, costs } = BATTLES.raise;
     const why = whyNoRaise();
-    return action('Raise Troops', 'In your own nation. ' + costs[0] + ' Wealth the first time each season, then ' + costs[1] + ', then ' + costs[2] + '.',
+    return action('Raise Troops', 'In your own nation. ' + costs[0] + ' Wealth the first time each season, then ' + costs[1] + ', then ' + costs[2] + '. It takes 1 of your nation’s Manpower, which is ' + asManpower(reserveOf(game.nation)) + ' now.',
       why ? para(why, 'why') : row(make('span', '', '+' + many(men) + ' men'), doer('Raise: ' + raiseCost() + ' Wealth', raiseCost(), () => act('raise'))));
+  }
+
+  const may = (why, label, button, job) => (why ? para(why, 'why') : row(make('span', '', label), doer(button, 0, job)));
+  function keepOrder() {
+    const v = groundOfYours();
+    return action('Keep Order', 'Once a season. Your men calm the province they stand in, before it comes to a revolt.',
+      para('Unrest in ' + v.name + ': ' + unrestIn(v) + ' of 6.'), may(whyNoOrder(), '−1 Unrest', 'Keep Order', () => act('keepOrder')));
+  }
+  function fortify() {
+    const v = groundOfYours();
+    return action('Fortify', 'Once a season. The province takes one more season to besiege, up to +' + BATTLES.siege.forts + '. Its walls are lost if it falls.',
+      para(v.name + ' takes ' + siegeLength(v) + ' seasons to besiege now.'), may(whyNoFort(), '+1 season of siege', 'Fortify', () => act('build')));
+  }
+  function press() {
+    const ruler = monarch();
+    if (ruler === game.you) return null; // who can declare it
+    const about = 'Once a season. You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you. If you win, they declare war on the neighbour you choose.';
+    if (whyNoPress()) return action('Press for War', about, para(whyNoPress(), 'why'));
+    const on = prey().sort((a, b) => a.short.localeCompare(b.short));
+    const who = chooser('War with', [['Neighbours', on.map((n, i) => [i, n.short])]]);
+    return action('Press for War', about, who, row(make('span', '', 'Chance: ' + pressChance() + '%'), doer('Press for War', 0, () => act('press', on[who.value]))));
   }
 
   function patrol() {
@@ -115,8 +135,8 @@
     const where = chooser('Reinforce', [['Your nation’s armies', ours.map((a) => [a.id, a.name])]]);
     if (picked.army && ours.includes(picked.army)) where.value = picked.army.id;
     const ruler = monarch();
-    const about = many(BATTLES.request.men) + ' men from the reserves, who march to an army from your capital. ' + 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you. There are ' + many(reserveOf(game.nation)) + ' in reserve.';
-    return action('Request Reinforcements', about, where, reserveOf(game.nation) < BATTLES.request.men ? para('There are not enough left to send.', 'why') : row(make('span', '', 'Chance: ' + requestChance() + '%'), doer('Request', 0, () => act('request', armyById(where.value)))),
+    const about = many(BATTLES.request.men) + ' men, from your nation’s Manpower, who march to an army from your capital. ' + 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you. Manpower left: ' + asManpower(reserveOf(game.nation)) + '.';
+    return action('Request Reinforcements', about, where, reserveOf(game.nation) < BATTLES.request.men ? para('There is less than 1 Manpower left.', 'why') : row(make('span', '', 'Chance: ' + requestChance() + '%'), doer('Request', 0, () => act('request', armyById(where.value)))),
       ...game.life.columns.map((c) => para(many(c.men) + ' men are on their way to the ' + armyById(c.army).name + ': about ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season.' : ' seasons.'))));
   }
 
@@ -135,7 +155,7 @@
       return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command],
         ...(orders ? [['Current Orders', wordsOf(orders)], ['Deadline', deadlineOf(orders)]] : [])];
     },
-    boxes: () => [cards(), march(), besiege(), drill(), raise(), patrol(), request()].filter(Boolean)
+    boxes: () => [cards(), march(), besiege(), drill(), raise(), keepOrder(), fortify(), press(), patrol(), request()].filter(Boolean)
   });
   addPanel('commanders', { facts: () => [], boxes: () => [para(/admiral|navy/i.test(game.you.position) ? 'Only Travel, for now. Fleets for admirals are still to come.'
     : game.life.barred > game.turn ? 'You have been dismissed, and cannot lead an army until ' + dateOf(game.life.barred).replace(',', '') + '.' : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });

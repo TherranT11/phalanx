@@ -8,9 +8,9 @@
  */
 (() => {
   const {
-    CONTENT, game, areNeighbours, nations, nationNamed, provinces, provincesOf, far, chance, lucky, note, tell, rulerOf, treasuryOf, fillTreasury, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
+    CONTENT, game, nations, nationNamed, provinces, provincesOf, lucky, note, tell, rulerOf, treasuryOf, fillTreasury, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
     DEALS: RULES, headOf, influenceOf, ruledNations, isYours, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, coalitions, membersOf, coalitionOf, relationOf,
-    goodwill, addGoodwill, truceOf, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isWar, upper
+    goodwill, addGoodwill, truceOf, names, called, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isWar, upper, twoDice, oddsOf, standing, many, list, reachOf, mayTake
   } = window.GAME;
   const { fronts } = CONTENT.officers;
   const nameOf = (nation) => (headOf(nation) ? headOf(nation).name : rulerOf(nation));
@@ -20,15 +20,9 @@
   // --- The throw -------------------------------------------------------------
 
   /** How often, in 100, one nation gets what it asks of another. */
-  function dealChance(by, to, bonus = 0) {
-    const ahead = influenceOf(by) + goodwill(by, to) + bonus - influenceOf(to);
-    let good = 0;
-    for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + ahead >= b) good++;
-    return Math.round(good / 0.36);
-  }
+  const dealChance = (by, to, bonus = 0) => oddsOf(influenceOf(by) + goodwill(by, to) + bonus - influenceOf(to));
   function deal(by, to, what, bonus = 0) {
-    const rand = chance(game.life.luck + what + by.id + to.id + game.turn + '/' + game.life.left);
-    const [mine, theirs] = [1, 2].map(() => 1 + Math.floor(rand() * 6));
+    const [mine, theirs] = twoDice(what + by.id + to.id + game.turn + '/' + game.life.left);
     const extra = goodwill(by, to) + bonus;
     const [a, b] = [mine + influenceOf(by) + extra, theirs + influenceOf(to)];
     const who = isYours(by) ? 'you' : nameOf(by);
@@ -67,6 +61,16 @@
 
   // --- War -------------------------------------------------------------------
 
+  const menOf = (ids) => standing().filter((a) => ids.includes(a.nation.id)).reduce((n, a) => n + a.men, 0);
+  /** A window for everybody: a war has begun, or some have come into it. */
+  function proclaim(war, by, on, attacked = true) {
+    const yours = sideIn(war, game.nation);
+    const sides = yours === 'b' ? [war.b, war.a] : [war.a, war.b];
+    tell('War is declared', (attacked ? upper(called(by)) + ' goes to war with ' : 'War breaks out between ' + called(by) + ' and ') + list(on.map(called)) + '.' + (yours ? ' Your nation is at war.' : ''), {
+      large: true, rows: sides.map((ids) => [names(ids.map(nationNamed)), many(menOf(ids)) + ' men under arms'])
+    });
+  }
+
   const isDeclared = (by, on) => game.life.declared.some(([a, b]) => a === by.id && b === on.id);
   function whyNoWar(by, on) {
     if (by === on || isYours(on)) return 'You rule both.';
@@ -104,10 +108,10 @@
       addGoodwill(n, on, RULES.refuse);
       note(n.short + ' will not fight for ' + on.short + ', and is put out of the ' + c.name + '.', n.id);
     }
+    proclaim(war, by, [on]);
     for (const n of [...come, ...stay].filter(isYours)) {
       ask(on.short + ' is attacked', by.short + ' has gone to war with ' + on.short + ', your partner in the ' + c.name + '. Will you fight beside them? If not, ' + (n === c.head ? 'they will remember it.' : 'you are put out of the coalition.'), 'Go to war', 'Refuse', { kind: 'aid', war: war.id, nation: n.id, for: on.id });
     }
-    if (isYours(on)) tell(by.short + ' attacks you', by.short + ' has gone to war with ' + on.short + '.' + (joining.length ? ' ' + names(joining) + (joining.length > 1 ? ' come' : ' comes') + ' to your aid.' : ' You stand alone.'));
   }
   const whyNoWarNow = (by, on) => atWar(by, on) || relationOf(by, on) === 'coalition' || truceOf(by, on) || !provincesOf(on).length || !provincesOf(by).length;
 
@@ -124,12 +128,51 @@
     const all = Object.entries(war.taken).map(([name, id]) => ({ v: provinces.find((o) => o.name === name), from: nationNamed(id) })).filter(({ v, from }) => v.nation !== from);
     return [all.filter(({ v }) => war[side].includes(v.nation.id)), all.filter(({ from }) => war[side].includes(from.id))];
   }
+  /** Land taken in a war that no border joins to whoever holds it. It cannot be kept in a peace. */
+  function cutOff(war, nation) {
+    const reach = new Map();
+    const joined = (v) => {
+      if (!reach.has(v.nation)) reach.set(v.nation, reachOf(v.nation));
+      return reach.get(v.nation).has(v);
+    };
+    return fallen(war, nation).flat().filter(({ v }) => !joined(v));
+  }
+  /** Of some fallen provinces, those that a peace between two nations decides about. */
+  function settledBy(war, by, to, land) {
+    const both = [by.id, to.id];
+    const whole = both.every((id) => id === war.a[0] || id === war.b[0]);
+    return land.filter(({ v, from }) => whole || (both.includes(from.id) && both.includes(v.nation.id)));
+  }
+  /** Two nations stop fighting, and what cannot be kept goes back. Returns whoever fights on, and a function that tells everybody how it ended. */
+  function conclude(war, by, to) {
+    const whole = [by.id, to.id].every((id) => id === war.a[0] || id === war.b[0]);
+    const theirs = whole ? [...war.a, ...war.b] : [by.id, to.id];
+    const before = new Map(provinces.map((v) => [v, war.taken[v.name] || v.nation.id]));
+    const battles = whole ? war.battles || 0 : Math.min(...theirs.map((id) => war.fought?.[id] || 0)); // those of whoever leaves it
+    const lost = theirs.map((id) => [nationNamed(id).short + ' Men Lost', many(war.fallen?.[id] || 0)]);
+    for (const { v, from } of settledBy(war, by, to, cutOff(war, by))) hand(v, from);
+    const still = endWar(war, by, to);
+    const end = (more = '') => {
+      const gains = {};
+      for (const [v, was] of before) {
+        if (v.nation.id === was || !theirs.includes(was) || !theirs.includes(v.nation.id)) continue;
+        const key = upper(called(v.nation)) + '/' + called(nationNamed(was));
+        gains[key] = [...(gains[key] || []), v.name];
+      }
+      const words = Object.entries(gains).map(([key, land]) => key.split('/')[0] + ' gains ' + list(land) + ' from ' + key.split('/')[1] + '.');
+      tell('Peace', 'The war between ' + called(by) + ' and ' + called(to) + ' has ended.' + (still ? ' It goes on without ' + called(still === by ? to : by) + '.' : ''), {
+        large: true, rows: [['Total Battles', String(battles)], ...lost, ['Result of Peace', [...words, more].filter(Boolean).join(' ') || 'No land changes hands.']]
+      });
+    };
+    return { still, end };
+  }
   const yearsOf = (war) => Math.floor((game.turn - war.since) / 4);
   /** What the war, and the terms, add to a roll for peace: [[why, how much]]. */
   function peaceBonus(by, to, terms) {
     const war = warBetween(by, to);
     const { most, tired, demand } = RULES.peace;
-    const [won, lost] = fallen(war, by).map((l) => l.length);
+    const back = new Set(cutOff(war, by).map(({ v }) => v));
+    const [won, lost] = fallen(war, by).map((l) => l.filter(({ v }) => !back.has(v)).length);
     const parts = [['Battles and provinces', Math.max(-most, Math.min(most, scoreFor(war, by)))], ['Years of war', yearsOf(war) * tired]];
     if (terms.kind !== 'back') parts.push(['Land you keep', -won], ['Land they keep', lost]);
     if (terms.kind === 'wealth') parts.push(['The Wealth you ask', -demand]);
@@ -138,14 +181,12 @@
     return parts.filter(([, n]) => n);
   }
   const bonusOf = (by, to, terms) => peaceBonus(by, to, terms).reduce((n, [, m]) => n + m, 0);
-  /** Provinces one nation could ask of another: the nearest to its own land, but never the seat of its government. */
-  function askable(by, to) {
-    const own = provincesOf(by);
-    const near = (v) => Math.min(...own.map((o) => far(o.middle, v.middle)));
-    return provincesOf(to).filter((v) => v !== seatOf(to).province).map((v) => ({ v, d: near(v) })).sort((a, b) => a.d - b.d).slice(0, 8).map(({ v }) => v);
-  }
   /** Provinces one nation could give up to another: those beside its land, but never the seat of government. */
-  const concedable = (by, to) => provincesOf(by).filter((v) => v !== seatOf(by).province && provincesOf(to).some((o) => areNeighbours(v, o))).sort((a, b) => a.name.localeCompare(b.name));
+  const concedable = (by, to) => provincesOf(by).filter((v) => v !== seatOf(by).province && mayTake(to, v)).sort((a, b) => a.name.localeCompare(b.name));
+  /** Provinces one nation could ask of another. */
+  const askable = (by, to) => concedable(to, by);
+  /** Land taken by two nations that goes back whatever they agree, as its holder could not reach it. */
+  const returning = (by, to) => settledBy(warBetween(by, to), by, to, cutOff(warBetween(by, to), by)).map(({ v }) => v);
   const termsInWords = (terms, by) => ({
     keep: 'Each side keeps what it holds.', back: 'All the land taken is given back.',
     wealth: 'Each side keeps what it holds, and ' + by.short + '’s treasury is paid ' + RULES.peace.wealth + ' Wealth.', province: 'Each side keeps what it holds, and ' + by.short + ' is given ' + terms.province + '.', concede: 'Each side keeps what it holds, and ' + by.short + ' gives up ' + terms.province + '.'
@@ -153,15 +194,17 @@
 
   function makePeace(by, to, terms) {
     const war = warBetween(by, to);
-    if (terms.kind === 'back') {
-      const both = [by.id, to.id];
-      const whole = both.every((id) => id === war.a[0] || id === war.b[0]);
-      for (const { v, from } of fallen(war, by).flat()) if (whole || (both.includes(from.id) && both.includes(v.nation.id))) hand(v, from);
+    if (terms.kind === 'back') for (const { v, from } of settledBy(war, by, to, fallen(war, by).flat())) hand(v, from);
+    const { still, end } = conclude(war, by, to);
+    let paid = '';
+    if (terms.kind === 'wealth') {
+      const wealth = fillTreasury(to, -RULES.peace.wealth);
+      fillTreasury(by, wealth);
+      paid = upper(called(to)) + ' pays ' + called(by) + ' ' + wealth + ' Wealth.';
     }
-    if (terms.kind === 'wealth') fillTreasury(by, fillTreasury(to, -RULES.peace.wealth));
     if (terms.kind === 'province') hand(provinces.find((v) => v.name === terms.province), by);
     if (terms.kind === 'concede') hand(provinces.find((v) => v.name === terms.province), to);
-    const still = endWar(war, by, to);
+    end(paid);
     note(by.short + ' and ' + to.short + ' make peace. ' + termsInWords(terms, by) + (still ? ' The war goes on without ' + (still === by ? to : by).short + '.' : ''), (isYours(by) ? to : by).id);
   }
   function peace(by, to, terms) {
@@ -299,6 +342,7 @@
     const war = warNamed('h' + i);
     if (war) for (const n of fit) join(war, 'b', n);
     else beginWar([lead], fit, { id: 'h' + i, name: f.name, front: i });
+    proclaim(warNamed('h' + i), lead, fit, false); // history does not say here who began it
     return true;
   }
 
@@ -342,10 +386,11 @@
       for (const n of yours) urge(n, [n], 'Your ministers urge war with ' + lead.short + (rest.length ? ', beside ' + names(rest) : '') + '.');
     }
     // Wars that end, and everything else that depends on war or peace
+    const ended = [];
     const settle = (war, restore) => {
       const [a, b] = [war.a[0], war.b[0]].map(nationNamed);
       if (!isYours(a) && !isYours(b)) {
-        endWar(war, a, b);
+        ended.push(conclude(war, a, b).end); // told once treaties are signed as well
         if (!restore.length && !timeline.some((e) => e.turn === turn && e.peace?.includes(a.id) && e.peace.includes(b.id))) note(a.short + ' and ' + b.short + ' make peace.', a.id);
         return;
       }
@@ -382,6 +427,7 @@
         }
       }
     }
+    ended.forEach((end) => end());
   }
 
   // --- The end of a season ---------------------------------------------------
@@ -431,6 +477,6 @@
   });
 
   Object.assign(window.GAME, {
-    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
+    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, returning, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
   });
 })();

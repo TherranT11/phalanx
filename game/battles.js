@@ -14,9 +14,8 @@
 (() => {
   const {
     CONTENT, game, provinces, provinceAt, chance, keyOf, personByKey, far, here, note, statsOf, learnCommand, gainLegacy, revoltIn, endRevolt, timeline, atWar, allied, scored, nationNamed, upper,
-    onSeasonEnd, onLeaving, standing, armyById, changeArmy, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, towards, marchOf, rebelsFacing, moveColumns
+    onSeasonEnd, onLeaving, standing, armyById, changeArmy, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, towards, marchOf, rebelsFacing, moveColumns, many, tally, warBetween
   } = window.GAME;
-  const many = (n) => n.toLocaleString('en-US');
 
   // --- Cards -----------------------------------------------------------------
 
@@ -165,12 +164,15 @@
 
   const round = (n) => Math.round(n / 100) * 100;
 
-  function suffer(side, share, most, change) {
+  /** Men fall on one side. `lost` counts them for each nation. */
+  function suffer(side, share, most, change, lost) {
     const fallen = Math.min(round(side.men * share), most);
     for (const { id, men } of side.armies) {
       const army = armyById(id);
-      const left = army.men - round(fallen * men / side.men);
-      changeArmy(army, { men: left < RULES.gone ? 0 : left, morale: boundMorale((id === side.lead ? side.morale : army.morale) + change) });
+      let left = army.men - round(fallen * men / side.men);
+      if (left < RULES.gone) left = 0;
+      lost[army.nation.id] = (lost[army.nation.id] || 0) + army.men - left;
+      changeArmy(army, { men: left, morale: boundMorale((id === side.lead ? side.morale : army.morale) + change) });
     }
   }
   /**
@@ -211,13 +213,18 @@
     const { won, lost } = RULES.morale;
     const where = (s) => (s.revolt ? provinceOf(s.revolt).middle : armyById(s.lead));
     const from = { x: where(winner).x, y: where(winner).y };
-    if (!winner.revolt) suffer(winner, RULES.lost.won, winner.fallen, won);
+    const gone = {};
+    if (!winner.revolt) suffer(winner, RULES.lost.won, winner.fallen, won, gone);
     if (loser.revolt) endRevolt(provinceOf(loser.revolt));
     else {
-      suffer(loser, RULES.lost.lost, loser.fallen, lost);
+      suffer(loser, RULES.lost.lost, loser.fallen, lost, gone);
       for (const { id } of loser.armies) if (armyById(id).men) retreat(armyById(id), from, RULES.retreat * (b.march || marchOf(false)));
     }
-    if (!winner.revolt && !loser.revolt) scored(nationNamed(winner.nation), nationNamed(loser.nation));
+    if (!winner.revolt && !loser.revolt) {
+      const sides = [winner, loser].map((s) => nationNamed(s.nation));
+      scored(...sides);
+      if (warBetween(...sides)) tally(warBetween(...sides), gone);
+    }
     const broken = loser.armies.map(({ id }) => armyById(id)).filter((a) => !a.men);
     b.rolls = learn(b, winner);
     const line = (s) => (s.leader ? personByKey(s.leader).name + ' with ' : s.revolt ? 'the rebels, ' : 'the ' + s.name + ' with ') + many(s.men) + (s.revolt ? ' strong' : '') + ' (' + totalOf(s) + ')' + (s.revolt ? ',' : '');
