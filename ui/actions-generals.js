@@ -3,8 +3,8 @@
  */
 (() => {
   const {
-    $, game, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, CARDS, valueOf, points, statsOf,
-    whyNoMarch, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, seasonsAway, nearestCity,
+    $, game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, CARDS, valueOf, points, statsOf,
+    whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, seasonsAway, nearestCity,
     keepPlace, para, doer, chooser, action, row, addPanel, fillActions
   } = window.GAME;
   const many = (n) => n.toLocaleString('en-US');
@@ -75,7 +75,17 @@
           fillActions();
         })));
     }
+    if (whyNoMarch(false)) return action('March', about, para(whyNoMarch(false), 'why'));
     return action('March', about, row(doer('March', 0, () => startAiming(false)), ...(whyNoMarch(true) ? [] : [doer('Forced March', 0, () => startAiming(true))])), whyNoMarch(true) && para(whyNoMarch(true), 'why'));
+  }
+
+  function besiege() {
+    const v = siegeFor(yourArmy());
+    const now = v && siegeOf(v)?.by === game.nation.id ? siegeOf(v).done : 0;
+    return action('Besiege', 'From within ' + BATTLES.zone + ' km of the capital of an enemy’s province. Small provinces fall after ' + BATTLES.siege.seasons[0] + ' seasons and great ones after ' + BATTLES.siege.seasons.at(-1) +
+      '. Your army cannot march meanwhile, and an enemy army nearby spoils the season’s work.',
+      v && para(v.name + ': ' + now + ' of ' + siegeLength(v) + ' seasons done.'),
+      whyNoSiege() ? para(whyNoSiege(), 'why') : row(make('span', '', v.capital.name), doer('Besiege', 0, () => act('besiege'))));
   }
 
   function drill() {
@@ -145,10 +155,10 @@
       const army = yourArmy();
       return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command]];
     },
-    boxes: () => [battlePlan(), march(), drill(), raise(), patrol(), request()]
+    boxes: () => [battlePlan(), march(), besiege(), drill(), raise(), patrol(), request()]
   });
   addPanel('commanders', { facts: () => [], boxes: () => [para(/admiral|navy/i.test(game.you.position) ? 'Only Travel, for now. Fleets for admirals are still to come.'
-    : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });
+    : game.life.barred > game.turn ? 'You have been dismissed, and cannot lead an army until ' + dateOf(game.life.barred).replace(',', '') + '.' : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });
 
   Object.assign(window.GAME, { aiming, stopAiming, aimAt });
 })();

@@ -384,8 +384,8 @@
 
   /** So many in revolt in a province, centred on a point of the screen. */
   function drawRebels(v, n, x, y, scale) {
-    const stripes = torn[v.name] || torn[v.nation.id] || [v.nation.colour, WHITE, RED];
-    const list = turbans.includes(v.nation.id) ? rebels.map((r) => ({ ...r, hat: 'turban' })) : rebels;
+    const stripes = torn[v.name] || torn[v.home.id] || [v.home.colour, WHITE, RED];
+    const list = turbans.includes(v.home.id) ? rebels.map((r) => ({ ...r, hat: 'turban' })) : rebels;
     drawGroup('rebels ' + v.name, list, n, x, y, scale, () => flags.upright(...stripes), stripes);
   }
 

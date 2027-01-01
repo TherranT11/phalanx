@@ -9,7 +9,7 @@
  */
 (() => {
   const {
-    CONTENT, game, nations, project, provinceAt, chance, keyOf, far, note, statsOf, gainLegacy, revoltIn, inRevolt, endRevolt, timeline,
+    CONTENT, game, project, cities, provinceAt, chance, keyOf, far, note, statsOf, gainLegacy, revoltIn, inRevolt, endRevolt, timeline, atWar, allied,
     onSeasonEnd, standing, armyById, changeArmy, recount, yourArmy, nearestCity, groundOf, leaderOf
   } = window.GAME;
   const RULES = CONTENT.battles;
@@ -17,24 +17,16 @@
   const ZONE = RULES.zone * KM;
   const many = (n) => n.toLocaleString('en-US');
 
-  // --- Who fights whom -------------------------------------------------------
-
-  /** Whether two nations are at war this season. In data/officers.js the first side is against the rest. */
-  const atWar = (a, b) => a !== b && CONTENT.officers.fronts.some((f) => !f.rising && f.from <= game.turn && (f.to === null || game.turn <= f.to) &&
-    f.sides.includes(a.id) && f.sides.includes(b.id) && (f.sides[0] === a.id || f.sides[0] === b.id));
-  const enemiesOf = (nation) => nations.filter((n) => atWar(n, nation));
-  /** Nations with an enemy in common let each other's armies through. */
-  const allied = (a, b) => a !== b && !atWar(a, b) && enemiesOf(a).some((n) => atWar(n, b));
-  const mayEnter = (nation, land) => land === nation || RULES.openTo.includes(land.id) || atWar(nation, land) || allied(nation, land);
-
   // --- Marching --------------------------------------------------------------
 
+  const mayEnter = (nation, land) => land === nation || RULES.openTo.includes(land.id) || atWar(nation, land) || allied(nation, land);
+
   const STEP = 4; // how finely the ground is felt, in map units
-  const ground = new Map(); // the nation at a point, or null for sea and desert, as it is asked for
+  const ground = new Map(); // the province at a point, or null for sea and desert, as it is asked for
   function landAt(x, y) {
     const key = Math.round(x / 3) * 100000 + Math.round(y / 3);
-    if (!ground.has(key)) ground.set(key, provinceAt({ x, y })?.nation || null);
-    return ground.get(key);
+    if (!ground.has(key)) ground.set(key, provinceAt({ x, y }));
+    return ground.get(key)?.nation || null;
   }
 
   /** How far an army can go from now to the end of the season, in map units. */
@@ -72,8 +64,16 @@
     const a = i * Math.PI / 45;
     return reach(army, { x: army.x + Math.cos(a) * range, y: army.y + Math.sin(a) * range }, range);
   });
+  /** The city to go by when the straight way is barred, by water for instance. Null if none helps. */
+  function cityOnTheWay(army, to) {
+    const direct = far(army, to);
+    const ways = cities.map((c) => ({ c, d: far(army, c) + far(c, to) })).filter(({ c, d }) => d < 2.2 * direct + 150 * KM && far(army, c) > STEP && far(c, to) > 0);
+    const found = ways.sort((a, b) => a.d - b.d).slice(0, 50).find(({ c }) => reach({ x: c.x, y: c.y, nation: army.nation }, to, Infinity).whole && reach(army, c, Infinity).whole);
+    return found ? found.c : null;
+  }
   /** The best an army can do towards somewhere, going round whatever is in the way. */
-  function towards(army, to, range) {
+  function towards(army, goal, range) {
+    const to = reach(army, goal, Infinity).whole ? goal : cityOnTheWay(army, goal) || goal;
     let best = { x: army.x, y: army.y };
     for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1]) {
       const a = Math.atan2(to.y - army.y, to.x - army.x) + turn;
@@ -235,6 +235,7 @@
     if (broken.length) recount();
     const you = sides[mine];
     if (!you) return;
+    if (mine === w) game.life.victory = game.turn;
     report.legacy = gainLegacy(RULES.legacy[mine === w ? 'won' : 'lost']).trim();
     report.left = you.lead.men;
     report.morale = you.lead.morale;
@@ -298,8 +299,9 @@
 
   // --- The end of a season ---------------------------------------------------
 
+  const lately = { sieges: new Map() }; // which armies besiege which provinces, in the season just ending
   const planners = [];
-  /** Have a say in where armies go: a function that returns [{ army, to }]. */
+  /** Have a say in what armies do: a function that returns [{ army, to }] or [{ army, siege }]. */
   const onMarching = (plan) => planners.push(plan);
 
   onSeasonEnd(() => {
@@ -307,7 +309,9 @@
     game.turn--; // all this is still the season before
     const range = marchOf(false);
     const mine = yourArmy();
-    const orders = planners.flatMap((plan) => plan());
+    const plans = planners.flatMap((plan) => plan());
+    const orders = plans.filter((o) => o.to);
+    lately.sieges = new Map(plans.filter((o) => o.siege).map((o) => [o.army, o.siege]));
     if (mine && life.march) orders.push({ army: mine, to: life.march });
     marchAll(orders);
     game.turn++;
@@ -330,7 +334,7 @@
   if (lost.length) throw new Error('No such army: ' + lost);
 
   Object.assign(window.GAME, {
-    BATTLES: RULES, KM, ZONE, atWar, enemiesOf, allied, marchOf, reach, ringOf, towards, foesOf, rebelsFacing, CARDS, valueOf, handOf, drawCards, points, sum,
+    BATTLES: RULES, KM, ZONE, lately, marchOf, reach, ringOf, towards, foesOf, rebelsFacing, CARDS, valueOf, handOf, drawCards, points, sum,
     columnsTo, seasonsAway, onMarching, boundMorale
   });
 })();

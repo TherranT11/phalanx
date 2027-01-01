@@ -49,6 +49,7 @@ window.CONTENT.officers = {
     { name: 'the war for the Polish constitution', from: 12, to: 13, sides: ['poland', 'russia'], in: ['Volhynia', 'Podolia', 'Lithuania', 'Minsk and Polesia', 'Lesser Poland'] },
     { name: 'the war of France against the kings', from: 12, to: null, sides: ['france', 'austria', 'prussia'],
       in: ['Picardy and Flanders', 'Austrian Netherlands', 'Champagne and Lorraine', 'Alsace', 'Rhineland'] },
+    { name: 'the war of France against Britain and the Dutch', from: 15, to: null, sides: ['france', 'britain', 'dutch'], in: ['States Brabant', 'Holland'] },
     { name: 'the French attack on Savoy and Nice', from: 14, to: null, sides: ['france', 'sardinia'], in: ['Savoy', 'Nice', 'Provence'] },
 
     { name: 'the troubles in Paris', from: 1, to: 2, sides: ['france'], in: ['Île-de-France'], rising: true },

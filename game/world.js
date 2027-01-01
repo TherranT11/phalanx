@@ -5,7 +5,7 @@
  * "world" units. The camera then turns world into screen.
  */
 (() => {
-  const { CONTENT } = window.GAME;
+  const { CONTENT, game } = window.GAME;
   const { coast, shapes, mountains } = CONTENT;
 
   // Lambert conformal conic; one degree of latitude is about 40 world units.
@@ -75,7 +75,8 @@
     };
     governedPath.addPath(nation.path);
     nation.provinces = n.provinces.map(([name, at, list]) => {
-      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
+      // `home` is the nation it began in, and `nation` whoever holds it now
+      const province = { name, home: nation, get nation() { return (game.life?.owners[name] && nationNamed(game.life.owners[name])) || nation; }, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
         id: n.id + '/' + city,
         name: city,
@@ -130,7 +131,7 @@
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
-    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.nation.path)) || null;
+    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.home.path)) || null;
     return found && isLand(p) ? found : null;
   }
 

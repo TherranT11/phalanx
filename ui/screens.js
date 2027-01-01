@@ -9,7 +9,7 @@
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
-    armyOf, snapshot, startMarches, stopAiming, showBattle
+    armyOf, snapshot, startMarches, stopAiming, showNews, fillDiplomacy
   } = window.GAME;
 
   function read(hash) {
@@ -35,7 +35,9 @@
   function advanceSeason() {
     stopAiming();
     const before = snapshot();
+    const held = JSON.stringify(game.life.owners);
     passSeason();
+    if (JSON.stringify(game.life.owners) !== held) refreshOverview();
     startMarches(before);
     keepPlace();
     forgetResult();
@@ -44,7 +46,8 @@
     fillCharacter();
     select(picked); // who rules, and who lives there, may have changed
     announceEvents();
-    showBattle();
+    fillDiplomacy();
+    showNews();
   }
 
   onAct(() => {
@@ -78,9 +81,9 @@
     showCharacter();
     showActions(false);
     stopAiming();
-    if (game.nation !== before) refreshOverview(); // its border is in gold
     if (game.screen === 'map') {
       findPlace();
+      refreshOverview(); // your border is in gold, and provinces may have changed hands
       showYou();
       forgetResult();
       fillActions();
@@ -91,6 +94,7 @@
     } else {
       game.turn = 0;
       setLife(null);
+      if (before) refreshOverview();
       Object.assign(cam, homeView());
       if (game.screen === 'people') fillPeople(game.nation);
     }
@@ -100,7 +104,7 @@
     if (game.screen === 'map') {
       showOpening();
       showDeath();
-      showBattle();
+      showNews();
     }
   }
 

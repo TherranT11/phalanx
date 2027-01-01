@@ -263,7 +263,7 @@ function check(what, good, seen) {
         // Borders and seas
         const mine = begin('france/Victor François, Duke of Broglie');
         const can = (army, name) => G.reach(army, city(name), 1e4 * G.KM).whole;
-        out.ways = [can(mine, 'Paris'), can(mine, 'Madrid'), can(mine, 'London'), can(mine, 'Frankfurt'), can(mine, 'Palermo')].join();
+        out.ways = [can(mine, 'Paris'), can(mine, 'Madrid'), can(mine, 'London'), can(mine, 'Frankfurt'), can(mine, 'Palermo'), can(mine, 'Turin')].join();
         out.wars = ['france/austria', 'russia/ottoman', 'austria/ottoman', 'austria/russia'].map((p) => { const [a, b] = p.split('/').map(G.nationNamed); return G.atWar(a, b) + '' + G.allied(a, b); }).join();
         // An enemy's zone stops a march, and there is a battle whoever marched
         const seen = { zones: 0, battles: 0, walls: 0, jumps: 0 };
@@ -357,6 +357,136 @@ function check(what, good, seen) {
         return out;
       })
     };
+    Object.assign(apart, {
+      sieges: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
+        const province = (name) => G.provinces.find((v) => v.name === name);
+        const alone = (...kept) => { for (const a of G.armies) if (!kept.includes(a)) G.changeArmy(a, { men: 0 }); G.recount(); };
+        const out = {};
+        const yedisan = province('Yedisan');
+        const camp = (luck) => { const army = begin('russia/Grigory Potemkin', luck); alone(army); G.changeArmy(army, { x: yedisan.capital.x, y: yedisan.capital.y }); return army; };
+        let army = camp('s');
+        out.before = [yedisan.nation.id, G.siegeFor(army) === yedisan, G.siegeLength(yedisan)].join();
+        out.same = Boolean(G.act('besiege')) && !G.act('march', { x: army.x + 5, y: army.y });
+        G.passSeason();
+        out.one = JSON.stringify(G.siegeOf(yedisan));
+        G.act('besiege');
+        G.passSeason();
+        out.fell = [yedisan.nation.id, yedisan.home.id, game.life.legacy, game.life.news.map((n) => n.title)].join();
+        const kept = JSON.parse(JSON.stringify(game.life));
+        G.setLife(null);
+        out.reset = yedisan.nation.id;
+        G.setLife({ ...G.newLife(game.you), ...kept });
+        out.saved = yedisan.nation.id;
+        // Beside one of your own side, the credit is yours
+        army = begin('russia/Grigory Potemkin', 'b');
+        const kutuzov = G.standing().find((a) => G.leaderOf(a)?.name === 'Mikhail Kutuzov');
+        alone(army, kutuzov);
+        for (const a of [army, kutuzov]) G.changeArmy(a, { x: yedisan.capital.x, y: yedisan.capital.y });
+        for (let i = 0; i < 2; i++) { G.act('besiege'); G.passSeason(); }
+        out.credit = game.life.news.map((n) => n.title).join();
+        // It is lifted when nobody goes on with it, and an enemy nearby spoils a season
+        camp('l');
+        G.act('besiege');
+        G.passSeason();
+        G.passSeason();
+        out.lifted = G.siegeOf(yedisan) === null && game.life.log.some((e) => /siege of Ochakov is lifted/.test(e.text));
+        army = camp('e');
+        const foe = G.armyById('ottoman/Army of Bosnia');
+        G.changeArmy(foe, { men: 1000, x: army.x - 20, y: army.y });
+        G.changeArmy(army, { men: 90000 });
+        G.act('besiege');
+        G.passSeason();
+        out.spoiled = [G.siegeOf(yedisan) === null, G.far(foe, yedisan.capital) < G.ZONE || !foe.men].join();
+        // Whole campaigns: nothing breaks, something falls, and the partition of Poland goes through
+        out.falls = 0;
+        out.bad = [];
+        for (let k = 0; k < 4; k++) {
+          begin('france/Christophe-Philippe Oberkampf', 'c' + k);
+          for (let t = 0; t < 15; t++) G.passSeason();
+          const { log, owners, orders } = game.life;
+          out.falls += log.filter((e) => / falls .*of siege/.test(e.text)).length;
+          if (owners['Greater Poland'] !== 'prussia') out.bad.push('Poland ' + k);
+          for (const [name, id] of Object.entries(owners)) if (!province(name) || !G.nationNamed(id) || province(name).home.id === id) out.bad.push(name + id);
+          if (orders.some((o) => !G.armyById(o.army))) out.bad.push('order');
+          for (const e of log) if (/undefined|NaN|null|\[object/.test(e.text)) out.bad.push(e.text);
+        }
+        G.setLife(null);
+        return out;
+      }),
+      orders: aside(() => {
+        const G = window.GAME;
+        const { game } = G;
+        const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); return G.yourArmy(); };
+        const out = {};
+        begin('russia/Catherine II', 'o');
+        const yours = G.yourArmies();
+        out.yours = yours.length > 2 && yours.every((a) => a.nation.id === 'russia');
+        const suvorov = yours.find((a) => G.leaderOf(a)?.name === 'Alexander Suvorov');
+        const left = game.life.left;
+        out.given = [0, 1, 2, 3].map((i) => G.giveOrder(yours[i], 'free', '')).join() + ' ' + (left === game.life.left);
+        G.passSeason();
+        out.again = G.ordersLeft();
+        out.wrong = G.giveOrder(suvorov, 'conquer', 'Savoy') || G.giveOrder(G.armyById('ottoman/Army of Bosnia'), 'free', '');
+        // Every kind makes sense for some army
+        out.kinds = Object.keys(G.ORDER_KINDS).map((k) => k + (k === 'suppress' || yours.some((a) => G.choicesFor(a, k).length) ? '' : ' none')).join();
+        // A courier in danger is caught about once in six seasons, and otherwise arrives when said
+        let [caught, came, late] = [0, 0, 0];
+        for (let i = 0; i < 150; i++) {
+          begin('russia/Catherine II', 'c' + i);
+          const army = G.armyById(suvorov.id);
+          G.giveOrder(army, 'conquer', 'Yedisan');
+          const due = G.ridesFor(G.here(), army);
+          for (let t = 0; t < 3 && G.couriers().some((o) => o.yours); t++) G.passSeason();
+          const log = game.life.log.map((e) => e.text).join(' ');
+          if (/courier to .* is caught/.test(log)) caught++;
+          else if (/Your order reaches/.test(log)) { came++; if (game.turn > due + 1) late++; } else late++;
+        }
+        out.couriers = { caught, came, late };
+        // An army does what it is told
+        begin('russia/Catherine II', 'd');
+        const army = G.armyById(suvorov.id);
+        for (const a of G.armies) if (a !== army) G.changeArmy(a, { men: 0 });
+        game.life.at = G.nearestCity(army).id;
+        G.changeArmy(army, { x: G.here().x, y: G.here().y });
+        G.giveOrder(army, 'conquer', 'Yedisan');
+        out.atOnce = G.orderOf(army)?.kind;
+        for (let t = 0; t < 7; t++) G.passSeason();
+        out.obeyed = [game.life.owners.Yedisan, G.orderOf(army) === null, game.life.log.some((e) => /has carried out your order/.test(e.text))].join();
+        // Your own ruler's orders: some come, and whoever ignores them answers for it
+        const ends = { got: 0, sacked: 0, forgiven: 0, without: 0 };
+        for (let i = 0; i < 24; i++) {
+          begin('russia/Alexander Suvorov', 'p' + i);
+          for (let t = 0; t < 12; t++) {
+            G.passSeason();
+            if (G.orderOf(G.yourArmy() || {})) ends.got++;
+            if (game.life.barred > game.turn) { ends.sacked++; if (!G.yourArmy()) ends.without++; break; }
+          }
+          if (game.life.log.some((e) => /You keep your command/.test(e.text))) ends.forgiven++;
+        }
+        out.ends = ends;
+        begin('russia/Alexander Suvorov', 'done');
+        game.life.orders = [{ army: G.yourArmy().id, nation: 'russia', kind: 'march', target: G.nearestCity(G.yourArmy()).id, x: 0, y: 0, sent: 0, arrived: 0, due: 4, from: 'Catherine II' }];
+        const [fame, sway] = [game.life.legacy, game.life.influence];
+        G.changeArmy(G.yourArmy(), { x: G.nearestCity(G.yourArmy()).x, y: G.nearestCity(G.yourArmy()).y });
+        for (const a of G.armies) if (a !== G.yourArmy()) G.changeArmy(a, { men: 0 });
+        G.passSeason();
+        out.reward = [game.life.legacy - fame, game.life.influence - sway].join();
+        // Coalitions
+        game.turn = 0;
+        const members = () => G.coalitions.map((c) => c.head.id + ':' + G.membersOf(c).slice(1).map((n) => n.id).sort().join('+')).join(' ');
+        out.first = members();
+        game.turn = 15;
+        out.last = members();
+        out.clash = [];
+        for (game.turn = 0; game.turn <= 15; game.turn++) for (const c of G.coalitions) for (const a of G.membersOf(c)) for (const b of G.membersOf(c)) if (G.atWar(a, b)) out.clash.push(a.id + b.id + game.turn);
+        game.turn = 0;
+        G.setLife(null);
+        return out;
+      })
+    });
     Object.values(apart).forEach((p) => p.catch(() => {})); // each is waited for below
 
     await page.goto(PAGE, { waitUntil: 'domcontentloaded' });
@@ -843,8 +973,8 @@ function check(what, good, seen) {
     const war = await apart.war;
     console.log('     ' + JSON.stringify(war));
     check('armies march 300 km, 450 if forced, and half of it in winter', war.ranges === '300,450,150,225' && Math.abs(war.km - 397) < 12, war);
-    check('borders and seas stop them, but not the small German states', war.ways === 'true,false,false,true,false', war.ways);
-    check('wars are as history has them, and make friends', war.wars === 'falsefalse,truefalse,truefalse,falsetrue', war.wars);
+    check('borders and seas stop them, but not those of friends or the small German states', war.ways === 'true,true,false,true,false,false', war.ways);
+    check('wars are as history has them, and make friends', war.wars === 'falsetrue,truefalse,truefalse,falsetrue', war.wars);
     check('four years of war break no rules', !war.bad.length && war.seen.battles > 200 && !war.seen.jumps, war);
     check('a battle counts men and cards, and nothing else', war.win === 'true 7 2 total 10 5 men 36000 37500 morale 5 4 hand 2 true 2', war.win);
     check('losing costs men, Morale and Legacy, and ground', war.lose === 'false 0 total 3 6 men 15000 55000 morale 2 8 hand 3 true -1', war.lose);
@@ -863,11 +993,22 @@ function check(what, good, seen) {
     // A general, through the page
     await ask(() => { window.sessionStorage.clear(); window.location.hash = 'people/russia'; });
     await arrive('people');
+    const s = await apart.sieges;
+    const o = await apart.orders;
+    check('a siege takes a province, and is saved', s.before === 'ottoman,true,2' && s.same && s.one === '{"by":"russia","done":1}' && /^russia,ottoman,3,.*Yedisan is taken/.test(s.fell) && s.reset === 'ottoman' && s.saved === 'russia', s);
+    check('and the credit is yours, whoever besieges beside you', /Yedisan is taken/.test(s.credit), s.credit);
+    check('a siege is lifted if left, and spoiled by an enemy nearby', s.lifted && (s.spoiled === 'true,true' || s.spoiled === 'false,false'), s);
+    check('provinces change hands in whole campaigns', s.falls > 4 && !s.bad.length, s);
+    check('a ruler gives three orders a season, to their own armies, for no action', o.yours && o.given === 'true,true,true,false true' && o.again === 3 && !o.wrong && !/none/.test(o.kinds), o);
+    check('couriers arrive, or are caught', o.couriers.late === 0 && o.couriers.came > 75 && o.couriers.caught > 5, o.couriers);
+    check('armies do as they are told', o.atOnce === 'conquer' && o.obeyed === 'russia,true,true', o);
+    check('your own ruler gives you orders, and keeps count', o.ends.got > 10 && o.ends.sacked > 3 && o.ends.without === o.ends.sacked && o.ends.forgiven > 0 && o.reward === '2,1', o);
+    check('coalitions have their heads, and never fight within', /^france:austria.* britain:dutch/.test(o.first) && /^france: britain:austria/.test(o.last) && !o.clash.length, o);
     await page.click('#peopleList a:has-text("Alexander Suvorov")');
     await arrive('map');
     await page.click('#btnBegin');
     await page.click('#tabActions');
-    check('a general has the actions of one, and no Travel', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Battle Plan,March,Drill,Raise Troops,Cavalry Patrols,Request Reinforcements', await page.locator('#actionList h3').allInnerTexts());
+    check('a general has the actions of one, and no Travel', (await page.locator('#actionList h3').allInnerTexts()).join() === 'Battle Plan,March,Besiege,Drill,Raise Troops,Cavalry Patrols,Request Reinforcements', await page.locator('#actionList h3').allInnerTexts());
     await ask(() => { const G = window.GAME; const a = G.yourArmy(); G.flyTo({ x: a.x, y: a.y, scale: G.minScale() * 4 }, 0.01); });
     await page.waitForTimeout(300);
     await shot('general');
@@ -1018,6 +1159,28 @@ function check(what, good, seen) {
     await page.waitForTimeout(100);
     check('but a saved campaign can be loaded', await page.isVisible('#savedList button:has-text("Load")'));
     await page.click('#loadWindow form button');
+
+    // A ruler: diplomacy and orders
+    await ask(() => { window.location.hash = 'play/russia/catherine-ii'; });
+    await page.waitForFunction(() => window.GAME.game.you?.name === 'Catherine II');
+    await page.click('#btnBegin');
+    await page.click('#tabDiplomacy');
+    const deal = await page.innerText('#diplomacy');
+    check('the diplomacy tab shows both coalitions, the wars and every nation', /French Coalition/i.test(deal) && /British Coalition/i.test(deal) && /Russian Empire is at war with/.test(deal) && (await texts('#dealNations .stand')).length === 32 && /At War$/.test((await texts('#dealNations .stand'))[0].trim()), deal.slice(0, 500));
+    check('France and Britain are the heads', (await texts('.coalition .stand:has(.head)')).map((t) => t.replace(/\s+/g, ' ')).join() === 'France Head,Great Britain Head', await texts('.coalition .stand:has(.head)'));
+    await shot('diplomacy');
+    await page.click('#tabActions');
+    check('one tab at a time', !(await page.isVisible('#diplomacy')) && await page.isVisible('#actions'));
+    await page.click('#tabActions');
+    const chosen = await ask(() => { const G = window.GAME; const a = G.yourArmies().at(-1); G.select({ army: a }); return a.id; });
+    await page.click('#tabActions');
+    check('orders are for the army that is selected', (await page.inputValue('select[aria-label="Army"]')) === chosen);
+    await page.selectOption('select[aria-label="Order"]', 'conquer');
+    check('conquering lists enemy provinces', (await page.locator('select[aria-label="Target"] option').count()) > 5);
+    await page.click('#actionList button:has-text("Send Order")');
+    check('an order is sent, and no action spent', /2 of 3 left/.test(await page.innerText('#actionList')) && /^3/.test((await page.innerText('#actionsLeft')).replace(/\D*/, '')), await page.innerText('#actions'));
+    await shot('orders');
+    await page.click('#tabActions');
 
     // As one person from every nation, in turn
     const firsts = await ask(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id));

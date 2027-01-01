@@ -45,6 +45,7 @@
         </button>
         <button id="tabActions" class="tab" type="button" aria-expanded="false" aria-controls="actions">Actions</button>
         <button id="tabCharacter" class="tab" type="button" aria-expanded="false" aria-controls="character">Character</button>
+        <button id="tabDiplomacy" class="tab" type="button" aria-expanded="false" aria-controls="diplomacy">Diplomacy</button>
       </div>
       <div id="date" class="display"></div>
       <div id="topRight">
@@ -111,6 +112,17 @@
       <div id="actionList"></div>
     </section>
 
+    <section id="diplomacy" class="parchment" aria-labelledby="diplomacyTitle" hidden>
+      <button id="btnCloseDiplomacy" class="close" type="button" aria-label="Close">×</button>
+      <h2 id="diplomacyTitle" class="display">Diplomacy</h2>
+      <p id="dealYours"></p>
+      <div id="dealCoalitions"></div>
+      <h3>Wars</h3>
+      <div id="dealWars"></div>
+      <h3>How nations stand with you</h3>
+      <div id="dealNations"></div>
+    </section>
+
     <div id="side">
       <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
         <button id="btnCloseCard" class="close" type="button" aria-label="Close">×</button>
@@ -155,6 +167,12 @@
     <form method="dialog"><button class="btn">OK</button></form>
   </dialog>
 
+  <dialog id="newsWindow" class="parchment window" aria-labelledby="newsTitle">
+    <h2 id="newsTitle" class="display"></h2>
+    <p id="newsText"></p>
+    <form method="dialog"><button class="btn">OK</button></form>
+  </dialog>
+
   <dialog id="deathWindow" class="parchment window" aria-labelledby="deathTitle">
     <h2 id="deathTitle" class="display"></h2>
     <p id="deathText"></p>
@@ -176,7 +194,7 @@
     </form>
   </dialog>
 
-  <div id="version">V0.8.0</div>
+  <div id="version">V0.9.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -195,6 +213,7 @@
   <script src="data/stats.js"></script>
   <script src="data/unrest.js"></script>
   <script src="data/battles.js"></script>
+  <script src="data/diplomacy.js"></script>
   <script src="data/armies.js"></script>
 
   <!-- The game -->
@@ -210,7 +229,10 @@
   <script src="game/business.js"></script>
   <script src="game/officers.js"></script>
   <script src="game/armies.js"></script>
+  <script src="game/diplomacy.js"></script>
   <script src="game/marching.js"></script>
+  <script src="game/sieges.js"></script>
+  <script src="game/orders.js"></script>
   <script src="game/generals.js"></script>
   <script src="game/saves.js"></script>
 
@@ -229,6 +251,8 @@
   <script src="ui/actions-business.js"></script>
   <script src="ui/actions-officers.js"></script>
   <script src="ui/actions-generals.js"></script>
+  <script src="ui/actions-orders.js"></script>
+  <script src="ui/diplomacy.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>
   <script src="ui/windows.js"></script>

@@ -35,7 +35,8 @@ Plain HTML, CSS and JavaScript: open `index.html` in a browser. There is nothing
 - **What actions cost and earn, and how far ships sail:** `data/actions.js`.
 - **Ranks, wars and the odds of a fight:** `data/officers.js`.
 - **Standing armies, their generals, uniforms and flags:** `data/armies.js`.
-- **How far armies march, their zones, battle cards, Morale and what generals' actions do:** `data/battles.js`.
+- **How far armies march, their zones, battle cards, Morale, sieges, rulers' orders and what generals' actions do:** `data/battles.js`.
+- **Who is in the French and the British Coalition, and when:** `data/diplomacy.js`. Who is at war is under `fronts` in `data/officers.js`.
 - **Everybody's Wealth, Influence and Command to begin with:** `data/stats.js`.
 - **Unrest in each province, how big revolts are, and the rebels' flags:** `data/unrest.js`, and `unrest` in `data/timeline.js`.
 - **Events, and who dies or rises because of them:** `data/timeline.js`.

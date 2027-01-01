@@ -5,7 +5,7 @@
   const {
     $, game, NOTHING, picked, redraw, make, peopleOf, careerOf, rulerOf, nationName, showCharacter, assetsIn, ownerOf, assetIcon,
     levelOf, unrestIn, revoltIn, wayTo, whereIs, offerFor, act, dateOf, nearestCity, groundOf, isAt, leaderOf, armyOf, officersOf, armiesIn,
-    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway
+    careerNow, BATTLES, atWar, handOf, isSeen, canRequest, requestChance, columnsTo, seasonsAway, siegeOf, siegeLength, orderOf, wordsOf, nationNamed
   } = window.GAME;
 
   function button(text, act) {
@@ -83,6 +83,7 @@
           ['Morale', known ? a.morale + ' of ' + BATTLES.morale.most : 'Unknown'],
           ['Battle Cards', known ? String(leader ? handOf(leader).length : 0) : 'Unknown'],
           [isAt(a, city) ? 'At' : 'Near', link(city.name, { city })],
+          a.nation === game.nation && orderOf(a) && ['Orders', wordsOf(orderOf(a))],
           land !== a.nation && ['On the land of', nationName(land)],
           ...columnsTo(a).map((c) => ['On the way', people(c.men) + ' men, ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season' : ' seasons')])
         ].filter(Boolean),
@@ -125,9 +126,11 @@
       title: v.name,
       rows: [
         ['Nation', nation(v.nation)],
+        v.nation !== v.home && ['Taken from', nationName(v.home)],
         ['Ruler', rulerOf(v.nation)],
         ['Capital', link(v.capital.name, { city: v.capital })],
         ['Townspeople', 'About ' + people(v.population)],
+        siegeOf(v) && ['Besieged by', nationNamed(siegeOf(v).by).short + ', ' + siegeOf(v).done + ' of ' + siegeLength(v) + ' seasons'],
         ['Unrest', unrestIn(v) + ' of 6'],
         revoltIn(v) && ['Revolt', people(revoltIn(v)) + ' in arms'],
         revoltIn(v) && isSeen(v.name) && ['Rebels’ Morale', BATTLES.rebels.morale + ', with ' + BATTLES.rebels.cards + ' Battle Cards']
@@ -142,7 +145,9 @@
 
   /** Select an army, asset, city or province, as { city }, or nothing at all. */
   function select(target = {}) {
+    const before = picked.army;
     Object.assign(picked, { ...NOTHING, ...target });
+    if (game.acting && picked.army && picked.army !== before) window.GAME.fillActions(); // orders go to whichever is selected
     const kind = Object.keys(NOTHING).find((k) => picked[k]);
     $('card').hidden = !kind;
     if (kind) {

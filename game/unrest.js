@@ -8,7 +8,7 @@
   const { CONTENT, game, provinces, eventsSoFar, chance, note, lucky, onSeason } = window.GAME;
   const RULES = CONTENT.unrest;
 
-  const unrestAtFirst = (v) => RULES.provinces[v.name] ?? RULES.nations[v.nation.id];
+  const unrestAtFirst = (v) => RULES.provinces[v.name] ?? RULES.nations[v.home.id];
   const unrestIn = (v) => game.life?.unrest[v.name] ?? unrestAtFirst(v);
   /** How many are in revolt in a province, or 0. */
   const revoltIn = (v) => game.life?.revolts[v.name] || 0;

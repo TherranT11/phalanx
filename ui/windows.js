@@ -123,13 +123,13 @@
     keepPlace();
     $('openingWindow').close();
     $('you').focus();
-    showBattle();
+    showNews();
   });
 
   /** Your last battle, side by side, unless you have read about it. */
   function showBattle() {
     const { battle } = game.life;
-    if (!battle || $('openingWindow').open || $('deathWindow').open) return;
+    if (!battle) return;
     $('battleTitle').textContent = (battle.won ? 'Victory' : 'Defeat') + ' near ' + battle.place;
     $('battleSides').replaceChildren(...[battle.sides[battle.mine], battle.sides[1 - battle.mine]].map((s, i) => {
       const box = make('section');
@@ -151,12 +151,37 @@
     $('battleWindow').showModal();
   }
   $('battleWindow').addEventListener('close', () => {
-    if (!game.life?.battle) return;
+    if (!game.life?.battle || leaving) return;
     game.life.battle = null;
     keepPlace();
+    showNews();
   });
 
+  /** Whatever you have yet to read, one window at a time: your battle first, then the rest. */
+  function showNews() {
+    if (!game.life || ['openingWindow', 'deathWindow', 'battleWindow', 'newsWindow'].some((id) => $(id).open)) return;
+    if (game.life.battle) {
+      showBattle();
+      return;
+    }
+    const [news] = game.life.news;
+    if (!news) return;
+    $('newsTitle').textContent = news.title;
+    $('newsText').textContent = news.text;
+    $('newsWindow').showModal();
+  }
+  $('newsWindow').addEventListener('close', () => {
+    if (!game.life || leaving) return;
+    game.life.news.shift();
+    keepPlace();
+    showNews();
+  });
+
+  let leaving = false; // while the windows close because the screen changes, which is not reading them
   function closeWindows() {
+    leaving = true;
+    if ($('newsWindow').open) $('newsWindow').close();
+    setTimeout(() => { leaving = false; }); // the event comes a moment later
     openGear(false);
     if ($('battleWindow').open) $('battleWindow').close();
     $('onlineWindow').close();
@@ -166,5 +191,5 @@
     $('deathWindow').close();
   }
 
-  Object.assign(window.GAME, { closeWindows, showOpening, showDeath, showBattle });
+  Object.assign(window.GAME, { closeWindows, showOpening, showDeath, showNews });
 })();

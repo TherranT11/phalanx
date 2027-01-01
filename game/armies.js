@@ -62,7 +62,8 @@
     }
   }
 
-  const fit = (p) => diedOn(p) === null && !/^(Prisoner|Former)/.test(careerOf(p));
+  const isBarred = (p) => p === game.you && Boolean(game.life) && game.life.barred > game.turn;
+  const fit = (p) => diedOn(p) === null && !isBarred(p) && !/^(Prisoner|Former)/.test(careerOf(p));
   const isOfficer = (p) => p.standing.id === 'officers' || p.standing.id === 'commanders';
   const rank = (p) => (p.standing.id === 'commanders' ? 99 : p === game.you && game.life ? game.life.rank : placeOf(p).rank);
 

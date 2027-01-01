@@ -70,6 +70,9 @@
    * [name, value] for the top of the tab, and a box for each action. `stays`: no Travel.
    */
   const panels = {};
+  const extras = [];
+  /** Boxes that come first, whatever the career: a function that returns them. */
+  const addExtra = (boxes) => extras.push(boxes);
   const addPanel = (standing, panel) => { panels[standing] = panel; };
 
   function fillActions() {
@@ -84,8 +87,9 @@
       return [make('dt', '', name), dd];
     }));
     $('actionResult').textContent = result;
-    $('actionList').replaceChildren(...(panel?.stays ? [] : [travel()]), ...(panel ? panel.boxes()
-      : [para('Only Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')]));
+    const more = extras.flatMap((boxes) => boxes());
+    $('actionList').replaceChildren(...more, ...(panel?.stays ? [] : [travel()]), ...(panel ? panel.boxes()
+      : [para((more.length ? 'Besides orders, only' : 'Only') + ' Travel, for now. Actions for ' + standingName(game.you.standing, game.nation) + ' are still to come.', 'note')]));
     redraw();
   }
 
@@ -95,7 +99,10 @@
     game.acting = open;
     if (!open) window.GAME.stopAiming?.();
     showTabs();
-    if (open) $('actions').scrollTop = 0;
+    if (open) {
+      fillActions(); // which depends on what is selected
+      $('actions').scrollTop = 0;
+    }
     redraw();
   }
 
@@ -113,5 +120,5 @@
     $('tabActions').focus();
   });
 
-  Object.assign(window.GAME, { para, doer, chooser, action, row, place, addPanel, fillActions, showActions, forgetResult });
+  Object.assign(window.GAME, { para, doer, chooser, action, row, place, addPanel, addExtra, fillActions, showActions, forgetResult });
 })();

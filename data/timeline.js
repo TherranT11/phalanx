@@ -11,6 +11,7 @@
  *   unrest   provinces where unrest rises by 1 because of it
  *   crown    the person whose subjects its people are from now on, or null for nobody
  *   name     what the nation is called from now on
+ *   owners   provinces that change hands: [province, from, to]. Nothing happens if somebody else has it by then
  *   armies   the two that fight in it. It happens only if both are still there, and near each other
  *   after    an earlier event, by its `id`, without which this one cannot happen
  * People go by 'nation/name', as in families.js.
@@ -42,7 +43,7 @@ window.CONTENT.timeline = {
     ['france', 'The women of Paris march on Versailles, and bring the royal family back to the capital.', { unrest: ['Île-de-France'] }],
     ['france', 'The Assembly takes over the lands of the Church to pay the debt.'],
     ['russia', 'Suvorov crushes a far larger Ottoman army on the Rymnik.', { armies: ['russia/Suvorov’s Corps', 'ottoman/Army of the Grand Vizier'], who: 'russia/Alexander Suvorov', becomes: { 'russia/Alexander Suvorov': 'General, and Count of Rymnik' } }],
-    ['austria', 'Laudon takes Belgrade.', { armies: ['austria/Army of the Danube', 'ottoman/Garrison of Belgrade'], who: 'austria/Ernst Gideon von Laudon' }],
+    ['austria', 'Laudon takes Belgrade.', { owners: [['Serbia', 'ottoman', 'austria']], armies: ['austria/Army of the Danube', 'ottoman/Garrison of Belgrade'], who: 'austria/Ernst Gideon von Laudon' }],
     ['austria', 'Brabant rises. Rebels beat an Austrian force at Turnhout.', { unrest: ['Austrian Netherlands'] }],
     ['poland', 'Delegates of the towns gather in Warsaw to demand their rights.']
   ],
@@ -96,7 +97,7 @@ window.CONTENT.timeline = {
     ['france', 'The National Guard fires on a crowd at the Champ de Mars.', { unrest: ['Île-de-France'] }],
     ['algiers', 'The old Dey dies, and Hassan follows him.', { who: 'algiers/Muhammad ben Othman', dies: ['algiers/Muhammad ben Othman'], ruler: 'Dey Hassan', crown: null }],
     ['russia', 'Repnin beats the Ottomans at Machin, and talks begin.', { armies: ['russia/Army of the Ukraine', 'ottoman/Army of the Grand Vizier'], who: 'russia/Nikolai Repnin' }],
-    ['austria', 'Austria makes peace with the Sultan, and hands back Belgrade.'],
+    ['austria', 'Austria makes peace with the Sultan, and hands back Belgrade.', { owners: [['Serbia', 'austria', 'ottoman']] }],
     ['egypt', 'Murad and Ibrahim ride back into Cairo.', { who: 'egypt/Murad Bey', after: 'ismail', ruler: 'Murad Bey and Ibrahim Bey', crown: 'egypt/Murad Bey', becomes: { 'egypt/Murad Bey': 'Ruler of Egypt, with Ibrahim', 'egypt/Ibrahim Bey': 'Ruler of Egypt, with Murad' } }],
     ['saxony', 'The Emperor and the King of Prussia meet at Pillnitz, and warn France.'],
     ['persia', 'Hajji Ebrahim shuts the gates of Shiraz against Lotf Ali Khan.', { who: 'persia/Hajji Ebrahim' }]
@@ -109,7 +110,7 @@ window.CONTENT.timeline = {
   ],
   '1791 Winter': [
     ['austria', 'Mozart dies at thirty-five.', { who: 'austria/Wolfgang Amadeus Mozart', dies: ['austria/Wolfgang Amadeus Mozart'] }],
-    ['russia', 'The Peace of Jassy ends the war. Russia keeps Ochakov and the coast.'],
+    ['russia', 'The Peace of Jassy ends the war. Russia keeps Ochakov and the coast.', { owners: [['Yedisan', 'ottoman', 'russia']] }],
     ['prussia', 'Austria and Prussia sign an alliance, with France in mind.'],
     ['morocco', 'Yazid is killed fighting for his throne. His brother Slimane is proclaimed at Fez.', { who: 'morocco/Moulay Yazid', after: 'morocco', dies: ['morocco/Moulay Yazid'], ruler: 'Slimane', crown: 'morocco/Moulay Slimane', becomes: { 'morocco/Moulay Slimane': 'Sultan of Morocco' } }],
     ['spain', 'Floridablanca falls. His rival Aranda takes his place.', { who: 'spain/José Moñino, Count of Floridablanca', becomes: { 'spain/José Moñino, Count of Floridablanca': 'Former minister', 'spain/Pedro, Count of Aranda': 'First Secretary of State' } }]
@@ -135,14 +136,14 @@ window.CONTENT.timeline = {
     ['france', 'Mobs kill more than a thousand prisoners in the jails of Paris.', { unrest: ['Île-de-France'] }],
     ['france', 'The Prussians are stopped at Valmy.', { armies: ['france/Army of Lorraine', 'prussia/Army of Westphalia'] }],
     ['france', 'France is declared a republic.', { id: 'republic', after: 'tuileries', ruler: 'The National Convention', crown: null, name: 'French Republic', unrest: ['Anjou and Poitou', 'Brittany'] }],
-    ['sardinia', 'French armies overrun Savoy and Nice.'],
+    ['sardinia', 'French armies overrun Savoy and Nice.', { armies: ['france/Army of Provence', 'sardinia/Garrison of Nice'], owners: [['Savoy', 'sardinia', 'france'], ['Nice', 'sardinia', 'france']] }],
     ['germany', 'The French take Mainz.'],
     ['austria', 'Dumouriez beats the Austrians at Jemappes, and enters Brussels.', { armies: ['france/Army of Flanders', 'austria/Army of the Netherlands'], who: 'france/Charles François Dumouriez' }],
     ['spain', 'Manuel Godoy becomes chief minister at twenty-five.', { who: 'spain/Manuel Godoy', becomes: { 'spain/Manuel Godoy': 'First Secretary of State', 'spain/Pedro, Count of Aranda': 'Former minister' } }]
   ],
   '1792 Winter': [
     ['france', 'Louis XVI is guillotined in Paris.', { who: 'france/Louis XVI', after: 'republic', dies: ['france/Louis XVI'], unrest: ['Anjou and Poitou', 'Brittany', 'Lyonnais and Auvergne'] }],
-    ['poland', 'Russia and Prussia divide up half of what is left of Poland.', { unrest: ['Greater Poland', 'Mazovia'] }],
+    ['poland', 'Russia and Prussia divide up half of what is left of Poland.', { owners: [['Greater Poland', 'poland', 'prussia'], ['Minsk and Polesia', 'poland', 'russia'], ['Volhynia', 'poland', 'russia'], ['Podolia', 'poland', 'russia']], unrest: ['Greater Poland', 'Mazovia'] }],
     ['britain', 'France declares war on Britain.'],
     ['dutch', 'France declares war on the Dutch Republic.']
   ]
