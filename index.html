@@ -38,20 +38,23 @@
 
   <div id="campaign" class="screen">
     <header id="topBar">
-      <button id="you" type="button">
+      <button id="you" type="button" aria-expanded="false" aria-controls="character">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 4 8 9v14c0 10 6 17 16 21 10-4 16-11 16-21V9zm-11 9 9-3v12h-9zm13 13h9c-1 6-4 9-9 12z"/></svg>
-        <span><b id="youName" class="display"></b><small id="youPosition"></small></span>
+        <span><b class="display">Character</b><small id="youName"></small></span>
       </button>
       <div id="date" class="display"></div>
-      <div id="gear">
-        <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.300 2h3.400l.5 2.700 1.700.7L18.200 3.800l2.400 2.400-1.600 2.300.7 1.700 2.700.5v3.400l-2.700.5-.7 1.700 1.600 2.300-2.400 2.400-2.300-1.600-1.700.7-.5 2.700h-3.400l-.5-2.700-1.700-.7-2.300 1.600-2.400-2.400L5 16.300l-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700-1.600-2.300 2.400-2.400 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
-        </button>
-        <div id="gearMenu" class="parchment" hidden>
-          <button id="btnSave" class="btn" type="button">Save Campaign</button>
-          <button id="btnHome" class="btn" type="button">Quit to Home</button>
-          <p id="saveStatus" role="status"></p>
+      <div id="topRight">
+        <div id="gear">
+          <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.300 2h3.400l.5 2.700 1.700.7L18.200 3.800l2.400 2.400-1.600 2.300.7 1.700 2.700.5v3.400l-2.700.5-.7 1.700 1.600 2.300-2.400 2.400-2.300-1.600-1.700.7-.5 2.700h-3.400l-.5-2.700-1.700-.7-2.300 1.600-2.400-2.400L5 16.300l-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700-1.600-2.300 2.400-2.400 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
+          </button>
+          <div id="gearMenu" class="parchment" hidden>
+            <button id="btnSave" class="btn" type="button">Save Campaign</button>
+            <button id="btnHome" class="btn" type="button">Quit to Home</button>
+            <p id="saveStatus" role="status"></p>
+          </div>
         </div>
+        <button id="btnAdvance" class="display" type="button">Advance Season</button>
       </div>
     </header>
 
@@ -62,11 +65,37 @@
       <button class="btn" type="button" id="btnNation">My Nation</button>
     </div>
 
-    <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
-      <button id="btnCloseCard" type="button" aria-label="Close">×</button>
-      <h2 id="cardTitle" class="display"></h2>
-      <div id="cardBody"></div>
-    </aside>
+    <section id="character" class="parchment" aria-labelledby="sheetName" hidden>
+      <button id="btnCloseCharacter" class="close" type="button" aria-label="Close">×</button>
+      <p id="sheetWho" class="note"></p>
+      <dl>
+        <dt>Name</dt><dd><h2 id="sheetName" class="display" tabindex="-1"></h2></dd>
+        <dt>Age</dt><dd id="sheetAge"></dd>
+        <dt>Location</dt><dd><button id="sheetHome" class="link" type="button"></button><small id="sheetNation"></small></dd>
+        <dt>Career</dt><dd><span id="sheetCareer"></span><small id="sheetStanding"></small></dd>
+        <dt>Legacy</dt><dd id="sheetLegacy"></dd>
+      </dl>
+      <p id="sheetNote"></p>
+      <h3>Relationships</h3>
+      <ul id="sheetRelations"></ul>
+      <p id="sheetAlone" class="note">Nobody known.</p>
+      <button id="btnBackToYou" class="btn" type="button">Back to Your Character</button>
+    </section>
+
+    <div id="side">
+      <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
+        <button id="btnCloseCard" class="close" type="button" aria-label="Close">×</button>
+        <h2 id="cardTitle" class="display"></h2>
+        <div id="cardBody"></div>
+      </aside>
+      <section id="events" class="parchment" aria-label="Events">
+        <button id="btnEvents" type="button" aria-expanded="true" aria-controls="eventsBody"><span class="display">Events</span><span id="eventsUnread"></span><span class="sign" aria-hidden="true"></span></button>
+        <div id="eventsBody">
+          <select id="eventNation" aria-label="Show events of"></select>
+          <div id="eventList" tabindex="0" role="log" aria-label="Events, latest first"></div>
+        </div>
+      </section>
+    </div>
 
     <div id="legend" class="parchment"></div>
   </div>
@@ -84,7 +113,24 @@
     <form method="dialog"><button class="btn">Close</button></form>
   </dialog>
 
-  <div id="version">V0.2.0</div>
+  <dialog id="openingWindow" class="parchment window" aria-labelledby="openingTitle">
+    <h2 id="openingTitle" class="display">The year is 1789.</h2>
+    <p id="openingText"></p>
+    <button id="btnBegin" class="btn" type="button">OK</button>
+  </dialog>
+
+  <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
+    <h2 id="quitTitle" class="display">Quit this campaign?</h2>
+    <p>You have played on since your last save.</p>
+    <p id="quitStatus" class="problem" role="status"></p>
+    <form method="dialog">
+      <button id="btnSaveAndQuit" class="btn" type="button">Save and Quit</button>
+      <button id="btnQuitAnyway" class="btn" type="button">Quit Without Saving</button>
+      <button class="btn">Keep Playing</button>
+    </form>
+  </dialog>
+
+  <div id="version">V0.2.1</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <!-- Content: edit these to change the world -->
@@ -94,11 +140,16 @@
   <script src="data/nations.js"></script>
   <script src="data/people.js"></script>
   <script src="data/names.js"></script>
+  <script src="data/families.js"></script>
+  <script src="data/openings.js"></script>
+  <script src="data/timeline.js"></script>
 
   <!-- The game -->
   <script src="game/state.js"></script>
   <script src="game/world.js"></script>
   <script src="game/people.js"></script>
+  <script src="game/families.js"></script>
+  <script src="game/history.js"></script>
   <script src="game/saves.js"></script>
 
   <!-- The map -->
@@ -107,6 +158,8 @@
   <script src="map/draw-labels.js"></script>
 
   <!-- The page -->
+  <script src="ui/character.js"></script>
+  <script src="ui/events.js"></script>
   <script src="ui/card.js"></script>
   <script src="ui/input.js"></script>
   <script src="ui/choosing.js"></script>
