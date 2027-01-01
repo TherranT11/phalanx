@@ -1,0 +1,152 @@
+/*
+ * Your life in this campaign: what you can do each season, what came of it, and travel,
+ * which everyone can do. Each career adds its own actions: see business.js and officers.js.
+ *
+ * `game.life` is everything that is yours alone, kept plain so that it can be saved as it is.
+ */
+(() => {
+  const {
+    CONTENT, game, project, isLand, provinces, cities, chance, whereIs, legacyOf, setBuilt
+  } = window.GAME;
+  const RULES = CONTENT.actions;
+
+  /*
+   * By standing: { begin(person), doing, season() }
+   *   begin    what a new life has besides the below
+   *   doing    the actions, by name. Each returns what happened, or nothing if it could not be done
+   *   season   what falls due when a season begins
+   */
+  const careers = {};
+  const addCareer = (standing, career) => { careers[standing] = career; };
+
+  function wealthAtFirst(p) {
+    const post = Object.keys(RULES.wealth.posts).filter((k) => p.position.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+    return post ? RULES.wealth.posts[post] : RULES.wealth[p.standing.id];
+  }
+
+  const newLife = (p) => ({
+    luck: Math.random().toString(36).slice(2), // settles every throw of the dice, so that a refresh cannot change one
+    at: p.home.id,
+    left: RULES.perSeason,
+    wealth: wealthAtFirst(p),
+    legacy: 0, // gained or lost since the beginning
+    ran: [], // what can be done once a season, and has been
+    sizes: {}, // asset id: size, where it has grown
+    built: [], // { kind, name, city, makes, ready }
+    career: '', // your position, once it has changed
+    wounded: false,
+    dead: '', // how you died, if you have
+    log: [], // { turn, text }
+    ...careers[p.standing.id]?.begin(p)
+  });
+
+  function setLife(life) {
+    game.life = life;
+    setBuilt(life ? life.built : []);
+  }
+
+  const here = () => whereIs(game.you);
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const note = (text) => game.life.log.push({ turn: game.turn, text });
+  /** True so many times in 100. */
+  const lucky = (what, percent) => chance(game.life.luck + what)() * 100 < percent;
+  const pay = (amount) => {
+    if (game.life.wealth < amount) return false;
+    game.life.wealth -= amount;
+    return true;
+  };
+  /** Add to your Legacy, or take away, but never below nothing. Returns words for it. */
+  function gainLegacy(n) {
+    const change = Math.max(n, -legacyOf(game.you));
+    game.life.legacy += change;
+    return change ? ' ' + (change > 0 ? '+' : '−') + Math.abs(change) + ' Legacy.' : '';
+  }
+
+  // --- Travel ----------------------------------------------------------------
+
+  const neighbours = new Map(provinces.map((v) => [v, new Set([v])]));
+  {
+    const corners = new Map();
+    for (const v of provinces) {
+      for (const line of CONTENT.shapes.provinces[v.name]) {
+        for (let i = 0; i < line.length; i += 2) {
+          const key = line[i] + ',' + line[i + 1];
+          if (!corners.has(key)) corners.set(key, new Set());
+          corners.get(key).add(v);
+        }
+      }
+    }
+    // Provinces also meet out at sea, where no road goes
+    const ashore = ([key, meeting]) => meeting.size > 1 && isLand(project(...key.split(',').map((n) => n / 100)));
+    for (const [, meeting] of [...corners].filter(ashore)) for (const a of meeting) for (const b of meeting) neighbours.get(a).add(b);
+  }
+
+  const seaOf = (city) => Object.keys(RULES.seas).find((s) => RULES.seas[s].includes(city.name) || RULES.seas[s].includes(city.province.name)) || 'atlantic';
+
+  /** How far apart two ports are by ship, or Infinity if none sails between them. */
+  function voyage(a, b) {
+    const [from, to] = [seaOf(a), seaOf(b)];
+    if (from === to) return far(a, b);
+    const strait = RULES.straits.find((s) => s.includes(from) && s.includes(to));
+    if (!strait) return Infinity;
+    const p = project(strait[2], strait[3]);
+    return far(a, p) + far(p, b);
+  }
+
+  /** How one action takes you to a city: 'road', 'sea', or null. */
+  function wayTo(city) {
+    const from = here();
+    if (city === from) return null;
+    if (neighbours.get(from.province).has(city.province)) return 'road';
+    return from.port && city.port && voyage(from, city) <= RULES.sail ? 'sea' : null;
+  }
+
+  let reached = { from: null, list: [] };
+  /** Every city one action away. */
+  function withinReach() {
+    if (reached.from !== here()) reached = { from: here(), list: cities.filter(wayTo) };
+    return reached.list;
+  }
+
+  function travel(city) {
+    const way = wayTo(city);
+    if (!way) return '';
+    game.life.at = city.id;
+    return 'You travel to ' + city.name + (way === 'sea' ? ' by sea.' : '.');
+  }
+
+  // --- Doing it --------------------------------------------------------------
+
+  const listeners = [];
+  /** Hear about every action once it is done, as text. */
+  const onAct = (listener) => listeners.push(listener);
+
+  /** Do something with one of your actions. Returns whether it was done. */
+  function act(what, ...details) {
+    const doing = what === 'travel' ? travel : careers[game.you.standing.id]?.doing[what];
+    if (!doing || game.life.left < 1 || game.life.dead) return false;
+    const text = doing(...details);
+    if (!text) return false;
+    game.life.left--;
+    game.unsaved = true;
+    note(text);
+    listeners.forEach((l) => l(text));
+    return true;
+  }
+
+  /** On to the next season: new actions, and whatever falls due. */
+  function passSeason() {
+    const { life } = game;
+    game.turn++;
+    game.unsaved = true;
+    life.left = life.wounded ? 1 : RULES.perSeason;
+    if (life.wounded) note('You are recovering from your wound, and have one action this season.');
+    life.wounded = false;
+    life.ran = [];
+    careers[game.you.standing.id]?.season();
+  }
+
+  Object.assign(window.GAME, {
+    RULES, addCareer, newLife, setLife, here, far, note, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, passSeason
+  });
+})();

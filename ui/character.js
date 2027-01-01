@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName, people, whereIs, assets, assetsOf, levelOf,
+    $, game, make, ageOf, legacyOf, relationsOf, careerOf, crownOf, diedOn, dateOf, nationName, standingName, people, whereIs, isGeneral, assets, assetsOf, levelOf,
     owing, owesFavour
   } = window.GAME;
 
@@ -70,10 +70,13 @@
     $('sheetHome').textContent = whereIs(p).name;
     $('sheetNation').textContent = nationName(whereIs(p).province.nation);
     $('sheetCareer').textContent = careerOf(p) || (parseInt(ageOf(p).replace('about ', ''), 10) < 16 ? 'Still a child' : 'None');
-    $('sheetStanding').textContent = p.standing ? standingName(p.standing, p.nation) : 'Family';
+    $('sheetStanding').textContent = p === game.you && isGeneral() ? 'Generals and Admirals' : p.standing ? standingName(p.standing, p.nation) : 'Family';
     $('sheetLegacy').textContent = legacyOf(p);
     $('sheetWealth').textContent = p === game.you ? game.life.wealth : '';
     for (const el of document.querySelectorAll('.wealth')) el.hidden = p !== game.you;
+    const commands = p === game.you && game.life.command !== undefined;
+    $('sheetCommand').textContent = commands ? game.life.command : '';
+    for (const el of document.querySelectorAll('.command')) el.hidden = !commands;
     $('sheetNote').textContent = p.note;
 
     const owned = assetsOf(p);

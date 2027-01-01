@@ -3,7 +3,7 @@
  */
 (() => {
   const {
-    CONTENT, $, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
+    CONTENT, $, legacyOf, make, game, keepPlace, hasUnsaved, savedCampaigns, saveCampaign, deleteSave, canLoad, describeSave,
     loadCampaign
   } = window.GAME;
 
@@ -100,8 +100,24 @@
     $('openingText').textContent = CONTENT.openings[game.nation.id];
     $('openingWindow').showModal();
   }
-  $('openingWindow').addEventListener('cancel', (e) => e.preventDefault());
-  $('openingWindow').addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
+  for (const id of ['openingWindow', 'deathWindow']) {
+    $(id).addEventListener('cancel', (e) => e.preventDefault());
+    $(id).addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
+  }
+
+  /** The end, if you have died. */
+  function showDeath() {
+    if (!game.life.dead) return;
+    $('deathTitle').textContent = game.you.name + ' is dead';
+    $('deathText').textContent = game.life.dead + ' You leave a Legacy of ' + legacyOf(game.you) + '.';
+    $('deathWindow').showModal();
+  }
+  $('btnNextLife').addEventListener('click', () => { window.location.hash = 'people/' + game.nation.id; });
+  $('btnDeathHome').addEventListener('click', goHome);
+  $('btnDeathLoad').addEventListener('click', () => {
+    goHome();
+    window.addEventListener('hashchange', () => $('btnLoad').click(), { once: true });
+  });
   $('btnBegin').addEventListener('click', () => {
     game.begun = true;
     keepPlace();
@@ -115,7 +131,8 @@
     $('loadWindow').close();
     $('quitWindow').close();
     $('openingWindow').close();
+    $('deathWindow').close();
   }
 
-  Object.assign(window.GAME, { closeWindows, showOpening });
+  Object.assign(window.GAME, { closeWindows, showOpening, showDeath });
 })();

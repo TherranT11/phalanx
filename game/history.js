@@ -46,7 +46,7 @@
   const eventsSoFar = () => history().events.slice().sort((a, b) => b.turn - a.turn);
   /** The turn someone died in, or null while they live. */
   const diedOn = (p) => history().died.get(p) ?? null;
-  const careerOf = (p) => history().careers.get(p) || p.position;
+  const careerOf = (p) => (p === game.you && game.life?.career) || history().careers.get(p) || p.position;
   const rulerOf = (nation) => history().rulers.get(nation) || nation.ruler;
   const nationName = (nation) => history().names.get(nation) || nation.name;
   /** The person a nation's people answer to, or null where it is nobody we know. */

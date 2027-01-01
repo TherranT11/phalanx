@@ -17,8 +17,8 @@
     } catch { /* then a refresh starts over */ }
   }
 
-  /** Take up a life where it was left, or a new one if there is none, as in the oldest saves. */
-  const resume = (life) => setLife(cityNamed(life?.at) ? life : newLife(game.you));
+  /** Take up a life where it was left, or begin one. Older saves may have only part of one, or none. */
+  const resume = (life) => setLife({ ...newLife(game.you), ...(cityNamed(life?.at) ? life : null) });
 
   /** Go on as `game.you` from where they were, or from the beginning. */
   function findPlace() {
