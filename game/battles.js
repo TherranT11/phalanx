@@ -3,6 +3,7 @@
  *
  * The attacker's general plays a card or passes, then the defender's, in turn, until both have
  * passed one after the other. Each card costs the army 1 Morale, and at 0 none can be played.
+ * These cards lie face down until then: nobody knows more than how many the other has played.
  * Then every other commander there may play one card of their own, worth no more than their
  * Command, which costs no Morale. The higher total wins, and a tie goes to whoever was attacked.
  *
@@ -12,8 +13,8 @@
  */
 (() => {
   const {
-    CONTENT, game, provinces, chance, keyOf, personByKey, far, here, note, statsOf, learnCommand, gainLegacy, revoltIn, endRevolt, timeline, atWar, allied, scored, nationNamed, upper,
-    onSeasonEnd, onLeaving, standing, armyById, changeArmy, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, rebelsFacing, moveColumns
+    CONTENT, game, provinces, provinceAt, chance, keyOf, personByKey, far, here, note, statsOf, learnCommand, gainLegacy, revoltIn, endRevolt, timeline, atWar, allied, scored, nationNamed, upper,
+    onSeasonEnd, onLeaving, standing, armyById, changeArmy, recount, nearestCity, groundOf, leaderOf, officersOf, BATTLES: RULES, KM, ZONE, lately, reach, towards, marchOf, rebelsFacing, moveColumns
   } = window.GAME;
   const many = (n) => n.toLocaleString('en-US');
 
@@ -26,6 +27,7 @@
     let n = rand() * weight;
     return CARDS.findIndex(([, , often]) => (n -= often) < 0);
   }
+  const typical = CARDS.reduce((n, [, value, often]) => n + value * often, 0) / weight; // what a card face down is likely to be worth
   const inOrder = (hand) => hand.sort((a, b) => valueOf(b) - valueOf(a));
   /** The cards someone holds, best first. They begin with as many as their Command. */
   function handOf(p) {
@@ -80,7 +82,7 @@
     const you = keyOf(game.you);
     const mine = sides.findIndex((s) => s.leader === you || s.officers.includes(you));
     return {
-      turn: game.turn, place: nearestCity(place).name, sides, mine, leading: mine >= 0 && sides[mine].leader === you,
+      turn: game.turn, march: lately.range, place: nearestCity(place).name, land: (provinceAt(place) || nearestCity(place).province).nation.id, sides, mine, leading: mine >= 0 && sides[mine].leader === you,
       next: 0, passes: 0, queue: null, // whose turn it is, how many have passed in a row, and the officers still to play, once generals are done
       moves: [], over: false
     };
@@ -103,13 +105,18 @@
     return holding(b).filter((c) => !officer || valueOf(c) <= statsOf(personByKey(who)).command);
   }
 
-  /** What the computer plays: the least that puts its side ahead, if anything can. Null to pass. */
+  /** Whether a side's cards are still face down. */
+  const areHidden = (b) => !b.queue;
+
+  /** What the computer plays, without looking at cards face down: the least that puts its side ahead, if anything can. Null to pass. */
   function choose(b) {
     const { side, officer } = turnOf(b);
     const cards = playable(b).slice().sort((x, y) => valueOf(x) - valueOf(y));
     if (!cards.length) return null;
     const own = b.sides[side];
-    const behind = totalOf(b.sides[1 - side]) - totalOf(own) + (side === 0 ? 1 : 0); // what it takes to be ahead
+    const foe = b.sides[1 - side];
+    const theirs = areHidden(b) ? Math.round(points(foe.men) + foe.cards.length * typical) : totalOf(foe);
+    const behind = theirs - totalOf(own) + (side === 0 ? 1 : 0); // what it takes to be ahead
     if (officer) {
       const threats = b.queue.filter(([s]) => s !== side).length;
       if (behind > 0) return cards.find((c) => valueOf(c) >= behind) ?? cards.at(-1);
@@ -166,13 +173,22 @@
       changeArmy(army, { men: left < RULES.gone ? 0 : left, morale: boundMorale((id === side.lead ? side.morale : army.morale) + change) });
     }
   }
-  /** A beaten army falls back, away from the enemy, as far as it can. */
-  function retreat(army, from) {
+  /**
+   * A beaten army falls back towards a provincial capital of its own: that of the province it is
+   * in, or else the nearest, but never one where the enemy is. If there is none, away from the enemy.
+   */
+  function retreat(army, from, range) {
+    const here = groundOf(army);
+    const safe = provinces.filter((v) => v.nation === army.nation && !revoltIn(v) && far(v.capital, from) > ZONE * 1.2)
+      .sort((a, b) => (b === here) - (a === here) || far(a.capital, army) - far(b.capital, army));
+    for (const v of safe.slice(0, 3)) {
+      const to = towards(army, v.capital, range);
+      if (far(to, from) > ZONE) return changeArmy(army, { x: to.x, y: to.y });
+    }
     const away = Math.atan2(army.y - from.y, army.x - from.x);
-    const d = RULES.retreat * KM;
-    const ways = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].map((turn) => reach(army, { x: army.x + Math.cos(away + turn) * d, y: army.y + Math.sin(away + turn) * d }, d));
+    const ways = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].map((turn) => reach(army, { x: army.x + Math.cos(away + turn) * range, y: army.y + Math.sin(away + turn) * range }, range));
     const best = ways.reduce((a, b) => (far(b, from) > far(a, from) + 1 ? b : a));
-    if (far(best, from) > far(army, from)) changeArmy(army, { x: best.x, y: best.y });
+    return far(best, from) > far(army, from) ? changeArmy(army, { x: best.x, y: best.y }) : null;
   }
 
   /** Everybody who commanded on the winning side rolls a die: [{ who, roll, gained }]. */
@@ -199,7 +215,7 @@
     if (loser.revolt) endRevolt(provinceOf(loser.revolt));
     else {
       suffer(loser, RULES.lost.lost, loser.fallen, lost);
-      for (const { id } of loser.armies) if (armyById(id).men) retreat(armyById(id), from);
+      for (const { id } of loser.armies) if (armyById(id).men) retreat(armyById(id), from, RULES.retreat * (b.march || marchOf(false)));
     }
     if (!winner.revolt && !loser.revolt) scored(nationNamed(winner.nation), nationNamed(loser.nation));
     const broken = loser.armies.map(({ id }) => armyById(id)).filter((a) => !a.men);
@@ -238,8 +254,10 @@
       const defends = (army) => (marched.has(army) ? 0 : 2) + (groundOf(army).nation === army.nation ? 1 : 0);
       const attacks = v ? marched.has(a) : defends(a) < defends(b) || (defends(a) === defends(b) && a.men >= b.men);
       const battle = attacks ? begin(one, two, place) : begin(two, one, place);
-      if (battle.mine < 0) playOut(battle);
-      else game.life.battle = battle; // you have only one army, so there is only one
+      if (battle.mine < 0) {
+        playOut(battle);
+        if (battle.land === game.nation.id) game.life.reports.push(battle);
+      } else game.life.battle = battle; // you have only one army, so there is only one
     }
     return tired;
   }
@@ -247,6 +265,7 @@
   onLeaving(() => {
     if (game.life.battle && !game.life.battle.over) playOut(game.life.battle); // your staff fought it for you
     game.life.battle = null;
+    game.life.reports = [];
   });
   onSeasonEnd(() => {
     const fought = battles(lately.marched);
@@ -263,5 +282,5 @@
   const lost = timeline.flatMap((e) => e.armies || []).filter((id) => !armyById(id));
   if (lost.length) throw new Error('No such army: ' + lost);
 
-  Object.assign(window.GAME, { CARDS, valueOf, handOf, drawCards, points, sum, boundMorale, totalOf, turnOf, isYourTurn, playable, holding, move, playOne, playOut });
+  Object.assign(window.GAME, { CARDS, valueOf, handOf, drawCards, points, sum, boundMorale, totalOf, areHidden, turnOf, isYourTurn, playable, holding, move, playOne, playOut });
 })();

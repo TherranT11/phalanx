@@ -8,7 +8,7 @@
  */
 (() => {
   const {
-    CONTENT, game, nations, nationNamed, provinces, provincesOf, far, chance, lucky, note, tell, rulerOf, treasuryOf, fillTreasury, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
+    CONTENT, game, areNeighbours, nations, nationNamed, provinces, provincesOf, far, chance, lucky, note, tell, rulerOf, treasuryOf, fillTreasury, dateOf, eventsSoFar, timeline, onSeasonEnd, addCommon, raiseUnrest, hand, siegeLength,
     DEALS: RULES, headOf, influenceOf, ruledNations, isYours, seatOf, wars, sideIn, other, warBetween, scoreFor, atWar, coalitions, membersOf, coalitionOf, relationOf,
     goodwill, addGoodwill, truceOf, names, canJoin, join, beginWar, payForWar, endWar, leave, enter, whyNotIn, scored, isWar, upper
   } = window.GAME;
@@ -133,6 +133,7 @@
     const parts = [['Battles and provinces', Math.max(-most, Math.min(most, scoreFor(war, by)))], ['Years of war', yearsOf(war) * tired]];
     if (terms.kind !== 'back') parts.push(['Land you keep', -won], ['Land they keep', lost]);
     if (terms.kind === 'wealth') parts.push(['The Wealth you ask', -demand]);
+    if (terms.kind === 'concede') parts.push(['The province you give', siegeLength(provinces.find((v) => v.name === terms.province))]);
     if (terms.kind === 'province') parts.push(['The province you ask', -siegeLength(provinces.find((v) => v.name === terms.province))]);
     return parts.filter(([, n]) => n);
   }
@@ -143,9 +144,11 @@
     const near = (v) => Math.min(...own.map((o) => far(o.middle, v.middle)));
     return provincesOf(to).filter((v) => v !== seatOf(to).province).map((v) => ({ v, d: near(v) })).sort((a, b) => a.d - b.d).slice(0, 8).map(({ v }) => v);
   }
+  /** Provinces one nation could give up to another: those beside its land, but never the seat of government. */
+  const concedable = (by, to) => provincesOf(by).filter((v) => v !== seatOf(by).province && provincesOf(to).some((o) => areNeighbours(v, o))).sort((a, b) => a.name.localeCompare(b.name));
   const termsInWords = (terms, by) => ({
     keep: 'Each side keeps what it holds.', back: 'All the land taken is given back.',
-    wealth: 'Each side keeps what it holds, and ' + by.short + '’s treasury is paid ' + RULES.peace.wealth + ' Wealth.', province: 'Each side keeps what it holds, and ' + by.short + ' is given ' + terms.province + '.'
+    wealth: 'Each side keeps what it holds, and ' + by.short + '’s treasury is paid ' + RULES.peace.wealth + ' Wealth.', province: 'Each side keeps what it holds, and ' + by.short + ' is given ' + terms.province + '.', concede: 'Each side keeps what it holds, and ' + by.short + ' gives up ' + terms.province + '.'
   })[terms.kind];
 
   function makePeace(by, to, terms) {
@@ -157,11 +160,12 @@
     }
     if (terms.kind === 'wealth') fillTreasury(by, fillTreasury(to, -RULES.peace.wealth));
     if (terms.kind === 'province') hand(provinces.find((v) => v.name === terms.province), by);
+    if (terms.kind === 'concede') hand(provinces.find((v) => v.name === terms.province), to);
     const still = endWar(war, by, to);
     note(by.short + ' and ' + to.short + ' make peace. ' + termsInWords(terms, by) + (still ? ' The war goes on without ' + (still === by ? to : by).short + '.' : ''), (isYours(by) ? to : by).id);
   }
   function peace(by, to, terms) {
-    if (!mayAct(by) || !canTreat(by, to) || (terms.kind === 'province' && !askable(by, to).some((v) => v.name === terms.province)) || game.life.ran.includes(did('peace', by, to))) return '';
+    if (!mayAct(by) || !canTreat(by, to) || (terms.kind === 'province' && !askable(by, to).some((v) => v.name === terms.province)) || (terms.kind === 'concede' && !concedable(by, to).some((v) => v.name === terms.province)) || game.life.ran.includes(did('peace', by, to))) return '';
     game.life.ran.push(did('peace', by, to));
     const { won, words } = deal(by, to, 'peace', bonusOf(by, to, terms));
     if (won) makePeace(by, to, terms);
@@ -427,6 +431,6 @@
   });
 
   Object.assign(window.GAME, {
-    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
+    nameOf, dealChance, whyNoGift, whyNoWar, aidFor, canTreat, peaceBonus, bonusOf, askable, concedable, termsInWords, ledBy, callable, answer, addAnswer, askYou: ask, advised, plain, hasRun: (what, by, to) => game.life.ran.includes(did(what, by, to)), yourNations: () => nations.filter(isYours)
   });
 })();

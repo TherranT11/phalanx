@@ -4,7 +4,7 @@
 (() => {
   const {
     game, dateOf, picked, canvas, make, redraw, BATTLES, act, far, yourArmy, standing, armyById, reach, ringOf, marchOf, handOf, battleCard, points, influenceOf,
-    whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, seasonsAway, nearestCity,
+    whyNoMarch, whyNoSiege, siegeFor, siegeOf, siegeLength, citiesInMarch, cancelMarch, whyNoMorale, whyNoCards, raiseCost, whyNoRaise, withinSight, monarch, requestChance, reserveOf, seasonsAway, nearestCity,
     keepPlace, para, doer, chooser, action, row, addPanel, fillActions
   } = window.GAME;
   const many = (n) => n.toLocaleString('en-US');
@@ -110,13 +110,13 @@
   }
 
   function request() {
+    if (monarch() === game.you) return null; // who can send them: see actions-raising.js
     const ours = standing().filter((a) => a.nation === game.nation).sort((a, b) => (b === yourArmy()) - (a === yourArmy()) || a.name.localeCompare(b.name));
     const where = chooser('Reinforce', [['Your nation’s armies', ours.map((a) => [a.id, a.name])]]);
     if (picked.army && ours.includes(picked.army)) where.value = picked.army.id;
     const ruler = monarch();
-    const about = many(BATTLES.request.men) + ' men who form up in your capital and march to an army. ' + (ruler === game.you ? 'You rule here, so nobody can refuse you.'
-      : 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you.');
-    return action('Request Reinforcements', about, where, row(make('span', '', 'Chance: ' + requestChance() + '%'), doer('Request', 0, () => act('request', armyById(where.value)))),
+    const about = many(BATTLES.request.men) + ' men from the reserves, who march to an army from your capital. ' + 'You roll 1D6 + Influence against 1D6 + the Influence of ' + (ruler ? ruler.name : 'your government') + ', ' + influenceOf(game.nation) + '. A tie goes to you. There are ' + many(reserveOf(game.nation)) + ' in reserve.';
+    return action('Request Reinforcements', about, where, reserveOf(game.nation) < BATTLES.request.men ? para('There are not enough left to send.', 'why') : row(make('span', '', 'Chance: ' + requestChance() + '%'), doer('Request', 0, () => act('request', armyById(where.value)))),
       ...game.life.columns.map((c) => para(many(c.men) + ' men are on their way to the ' + armyById(c.army).name + ': about ' + seasonsAway(c) + (seasonsAway(c) === 1 ? ' season.' : ' seasons.'))));
   }
 
@@ -133,7 +133,7 @@
       const army = yourArmy();
       return [['Army', army.name], ['Men', many(army.men)], ['Morale', army.morale + ' of ' + BATTLES.morale.most], ['Battle Cards', handOf(game.you).length + ' of ' + game.life.command]];
     },
-    boxes: () => [cards(), march(), besiege(), drill(), raise(), patrol(), request()]
+    boxes: () => [cards(), march(), besiege(), drill(), raise(), patrol(), request()].filter(Boolean)
   });
   addPanel('commanders', { facts: () => [], boxes: () => [para(/admiral|navy/i.test(game.you.position) ? 'Only Travel, for now. Fleets for admirals are still to come.'
     : game.life.barred > game.turn ? 'You have been dismissed, and cannot lead an army until ' + dateOf(game.life.barred).replace(',', '') + '.' : 'You have no army at present. You will be given one when a command falls empty.', 'note')] });

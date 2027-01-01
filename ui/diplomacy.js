@@ -92,5 +92,18 @@
     $('tabDiplomacy').focus();
   });
 
+  // The politics tab is empty so far
+  function showPolitics(open) {
+    window.GAME.showActions(false);
+    if (open) showCharacter();
+    game.debating = open;
+    showTabs();
+  }
+  $('tabPolitics').addEventListener('click', () => showPolitics(!game.debating));
+  $('btnClosePolitics').addEventListener('click', () => {
+    showPolitics(false);
+    $('tabPolitics').focus();
+  });
+
   Object.assign(window.GAME, { fillDiplomacy });
 })();

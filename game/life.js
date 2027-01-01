@@ -53,6 +53,9 @@
     funded: {}, // nation: how many men its ministers have paid for this season
     arrested: false,
     arrests: 0, // how often you have been
+    reserves: {}, // nation: how many troops belong to no army, once that has changed
+    founded: [], // new armies: { id, name, nation, city, men, turn }
+    reports: [], // battles on your nation's land that you have yet to read about
     treasury: {}, // nation: what is in it, once it has changed
     owners: {}, // province: the nation that holds it, where it is not its own
     sieges: {}, // province: { by, done }, the nation besieging it and for how many seasons
@@ -72,8 +75,12 @@
     ...careers[p.standing.id]?.begin?.(p)
   });
 
+  const taking = [];
+  /** Do something whenever another life is taken up. */
+  const onLife = (job) => taking.push(job);
   function setLife(life) {
     game.life = life;
+    taking.forEach((job) => job());
     setBuilt(life ? life.built : []);
   }
 
@@ -203,6 +210,6 @@
   }
 
   Object.assign(window.GAME, {
-    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, onLeaving, passSeason
+    RULES, addCareer, addCommon, areNeighbours: (a, b) => neighbours.get(a).has(b), setCareerNow, careerNow: () => careerNow(), newLife, setLife, onLife, here, far, note, tell, lucky, pay, gainLegacy, wayTo, withinReach, act, onAct, onSeason, onSeasonEnd, onLeaving, passSeason
   });
 })();

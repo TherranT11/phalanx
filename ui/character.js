@@ -56,7 +56,9 @@
     $('tabActions').setAttribute('aria-expanded', String(game.acting));
     $('diplomacy').hidden = !game.dealing;
     $('tabDiplomacy').setAttribute('aria-expanded', String(game.dealing));
-    document.body.classList.toggle('reading', Boolean(game.reading) || game.acting || game.dealing);
+    $('politics').hidden = !game.debating;
+    $('tabPolitics').setAttribute('aria-expanded', String(Boolean(game.debating)));
+    document.body.classList.toggle('reading', Boolean(game.reading) || game.acting || game.dealing || Boolean(game.debating));
   }
 
   /** Fill the tab with whoever is being read about. */
@@ -110,6 +112,7 @@
   function showCharacter(person = null) {
     game.reading = person;
     game.dealing = false;
+    game.debating = false;
     if (person) game.acting = false;
     fillCharacter();
     if (!person) return;

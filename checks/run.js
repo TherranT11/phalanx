@@ -34,8 +34,15 @@ function check(what, good, seen) {
     async function advance() {
       await page.click('#btnAdvance');
       if (!(await page.isVisible('#battleWindow'))) return;
-      await page.click('#btnStaff');
-      await page.click('#btnBattleOver');
+      if (await page.isVisible('#btnStaff')) {
+        await page.click('#btnStaff');
+        await page.click('#btnBattleOver');
+      }
+      // and reports of battles in your nation
+      while (await page.isVisible('#battleWindow')) {
+        await page.click('#btnResult');
+        await page.click('#btnBattleOver');
+      }
     }
     const actions = () => page.innerText('#actions');
     return { shot, texts, arrive, ask, advance, actions };
@@ -298,7 +305,7 @@ function check(what, good, seen) {
             const was = G.snapshot();
             const size = new Map(G.armies.map((a) => [a, a.men]));
             const coming = new Map(G.armies.map((a) => [a, G.columnsTo(a).reduce((m, c) => m + c.men, 0)]));
-            const range = G.marchOf(false) * 1.01 + G.BATTLES.retreat * G.KM;
+            const range = G.marchOf(false) * 1.01 + G.BATTLES.retreat * G.marchOf(false);
             G.passSeason();
             const fought = game.life.log.filter((e) => e.turn === game.turn && /^Battle/.test(e.text));
             seen.battles += fought.length;
@@ -406,10 +413,12 @@ function check(what, good, seen) {
         const tries = (key) => {
           begin(key, '');
           let yes = 0;
-          for (let i = 0; i < 1500; i++) { game.life.luck = 'r' + i; game.life.left = 3; game.life.columns = []; G.act('request', G.yourArmy()); yes += game.life.columns.length; }
+          for (let i = 0; i < 1500; i++) { game.life.luck = 'r' + i; game.life.left = 3; game.life.columns = []; game.life.reserves = {}; G.act('request', G.yourArmy()); yes += game.life.columns.length; }
           return [G.requestChance(), Math.round(yes / 15)];
         };
-        out.chances = [tries('france/Victor François, Duke of Broglie'), tries('russia/Grigory Potemkin'), tries('ottoman/Selim III')];
+        out.chances = [tries('france/Victor François, Duke of Broglie'), tries('russia/Grigory Potemkin'), G.act('request', G.armyById('russia/Corps of the Bug'))];
+        begin('ottoman/Selim III', '');
+        out.sultan = G.act('request', G.yourArmy()) || G.canRequest(G.yourArmy());
         army = begin('france/Victor François, Duke of Broglie', 'sent');
         for (const a of G.armies) if (a !== army) G.changeArmy(a, { men: 0 });
         game.life.columns = [{ army: army.id, men: 10000, x: game.nation.capital.x, y: game.nation.capital.y }];
@@ -812,6 +821,100 @@ function check(what, good, seen) {
       return out;
     }));
     // A politician and a minister, as they are played
+    apart.reign = aside((own) => own.evaluate(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const n = G.nationNamed;
+      const begin = (key, luck) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck }); };
+      const out = {};
+      const [turks, russia] = ['ottoman', 'russia'].map(n);
+      const province = (name) => G.provinces.find((v) => v.name === name);
+      // Reinforcements come out of the reserves, for your own armies only
+      begin('ottoman/Selim III', 'a');
+      const army = G.armyById('ottoman/Army of Bosnia');
+      const had = G.reserveOf(turks);
+      out.send = [G.detachments(turks).at(-1) === had, G.act('send', army, had + 10000), G.act('send', G.armyById('russia/Suvorov’s Corps'), 10000), G.act('send', army, 30000), had - G.reserveOf(turks), game.life.left,
+        G.columnsTo(army).map((c) => c.men + '@' + c.x.toFixed()).join() === '30000@' + turks.capital.x.toFixed()].join();
+      const due = G.recruitsOf(turks);
+      const now = G.reserveOf(turks);
+      G.passSeason();
+      out.grows = due > 9000 && G.reserveOf(turks) === now + due;
+      // A new army: the cost, its men, and an officer promoted to lead it
+      begin('ottoman/Selim III', 'b');
+      const officer = G.unassigned(turks).find((p) => !G.aGeneral(p));
+      const was = [G.treasuryOf(turks), G.reserveOf(turks), { ...G.statsOf(officer) }, G.armies.length];
+      const city = province('Anatolia').capital;
+      out.refused = [G.act('found', turks, city, 20000, G.leaderOf(army)), G.act('found', russia, russia.capital, 10000, G.unassigned(russia)[0]), G.act('found', turks, G.cities.find((c) => c.name === 'Brusa' || c.name === 'Kherson'), 999, officer)].join();
+      G.act('found', turks, city, 20000, officer);
+      const fresh = G.armies.at(-1);
+      const after = G.statsOf(officer);
+      out.found = [G.armies.length - was[3], fresh.name, fresh.men, G.nearestCity(fresh) === city, G.leaderOf(fresh) === officer, G.aGeneral(officer), was[0] - G.treasuryOf(turks), was[1] - G.reserveOf(turks), after.wealth - was[2].wealth, after.influence - was[2].influence].join();
+      const general = G.unassigned(turks).find(G.aGeneral);
+      const plain = general && [G.treasuryOf(turks), G.statsOf(general).influence];
+      if (general) G.act('found', turks, city, 10000, general);
+      out.plain = !general || (plain[0] - G.treasuryOf(turks) === 3 && G.statsOf(general).influence === plain[1] && G.armies.at(-1).name === 'Second Army of Anatolia');
+      for (let t = 0; t < 4; t++) G.passSeason();
+      out.joined = [fresh.men, G.leaderOf(fresh) === officer].join();
+      // It is there after loading, and gone in another life
+      const kept = JSON.parse(JSON.stringify(game.life));
+      const count = G.armies.length;
+      begin('ottoman/Selim III', 'c');
+      const gone = G.armies.length;
+      G.setLife(kept);
+      out.kept = [count - gone > 0, G.armies.length === count, G.armyById(fresh.id).men].join();
+      // Peace: a province beside the enemy can be given, and makes it easier
+      begin('ottoman/Selim III', 'd');
+      const gifts = G.concedable(turks, russia);
+      const gift = gifts.find((v) => v.name === 'Yedisan');
+      out.gifts = [gifts.length > 0, gifts.every((v) => v.nation === turks && G.provincesOf(russia).some((o) => G.areNeighbours(v, o))), G.bonusOf(turks, russia, { kind: 'concede', province: 'Yedisan' }) - G.bonusOf(turks, russia, { kind: 'keep' }) === G.siegeLength(gift), G.act('peace', turks, russia, { kind: 'concede', province: 'Lower Egypt' })].join();
+      for (let i = 0; G.atWar(turks, russia) && i < 200; i++) { game.life.luck = 'p' + i; game.life.left = 3; game.life.ran = []; G.act('peace', turks, russia, { kind: 'concede', province: 'Yedisan' }); }
+      out.given = [gift.nation.id, G.atWar(turks, russia), G.isOccupied(gift)].join();
+      // Cards lie face down: what the computer does must not depend on which ones you have played
+      const play = (value) => {
+        begin('austria/Ernst Gideon von Laudon', 'hidden');
+        const foe = G.armyById('ottoman/Army of Bosnia');
+        const mine = G.yourArmy();
+        for (const a of G.armies) if (a !== mine && a !== foe) G.changeArmy(a, { men: 0 });
+        G.recount();
+        G.changeArmy(mine, { men: 30000, morale: 6, x: foe.x + 20, y: foe.y });
+        game.life.hands['austria/Ernst Gideon von Laudon'] = [value, value, value];
+        G.passSeason();
+        const b = game.life.battle;
+        const answers = [];
+        for (let k = 0; k < 3; k++) { while (!G.isYourTurn(b) && !b.over) { G.playOne(b); answers.push(b.moves.at(-1)[2]); } if (G.areHidden(b)) G.move(b, G.playable(b)[0] ?? null); }
+        return answers.join();
+      };
+      out.blind = play(0) === play(7);
+      // Beaten armies fall back towards a capital of their own, and not onto the enemy
+      begin('austria/Ernst Gideon von Laudon', 'hidden');
+      const loser = G.armyById('ottoman/Army of Bosnia');
+      const me = G.yourArmy();
+      for (const a of G.armies) if (a !== me && a !== loser) G.changeArmy(a, { men: 0 });
+      G.recount();
+      G.changeArmy(me, { men: 30000, morale: 6, x: loser.x + 20, y: loser.y });
+      game.life.hands['austria/Ernst Gideon von Laudon'] = [7, 7, 7, 7];
+      G.passSeason();
+      const fight = game.life.battle;
+      fight.sides[1 - fight.mine].morale = 0;
+      const spot = { x: loser.x, y: loser.y };
+      G.playOut(fight);
+      const capitals = G.provincesOf(turks).map((v) => v.capital);
+      const fell = G.far(loser, spot) / G.KM;
+      out.retreat = [fight.winner === fight.mine, G.far(loser, me) > G.ZONE, fell > 60 && fell < 455, capitals.some((c) => G.far(c, loser) < G.far(c, spot) - 1)].join();
+      // You read about battles on your own land, and about no others
+      begin('ottoman/Selim III', 'e');
+      const told = { some: 0, wrong: 0, left: 0 };
+      for (let t = 0; t < 10; t++) {
+        G.passSeason();
+        for (const b of game.life.reports) {
+          told.some++;
+          if (b.land !== 'ottoman' || b.turn !== game.turn || !b.over || b.mine >= 0 || !game.life.log.some((o) => o.turn === game.turn && o.text.startsWith('Battle of ' + b.place))) told.wrong++;
+        }
+      }
+      out.told = told;
+      G.setLife(null);
+      return out;
+    }));
     const played = (who, tries) => aside(async (own) => {
       await own.evaluate((h) => { window.location.hash = h; }, 'play/' + who);
       await own.click('#btnBegin');
@@ -826,6 +929,40 @@ function check(what, good, seen) {
     });
     apart.mirabeau = played('france/honore-count-of-mirabeau', ['Calm: −1 Unrest', 'Propose', 'Denounce']);
     apart.necker = played('france/jacques-necker', ['Levy', 'Fund', 'Advise']);
+    apart.sultan = aside(async (own) => {
+      await own.evaluate(() => { window.location.hash = 'play/ottoman/selim-iii'; });
+      await own.click('#btnBegin');
+      await own.click('#tabPolitics');
+      const empty = await own.innerText('#politics');
+      await own.click('#tabActions');
+      const closed = !(await own.isVisible('#politics'));
+      const titles = await own.locator('#actionList h3').allInnerTexts();
+      await own.selectOption('select[aria-label="How many"]', '20000');
+      await own.click('#actionList button:text-is("Send")');
+      const sent = await own.innerText('#actionResult');
+      await own.click('#actionList button:text-is("Create Army")');
+      const made = await own.innerText('#actionResult');
+      await own.selectOption('select[aria-label="Nation"]', 'russia');
+      await own.selectOption('select[aria-label="Terms"]', 'concede');
+      const terms = [await own.locator('select[aria-label="Terms"] option').allInnerTexts(), await own.innerText('#actionList section:has(h3:text-is("Offer Peace"))')].join(' ');
+      await own.evaluate(() => { const G = window.GAME; G.select({ army: G.armyById('ottoman/Army of Bosnia') }); });
+      const card = await own.isVisible('#card button:text-is("Send Reinforcements")');
+      // Seasons until there is a battle at home
+      const reports = [];
+      for (let t = 0; t < 8 && !reports.length; t++) {
+        await own.click('#btnAdvance');
+        for (let k = 0; k < 40 && await own.locator('dialog[open]').count(); k++) {
+          if (await own.isVisible('#btnStaff')) await own.click('#btnStaff');
+          else if (await own.isVisible('#btnResult')) {
+            reports.push(await own.innerText('#battleWindow'));
+            await own.click('#btnResult');
+            reports.push(await own.innerText('#battleWindow'));
+          } else if (await own.isVisible('#btnBattleOver')) await own.click('#btnBattleOver');
+          else await own.click('#btnNewsYes');
+        }
+      }
+      return { empty, closed, titles: titles.join(), sent, made, terms, card, reports: reports.slice(0, 2), shut: !(await own.locator('dialog[open]').count()) };
+    });
     apart.nations = aside(async (own) => {
       const lost = [];
       for (const hash of await own.evaluate(() => window.GAME.nations.map((n) => 'play/' + n.id + '/' + n.people[0].id))) {
@@ -1283,7 +1420,20 @@ function check(what, good, seen) {
     const mirabeau = await apart.mirabeau;
     check('a politician has five actions and Travel', mirabeau[0] === 'Travel,Give a Speech,Publish a Pamphlet,Propose a Law,Denounce a Minister,Seek Office' && /^You speak to the people of Provence/.test(mirabeau[1]) && /^You propose a law, Tax the Nobles/.test(mirabeau[2]) && /^You denounce/.test(mirabeau[3]), mirabeau);
     const neckers = await apart.necker;
-    check('a minister has five actions and Travel', neckers[0] === 'Travel,Levy a Tax,Public Works,Fund an Army,Advise the Ruler,Line Your Pockets' && /\+15 to the National Treasury/.test(neckers[1]) && /^You spend 1 .*10,000 men form up in Paris/.test(neckers[2]) && /^You advise Louis XVI/.test(neckers[3]), neckers);
+    check('a minister has five actions and Travel', neckers[0] === 'Travel,Levy a Tax,Public Works,Fund an Army,Advise the Ruler,Line Your Pockets' && /\+15 to the National Treasury/.test(neckers[1]) && /^You spend 2 .*10,000 men form up in Paris/.test(neckers[2]) && /^You advise Louis XVI/.test(neckers[3]), neckers);
+    const sultan = await apart.sultan;
+    check('the Politics tab is empty', /Nothing here yet/.test(sultan.empty) && sultan.closed, sultan);
+    check('a monarch sends reinforcements and creates armies', /Send Reinforcements,Create New Army/.test(sultan.titles) && !/Request/.test(sultan.titles) && /^You send reinforcements\. 20,000 men leave Constantinople/.test(sultan.sent) && /^You found the (Second )?Army of/.test(sultan.made) && sultan.card, sultan);
+    check('peace offers the status quo, or a concession', /Status Quo,Offer Territorial Concession/.test(sultan.terms) && /gives up/.test(sultan.terms), sultan.terms);
+    check('a report names the sides, and keeps the result until you ask', sultan.reports.length === 2 && /Battle of .+ \(1[78]\d\d\)/i.test(sultan.reports[0]) && /vs/.test(sultan.reports[0]) && !/Victory|fallen/.test(sultan.reports[0]) && /: Victory[\s\S]*fallen/.test(sultan.reports[1]) && sultan.shut, sultan.reports);
+    const reign = await apart.reign;
+    check('rulers send 10,000 or more from the reserves, which grow', reign.send === 'true,false,false,true,30000,2,true' && reign.grows, reign);
+    check('rulers found new armies', reign.refused === 'false,false,false' && reign.found === '1,Army of Anatolia,1000,true,true,true,4,20000,1,1' && reign.plain, reign);
+    check('the troops join them, and they are saved', reign.joined === '21000,true' && reign.kept === 'true,true,21000', reign);
+    check('a province beside the enemy can be offered for peace', reign.gifts === 'true,true,true,false' && reign.given === 'russia,false,false', reign);
+    check('nobody looks at cards face down', reign.blind, reign.blind);
+    check('beaten armies fall back to a provincial capital', reign.retreat === 'true,true,true,true', reign.retreat);
+    check('battles on your land are reported', reign.told.some > 2 && !reign.told.wrong, reign.told);
     const pol = await apart.politics;
     const about = (a, b) => Math.abs(a - b) < 7;
     check('speeches work as often as they say, once a season in each province, and a 1 is prison', about(pol.speech[0], pol.speech[1]) && pol.speech[0] > 10 && about(pol.speech[2], 17) && pol.speech[3] && pol.jail === 1, pol);
@@ -1292,7 +1442,7 @@ function check(what, good, seen) {
     check('unrest makes the ruler listen', pol.crisis[2] === 3 && pol.crisis[3] > pol.crisis[1] + 20, pol.crisis);
     check('denouncing costs one side Influence, and ministers fall', about(...pol.denounce) && pol.fell === 'Former minister,notables,false,false', [pol.denounce, pol.fell]);
     check('office is won in the capital, and its holder goes', pol.office === 'false,ministers,Minister of War,war,Former minister,false', pol.office);
-    check('1 Wealth raises 10,000 men, or 15,000 for a minister of war, up to 50,000', pol.fund === '[[1,15000],[2,30000],[3,45000],[4,50000]],[[1,5000]],17,30000+15000,false' && pol.ordinary === '1:10000,2:20000,3:30000,4:40000,5:50000', [pol.fund, pol.ordinary]);
+    check('2 Wealth raises 10,000 men, or 15,000 for a minister of war, up to 50,000', pol.fund === '[[2,15000],[4,30000],[6,45000],[8,50000]],[[2,5000]],14,30000+15000,false' && pol.ordinary === '2:10000,4:20000,6:30000,8:40000,10:50000', [pol.fund, pol.ordinary]);
     check('taxes, works and pockets', /^35,(1|revolt),false$/.test(pol.tax) && pol.works === '25,-1' && about(pol.caught, 17), pol);
     check('rulers follow advice', /sends 20 Wealth from its treasury.*\|3\|.*declares war on Prussia/.test(pol.advice) && pol.war && pol.peace === 'false,false,foreign', [pol.advice, pol.war, pol.peace]);
     check('a second arrest in the Republic can be the last', /^0,(2[6-9]|3\d|40),false,true$/.test(pol.blade), pol.blade);
@@ -1354,7 +1504,7 @@ function check(what, good, seen) {
     check('a general begins with an army, Morale 6, and a card for each Command', general.start === 'Army of Lorraine,38000,6,8,8,Metz', general.start);
     check('raising troops costs 1, 2, then 3 Wealth', general.raise === '1,2,3 68000 0' && general.renewed, general);
     check('drill adds 2 cards or 2 Morale, never more than Command', general.full && general.drill === '3 8', general);
-    check('requests are granted as often as they say', general.chances.every(([said, is]) => Math.abs(said - is) < 5) && general.chances[0][0] === 17 && general.chances[2][0] === 100, general.chances);
+    check('requests are granted as often as they say', !general.sultan && general.chances.slice(0, 2).every(([said, is]) => Math.abs(said - is) < 5) && general.chances[0][0] === 17, general.chances);
     check('and the men march to the army', general.arrived === '1,10000', general.arrived);
     check('your army stays yours, and nobody else can command one', general.keeps === 'Army of the Danube' && !general.not, general);
 
