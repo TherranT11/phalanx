@@ -4,7 +4,7 @@
  */
 (() => {
   const {
-    CONTENT, game, provinces, nationNamed, peopleOf, people, diedOn, crownOf,
+    CONTENT, game, provinces, nationNamed, keyOf, peopleOf, people, diedOn, crownOf,
     addCareer, here, far, lucky, chance, pay, gainLegacy, inRevolt, beatRevolt
   } = window.GAME;
   const { ladders, arms, alike, drillTo, recruit, promotion, vacancies, danger, fronts } = CONTENT.officers;
@@ -62,7 +62,7 @@
 
   // --- Promotion -------------------------------------------------------------
 
-  const canPromote = (p) => p !== game.you && p.nation === game.nation && (p.standing.id === 'commanders' || p === crownOf(p.nation)) && diedOn(p) === null;
+  const canPromote = (p) => p !== game.you && p.nation === game.nation && (p.standing.id === 'commanders' || game.life.raised[keyOf(p)] || p === crownOf(p.nation)) && diedOn(p) === null;
   const superiors = () => people.filter(canPromote).sort((a, b) => far(a.home, here()) - far(b.home, here()));
   const superiorHere = () => peopleOf(here()).find(canPromote) || null;
   const vacancy = () => vacancies.find(([nation, from]) => nation === game.nation.id && game.turn >= from) || null;

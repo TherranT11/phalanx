@@ -5,7 +5,7 @@
  */
 (() => {
   const {
-    TITLE, $, game, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
+    TITLE, $, game, layers, nations, nationNamed, personIn, dateOf, make, cam, viewport, stopFlight, wholeMap, viewOf,
     clampCamera, zoomAt, flyTo, keys, homeView, refreshOverview, select, setHovered, fillPeople, closeWindows,
     findPlace, keepPlace, picked, minScale, fillCharacter, showCharacter, announceEvents, resetEvents, showOpening, showDeath,
     fillEvents, fillActions, showActions, forgetResult, passSeason, onAct, whereIs, setLife, assetKinds, assets, showAssets, redraw,
@@ -100,10 +100,28 @@
 
   $('btnStart').addEventListener('click', () => { window.location.hash = 'nations'; });
   for (const k of assetKinds) {
-    const option = make('option', '', 'All ' + k.plural);
+    const option = make('option', '', 'Only ' + k.plural);
     option.value = k.id;
     $('assetFilter').append(option);
   }
+  const LAYERS = 'crowns-and-cannon-layers-1'; // kept in this browser
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(LAYERS)) || {};
+    for (const name of Object.keys(layers)) if (typeof kept[name] === 'boolean') layers[name] = kept[name];
+  } catch { /* as they were */ }
+  function showLayers() {
+    for (const b of $('layers').children) b.setAttribute('aria-pressed', String(layers[b.dataset.layer]));
+    $('assetFilter').disabled = !layers.assets;
+    redraw();
+  }
+  $('layers').addEventListener('click', (e) => {
+    const { layer } = e.target.dataset;
+    if (!layer) return;
+    layers[layer] = !layers[layer];
+    try { window.localStorage.setItem(LAYERS, JSON.stringify(layers)); } catch { /* not kept, then */ }
+    showLayers();
+  });
+  showLayers();
   $('assetFilter').addEventListener('change', (e) => {
     showAssets(e.target.value);
     redraw();

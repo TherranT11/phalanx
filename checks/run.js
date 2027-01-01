@@ -289,6 +289,31 @@ function check(what, good, seen) {
     await shot('shipyards');
     await page.selectOption('#assetFilter', 'close');
 
+    // What the map shows
+    await page.click('#btnNation');
+    await page.waitForTimeout(850);
+    const onMap = () => ask(() => {
+      const G = window.GAME;
+      G.drawLabels();
+      const found = { armies: 0, assets: 0 };
+      for (let y = 140; y < 800; y += 6) for (let x = 400; x < 1100; x += 6) { if (G.armyAt(x, y)) found.armies++; if (G.assetAt(x, y)) found.assets++; }
+      return found;
+    });
+    const layer = (name) => page.click('[data-layer="' + name + '"]');
+    const both = await onMap();
+    await layer('armies');
+    const noArmies = await onMap();
+    await layer('assets');
+    const neither = await onMap();
+    await layer('armies');
+    const noAssets = await onMap();
+    await shot('no-assets');
+    check('Armies and Assets each turn on and off', both.armies > 0 && both.assets > 0 && noArmies.armies === 0 && noArmies.assets > 0 && !neither.armies && !neither.assets && noAssets.armies > 0 && noAssets.assets === 0, { both, noArmies, neither, noAssets });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await arrive('map');
+    check('and stay so after a refresh', (await page.getAttribute('[data-layer="assets"]', 'aria-pressed')) === 'false' && await page.isDisabled('#assetFilter') && (await page.getAttribute('[data-layer="armies"]', 'aria-pressed')) === 'true');
+    await layer('assets');
+
     // Actions: everywhere, by the rules
     const rules = await ask(() => {
       const G = window.GAME;
@@ -637,6 +662,40 @@ function check(what, good, seen) {
     check('every officer on land serves in an army of their own, and sailors in none', ![standing.idle, standing.sailors, standing.abroad].some((l) => l.length), standing);
     check('armies and generals move as history did', standing.spring.join() === 'Army of Burgundy Dijon,Army of Croatia led Karlstadt,Suvorov’s Corps led Galatz' &&
       standing.autumn.join() === 'Army of the Danube led Belgrade,Army of Lithuania led Brest-Litovsk' && standing.lafayette === null, standing);
+
+    // Nations appoint generals
+    const posts = await ask(() => {
+      const G = window.GAME;
+      const { game } = G;
+      const begin = (key) => { game.you = G.personByKey(key); game.nation = game.you.nation; game.turn = 0; G.setLife({ ...G.newLife(game.you), luck: 'posts' }); };
+      const out = { empty: [], twice: [], news: [], players: [] };
+      begin('france/Christophe-Philippe Oberkampf');
+      for (let t = 0; t < 15; t++) {
+        G.passSeason();
+        out.empty.push(...G.armies.filter((a) => !G.leaderOf(a)).map((a) => a.id + game.turn));
+        const leaders = G.armies.map(G.leaderOf).filter(Boolean);
+        out.twice.push(...leaders.filter((p, i) => leaders.indexOf(p) !== i || G.diedOn(p) !== null).map((p) => p.name + game.turn));
+      }
+      out.news = game.life.log.filter((e) => /given command/.test(e.text)).map((e) => e.turn + ' ' + e.text);
+      // A life kept and loaded again has the same generals
+      const before = G.armies.map((a) => G.leaderOf(a).name).join();
+      G.setLife(JSON.parse(JSON.stringify(game.life)));
+      out.kept = before === G.armies.map((a) => G.leaderOf(a).name).join();
+      // A young officer is passed over, and a general is not
+      begin('france/Nicolas Saint-Aubin');
+      G.passSeason();
+      out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you));
+      begin('france/Nicolas Saint-Aubin');
+      game.life.rank = G.OFFICERS.ladders.army.length - 1;
+      G.passSeason();
+      out.players.push(G.armyOf(game.you).name + (G.leaderOf(G.armyOf(game.you)) === game.you), game.life.log.some((e) => e.text === 'You are given command of the Army of Provence.'));
+      G.setLife(null);
+      return out;
+    });
+    console.log('     ' + JSON.stringify(posts));
+    check('from the first new season, every army has a general of its own', !posts.empty.length && !posts.twice.length && posts.news.length >= 4, posts);
+    check('appointments are kept with a campaign', posts.kept);
+    check('you are given an army once you are a general, and not before', posts.players.join() === 'Army of Provencefalse,Army of Provencetrue,true', posts.players);
 
     // Officers: through the tab, as Napoleon
     await ask(() => {

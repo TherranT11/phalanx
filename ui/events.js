@@ -16,6 +16,8 @@
 
   let open = true;
   let unread = 0;
+  let scrolled = false; // going back to the top is slow, so only when it is needed
+  $('eventList').addEventListener('scroll', () => { scrolled = true; });
 
   function showOpen(next) {
     open = next;
@@ -48,7 +50,8 @@
     }
     if (!rows.length) rows.push(make('p', 'note', 'Nothing so far.'));
     $('eventList').replaceChildren(...rows);
-    $('eventList').scrollTop = 0;
+    if (scrolled) $('eventList').scrollTop = 0;
+    scrolled = false;
   }
 
   /** A season has passed: show its events, or count them if the tab is minimized. */

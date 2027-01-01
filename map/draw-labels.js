@@ -5,7 +5,7 @@
   const {
     CONTENT, ctx, INK, game, picked, hovered, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld,
     provinceAt, whereIs, withinReach, drawAssetsBeside, drawAssetsEverywhere,
-    isShowing, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
+    layers, unrestIn, inRevolt, revoltIn, groupSize, drawRebels, drawSoldiers,
     armies, postOf, armyOf
   } = window.GAME;
 
@@ -189,8 +189,8 @@
 
   let camps = []; // where armies were last drawn: { army, x, y, w, h }
 
-  /** On the whole map only your own armies and large ones are shown. */
-  const armyShown = (army) => !nationsShown() || army.men >= 15000 || army === picked.army || army.nation === game.nation;
+  /** On the whole map only your own armies and large ones are shown. Whichever is selected always is. */
+  const armyShown = (army) => army === picked.army || (layers.armies && (!nationsShown() || army.men >= 15000 || army.nation === game.nation));
 
   /** Find every army room beside its city, clear of `taken`, the largest first. */
   function placeArmies() {
@@ -256,7 +256,7 @@
   function drawLabels() {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(isShowing('unrest') ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
+    taken = game.you ? [flagBox(), ...inRevolt().map(revoltBox), ...(layers.unrest ? provinces.map(unrestBox) : [])] : []; // labels keep clear of these
     camps = [];
     if (game.you) placeArmies();
 
@@ -329,7 +329,7 @@
     for (const { city, p } of [...shown].reverse()) drawCityDot(city, p);
     drawAssetsEverywhere(tier > 1);
     if (!game.you) return;
-    if (isShowing('unrest')) drawUnrest();
+    if (layers.unrest) drawUnrest();
     drawArmies();
     drawRevolts();
     drawFlag();
