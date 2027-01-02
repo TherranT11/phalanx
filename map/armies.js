@@ -392,7 +392,7 @@
 
   function drawArmies() {
     const seen = alive().map(placed).sort((a, b) => a.p.y - b.p.y);
-    if (chosenArmy && !chosenArmy.route.length) drawRange(chosenArmy);
+    if (chosenArmy && !chosenArmy.route.length && window.GAME.campaign.canLead(chosenArmy)) drawRange(chosenArmy);
     for (const { army } of seen) if (army.route.length) drawRoute(army);
     for (const one of seen) {
       const { army, p, box, tall, spots, officer } = one;

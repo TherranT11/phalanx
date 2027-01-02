@@ -213,6 +213,7 @@ const HELD = {
   check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
   check('only the Head of the Army can move it', !(await armyNow()).marching && /Only the Head of the Army/.test(await text()));
+  check('and nobody else is told how far it gets', !/Can still march/.test(await text()));
   await page.evaluate(() => window.GAME.march(window.GAME.armies.find((a) => a.nation.id === 'austria'), window.GAME.project(19.2, 47.3)));
   await page.waitForFunction(() => window.GAME.armies.every((a) => !a.route.length));
   const there = await page.evaluate(() => {
@@ -650,7 +651,9 @@ const HELD = {
   check('a fleet sails one sea each season', /Cruiser Squadron - Western Mediterranean/i.test(await cabinet()) && await page.isDisabled('[aria-label="Cruiser Squadron: Atlantic"]'));
   await page.keyboard.press('Escape');
   await end();
-  check('the cruiser is launched first', /Launched: the Sankt Georg, a cruiser for the Battle Fleet/.test(await news()));
+  check('a cruiser takes more than a season', !/Launched/.test(await news()) && /"age":1/.test(await page.evaluate(() => JSON.stringify(window.GAME.campaign.mine().navy))));
+  await end();
+  check('and is launched after two', /Launched: the Sankt Georg, a cruiser for the Battle Fleet/.test(await news()));
   const navyNow = () => page.evaluate(() => JSON.stringify(window.GAME.campaign.mine().navy));
   const navyBefore = await navyNow();
   await page.reload();
@@ -662,7 +665,7 @@ const HELD = {
     const look = (id) => campaign.getSeas().find((s) => s.id === id);
     const text = ({ fleets, ruler }) => fleets.map((f) => f.nation.id + f.strength).join('/') + (ruler && ' ' + ruler);
     const found = [text(look('adriatic'))];
-    navy.fleets[0].ships = [1, 2, 1, 0];
+    navy.fleets[0].ships = [1, 2, 1, 0, 0];
     found.push(text(look('adriatic')));
     const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
     campaign.state.turn = 24;
@@ -686,6 +689,34 @@ const HELD = {
   }) === '0,5,6,1');
   check('once designed they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
   await page.keyboard.press('Escape');
+  // Trying for projects, and warfare under the sea
+  const tries = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { projects, advances } = window.CONTENT.navy;
+    const { navy } = campaign.mine();
+    const sub = projects.find((p) => p.id === 'submarine');
+    const was = campaign.state.turn;
+    const found = [campaign.isUndersea(), campaign.openAdvances().length];
+    Math.random = () => 0; // every die is a 1
+    navy.points = 20;
+    found.push(campaign.tryProject(sub, 4).isSuccess, navy.points, campaign.projectObstacle(sub));
+    navy.hasTried = [];
+    found.push(campaign.tryProject(sub, 5).isSuccess, navy.points, navy.fleets[0].ships[4], campaign.openProjects().includes(sub));
+    const values = () => ['austria', 'britain', 'serbia'].map((id) => campaign.getUndersea(id).map(([, n]) => n).join('/')).join(' ');
+    found.push(values());
+    campaign.state.turn = 48; // 1912
+    navy.points = 12;
+    found.push(campaign.openAdvances().length);
+    for (const a of advances) campaign.buyAdvance(a);
+    found.push(values(), navy.points);
+    campaign.state.turn = 28; // 1907
+    navy.advances = [];
+    found.push(campaign.openAdvances().map((a) => a.id).join('/'));
+    campaign.state.turn = was;
+    return found.join();
+  });
+  check('the submarine: ' + tries, tries === 'false,0,false,11,One try each season,true,1,1,false,1/0 0/0 0/0,6,5/4 0/0 0/0,0,rams/periscopes');
+  check('times to build', (await page.evaluate(() => window.CONTENT.navy.ships.map((s) => s.seasons || 0).join())) === '2,4,5,1,0');
   // Orders and projects. The campaign is in the spring of 1906
   const orders = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -723,7 +754,7 @@ const HELD = {
     navy.projects = ['design'];
     return found.join();
   });
-  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,18,trade,patrol,russia/ottoman,true,true,true');
+  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,12,trade,patrol,russia/ottoman,true,true,true');
   const guns = await page.evaluate(() => {
     const { campaign, armies, project } = window.GAME;
     window.CONTENT.wars.push({ name: 'A war', year: 1906, turn: 0, members: ['austria', 'italy'] });
