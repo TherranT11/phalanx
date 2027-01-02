@@ -92,7 +92,7 @@ const HELD = {
   await page.click('#card >> text=Germany');
   const germany = await text();
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
-    'Stability: 6 of 8, Steady', 'Industrial Production: 6 of 20', 'Natural Resources: 13 of 20', 'Manpower: 14 of 20'].every((t) => germany.includes(t)));
+    'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   await page.click('#card .back');
   check('and back to the province', /Provincial Capital: Munich/.test(await text()));
   const odd = await page.evaluate(() => {

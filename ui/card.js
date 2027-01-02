@@ -44,9 +44,9 @@
       line('Government Type', s.government),
       line('Population', s.population + ' million'),
       line('Stability', s.stability + ' of 8, ' + CONTENT.stabilities[s.stability - 1]),
-      line('Industrial Production', s.industry + ' of 20'),
-      line('Natural Resources', s.resources + ' of 20'),
-      line('Manpower', s.manpower + ' of 20')
+      line('Industrial Production', s.industry),
+      line('Natural Resources', s.resources),
+      line('Manpower', s.manpower)
     ]);
     back.focus();
   }
