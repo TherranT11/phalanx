@@ -1469,6 +1469,38 @@ const HELD = {
     return [names.size, [...names].filter((n) => !welcomes.situations[n]), Object.keys(welcomes.situations).filter((n) => !names.has(n)), offices.filter((o) => !welcomes.duties[o])].join('|');
   });
   check('every character has a welcome ' + unread, unread === '54|||');
+  // The desks of the others
+  const visitor = await campaignAs('Ottoman', 'Head of State');
+  const maker = await campaignAs('Germany', 'Armaments Minister');
+  const looks = [];
+  for (const who of [visitor, maker]) {
+    const kept = () => who.evaluate(() => JSON.stringify(window.GAME.campaign.getSave()));
+    const before = await kept();
+    await who.click('#btnCabinet');
+    const own = await who.getAttribute('#cabinet .tab[aria-current]', 'aria-label');
+    const others = (await who.$$eval('#cabinet .tab:enabled', (all) => all.map((t) => t.getAttribute('aria-label')))).filter((t) => t !== own);
+    let isLocked = true;
+    for (const name of others) {
+      await who.click('#cabinet .tab[aria-label="' + name + '"]');
+      const armies = who.locator('#cabinet .army-choice');
+      if (await armies.count()) await armies.last().click(); // the desk is drawn anew, and stays locked
+      isLocked &&= /View only/.test(await who.innerText('#cabinet')) && await who.locator('#cabinet .panel :is(button, select, input):enabled:not(.close, .army-choice)').count() === 0;
+    }
+    await who.click('#cabinet .tab[aria-label="' + own + '"]');
+    looks.push(own, others.length, isLocked, before === await kept(), !/View only/.test(await who.innerText('#cabinet')) && await who.locator('#cabinet .panel :is(button, select, input):enabled').count() > 1);
+  }
+  check('the other offices can be looked at, and nothing done there: ' + looks, looks.join() === 'Head of State: Abdul Hamid II (you),6,true,true,true,Armaments Minister: Friedrich Alfred Krupp (you),5,true,true,true');
+  await visitor.keyboard.press('Escape');
+  const successor = await visitor.evaluate(() => {
+    const { campaign } = window.GAME;
+    campaign.mine().prestige = 9;
+    const [one] = campaign.candidatesOf('Foreign Minister');
+    campaign.replaceMinister('Foreign Minister', one.id);
+    return one.name;
+  });
+  await visitor.click('#btnCabinet');
+  await visitor.click('#cabinet .tab:has-text("Foreign Minister")');
+  check('a new minister is at their desk, without a portrait ' + successor, (await visitor.innerText('#cabinet .who')).toLowerCase().includes(successor.toLowerCase()) && await visitor.isVisible('#cabinet .nobody'));
   const chancellor = await campaignAs('Germany', 'Head of Government');
   await chancellor.evaluate(() => { window.GAME.campaign.mine().prestige = 9; });
   await chancellor.reload();

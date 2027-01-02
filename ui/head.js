@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, armies, provinceAt, campaign, trainsOf, freeTrains, orderBox, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, projectLines, warOptions, strengthText } = parts;
+  const { commanderOf, make, button, panel, dossier, projectLines, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
   const LATER = ['Sack', 'Promote']; // none can be given yet
@@ -73,11 +73,10 @@
 
   /** An army in the order of battle. */
   function armyEntry(nation, army) {
-    const { rank, name } = CONTENT.commanders[nation.id][army.name];
     const { favor, command, hand, play } = mine().generals[army.name];
     const entry = make('article', 'army');
     const title = make('h3', '', army.name);
-    title.append(make('span', '', ' - Led by ' + rank + ' ' + name));
+    title.append(make('span', '', ' - Led by ' + commanderOf(army)));
 
     const figure = (label, value) => {
       const span = make('span', '', label + ': ');
@@ -151,8 +150,7 @@
   let shown = ''; // the name of the army that is selected
   let said = ''; // why its last order could not be given
   /** A line for each army, to select one: who leads it, and what it is worth. */
-  function armyChoice(nation, army) {
-    const { rank, name } = CONTENT.commanders[nation.id][army.name];
+  function armyChoice(army) {
     const { command, hand } = mine().generals[army.name];
     const b = button('army-choice', '', () => {
       shown = army.name;
@@ -160,7 +158,7 @@
       refreshBattle();
     }, 'Select: ' + army.name);
     const order = campaign.orderText(army);
-    b.append(make('b', '', army.name), make('span', '', rank + ' ' + name),
+    b.append(make('b', '', army.name), make('span', '', commanderOf(army)),
       make('small', '', 'Command ' + command + ' · Strength ' + strengthOf(army.units) + ' · Battle Cards ' + hand.length + (order ? ' · ' + order : '')));
     b.setAttribute('aria-pressed', army.name === shown);
     return b;
@@ -200,7 +198,7 @@
     const army = ours.find((a) => a.name === shown) || ours[0];
     shown = army?.name || '';
     const choices = make('div', 'army-choices');
-    choices.append(...ours.map((a) => armyChoice(nation, a)));
+    choices.append(...ours.map((a) => armyChoice(a)));
     battle.replaceChildren(morale, petition(), make('h3', '', 'Select an Army'), choices, ...(army ? [armyEntry(nation, army)] : []));
   }
 

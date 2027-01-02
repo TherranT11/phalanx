@@ -1,10 +1,11 @@
 /*
- * The Cabinet: a window with two panels, for the office that the player holds. What is in them comes
+ * The Cabinet: a window with two panels, for the office that the player holds. Tabs above them show the desks of
+ * the other offices of the nation, where nothing can be done. What is in them comes
  * from the desk of that office: head.js, navy.js, war-office.js,
  * foreign.js, parliament.js, crown.js or minister.js. Here is the window, and what desks share.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, seatMinisters, campaign } = window.GAME;
   const { state, yearOf, seasonOf } = campaign;
 
   const dialog = document.getElementById('cabinet');
@@ -45,20 +46,37 @@
     return section;
   }
 
+  /** Where a character works and how they look. Who came later works where the first of that office did, and has no portrait. */
+  function fileOf({ nation, person, office }) {
+    const people = CONTENT.characters[nation.id];
+    const first = people[CONTENT.offices.indexOf(office)];
+    const anyone = people.map(({ name }) => CONTENT.dossiers[name]).find(Boolean);
+    const { workplace = first.title } = CONTENT.dossiers[first.name] || {};
+    return { workplace, emblem: anyone?.emblem, ...CONTENT.dossiers[person.name] };
+  }
+  /** A frame with a shadow in it, for a character without a portrait. */
+  function silhouette(name) {
+    const frame = make('div', 'portrait nobody');
+    frame.setAttribute('role', 'img');
+    frame.setAttribute('aria-label', 'No portrait of ' + name);
+    frame.innerHTML = '<svg viewBox="0 0 150 190" aria-hidden="true"><ellipse cx="75" cy="95" rx="66" ry="86" fill="#e4d2a6" stroke="#8a7046" stroke-width="8"/><path d="M75 48a27 27 0 0 1 27 29c0 17-9 31-16 35v9c19 4 33 12 38 26-13 18-30 28-49 28s-36-10-49-28c5-14 19-22 38-26v-9c-7-4-16-18-16-35a27 27 0 0 1 27-29z" fill="#7b6540"/></svg>';
+    return frame;
+  }
+
   /** The panel about the player's character. `below` goes under their portrait, `beside` in the box next to it. */
   function dossier({ nation, person, office }, below, beside) {
-    const file = CONTENT.dossiers[person.name];
+    const file = fileOf({ nation, person, office });
     const who = make('div', 'who');
     who.append(make('strong', '', person.name + ' — ' + office), make('span', '', (nation.short || nation.name) + ', ' + yearOf(state.turn)));
     const left = make('div', 'left');
-    left.append(picture('portrait', file.portrait, 'Portrait of ' + person.name), ...below);
+    left.append(file.portrait ? picture('portrait', file.portrait, 'Portrait of ' + person.name) : silhouette(person.name), ...below);
     const figures = make('div', 'figures');
     figures.append(...beside);
     const right = make('div');
     right.append(make('h3', '', 'Overview'), make('p', '', 'Role: ' + office), make('p', '', file.workplace), figures);
     const columns = make('div', 'dossier');
     columns.append(left, right);
-    return panel('Dossier & Portfolio', picture('emblem', file.emblem, ''), who, columns);
+    return panel('Dossier & Portfolio', ...(file.emblem ? [picture('emblem', file.emblem, '')] : []), who, columns);
   }
 
   const DOTS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }; // places on the face of a die, in rows of three
@@ -78,6 +96,12 @@
     return make('p', '', name + (upgrades ? ' (' + changeText(upgrades[upgrade]) + ')' : '') + ': done in ' + seasonOf(state.turn + left));
   });
 
+  /** Who leads an army, in words. */
+  function commanderOf(army) {
+    const led = CONTENT.commanders[army.nation.id]?.[army.name];
+    return led ? led.rank + ' ' + led.name : 'an unnamed general';
+  }
+
   const shortOf = (id) => nations.find((n) => n.id === id).short;
   /** What can be decided about war and peace, as [nation, text], and how to name a nation. */
   const warOptions = () => [[...campaign.getEnemies().map((id) => [id, 'Peace with ' + shortOf(id)]), ...campaign.getTargets().map((id) => [id, 'War on ' + shortOf(id)])], shortOf];
@@ -96,10 +120,51 @@
     return [line, why(who, ours), why(shortOf(enemy), theirs)];
   }
 
-  function openCabinet(player) {
-    const [left, right] = desks[player.office](player);
+  // --- The desks of the others -----------------------------------------------
+
+  const SHORT = { 'Chief of Staff of the Army': 'Chief of Staff' };
+  const holderOf = (nation, office) => characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
+  /** Whether an office of a nation has a desk to look at: not every power has a court yet. */
+  const hasDesk = (nation, office) => Boolean(desks[office]) && (office !== 'Head of State' || Boolean(CONTENT.crown.nations[nation.id]));
+
+  let isViewOnly = false;
+  /** Nothing at the desk of another office can be used, save to look at another army. */
+  function lock() {
+    if (!isViewOnly) return;
+    for (const control of dialog.querySelectorAll('.panel :is(button, select, input)')) {
+      if (control.matches('.close, .army-choice')) continue;
+      control.disabled = true;
+      control.title = 'You can only look';
+    }
+  }
+  dialog.addEventListener('click', lock); // a desk may have been drawn anew
+
+  function tabs(player, office) {
+    const list = make('nav', 'tabs');
+    list.setAttribute('aria-label', 'The offices of ' + player.nation.short);
+    list.append(...CONTENT.offices.map((o) => {
+      const person = holderOf(player.nation, o);
+      const b = button('tab', '', () => {
+        openCabinet(player, o);
+        dialog.querySelector('.tab[aria-current]')?.focus();
+      }, o + ': ' + person.name + (o === player.office ? ' (you)' : ''));
+      b.append(make('b', '', SHORT[o] || o), make('span', '', o === player.office ? 'You' : person.name));
+      if (o === office) b.setAttribute('aria-current', 'page');
+      b.disabled = !hasDesk(player.nation, o);
+      b.title = b.disabled ? 'Not open yet' : '';
+      return b;
+    }));
+    return list;
+  }
+
+  /** Opens the window at the player's own desk, or to look at that of another office. */
+  function openCabinet(player, office = player.office) {
+    seatMinisters(); // one may have been replaced
+    isViewOnly = office !== player.office;
+    const [left, right] = desks[office](isViewOnly ? { nation: player.nation, person: holderOf(player.nation, office), office } : player);
+    if (isViewOnly) right.querySelector('h2').after(make('p', 'view-only', 'View only. The ' + office + ' decides here, not you.'));
     // World events that wait for an answer
-    right.querySelector('h2').after(...campaign.openEvents().map((event) => {
+    else right.querySelector('h2').after(...campaign.openEvents().map((event) => {
       const card = make('article', 'matter waiting');
       card.append(make('small', '', 'World Event'), make('h3', '', event.name), button('give', 'Answer', () => {
         dialog.close();
@@ -108,8 +173,10 @@
       return card;
     }));
     right.append(button('close', '×', () => dialog.close(), 'Close'));
-    dialog.replaceChildren(left, right);
-    dialog.showModal();
+    dialog.replaceChildren(tabs(player, office), left, right);
+    dialog.classList.toggle('looking', isViewOnly);
+    lock();
+    if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
 
@@ -118,5 +185,5 @@
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', redraw);
 
-  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, handLines, warOptions, strengthText, changeText, projectLines } });
+  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, commanderOf, die, handLines, warOptions, strengthText, changeText, projectLines } });
 })();
