@@ -72,6 +72,7 @@
     route: [], // the points it has yet to reach
     walked: 0,
     gone: 0, // how far it has come this season, in world units
+    moved: false, // whether it has moved this season, known when the season ends
     byTrain: false // whether it travels by train this season
   }));
   let chosenArmy = null;
@@ -213,6 +214,7 @@
   function restArmies() {
     for (const army of armies) {
       const end = army.route[army.route.length - 1];
+      army.moved = army.gone > 0.5 || Boolean(end);
       if (end) Object.assign(army, { x: end.x, y: end.y });
       Object.assign(army, { route: [], gone: 0, byTrain: false });
     }
@@ -296,10 +298,11 @@
     const men = { x: p.x - half, y: p.y + shape.officer.y - shape.tall * 1.1, w: half * 2, h: shape.tall * 1.1 - shape.officer.y + 4 };
     return { army, p, text, plate, men, ...shape, box: { x: p.x - wide, y: plate.y, w: wide * 2, h: p.y - plate.y + 4 } };
   }
-  const armyBoxes = () => armies.map(placed).flatMap(({ plate, men }) => [plate, men]);
+  const alive = () => armies.filter((a) => a.strength > 0); // an army without units is not on the map until it gets some
+  const armyBoxes = () => alive().map(placed).flatMap(({ plate, men }) => [plate, men]);
   const isIn = (x, y) => (box) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
   /** The army at a point of the screen: of those that overlap, the one in front. */
-  const armyAt = (x, y) => [...armies].sort((a, b) => b.y - a.y).find((a) => {
+  const armyAt = (x, y) => alive().sort((a, b) => b.y - a.y).find((a) => {
     const { plate, men } = placed(a);
     return [plate, men].some(isIn(x, y));
   }) || null;
@@ -388,7 +391,7 @@
   }
 
   function drawArmies() {
-    const seen = armies.map(placed).sort((a, b) => a.p.y - b.p.y);
+    const seen = alive().map(placed).sort((a, b) => a.p.y - b.p.y);
     if (chosenArmy && !chosenArmy.route.length) drawRange(chosenArmy);
     for (const { army } of seen) if (army.route.length) drawRoute(army);
     for (const one of seen) {
@@ -402,5 +405,5 @@
     }
   }
 
-  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
+  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, findRoute, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
 })();

@@ -75,7 +75,7 @@
     };
     governedPath.addPath(nation.path);
     nation.provinces = n.provinces.map(([name, at, list]) => {
-      const province = { name, nation, home: nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
+      const province = { name, nation, home: nation, occupier: null, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
         id: n.id + '/' + city,
         name: city,
@@ -142,6 +142,7 @@
   function cede(province, nation) {
     province.nation.provinces = province.nation.provinces.filter((v) => v !== province);
     province.nation = nation;
+    province.occupier = null;
     nation.provinces.push(province);
   }
 

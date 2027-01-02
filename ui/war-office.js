@@ -89,7 +89,7 @@
     const status = make('div', 'status', 'Available Military Directives: ');
     status.append(make('b', '', mine().military));
     office.replaceChildren(
-      ...row('War Plans', planSeasons + ' seasons to prepare, then ready for ' + planLasts + '. In a war with that enemy: +1 to battle rolls.', (plans[mine().nation.id] || []).map(planCard)),
+      ...row('War Plans', planSeasons + ' seasons to prepare, then ready for ' + planLasts + '. In a war with that enemy: +1 Strength in battles.', (plans[mine().nation.id] || []).map(planCard)),
       ...row('Conscription', '', orders.map(conscriptionCard)),
       ...row('Mobilization', 'One step each season.', readiness.map(readinessCard)),
       status

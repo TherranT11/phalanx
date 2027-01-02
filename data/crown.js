@@ -15,7 +15,6 @@ window.CONTENT.crown = {
   replace: { cost: 2 },
   visit: { cost: 1 },
   honors: { cost: 1, favor: 2 },
-  war: { cost: 3 },
   repeat: 10, // seasons before a matter can come back
 
   nations: {

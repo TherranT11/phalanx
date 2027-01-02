@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, nations, campaign, seatMinisters, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, die } = parts;
+  const { make, button, panel, dossier, die, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, gainsText } = campaign;
   const { crown } = CONTENT;
 
@@ -143,6 +143,16 @@
       });
   }
 
+  function warCard() {
+    const [options, shortOf] = warOptions();
+    const [who, id] = list('War or peace', options);
+    return card('Declare War or Sue for Peace', CONTENT.war.prestige, [...(options.length ? [who, make('p', 'faint', strengthText(id))] : [make('p', 'faint', 'There is nobody to fight.')])],
+      'Decide', options.length ? campaign.warObstacle(id) : 'There is nobody to fight', () => {
+        const isPeace = campaign.getEnemies().includes(id);
+        tell(isPeace, isPeace ? 'Peace!' : 'War with ' + shortOf(id) + '!', campaign.decideWar(id));
+      });
+  }
+
   function refresh() {
     refreshCourt();
     const grid = make('div', 'orders-row decrees');
@@ -152,7 +162,7 @@
         tell(true, 'The crowds cheer.', gainsText(crown.tour.effects));
       }),
       visitCard(), honorsCard(),
-      card('Declare War or Sue for Peace', crown.war.cost, [make('p', '', 'Only the Emperor can decide on it.')], 'Decide', 'Not possible yet: there are no wars', () => {}));
+      warCard());
     const head = make('h3', 'heading', 'Imperial Decrees');
     head.append(make('span', 'faint', mine().hasDecreed ? 'You have given your decree for this season.' : 'One each season. The red circle is its cost in Prestige.'));
     actions.replaceChildren(...(last ? [last] : []), matterCard(), head, grid);

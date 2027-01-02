@@ -3,8 +3,8 @@
  * the order of battle, with the general and the strength of each army.
  */
 (() => {
-  const { CONTENT, campaign, trainsOf, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, projectLines } = parts;
+  const { CONTENT, armies, provinceAt, campaign, trainsOf, desks, parts } = window.GAME;
+  const { make, button, panel, dossier, projectLines, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
   const ORDERS = ['Operations', 'Strategic Redeployment', 'Sack', 'Promote']; // none can be given yet
@@ -74,7 +74,7 @@
   /** An army in the order of battle. */
   function armyEntry(nation, army) {
     const { rank, name } = CONTENT.commanders[nation.id][army.name];
-    const { favor, command, cards } = mine().generals[army.name];
+    const { favor, command, hand, play } = mine().generals[army.name];
     const entry = make('article', 'army');
     const title = make('h3', '', army.name);
     title.append(make('span', '', ' - Led by ' + rank + ' ' + name));
@@ -85,7 +85,7 @@
       return span;
     };
     const general = make('div', 'general');
-    general.append(figure('Favor', favor), figure('Command', command), figure('Battle Cards in Hand', cards));
+    general.append(figure('Favor', favor), figure('Command', command), figure('Battle Cards in Hand', hand.length));
 
     const strengths = make('div', 'strengths');
     const cell = (label, value, note, className = '') => {
@@ -96,6 +96,23 @@
     strengths.append(...WORST_FIRST.map((i) => cell(CONTENT.qualities[i], army.units[i], '× ' + CONTENT.weights[i].toFixed(1))),
       cell('Total', strengthOf(army.units), 'Strength', 'total'));
 
+    // The card for the next battle
+    const cards = make('div', 'hand');
+    const isStill = army.gone < 0.5 && !army.route.length;
+    const choose = (card, text, about, className = '') => {
+      const b = button('card-choice ' + className, '', () => {
+        campaign.playCard(army.name, card);
+        refreshBattle();
+      }, army.name + ': ' + text);
+      b.append(...(card ? [make('b', '', '+' + card)] : []), make('span', '', text));
+      b.title = about;
+      b.setAttribute('aria-pressed', play === card);
+      if (card && CONTENT.war.cards[card].still) b.disabled = !isStill;
+      return b;
+    };
+    cards.append(...[...hand].sort().map((c) => choose(c, CONTENT.war.cards[c].name, CONTENT.war.cards[c].about)),
+      choose(0, 'No card', 'Keep the cards for later.'), choose(undefined, 'General decides', 'The general plays a card of their own choice.'));
+
     const orders = make('div', 'orders');
     orders.append(...ORDERS.map((order) => {
       const b = button('give', order, () => {}, order + ': ' + army.name);
@@ -103,19 +120,50 @@
       b.title = 'Not possible yet';
       return b;
     }));
-    entry.append(title, general, strengths, orders);
+    const foes = campaign.getEnemies();
+    const here = provinceAt(army);
+    const against = armies.filter((a) => a.strength && foes.includes(a.nation.id) && provinceAt(a) === here);
+    const front = against.length ? [make('p', 'front', 'In battle at ' + here.cities[0].name + ' against ' + against[0].nation.short + ', strength '
+      + against.reduce((all, a) => all + strengthOf(a.units), 0) + '.')] : [];
+    entry.append(title, general, strengths, ...front, cards, orders);
     return entry;
   }
 
   const battle = make('div', 'actions');
+  let enemy = ''; // whom the petition is about
+  let reply = ''; // what came of the last one
+
+  /** Asks the head of state for a war, or for peace. */
+  function petition() {
+    const [options] = warOptions();
+    const box = make('div', 'petition');
+    if (!options.some(([id]) => id === enemy)) enemy = options[0]?.[0] || '';
+    const select = make('select');
+    select.setAttribute('aria-label', 'Petition');
+    for (const [id, text] of options) select.append(new Option(text, id, false, id === enemy));
+    select.addEventListener('change', () => {
+      enemy = select.value;
+      refreshBattle();
+      battle.querySelector('select').focus();
+    });
+    const why = enemy ? campaign.warObstacle(enemy) : 'There is nobody to fight';
+    const ask = button('give', 'Petition the Head of State', () => {
+      reply = campaign.decideWar(enemy);
+      refreshBattle();
+    });
+    ask.disabled = Boolean(why);
+    box.append(select, ask, make('p', 'faint', reply || why || strengthText(enemy)));
+    return box;
+  }
   function refreshBattle() {
     const { nation } = mine();
     const morale = make('p', 'morale', 'National Morale: ');
     morale.append(make('b', '', CONTENT.statistics[nation.id].morale), ' · Armies that can travel by train: ', make('b', '', trainsOf(nation)));
-    battle.replaceChildren(morale, ...campaign.getArmies().map((army) => armyEntry(nation, army)));
+    battle.replaceChildren(morale, petition(), ...campaign.getArmies().map((army) => armyEntry(nation, army)));
   }
 
   desks['Head of the Army'] = (player) => {
+    reply = '';
     chosen = null;
     refresh();
     refreshBattle();

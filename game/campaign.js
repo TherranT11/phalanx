@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -55,7 +55,7 @@
     transfers: [], // units on their way from the pool: { army (its name), units }
     generals: Object.fromEntries(armies.filter((a) => a.nation === nation).map(({ name }) => {
       const command = between(COMMAND);
-      return [name, { favor: between(FAVOR), command, cards: command }]; // cards: battle cards in hand
+      return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => between([1, Object.keys(CONTENT.war.cards).length])) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
     })),
     hasMoved: false, // whether readiness has changed this season
     plan: null, // the war plan that is ready: { id, left (seasons) }
@@ -91,6 +91,46 @@
     const name = nation.short.endsWith('Empire') ? 'the ' + nation.short : nation.short;
     state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text });
     state.events.length = Math.min(state.events.length, EVENTS);
+  }
+
+  // --- War -------------------------------------------------------------------
+
+  /** Whether the player leads the armies of a nation. */
+  const isLed = (nation) => player?.office === HEAD && player.nation === nation;
+  const canLead = (army) => isLed(army.nation);
+  const warfare = makeWars({
+    state, realms, announce, between, yearOf, isLed,
+    change: (...details) => change(...details),
+    strengthOf: (units) => strengthOf(units),
+    gain: (army, count) => { army.units[rank('Conscript')] += count; }
+  });
+
+  /** Why the head of state cannot, or will not, begin or end a war now, or '' if they can. */
+  function warObstacle(realm, enemy) {
+    const { war } = CONTENT;
+    const isOurs = isPlayer(realm, EMPEROR);
+    if (realm.hasDecreed) return isOurs ? 'One decree each season' : 'The Head of State has given a decree already';
+    if (realm.prestige < war.prestige) return isOurs ? 'Not enough Prestige' : 'The Head of State has too little Prestige';
+    const now = warfare.warOf(realm.nation.id, enemy);
+    if (now) return warfare.wouldTalk(now, enemy) ? '' : 'The enemy does not want peace yet';
+    if (warfare.areAllies(realm.nation.id, enemy)) return 'They are our ally';
+    return !isOurs && CONTENT.statistics[realm.nation.id].stability < war.calm ? 'The Head of State wants a Stability of ' + war.calm + ' first' : '';
+  }
+  /** Begins a war, or ends it if there is one. Returns what has happened, in words. */
+  function decideWar(realm, enemy) {
+    if (warObstacle(realm, enemy)) return '';
+    realm.hasDecreed = true;
+    changePrestige(realm, -CONTENT.war.prestige);
+    const now = warfare.warOf(realm.nation.id, enemy);
+    if (now) return warfare.makePeace(now).text;
+    warfare.declare(realm.nation.id, enemy);
+    return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.';
+  }
+  /** Chooses the card that a general plays in the next battle, 0 for none, or undefined to let them choose. */
+  function playCard(realm, army, card) {
+    const general = realm.generals[army];
+    if (card === undefined) delete general.play;
+    else if (!card || general.hand.includes(card)) general.play = card;
   }
 
   // --- Production ------------------------------------------------------------
@@ -599,6 +639,8 @@
       gain(realm, yearly);
       news.push(name + ': ' + gainsText(yearly));
     }
+    const tired = !isPlayer(realm, EMPEROR) && CONTENT.statistics[realm.nation.id].morale <= TROUBLE && warfare.enemiesOf(realm.nation.id).find((id) => !warObstacle(realm, id));
+    if (tired) news.push(decideWar(realm, tired));
     if (!isPlayer(realm, EMPEROR) && CONTENT.statistics[realm.nation.id].stability <= TROUBLE && !decreeObstacle(realm, 'tour')) {
       goOnTour(realm);
       news.push('The Head of State has toured the country: ' + gainsText(crown.tour.effects));
@@ -688,7 +730,7 @@
       : 'Parliament has voted down a bill: ' + bill.name + '.'];
   }
 
-  const canDraft = ({ nation: { id } }) => CONTENT.statistics[id].manpower > MANPOWER[id] * DRAFT;
+  const canDraft = (realm) => CONTENT.statistics[realm.nation.id].manpower > (isAtWar(realm) ? 0 : MANPOWER[realm.nation.id] * DRAFT);
   /** Calls up a class each spring, until manpower runs low, or does what the head of state has asked for. Returns sentences. */
   function draft(realm) {
     const callUp = directiveOf('callUp');
@@ -753,17 +795,23 @@
 
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
+    restArmies();
+    const fought = warfare.resolve().filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
     const before = realms.map(closeSeason);
     state.turn++;
     const after = realms.map(openSeason);
     const i = realms.indexOf(mine());
-    return [...before[i], ...after[i]];
+    warfare.drawCards();
+    warfare.levy();
+    warfare.marchArmies();
+    return [...fought, ...before[i], ...after[i]];
   }
 
   // --- Saving ----------------------------------------------------------------
 
   const getSave = () => ({
     ...state,
+    warfare: warfare.getSave(),
     statistics: Object.fromEntries(nations.map(({ id }) => [id, Object.fromEntries(Object.keys(LIMITS).map((s) => [s, CONTENT.statistics[id][s]]))])),
     realms: Object.fromEntries(realms.map(({ nation, ...realm }) => [nation.id, { ...realm, points: CONTENT.production.points[nation.id] }]))
   });
@@ -822,8 +870,11 @@
     if (fits(kept.plan)) realm.plan = kept.plan;
     if (fits(kept.planning)) realm.planning = kept.planning;
     for (const name of Object.keys(realm.generals)) {
-      const { favor, command, cards } = kept.generals?.[name] || {};
-      if ([favor, command, cards].every(isCount)) realm.generals[name] = { favor, command, cards };
+      // Before V0.20.0 only the number of cards was kept
+      const { favor, command, hand, play } = kept.generals?.[name] || {};
+      if (![favor, command].every(isCount)) continue;
+      const cards = Array.isArray(hand) && hand.every((c) => CONTENT.war.cards[c]) ? hand : warfare.deal(command);
+      realm.generals[name] = { favor, command, hand: cards, ...(isCount(play) ? { play } : {}) };
     }
   }
 
@@ -839,7 +890,7 @@
   /** Takes up a saved campaign. Those from before V0.13.0 kept the realm of the player only. */
   function restore(kept) {
     if (isCount(kept?.turn)) state.turn = kept.turn;
-    if (Array.isArray(kept?.events)) state.events = kept.events.filter((e) => isCount(e?.turn) && realms.some((r) => r.nation.id === e.nation));
+    if (Array.isArray(kept?.events)) state.events = kept.events.filter((e) => isCount(e?.turn) && nationOf(e.nation));
     restoreStatistics(kept); // industry says how many points there can be
     for (const realm of realms) {
       const old = kept?.realms ? kept.realms[realm.nation.id] : realm === mine() && kept;
@@ -849,20 +900,22 @@
     realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
     restoreStatistics(kept);
+    warfare.restore(kept?.warfare);
   }
 
   // What the windows do is always for the player's realm
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
         getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
-        getMatter: matterOf, answer
+        getMatter: matterOf, answer, warObstacle, decideWar, playCard,
+        getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))
     }
   });

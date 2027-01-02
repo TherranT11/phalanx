@@ -12,9 +12,9 @@ window.CONTENT.warOffice = {
   planLasts: 5, // and for how many seasons it is ready then
   plans: {
     austria: [
-      { id: 'R', name: 'Plan R', cost: 3, against: 'Russia', about: 'Hold Galicia until Germany comes.' },
-      { id: 'B', name: 'Plan B', cost: 2, against: 'Serbia', about: 'Strike across the Danube.' },
-      { id: 'I', name: 'Plan I', cost: 2, against: 'Italy', about: 'Our ally, but for how long?' }
+      { id: 'R', name: 'Plan R', cost: 3, against: 'Russia', enemy: 'russia', about: 'Hold Galicia until Germany comes.' },
+      { id: 'B', name: 'Plan B', cost: 2, against: 'Serbia', enemy: 'serbia', about: 'Strike across the Danube.' },
+      { id: 'I', name: 'Plan I', cost: 2, against: 'Italy', enemy: 'italy', about: 'Our ally, but for how long?' }
     ]
   },
   orders: [
@@ -23,7 +23,7 @@ window.CONTENT.warOffice = {
   ],
   readiness: [
     { name: 'Peace', cost: 1, effect: 'In the first season of a war, armies fight at half strength.', news: 'has stood its army down.' },
-    { name: 'Alert', cost: 2, effect: 'New units reach armies at once. −1 Morale each year.', morale: 1, every: 4, news: 'has put its army on alert!' },
+    { name: 'Alert', cost: 2, effect: 'New units reach armies at once. −1 Morale each year, and still half strength at first.', morale: 1, every: 4, news: 'has put its army on alert!' },
     { name: 'Mobilized', cost: 3, effect: 'As Alert, and armies fight at full strength. −1 Morale each season.', morale: 1, every: 1, news: 'has mobilized!' }
   ]
 };

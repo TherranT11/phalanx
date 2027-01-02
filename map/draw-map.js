@@ -97,6 +97,24 @@
       yield 1;
     }
 
+    // Occupied land is striped in the colour of who holds it
+    for (const province of shown.flatMap((n) => n.land).filter((v) => v.occupier)) {
+      const { x0, y0, x1, y1 } = province.box;
+      c.save();
+      c.clip(province.home.path);
+      c.clip(province.path);
+      c.strokeStyle = province.occupier.colour;
+      c.lineWidth = 5;
+      c.beginPath();
+      for (let x = x0 - (y1 - y0); x < x1; x += 11) {
+        c.moveTo(x, y1);
+        c.lineTo(x + y1 - y0, y0);
+      }
+      c.stroke();
+      c.restore();
+      yield 1;
+    }
+
     for (const nation of shown) {
       c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
       c.lineWidth = 5 * px;

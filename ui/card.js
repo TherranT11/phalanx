@@ -125,13 +125,14 @@
     const [capital, ...minor] = province.cities.map((c) => c.name);
     show(province, nation, [
       line('Nation', nation.short || nation.name, () => showNation(nation)),
+      ...(province.occupier ? [line('Occupied by', province.occupier.short)] : []),
       line('Provincial Capital', capital),
       line('Minor Cities', minor.join(', '))
     ], () => chooseProvince(province));
   }
 
   const placeOf = (army) => provinceAt(army)?.name || 'Beyond the borders';
-  function showArmy(army, note = 'Right-click on land to march there.') {
+  function showArmy(army, note = campaign.canLead(army) ? 'Right-click on land to march there.' : 'Only the Head of the Army of its own nation can move it.') {
     const led = CONTENT.commanders[army.nation.id]?.[army.name];
     trail = [];
     chooseArmy(army);
@@ -152,7 +153,7 @@
   /** Sends the chosen army to a point of the world. */
   function orderTo(point) {
     const army = getChosenArmy();
-    if (!army) return;
+    if (!army || !campaign.canLead(army)) return;
     const isWay = march(army, point);
     const isThere = army.route[army.route.length - 1] === point;
     showArmy(army, !isWay ? 'There is no way there over land.' : isThere ? undefined : 'It can get no further than this in one season.');

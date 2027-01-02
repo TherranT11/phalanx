@@ -211,12 +211,9 @@ const HELD = {
     && (await text()).includes('Veteran: 1\n') && (await text()).includes('Standard: 4\n'));
   const russian = await page.evaluate(() => window.GAME.armies.filter((a) => a.nation.id === 'russia').reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]));
   check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
-  await page.mouse.click(...await at(18, 35), { button: 'right' });
-  check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
-  await page.waitForTimeout(200);
-  const going = await armyNow();
-  check('right-clicking sends it marching, facing south-east', going.marching && going.facing === 4);
+  check('only the Head of the Army can move it', !(await armyNow()).marching && /Only the Head of the Army/.test(await text()));
+  await page.evaluate(() => window.GAME.march(window.GAME.armies.find((a) => a.nation.id === 'austria'), window.GAME.project(19.2, 47.3)));
   await page.waitForFunction(() => window.GAME.armies.every((a) => !a.route.length));
   const there = await page.evaluate(() => {
     const p = window.GAME.project(19.2, 47.3);
@@ -357,7 +354,7 @@ const HELD = {
     && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
   const generals = await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals));
   check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
-    && generals.every((g) => g.favor >= 1 && g.favor <= 7 && g.command >= 1 && g.command <= 3 && g.cards === g.command));
+    && generals.every((g) => g.favor >= 1 && g.favor <= 7 && g.command >= 1 && g.command <= 3 && g.hand.length === g.command));
   const totals = () => page.locator('#cabinet .total b').allInnerTexts();
   check('strength counts quality ' + await totals(), (await totals()).join() === '5.5,3,2.5');
   check('nothing to assign from an empty pool', await page.isDisabled('#cabinet .pool .commit'));
@@ -580,6 +577,57 @@ const HELD = {
   });
   check('a train goes three times as far, for one army ' + trains, trains === 'train 900,foot 300,0,0/0,train 0,300/900,1');
 
+  // War
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.click('#start >> text=Edmund von Krieghammer');
+  const vienna = await at(16.7, 48.6);
+  await page.mouse.click(vienna[0], vienna[1] - 20);
+  await page.mouse.click(...await at(18, 35), { button: 'right' });
+  check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
+  await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
+  await page.waitForTimeout(200);
+  const going = await armyNow();
+  check('right-clicking sends it marching, facing south-east', going.marching && going.facing === 4);
+  await page.evaluate(() => window.GAME.restArmies());
+  await page.click('#btnCabinet');
+  await page.selectOption('[aria-label="Petition"]', 'serbia');
+  await page.click('#cabinet >> text=Petition the Head of State');
+  check('the Head of the Army can ask for a war', /Austria-Hungary is at war with Serbia/.test(await cabinet())
+    && (await page.evaluate(() => window.CONTENT.wars.map((w) => w.members.join()).join())) === 'austria,serbia');
+  const place = (army, ...to) => page.evaluate(([name, spot]) => Object.assign(window.GAME.armies.find((a) => a.name === name), window.GAME.project(...spot), { route: [] }), [army, to]);
+  const play = (army, card, hand) => page.evaluate(([name, one, all]) => {
+    const { campaign } = window.GAME;
+    campaign.mine().generals[name].hand = all;
+    campaign.playCard(name, one);
+  }, [army, card, hand]);
+  const nation = (id) => page.evaluate((n) => window.GAME.armies.filter((a) => a.nation.id === n).map((a) => a.units.join('')).join(), id);
+  await page.keyboard.press('Escape');
+  await place('Army of Vienna', 20.9, 43.9);
+  await play('Army of Vienna', 3, [3]);
+  await end();
+  check('a battle: strength and cards, and both lose one', /Battle of Belgrade\. Austria-Hungary 2\.75 \(not mobilized\) \+ Flanking March 3 = 5\.75, Serbia 3 \+ Charge 1 = 4\. A stalemate for Austria-Hungary: Austria-Hungary lost 1 unit, Serbia lost 1 unit/.test(await news()));
+  check('the weakest die first, and Serbia calls up another', (await nation('austria')).startsWith('0130') && (await nation('serbia')) === '0022');
+  await page.evaluate(() => { const a = window.GAME.armies.find((x) => x.name === 'Royal Hungarian Honvéd'); a.units = [0, 0, 2, 1]; });
+  await place('Royal Hungarian Honvéd', 21.9, 43.1);
+  await play('Army of Vienna', 2, [2]);
+  await end();
+  check('an army alone occupies the land', /Austria-Hungary has occupied Niš and the South\. Serbia: −1 Morale/.test(await news()));
+  const atWar = () => page.evaluate(() => JSON.stringify([window.CONTENT.wars, window.GAME.provinces.filter((v) => v.occupier).map((v) => v.name + v.occupier.id)]));
+  const warBefore = await atWar();
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('a war is kept', warBefore.includes('Niš') && (await atWar()) === warBefore);
+  const peace = await page.evaluate(() => {
+    const { campaign, provinces } = window.GAME;
+    campaign.mine().prestige = 5;
+    const words = campaign.decideWar('serbia');
+    return words + ' ' + provinces.find((v) => v.name === 'Niš and the South').nation.id + ' ' + window.CONTENT.wars.length;
+  });
+  check('at peace each keeps what it holds ' + peace, /have made peace\. Austria-Hungary gains Niš and the South\. austria 0$/.test(peace));
+
   // The Head of Government
   await page.reload();
   await page.click('#start >> text=Start Campaign');
@@ -646,7 +694,7 @@ const HELD = {
   });
   check('the Head of State sees his ministers', /Prestige: 5 of 10/.test(crown) && /Alfred von Kropatschek\s+3\s+Armaments Minister/.test(crown) && await page.locator('#cabinet .minister').count() === 5);
   check('a matter is on his desk', /On the Emperor’s Desk\s+Budapest demands Hungarian/i.test(crown) && await page.locator('#cabinet .answers .give').count() === 2);
-  check('war has to wait', await page.isDisabled('[aria-label="Declare War or Sue for Peace: Decide"]'));
+  check('he can begin a war', await page.isEnabled('[aria-label="Declare War or Sue for Peace: Decide"]') && /War on Serbia/.test(await cabinet()));
   await page.click('#cabinet .answers >> text=Allow it');
   check('his answer has its price', (await atCourt()) === '5,9,4,' && /are dealt with/.test(await cabinet()) && (await atHome()).startsWith('44'));
   const pick = (label, value) => page.selectOption('#cabinet [aria-label="' + label + '"]', value);

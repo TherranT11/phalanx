@@ -4,7 +4,7 @@
  * parliament.js, crown.js or minister.js. Here is the window, and what desks share.
  */
 (() => {
-  const { CONTENT, redraw, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, campaign } = window.GAME;
   const { state, yearOf, seasonOf } = campaign;
 
   const dialog = document.getElementById('cabinet');
@@ -78,6 +78,15 @@
     return make('p', '', name + (upgrades ? ' (' + changeText(upgrades[upgrade]) + ')' : '') + ': done in ' + seasonOf(state.turn + left));
   });
 
+  const shortOf = (id) => nations.find((n) => n.id === id).short;
+  /** What can be decided about war and peace, as [nation, text], and how to name a nation. */
+  const warOptions = () => [[...campaign.getEnemies().map((id) => [id, 'Peace with ' + shortOf(id)]), ...campaign.getTargets().map((id) => [id, 'War on ' + shortOf(id)])], shortOf];
+  /** How strong the armies of a nation are beside the player's. */
+  function strengthText(id) {
+    const of = (nation) => armies.filter((a) => a.nation.id === nation).reduce((all, a) => all + campaign.strengthOf(a.units), 0);
+    return 'Strength: ' + shortOf(id) + ' ' + of(id) + ', ' + shortOf(campaign.mine().nation.id) + ' ' + of(campaign.mine().nation.id) + '.';
+  }
+
   function openCabinet(player) {
     const [left, right] = desks[player.office](player);
     right.append(button('close', '×', () => dialog.close(), 'Close'));
@@ -91,5 +100,5 @@
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', redraw);
 
-  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, changeText, projectLines } });
+  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, warOptions, strengthText, changeText, projectLines } });
 })();
