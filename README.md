@@ -23,6 +23,7 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/production.js` | What the industry of the great powers works on |
 | `data/directives.js` | The qualities of units, and the production directives |
 | `data/diplomacy.js` | Alliances, wars, and foreign ambitions |
+| `data/parliament.js` | The peoples of a nation, and the bills of its Head of Government |
 | `data/war-office.js` | War plans, conscription and mobilization |
 | `data/commanders.js` | The generals who lead the armies |
 | `data/characters.js` | The prominent characters of the great powers |

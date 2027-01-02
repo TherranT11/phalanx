@@ -4,11 +4,10 @@
  */
 (() => {
   const { CONTENT, nations, campaign, desks, parts } = window.GAME;
-  const { make, button, panel, dossier } = parts;
+  const { make, button, panel, dossier, die } = parts;
   const { mine, applies, bonusOf, effectsText, SUCCESS } = campaign;
 
   const nameOf = (id) => nations.find((n) => n.id === id).short;
-  const DOTS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }; // places on the face of a die, in rows of three
 
   /** The alliances or wars of a nation, as lines. */
   function relations(title, list, nation) {
@@ -18,14 +17,6 @@
       line.append(make('b', '', name + ' (' + year + (renewed ? ', renewed ' + renewed : '') + ')'), make('span', '', members.map(nameOf).join(', ')));
       return line;
     }) : [make('p', 'faint', 'N/A')])];
-  }
-
-  function die(roll) {
-    const face = make('span', 'die');
-    face.setAttribute('role', 'img');
-    face.setAttribute('aria-label', 'Rolled ' + roll);
-    for (let i = 1; i <= 9; i++) face.append(make('i', DOTS[roll].includes(i) ? 'dot' : ''));
-    return face;
   }
 
   const actions = make('div', 'actions');

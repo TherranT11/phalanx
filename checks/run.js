@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('four of them can be chosen', named(await choices(':enabled')) === 'head of the army,chief of staff of the army,foreign minister,armaments minister');
+  check('five of them can be chosen', named(await choices(':enabled')) === 'head of government,head of the army,chief of staff of the army,foreign minister,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -527,11 +527,13 @@ const HELD = {
   await page.click('#cabinet .commit');
   await page.keyboard.press('Escape');
   const ofAustria = (statistic) => page.evaluate((s) => window.CONTENT.statistics.austria[s], statistic);
+  await rolls(1); // no bill of the game adds to heavy industry
   await end();
   await end();
   check('six points of heavy industry are not enough', (await ofAustria('industry')) === 4 && (await page.evaluate(() => window.GAME.campaign.mine().heavy)) === 6);
   await page.reload();
   await page.click('#start >> text=Load Campaign');
+  await rolls(1);
   await end();
   check('they add up: seven make one, and two are left', (await ofAustria('industry')) === 5 && (await page.evaluate(() => window.GAME.campaign.mine().heavy)) === 2 && /a new point to allocate/.test(await news()));
   await page.click('#btnCabinet');
@@ -577,6 +579,57 @@ const HELD = {
     return found.join();
   });
   check('a train goes three times as far, for one army ' + trains, trains === 'train 900,foot 300,0,0/0,train 0,300/900,1');
+
+  // The Head of Government
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Ernest von Koerber');
+  await page.click('#btnCabinet');
+  const bills = () => page.evaluate(() => window.GAME.campaign.getOpenBills().map((b) => b.id).join());
+  const atHome = () => page.evaluate(() => window.GAME.campaign.mine().moods.join('') + ' ' + window.CONTENT.statistics.austria.stability);
+  const parliament = await cabinet();
+  check('the Head of Government sees the peoples', /Stability: 4 of 8, Shaky/.test(parliament) && /Czechs\s+2 Angry/.test(parliament) && /Germans\s+4 Content/.test(parliament));
+  check('and the bills of 1900, with one because the Czechs are angry', (await bills()) === 'railways,language,army,university' && /Czechs 2 or less/i.test(parliament));
+  await rolls(2);
+  await page.click('[aria-label="Railways and Canals: Vote"]');
+  check('2 + 1 is voted down', /Voted down\. Railways and Canals: rolled 2 \+ 1 = 3, and needed 4/.test(await cabinet()) && (await atHome()) === '43243 4');
+  check('one bill each season', await page.locator('#cabinet .give:enabled').count() === 0);
+  await rolls(3); // moods do not drift then. But Serbia joins, and the Triple Alliance is renewed
+  await next('Railways and Canals: Vote');
+  check('3 + 1 passes, and pleases Czechs and Poles', /Passed! Railways and Canals/.test(await cabinet()) && (await atHome()) === '43354 4');
+  await rolls(3);
+  check('then the bill for the angry is gone, and one for the happy is there', (await bills()) === 'language,army,legions');
+  await next('Army Bill: Decree');
+  check('a decree costs stability, and a bill can anger', (await atHome()) === '62354 3' && /by emergency decree/.test(await cabinet()) && (await ofAustria('manpower')) === 14
+    && (await bills()) === 'language,loan,command,legions');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('peoples and laws are kept', (await atHome()) === '62354 3' && (await bills()) === 'language,loan,command,legions' && (await page.evaluate(() => window.GAME.campaign.mine().laws.length)) === 2);
+  const unrest = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { statistics, parliament: rules } = window.CONTENT;
+    const realm = campaign.mine();
+    Math.random = () => 0.4; // a 3: no drift
+    realm.moods = [3, 1, 3, 3, 3];
+    realm.laws.push({ id: 'command', turn: campaign.state.turn });
+    statistics.austria.stability = 6;
+    const has = (id) => campaign.getOpenBills().some((b) => b.id === id);
+    const found = [has('command')];
+    campaign.endSeason();
+    found.push(statistics.austria.stability);
+    realm.moods = [3, 4, 3, 3, 3];
+    found.push(has('suffrage'), has('compromise'));
+    while (campaign.yearOf(campaign.state.turn) < 1907) campaign.endSeason();
+    found.push(has('suffrage'), has('compromise'), has('diet'), statistics.austria.stability);
+    for (let i = 0; i < 4; i++) campaign.endSeason();
+    found.push(statistics.austria.stability, realm.moods[1], has('compromise'));
+    const { bills: all, peoples } = rules.nations.austria;
+    found.push(all.length, peoples.every((p) => all.some((b) => b.when?.people === p.id && b.when.atMost) && all.some((b) => b.when?.people === p.id && b.when.atLeast)));
+    return found.join();
+  });
+  check('riots, years and deadlines ' + unrest, unrest === 'true,5,false,false,true,true,false,6,4,2,false,20,true');
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));

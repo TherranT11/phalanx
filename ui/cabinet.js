@@ -1,6 +1,7 @@
 /*
  * The Cabinet: a window with two panels, for the office that the player holds. What is in them comes
- * from the desk of that office: head.js, war-office.js, foreign.js or minister.js. Here is the window, and what desks share.
+ * from the desk of that office: head.js, war-office.js, foreign.js,
+ * parliament.js or minister.js. Here is the window, and what desks share.
  */
 (() => {
   const { CONTENT, redraw, campaign } = window.GAME;
@@ -60,6 +61,16 @@
     return panel('Dossier & Portfolio', picture('emblem', file.emblem, ''), who, columns);
   }
 
+  const DOTS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }; // places on the face of a die, in rows of three
+  /** A die that has fallen. */
+  function die(roll) {
+    const face = make('span', 'die');
+    face.setAttribute('role', 'img');
+    face.setAttribute('aria-label', 'Rolled ' + roll);
+    for (let i = 1; i <= 9; i++) face.append(make('i', DOTS[roll].includes(i) ? 'dot' : ''));
+    return face;
+  }
+
   const changeText = ({ count, from, to }) => 'Upgrade ' + count + ' ' + from + ' to ' + to;
   /** A line for each directive under way. */
   const projectLines = () => campaign.mine().projects.map(({ id, upgrade, left }) => {
@@ -80,5 +91,5 @@
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', redraw);
 
-  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, changeText, projectLines } });
+  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, changeText, projectLines } });
 })();
