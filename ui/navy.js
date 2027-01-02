@@ -59,7 +59,7 @@
       return tr;
     }));
     overview.replaceChildren(figure('National Morale', CONTENT.statistics[nation.id].morale), figure('Ship Points saved', navy.points),
-      figure('Each season', '+' + campaign.getShipIncome()), make('p', 'faint', '1 from the yards, and 1 for each point that the Armaments Minister gives to Shipbuilding.'),
+      figure('Each season', '+' + campaign.getShipIncome()), make('p', 'faint', '1 from the yards' + (rules.yards[nation.id] > 1 ? ' every ' + rules.yards[nation.id] + ' seasons' : '') + ', and 1 for each point that the Armaments Minister gives to Shipbuilding.'),
     ...(campaign.isUndersea() ? campaign.getUndersea(nation.id).map(([name, value]) => figure(name, value)) : []), table);
   }
 
