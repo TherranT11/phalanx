@@ -106,6 +106,19 @@ html, body {
 #cabinet .commit { width: 100%; padding: 9px 6px; font: 700 18px/1.2 'Cinzel', Georgia, serif; color: #2b1f12; cursor: pointer; background: linear-gradient(180deg, #dcc596, #a98d5c); border: 2px solid #5d4a30; border-radius: 9px; box-shadow: inset 0 0 0 2px rgba(255, 240, 205, 0.45); }
 #cabinet .commit:enabled:hover { filter: brightness(1.08); }
 #cabinet .commit:disabled { color: #7c6a4c; cursor: not-allowed; background: #cbb98f; }
+#cabinet .requests h3 { margin-top: 7px; padding-top: 8px; border-top: 1px solid rgba(107, 77, 39, 0.5); }
+#cabinet .request { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; margin: 0 0 6px; padding-left: 18px; position: relative; font-size: 12.5px; line-height: 1.3; }
+#cabinet .request b { font-size: 12.5px; }
+#cabinet .request span { flex-basis: 100%; }
+#cabinet .request small { font-size: 11.5px; font-weight: 600; color: #6a4a22; }
+#cabinet .request::before { content: '○'; position: absolute; left: 0; color: #7b6540; }
+#cabinet .request.met::before { content: '✓'; font-weight: 700; color: #3d6b2c; }
+#cabinet .request.met small { color: #3d6b2c; }
+#cabinet .advice { display: grid; gap: 2px; margin: 2px 0 9px; padding: 7px 10px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 4px solid #94281c; border-radius: 5px; }
+#cabinet .advice small { font-size: 12px; color: #6a4a22; }
+#cabinet .advice b { font-size: 14.5px; line-height: 1.3; }
+#cabinet .advice.met { border-left-color: #3d6b2c; }
+#cabinet .advice.met b::after { content: ' ✓'; color: #3d6b2c; }
 #cabinet .warning { font-size: 12.5px; font-style: italic; color: #94281c; }
 #cabinet .figures { margin-top: 8px; padding: 7px 12px; background: rgba(181, 154, 104, 0.24); }
 #cabinet .figures h3 { margin-top: 7px; padding-top: 8px; border-top: 1px solid rgba(107, 77, 39, 0.5); }

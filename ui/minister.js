@@ -28,6 +28,7 @@
       '<path d="M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM7 7v3h10V7zM10.5 12v6h3v-6z" fill-rule="evenodd"/>',
       '<path d="M2 15h20l-3 6H5zM6 14V9h3V5h3V2h2v3h2v4h3v5z"/>'
     ],
+    favor: '<path d="M12 2l3 6.500 7 .9-5.200 4.900 1.400 7.200L12 18l-6.200 3.500 1.400-7.200L2 9.400l7-.9z"/>',
     padlock: '<path fill-rule="evenodd" d="M12 1a6 6 0 0 0-6 6v3H4v13h16V10h-2V7a6 6 0 0 0-6-6zm-3 9V7a3 3 0 0 1 6 0v3zm2 4h2v5h-2z"/>'
   };
 
@@ -84,6 +85,30 @@
       return line;
     });
 
+    // What the others ask for, and what is advised
+    const asked = []; // { line, kind, points }: ticked while the points are enough
+    const ask = (line, kind, points) => {
+      asked.push({ line, kind, points });
+      return line;
+    };
+    const requests = make('div', 'requests');
+    requests.append(...campaign.getRequests().map(({ office, kind, points, purpose }) => {
+      const line = make('p', 'request');
+      if (kind === undefined) line.append(make('b', '', office), make('span', 'faint', purpose));
+      else line.append(make('b', '', office), make('small', '', kinds[kind] + ': ' + points), make('span', '', 'Requesting Production for ' + purpose + '.'));
+      return kind === undefined ? line : ask(line, kind, points);
+    }));
+    const advice = campaign.getAdvice();
+    if (advice) {
+      const { favor, chance } = CONTENT.production.advice;
+      const box = make('div', 'advice');
+      const { name } = CONTENT.characters[player.nation.id][CONTENT.offices.indexOf(advice.from)];
+      box.append(make('small', '', name + ', ' + advice.from + ', advises you:'), make('b', '', '“Allocate at least ' + advice.points + ' to ' + kinds[advice.kind] + '.”'),
+        make('span', 'faint', 'If you do: +' + favor + ' Favor. If not: a ' + chance * 100 + '% chance of −' + favor + ' Favor.'));
+      requests.prepend(ask(box, advice.kind, advice.points));
+    }
+    requests.prepend(make('h3', '', 'Requests'));
+
     /** What the points for a kind of production do each season: in short, and in full. */
     function effectOf(i) {
       const { training, heavy, march, train } = CONTENT.production;
@@ -113,6 +138,7 @@
         value.textContent = draft[i] + ' / ' + industry;
         slider.title = mine().isCommitted ? '' : 'This season: ' + campaign.limitsOf(i).join(' to ');
       }
+      for (const { line, kind, points } of asked) line.classList.toggle('met', draft[kind] >= points);
       commit.disabled = mine().isCommitted || total !== industry;
       commit.textContent = mine().isCommitted ? 'Committed' : '[ Commit ]';
       warning.textContent = mine().isCommitted ? 'Allocations are locked until ' + until + '.'
@@ -125,6 +151,8 @@
       row(ICONS.industry, 'Industrial Production', make('b', '', industry)),
       row(ICONS.resources, 'Natural Resources', make('b', '', resources)),
       row(ICONS.manpower, 'Manpower', make('b', '', manpower)),
+      ...(advice ? [row(ICONS.favor, 'Favor', make('b', '', mine().favor + ' of ' + campaign.MOST_FAVOR))] : []),
+      requests,
       make('h3', '', 'Production - ' + year),
       make('p', 'faint', mine().isSettled ? 'Each kind can move by ' + plural(CONTENT.production.step, 'point') + ' from last season.' : 'Divide the points as you like now. After this, each kind can move by only ' + plural(CONTENT.production.step, 'point') + ' a season.'),
       ...production

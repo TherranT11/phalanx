@@ -62,8 +62,25 @@
     if (wait) roll.textContent = 'Try again in ' + campaign.seasonOf(wait);
     roll.title = wait ? 'After a failure, an ambition has to wait' : !good ? 'No roll can succeed now' : campaign.ambitionObstacle(ambition);
     roll.disabled = Boolean(roll.title);
-    card.append(title, make('p', 'faint', ambition.about), gains, bonuses, odds, roll);
+    const notes = [...(ambition.closes ? ['Until the end of ' + ambition.closes] : []), ...(ambition.against ? ['If it fails: a Casus Belli against ' + ambition.against.map(nameOf).join(' and ')] : [])];
+    card.append(title, make('p', 'faint', ambition.about), ...(notes.length ? [make('p', 'faint term', notes.join(' · '))] : []), gains, bonuses, odds, roll);
     return card;
+  }
+
+  /** What can be saved up for: the ambitions of the next years, and what others wait for. */
+  function horizon() {
+    const coming = campaign.getComingAmbitions();
+    if (!coming.length) return [];
+    const list = make('ul');
+    list.append(...coming.map(({ ambition, wants }) => {
+      const line = make('li', '', ambition.name + ' ');
+      line.append(make('span', 'faint', [ambition.cost + (ambition.cost === 1 ? ' Political Directive' : ' Political Directives'), ...(ambition.opens > campaign.yearOf(campaign.state.turn) ? ['from ' + ambition.opens] : []),
+        ...(wants.length ? ['once ' + wants.join(', and ')] : [])].join(' · ')));
+      return line;
+    }));
+    const box = make('section', 'history');
+    box.append(make('h3', '', 'On the Horizon'), list);
+    return [box];
   }
 
   const NAMES = { reparations: 'War Reparations', battleship: 'A Battleship', humiliate: 'Humiliation' };
@@ -163,7 +180,7 @@
     }));
     history.replaceChildren(make('h3', '', 'History of Foreign Ambitions'), attempts.length ? list : make('p', 'faint', 'No ambition has been tried yet.'));
     actions.replaceChildren(status, ...peaceSection(), ...(last ? [result()] : []), cards,
-      ...(open.length ? [] : [make('p', 'faint', 'No ambitions are left.')]));
+      ...(open.length ? [] : [make('p', 'faint', 'There is no ambition to try now.')]), ...horizon());
   }
 
   desks['Foreign Minister'] = (player) => {

@@ -25,7 +25,10 @@ window.CONTENT.parliament = {
   drift: { 1: -1, 2: -1, 6: 1 },
   // What foreign ambitions do to moods
   reactions: { bosnia: { southSlavs: -1 }, serbia: { southSlavs: 1 }, triple: { germans: 1 }, murzsteg: { czechs: 1 },
-    egypt: { arabs: 1 }, crete: { turks: 1 }, bulgaria: { macedonians: 1 }, kuwait: { arabs: 1 }, caliph: { arabs: 1 }, capitulations: { turks: 1 }, railway: { liberals: 1 } },
+    egypt: { arabs: 1 }, crete: { turks: 1 }, bulgaria: { macedonians: 1 }, kuwait: { arabs: 1 }, caliph: { arabs: 1 }, capitulations: { turks: 1 }, railway: { liberals: 1 },
+    london: { liberals: 1, conservatives: -1 }, grainTreaty: { workers: 1, conservatives: -1 }, tangier: { conservatives: 1 }, bjorko: { conservatives: 1 }, nibelungen: { catholics: 1 }, navalPact: { workers: 1 },
+    agadir: { liberals: 1 }, colonies: { liberals: 1 }, blankCheck: { conservatives: 1 }, mitteleuropa: { catholics: 1 }, peaceOffer: { workers: 1, catholics: 1 }, poland: { prussianPoles: 2, conservatives: -1 },
+    ukraine: { workers: 1 }, league: { workers: 1, conservatives: -1 }, newRussia: { workers: 1 } },
 
   nations: {
     germany: {
