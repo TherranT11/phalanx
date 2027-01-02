@@ -12,23 +12,40 @@
 <body>
   <canvas id="map" aria-label="Map of Europe, North Africa and the near East in 1900"></canvas>
 
-  <div id="tools">
-    <button id="btnOut" type="button" aria-label="Zoom out">−</button>
-    <button id="btnIn" type="button" aria-label="Zoom in">+</button>
-    <button id="btnWhole" type="button">Whole Map</button>
-  </div>
-  <div id="version">V0.2.1</div>
+  <header id="topBar">
+    <div id="player">
+      <span class="flag empty" aria-hidden="true"></span>
+      <span id="playerName">[Observer]</span>
+    </div>
+    <div id="tools">
+      <button id="btnOut" type="button" aria-label="Zoom out">−</button>
+      <button id="btnIn" type="button" aria-label="Zoom in">+</button>
+      <button id="btnWhole" type="button">Whole Map</button>
+    </div>
+  </header>
+
+  <section id="province" aria-live="polite" hidden>
+    <span class="flag" role="img"></span>
+    <h2 class="name"></h2>
+    <button class="close" type="button" aria-label="Close">×</button>
+    <p>Provincial Capital: <b class="capital"></b></p>
+    <p>Minor Cities: <b class="minor"></b></p>
+  </section>
+
+  <div id="version">V0.3.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
   <script src="data/shapes.js"></script>
   <script src="data/mountains.js"></script>
   <script src="data/nations.js"></script>
+  <script src="data/flags.js"></script>
   <script src="map/setup.js"></script>
   <script src="map/world.js"></script>
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
   <script src="map/draw-labels.js"></script>
+  <script src="ui/province.js"></script>
   <script src="map/input.js"></script>
   <script src="main.js"></script>
 </body>

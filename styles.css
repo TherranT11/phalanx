@@ -10,15 +10,59 @@ html, body {
 
 #map {
   position: fixed;
-  inset: 0;
+  top: 52px;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - 52px);
   cursor: grab;
   touch-action: none;
 }
 #map.dragging { cursor: grabbing; }
 
-#tools { position: fixed; top: 12px; left: 12px; display: flex; gap: 6px; }
+#topBar {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 52px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #faf0d7;
+  background: linear-gradient(180deg, #4a3320, #2f2013);
+  border-bottom: 2px solid #b08a4a;
+}
+#player { display: flex; align-items: center; gap: 12px; font: 700 17px/1 'Cinzel', Georgia, serif; }
+
+.flag { display: block; flex: none; width: 48px; height: 32px; border: 1px solid #20160c; border-radius: 2px; overflow: hidden; }
+.flag svg { display: block; width: 100%; height: 100%; }
+.flag.empty { border: 1px dashed #b08a4a; background: rgba(0, 0, 0, 0.25); }
+
+#province {
+  position: fixed;
+  top: 64px;
+  left: 12px;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  color: #35240f;
+  background: linear-gradient(160deg, #f0e0bb, #d9c193);
+  border: 1px solid #6b4d27;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+#province[hidden] { display: none; }
+#province h2 { margin: 0; font: 700 17px/1.25 'Cinzel', Georgia, serif; }
+#province p { grid-column: 1 / -1; margin: 0; }
+#province h2 ~ p:first-of-type { margin-top: 6px; }
+#province .close { align-self: start; padding: 0 6px; font: 600 20px/1.2 'Inter', system-ui, sans-serif; color: inherit; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+#province .close:hover { background: rgba(53, 36, 15, 0.14); }
+#province .close:focus-visible { outline: 2px solid #35240f; }
+
+#tools { display: flex; gap: 6px; }
 #tools button {
   padding: 7px 13px;
   font: 600 13px/1.45 'Inter', system-ui, sans-serif;
