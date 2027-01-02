@@ -289,10 +289,13 @@ const HELD = {
   await slide('Armed Forces Training', 0);
   await slide('Production Directives', 3);
   await page.click('#cabinet .commit');
+  check('points for directives can be spent once they are committed', (await cabinet()).includes('Available Directives: 3')
+    && await page.isEnabled('#cabinet [aria-label="Army Expansion: Give Directive"]'));
   await page.keyboard.press('Escape');
   await end();
-  check('points for directives arrive when the season ends', (await units()).directives === 3 && /received 3 production directives/.test(await news()));
+  check('they are not paid twice', (await units()).directives === 3);
   await end();
+  check('without a new division, production goes on as before', (await units()).directives === 6 && /received 3 production directives/.test(await news()));
   await page.click('#btnCabinet');
   check('production unlocks each season', await page.isEnabled('#cabinet .commit') && (await cabinet()).includes('Available Directives: 6'));
   check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
