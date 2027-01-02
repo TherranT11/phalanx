@@ -268,6 +268,8 @@ html, body {
 #cabinet .matter .won { color: #3d6b2c; }
 #cabinet .matter .lost { color: #94281c; }
 #cabinet .fleet .hand { margin-bottom: 0; }
+#cabinet .fleet .cards b { margin: 0; }
+#cabinet .fleet .hand + p { margin-top: 10px; }
 #cabinet .fleet .hand + .hand { margin-top: 6px; }
 #cabinet .seas { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 14px; align-items: center; margin-bottom: 9px; font-size: 13.5px; }
 #cabinet .seas div { display: flex; flex-wrap: wrap; gap: 4px 7px; }

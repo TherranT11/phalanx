@@ -48,7 +48,7 @@
     { id: 'flag', name: 'Show the Flag', about: 'Visits a power with a port on this sea: +1 to the next foreign ambition that involves it.' },
     // Only in a war
     { id: 'engage', name: 'Seek Battle', war: true, about: 'Fights the enemy ships in this sea when the season ends. All your ships here join in, unless they stay in harbor.' },
-    { id: 'blockade', name: 'Blockade', war: true, about: 'Off an enemy coast, where you are 3 stronger than the enemy: −1 Morale for them each season, and none from Consumer Goods.' },
+    { id: 'blockade', name: 'Blockade', war: true, about: 'Off an enemy coast, where you are 3 stronger than the enemy: −1 Consumer Goods for them each season. If they have none, −1 Morale.' },
     { id: 'harbor', name: 'Stay in Harbor', war: true, about: 'Nobody can force it to fight, but it counts for nothing at sea. Submarines can still find it.' }
   ];
   /*
@@ -68,9 +68,15 @@
       { from: 0.5, name: 'A narrow victory', loser: 1, winner: 1, morale: 0 },
       { from: 0, name: 'A draw', loser: 1, winner: 1, morale: 0 }
     ],
+    /*
+     * Every fleet has an admiral, who holds battle cards: each adds its number to strength. In a battle the one with the most
+     * Command leads, and can play as many as that. `odds`: how often a 1, 2, 3, 4 and 5 is drawn. `spare`: how many more than
+     * their Command they can hold. They start with as many, and draw one each season.
+     */
+    admirals: { command: [1, 3], spare: 2, odds: [5, 4, 3, 2, 1] },
     firstLost: ['destroyer', 'cruiser', 'battleship', 'dreadnought', 'submarine'], // in battle
     firstHunted: ['battleship', 'cruiser', 'dreadnought', 'destroyer'], // by submarines
-    blockade: 1, // morale that a blockade costs each season
+    blockade: 1, // Consumer Goods that a blockade takes each season. Each that the enemy does not have is 1 morale less
     raid: 1, // morale that it costs when submarines sink merchant ships
     range: 2, // how many seas away the admirals of the game look for the enemy
     caution: 3 // the admirals of the game stay in harbor where they are weaker than this

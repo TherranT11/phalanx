@@ -60,6 +60,7 @@
       const command = between(COMMAND);
       return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => between([1, Object.keys(CONTENT.war.cards).length])) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
     })),
+    blockades: 0, // Consumer Goods that blockades took last season
     hasMoved: false, // whether readiness has changed this season
     plan: null, // the war plan that is ready: { id, left (seasons) }
     planning: null, // the one being prepared: { id, left (seasons) }
@@ -73,7 +74,7 @@
     matter: '', // the id of what is on their desk
     matters: [], // what has been there: { id, turn }
     hasDecreed: false, // whether the head of state has given a decree this season
-    navy: newNavy(nation.id),
+    navy: newNavy(nation.id, between),
     porte: porteRules.isPorte({ nation }) ? porteRules.newPorte() : null, // gold, debt and the suspicion of the Sultan, where a Grand Vizier governs
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
@@ -201,8 +202,9 @@
   function yieldOf(realm, points) {
     const { training, heavy, morale: rules } = CONTENT.production;
     const { manpower } = CONTENT.statistics[realm.nation.id];
-    let goods = points[CONSUMER];
-    let morale = 0;
+    let goods = points[CONSUMER] - (isAtWar(realm) ? realm.blockades : 0);
+    let morale = Math.min(0, goods); // what a blockade takes and nobody made, the people miss
+    goods = Math.max(0, goods);
     for (const [count, gain] of rules[isAtWar(realm) ? 'war' : 'peace']) {
       morale += Math.floor(goods / count) * gain;
       goods %= count;
@@ -234,10 +236,10 @@
       news.push('Armed Forces Training: ' + plural(made.units, training.quality + ' unit') + ' joined the Force Pool, for ' + made.units * training.manpower + ' Manpower.');
     } else if (points[TRAINING]) news.push('Armed Forces Training: there is no Manpower left to train.');
     const before = CONTENT.statistics[id].morale;
-    if (!realm.isBlockaded) change(id, 'morale', made.morale);
-    else if (made.morale) news.push('The blockade keeps Consumer Goods out of the shops: no Morale from them.');
+    change(id, 'morale', made.morale);
     const cheer = CONTENT.statistics[id].morale - before;
-    if (cheer) news.push('Consumer Goods: +' + cheer + ' Morale.');
+    if (cheer > 0) news.push('Consumer Goods: +' + cheer + ' Morale.');
+    if (cheer < 0) news.push('The blockade leaves the shops empty: −' + -cheer + ' Morale. More Consumer Goods would make up for it.');
     const growth = addHeavy(realm, points[HEAVY]);
     if (growth) news.push('Heavy Industry: +' + growth + ' Industrial Production, for the ' + heavy + ' points added.'
       + (isPlayer(realm, MINISTER) ? ' There is a new point to allocate.' : ''));
@@ -755,7 +757,7 @@
     const raise = (kind, wanted) => {
       while (points[kind] < wanted) {
         const most = points.reduce((best, n, i) => (i < PRODUCTION && n > points[best] ? i : best), 0);
-        if (!points[most]) break;
+        if (!points[most] || most === kind) break;
         points[most]--;
         points[kind]++;
       }
@@ -772,6 +774,7 @@
     // What the head of state asks for
     if (wishOf(realm, FOREIGN)) raise(POLITICAL, 2);
     if (wishOf(realm, STAFF)) raise(MILITARY, 2);
+    if (isAtWar(realm)) raise(CONSUMER, realm.blockades);
     const wish = CONTENT.production.kinds.indexOf(wishOf(realm, MINISTER));
     while (wish >= 0 && points[wish] < Math.min(FIRM, sum(points))) {
       points[points.reduce((best, n, i) => (i !== wish && (best < 0 || n > points[best]) ? i : best), -1)]--;
@@ -898,6 +901,7 @@
     const after = realms.map(openSeason);
     const i = realms.indexOf(mine());
     warfare.drawCards();
+    seaWar.drawCards();
     warfare.levy();
     warfare.marchArmies();
     return [...fought, ...before[i], ...after[i]];
@@ -960,6 +964,7 @@
     navies.restore(realm, kept.navy);
     const plans = CONTENT.warOffice.plans[id] || [];
     realm.hasMoved = Boolean(kept.hasMoved);
+    if (isCount(kept.blockades)) realm.blockades = kept.blockades;
     realm.hasVoted = Boolean(kept.hasVoted);
     if (realm.porte) porteRules.restore(realm, kept.porte);
     if (crownOf(realm)) restoreCourt(realm, kept);
@@ -1022,7 +1027,7 @@
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
         openProjects: navies.openProjects, projectObstacle: navies.projectObstacle, beginProject: navies.beginProject, tryProject: navies.tryProject, openAdvances: navies.openAdvances, buyAdvance: navies.buyAdvance,
-        getFronts: seaWar.frontsOf, setTactic: seaWar.setTactic, setHunt: seaWar.setHunt, huntChance: seaWar.huntChance,
+        getFronts: seaWar.frontsOf, setTactic: seaWar.setTactic, setHunt: seaWar.setHunt, leaderOf: seaWar.leaderOf, playNavalCards: seaWar.playCards, getBlockades: (realm) => (isAtWar(realm) ? realm.blockades : 0), huntChance: seaWar.huntChance,
         getLandings: (realm, army) => warfare.landingsOf(army), land: (realm, army, province) => warfare.land(army, province),
         getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))

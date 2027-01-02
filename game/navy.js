@@ -6,11 +6,24 @@
   const { CONTENT, project, nations } = window.GAME;
   const { navy: rules } = CONTENT;
 
-  const newNavy = (id) => ({
+  /** A battle card for an admiral, from 1 to 5: the higher, the rarer. */
+  function drawCard(between) {
+    const { odds } = rules.war.admirals;
+    let n = between([1, odds.reduce((a, b) => a + b, 0)]);
+    return odds.findIndex((o) => (n -= o) <= 0) + 1;
+  }
+  function newAdmiral(between) {
+    const { command: range, spare } = rules.war.admirals;
+    const command = between(range);
+    return { command, hand: Array.from({ length: command + spare }, () => drawCard(between)) }; // `play`, if given: the cards for the next battle
+  }
+
+  const newNavy = (id, between) => ({
     points: 0, // ship points that no ship has used yet
     building: [], // ships under construction: { ship (its id), paid (ship points), age (seasons), fleet (its name) }
     fleets: structuredClone(rules.fleets[id]).map((fleet) => ({
       ...fleet,
+      admiral: newAdmiral(between),
       hasSailed: false,
       order: 'patrol', // what it does this season
       host: '', // the power it visits, if that is its order
@@ -359,6 +372,9 @@
         if (!old || !seaOf(old.sea) || !Array.isArray(old.ships) || !old.ships.every(isCount)) continue;
         const count = (key) => (isCount(old[key]) ? old[key] : 0);
         Object.assign(fleet, { drill: count('drill'), skill: count('skill'), guarded: count('guarded') }); // since V0.23.0
+        const { command, hand, play } = old.admiral || {}; // since V0.28.1
+        const areCards = (list) => Array.isArray(list) && list.every((c) => isCount(c) && c > 0 && c <= rules.war.admirals.odds.length);
+        if (isCount(command) && command && areCards(hand)) fleet.admiral = { command, hand, ...(areCards(play) ? { play } : {}) };
         if (orderOf(old.order) && (old.order !== 'flag' || realmOf(old.host))) Object.assign(fleet, { order: old.order, host: old.host });
         Object.assign(fleet, { sea: old.sea, hasSailed: Boolean(old.hasSailed), ships: fleet.ships.map((_, i) => old.ships[i] || 0) });
       }
@@ -375,5 +391,5 @@
     return { isAway, enemiesOf, hasCoast, leadOver, hasFortress: (id) => Boolean(realmOf(id)) && has(realmOf(id), 'fortress'), getSeas, strengthIn, fleetStrength, gunsFor, portsOf, orderObstacle, giveOrder, knownShips, slipsOf, openProjects, projectObstacle, beginProject, tryProject, isUndersea, getUndersea, openAdvances, buyAdvance, coastsOf, routesOf, sail, shipsOf, incomeOf, openShips, shipObstacle, layDown, build, actAsAdmiral, restore };
   }
 
-  Object.assign(window.GAME, { newNavy, makeNavies });
+  Object.assign(window.GAME, { newNavy, drawCard, makeNavies });
 })();

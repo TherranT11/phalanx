@@ -414,6 +414,7 @@ const HELD = {
   await rolls(3);
   await page.click('#btnCabinet');
   const ottomans = await page.evaluate(() => window.CONTENT.statistics.ottoman.stability); // their Grand Vizier may have changed it
+  const steady = await page.evaluate(() => window.CONTENT.statistics.austria.stability); // and so may the ministers of Austria-Hungary
   await page.click(roll);
   const gained = () => page.evaluate(() => {
     const { austria: a, ottoman: o } = window.CONTENT.statistics;
@@ -421,15 +422,15 @@ const HELD = {
   });
   check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) 
     && /History of Foreign Ambitions\s+Winter, 1900: Annex Bosnia and Herzegovina \[SUCCESS\][\s\S]*Summer, 1900: Annex Bosnia and Herzegovina \[FAILED\]/i.test(await cabinet()));
-  check('the top bar shows it', /National Morale: 13\s+National Stability: 4/.test((await page.locator('#tools').textContent()).replace(/\s+/g, ' ')));
-  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
+  check('the top bar shows it', new RegExp('National Morale: 13 National Stability: ' + steady).test((await page.locator('#tools').textContent()).replace(/\s+/g, ' ')));
+  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '13,' + steady + ',11,13,' + Math.max(1, ottomans - 1));
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
   check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('the gains are kept, and counted once', (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
+  check('the gains are kept, and counted once', (await gained()) === '13,' + steady + ',11,13,' + Math.max(1, ottomans - 1));
   await rolls(3);
   const later = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -1048,10 +1049,16 @@ const HELD = {
     Object.assign(statistics.austria, { morale: 10 });
     Object.assign(statistics.italy, { morale: 10 });
     campaign.setTactic('torpedo');
+    window.isDealt = realm.navy.fleets.every((f) => f.admiral.hand.length === f.admiral.command + 2);
+    for (const f of [battle, cruisers, destroyers]) f.admiral = { command: f === battle ? 3 : 1, hand: [1, 4, 5, 1] };
+    campaign.playNavalCards('Battle Fleet', [5, 1]);
+    const kept = JSON.parse(JSON.stringify(campaign.getSave())).realms.austria.navy.fleets[0].admiral.play.join();
     campaign.commandFleet('Battle Fleet', 'engage');
     found.push(battle.order, campaign.fleetObstacle(battle, 'blockade'));
     const news = campaign.endSeason();
     found.push(news.find((t) => t.startsWith('Battle in')));
+    const { hand, play } = battle.admiral;
+    found.push(kept + ' ' + hand.slice(0, 2).join() + ' ' + hand.length + ' ' + play);
     // In harbor nobody can fight them
     for (const f of [battle, cruisers, destroyers]) campaign.commandFleet(f.name, 'harbor');
     found.push(campaign.getFronts('italy').find((f) => f.sea.id === 'adriatic').ours);
@@ -1060,7 +1067,7 @@ const HELD = {
     campaign.commandFleet('Battle Fleet', 'patrol');
     campaign.commandFleet('Battle Fleet', 'blockade');
     found.push(battle.order);
-    found.push(campaign.endSeason().some((t) => /Austria-Hungary blockades Italy in the Adriatic: −1 Morale/.test(t)));
+    found.push(campaign.endSeason().some((t) => /Austria-Hungary blockades Italy in the Adriatic: −1 Consumer Goods\./.test(t)));
     realm.navy.projects = ['submarine'];
     realm.navy.advances = ['periscopes', 'diesel', 'torpedoes'];
     campaign.setHunt('trade');
@@ -1068,10 +1075,36 @@ const HELD = {
     return found;
   });
   check('a battle at sea ' + atSea.join(' / '), atSea[0] === 'We are at peace' && atSea[1] === 'engage' && atSea[2] === 'You are not 3 stronger than the enemy here'
-    && /^Battle in the Adriatic\. Austria-Hungary 7 \+ Torpedo Attack \d( \(cancelled\))? = \d, Italy/.test(atSea[3]));
-  check('harbor, blockade and submarines', atSea.slice(4).join() === '0,blockade,true,5,true');
+    && /^Battle in the Adriatic\. Austria-Hungary 7 \+ Torpedo Attack \d( \(cancelled\))? \+ Battle Cards 5 \+ 1 = \d+, Italy/.test(atSea[3]));
+  check('the cards of an admiral are kept, played and spent, and one is drawn ' + atSea[4], atSea[4] === '5,1 4,1 3 undefined');
+  check('harbor, blockade and submarines', atSea.slice(5).join() === '0,blockade,true,5,true');
   await page.click('#btnCabinet');
   check('the Admiralty shows the war at sea', /War at Sea\s+Against Italy[\s\S]*Adriatic: Austria-Hungary [\d.]+, Italy [\d.]+\. You command this sea\.[\s\S]*Submarines hunt/i.test(await cabinet()));
+  const admirals = await page.evaluate(() => {
+    const { campaign, drawCard } = window.GAME;
+    const realm = campaign.mine();
+    const [battle] = realm.navy.fleets;
+    const drawn = Array.from({ length: 15 }, (_, i) => drawCard(() => i + 1)).join('');
+    battle.order = 'patrol';
+    const isLed = campaign.leaderOf('adriatic') === battle;
+    battle.admiral = { command: 2, hand: [5, 1, 4, 1] };
+    campaign.playNavalCards('Battle Fleet', [5, 4, 1]);
+    campaign.playNavalCards('Battle Fleet', [3]);
+    const isRefused = !battle.admiral.play;
+    // A blockade takes a point of Consumer Goods, and Morale if there is none
+    const points = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const yields = (goods) => campaign.yieldOf(Object.assign([...points], { [window.CONTENT.production.kinds.indexOf('Consumer Goods')]: goods })).morale;
+    const open = [0, 1, 2, 3].map(yields).join();
+    realm.blockades = 1;
+    const shut = [0, 1, 2, 3].map(yields).join();
+    realm.blockades = 0;
+    return [drawn, window.isDealt && isLed, isRefused, open, shut].join(' ');
+  });
+  check('admirals have cards, and blockades take Consumer Goods ' + admirals, admirals === '111112222333445 true true 0,0,1,2 -1,0,0,1');
+  await page.click('[aria-label="War at sea: Admirals decide"]'); // shows the desk anew
+  await page.click('[aria-label="Battle Fleet: Battle Card +5"]');
+  await page.click('[aria-label="Battle Fleet: Battle Card +1"] >> nth=0');
+  check('the cards for a battle can be chosen, up to Command', await page.evaluate(() => window.GAME.campaign.mine().navy.fleets[0].admiral.play.join()) === '5,1' && await page.isDisabled('[aria-label="Battle Fleet: Battle Card +4"]'));
   await page.click('[aria-label="War at sea: Line of Battle"]');
   check('a tactic can be chosen', await page.evaluate(() => window.GAME.campaign.mine().navy.tactic) === 'line');
   const landed = await page.evaluate(() => {

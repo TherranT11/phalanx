@@ -235,8 +235,45 @@
       return line;
     });
 
+    /** The admiral of a fleet, and the battle cards that they play next. */
+    function admiralOf(fleet) {
+      const { command, hand, play } = fleet.admiral;
+      const line = make('p', '', (CONTENT.admirals[mine().nation.id]?.[fleet.name] || 'The admiral') + '. Command: ');
+      line.append(make('b', '', command), ' · Battle Cards: ', make('b', '', hand.length));
+      const row = make('div', 'hand');
+      const option = (label, text, about, isOn, cards, isShut) => {
+        const name = fleet.name + ': ' + label;
+        const b = button('card-choice', '', () => {
+          const place = [...row.children].indexOf(b);
+          const id = row.parentNode.dataset.fleet;
+          campaign.playNavalCards(fleet.name, cards);
+          refresh();
+          actions.querySelector('[data-fleet="' + id + '"] .cards').children[place]?.focus();
+        }, name);
+        b.append(text);
+        b.title = about;
+        b.disabled = Boolean(isShut);
+        b.setAttribute('aria-pressed', isOn);
+        return b;
+      };
+      row.classList.add('cards');
+      const seen = {};
+      const chosenCards = play || [];
+      row.append(...[...hand].sort().map((card) => {
+        seen[card] = (seen[card] || 0) + 1;
+        const isOn = seen[card] <= chosenCards.filter((c) => c === card).length;
+        const without = [...chosenCards];
+        if (isOn) without.splice(without.indexOf(card), 1);
+        return option('Battle Card +' + card, make('b', '', '+' + card), '+' + card + ' Strength in the next battle, and then it is gone.', isOn, isOn ? without : [...chosenCards, card], !isOn && chosenCards.length >= command);
+      }), option('No cards', 'No cards', 'Keep them for later.', Boolean(play) && !play.length, []), option('Admiral decides', 'Admiral decides', 'They play their best, unless they win by far without.', !play));
+      const leader = campaign.leaderOf(fleet.sea);
+      const isLed = leader && leader !== fleet && fleet.order !== 'harbor';
+      return [line, row, make('p', 'faint', isLed ? 'In a battle here the admiral of the ' + leader.name + ' leads, and only their cards count.' : 'Up to ' + plural(command, 'card') + ' in a battle.')];
+    }
+
     const fleets = navy.fleets.map((fleet) => {
       const entry = make('article', 'army fleet');
+      entry.dataset.fleet = fleet.name;
       const sea = rules.seas.find((s) => s.id === fleet.sea);
       const title = make('h3', '', fleet.name);
       title.append(make('span', '', ' - ' + sea.name));
@@ -270,7 +307,7 @@
       const done = { train: fleet.drill, trade: fleet.guarded }[fleet.order];
       entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + strength + (fleet.skill ? ', with +' + fleet.skill + ' from training' : '')
         + (fleet.order === 'harbor' ? ' at sea, while it stays in harbor' : !strength && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'),
-      make('p', 'faint', now.about + (done === undefined ? '' : ' Done so far: ' + done + ' of ' + now.seasons + '.')), orders, routes);
+      make('p', 'faint', now.about + (done === undefined ? '' : ' Done so far: ' + done + ' of ' + now.seasons + '.')), orders, routes, ...admiralOf(fleet));
       return entry;
     });
 

@@ -3,7 +3,7 @@
  * of the game command their fleets in a war. It is given what it needs by campaign.js.
  */
 (() => {
-  const { CONTENT } = window.GAME;
+  const { CONTENT, drawCard } = window.GAME;
   const { navy: rules } = CONTENT;
   const { war } = rules;
 
@@ -25,6 +25,41 @@
       return open.find((t) => t.id === realm.navy.tactic) || open[between([0, open.length - 1])] || null;
     }
 
+    // --- Admirals and their battle cards ---------------------------------------
+
+    const MOST_HELD = ({ command }) => command + war.admirals.spare;
+    /** Every admiral draws a card, if they can hold another. */
+    function drawCards() {
+      for (const { admiral } of realms.flatMap((r) => r.navy.fleets)) if (admiral.hand.length < MOST_HELD(admiral)) admiral.hand.push(drawCard(between));
+    }
+    /** The fleet whose admiral leads all those of a realm that can fight in a sea: the one with the most Command. */
+    const leaderOf = (realm, sea) => afloat(realm, sea).reduce((best, f) => (!best || f.admiral.command > best.admiral.command ? f : best), null);
+    /** Chooses the cards for the next battle, or leaves it to the admiral if `cards` is undefined. */
+    function playCards(realm, name, cards) {
+      const { admiral } = realm.navy.fleets.find((f) => f.name === name);
+      if (!cards) delete admiral.play;
+      else if (cards.length <= admiral.command && left(admiral.hand, cards)) admiral.play = [...cards];
+    }
+    /** A hand without some of its cards, or null if they are not all in it. */
+    function left(hand, cards) {
+      const rest = [...hand];
+      for (const card of cards) {
+        const i = rest.indexOf(card);
+        if (i < 0) return null;
+        rest.splice(i, 1);
+      }
+      return rest;
+    }
+    /** Takes the cards for a battle out of the hand. An admiral who decides plays their best, unless they win by far without. */
+    function spend(admiral, lead) {
+      const cards = admiral.play || (lead >= war.results[0].from ? [] : [...admiral.hand].sort((a, b) => b - a).slice(0, admiral.command));
+      admiral.hand = left(admiral.hand, cards);
+      if (cards.length) delete admiral.play;
+      return cards;
+    }
+
+    // --- Battles ---------------------------------------------------------------
+
     /** Sinks ships of some fleets, in an order of kinds. Returns what has been lost, as { kind: number }. */
     function sink(fleets, count, order) {
       const lost = {};
@@ -45,9 +80,11 @@
         const fleets = afloat(realm, sea.id);
         return { realm, id: realm.nation.id, fleets, base: strengthIn(realm, sea.id), play: playOf(realm, fleets) };
       });
+      const lead = sides[0].base - sides[1].base;
       sides.forEach((side, i) => {
+        side.cards = spend(leaderOf(side.realm, sea.id).admiral, i ? -lead : lead);
         side.isCancelled = Boolean(side.play) && sides[1 - i].play?.cancels === side.play.id;
-        side.total = side.base + (side.play && !side.isCancelled ? side.play.adds : 0);
+        side.total = side.base + (side.play && !side.isCancelled ? side.play.adds : 0) + sum(side.cards);
       });
       const [winner, loser] = sides[0].total >= sides[1].total ? sides : [sides[1], sides[0]];
       const result = war.results.find((r) => winner.total - loser.total >= r.from);
@@ -62,7 +99,7 @@
         changePrestige(winner.realm, result.prestige);
         changePrestige(loser.realm, -result.prestige);
       }
-      const told = ({ id, base, play, isCancelled, total }) => nameOf(id) + ' ' + base + (play ? ' + ' + play.name + ' ' + (isCancelled ? '0 (cancelled)' : play.adds) : '') + ' = ' + total;
+      const told = ({ id, base, play, isCancelled, cards, total }) => nameOf(id) + ' ' + base + (play ? ' + ' + play.name + ' ' + (isCancelled ? '0 (cancelled)' : play.adds) : '') + (cards.length ? ' + Battle Card' + (cards.length > 1 ? 's ' : ' ') + cards.join(' + ') : '') + ' = ' + total;
       const isWon = Boolean(result.from);
       const losses = sides.map((s) => nameOf(s.id) + ' lost ' + lostText(s.lost)).join(', ') + '.';
       announce((isWon ? winner : sides[0]).realm, (isWon ? 'has won a battle in the ' + sea.name + ' against ' + nameOf(loser.id) : 'has fought ' + nameOf(sides[1].id) + ' in the ' + sea.name + ', and nobody has won') + '. ' + losses);
@@ -98,7 +135,7 @@
     /** The season ends at sea. Returns reports: { members, text }. */
     function resolve() {
       const reports = [];
-      for (const realm of realms) realm.isBlockaded = false;
+      for (const realm of realms) realm.blockades = 0;
       for (const { members } of [...CONTENT.wars]) {
         const sides = members.map(realmOf);
         for (const sea of sides.every(Boolean) ? rules.seas : []) {
@@ -112,9 +149,10 @@
           const enemy = members[1 - i];
           const fleet = realm.navy.fleets.find((f) => f.order === 'blockade' && sum(f.ships) && hasCoast(enemy, f.sea) && leadOver(realm, enemy, f.sea) >= rules.superiority);
           if (fleet) {
-            change(enemy, 'morale', -war.blockade);
-            if (realmOf(enemy)) realmOf(enemy).isBlockaded = true;
-            reports.push({ members, text: nameOf(realm.nation.id) + ' blockades ' + nameOf(enemy) + ' in the ' + rules.seas.find((s) => s.id === fleet.sea).name + ': −' + war.blockade + ' Morale' + (realmOf(enemy) ? ', and none from Consumer Goods.' : '.') });
+            // Nations that are no great powers make no Consumer Goods
+            if (realmOf(enemy)) realmOf(enemy).blockades += war.blockade;
+            else change(enemy, 'morale', -war.blockade);
+            reports.push({ members, text: nameOf(realm.nation.id) + ' blockades ' + nameOf(enemy) + ' in the ' + rules.seas.find((s) => s.id === fleet.sea).name + ': −' + war.blockade + (realmOf(enemy) ? ' Consumer Goods.' : ' Morale.') });
           }
           reports.push(...hunt(realm, enemy));
         });
@@ -180,7 +218,7 @@
     const setHunt = (realm, id) => { realm.navy.hunt = id === 'trade' ? 'trade' : 'ships'; };
     const huntChance = (realm, enemy) => chanceOf(realm.nation.id, enemy);
 
-    return { resolve, command, goHome, frontsOf, setTactic, setHunt, huntChance };
+    return { drawCards, leaderOf, playCards, resolve, command, goHome, frontsOf, setTactic, setHunt, huntChance };
   }
 
   Object.assign(window.GAME, { makeSeaWar });
