@@ -1,7 +1,8 @@
-# Europe, 1900
+# Crowns and Cannons
 
 A map of Europe, North Africa and the near East in 1900: 27 nations and 133 provinces, each
-province with a capital and two smaller cities. There is no game on it yet.
+province with a capital and two smaller cities. A campaign starts as the Armaments Minister of
+Austria-Hungary. There is little to do in it yet.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
@@ -17,6 +18,7 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/mountains.js` | Mountain ridges |
 | `data/flags.js` | The flags of 1900, simplified |
 | `data/armies.js`, `images/` | The armies, where they start, and their pictures |
+| `data/campaign.js` | Which powers and offices can be played |
 | `data/production.js` | What the industry of the great powers works on |
 | `data/characters.js` | The prominent characters of the great powers |
 | `data/statistics.js` | Government, population, stability, industry, resources and manpower of each nation |

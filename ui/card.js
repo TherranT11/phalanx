@@ -1,5 +1,5 @@
 /*
- * The card over the map, for the province, nation, character or army that is chosen, and its glow on the map.
+ * The card over the map, for the province, nation, character, cabinet or army that is chosen, and its glow on the map.
  */
 (() => {
   const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march } = window.GAME;
@@ -10,6 +10,7 @@
   let trail = []; // the cards opened one from another, from what was clicked to what is shown
   let chosen = null; // the one shown
   let place = null; // where the army shown is
+  let player = null; // { nation, person, office }, once the campaign has begun
 
   // Each character once, with all their offices
   const characters = Object.fromEntries(nations.map((nation) => {
@@ -73,12 +74,30 @@
     back.focus();
   }
 
+  /** A line for each office of a nation, with the name of who holds it. */
+  const officeLines = (nation) => CONTENT.offices.map((office) => {
+    const person = characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
+    const p = line(office, person.name, () => showCharacter(person));
+    if (person === player?.person) p.append(' (you)');
+    return p;
+  });
+
+  /** Opens the cabinet of a nation, or closes it if it is open. */
+  const cabinets = new Map();
+  function showCabinet(nation) {
+    if (!cabinets.has(nation)) cabinets.set(nation, { name: 'The Cabinet', path: nation.path });
+    const cabinet = cabinets.get(nation);
+    const open = () => show(cabinet, nation, [line('Nation', nation.short || nation.name, () => showNation(nation)), ...officeLines(nation)], open);
+    const isOpen = chosen === cabinet;
+    chooseProvince(null);
+    if (!isOpen) open();
+  }
+
   function showNation(nation) {
     const s = CONTENT.statistics[nation.id];
     const people = characters[nation.id];
     const { year, kinds, points } = CONTENT.production;
     const made = points[nation.id];
-    const holderOf = (office) => people.find((p) => p.offices.some((o) => o.office === office));
     show(nation, nation, [
       line('Government Type', s.government),
       line('Population', s.population + ' million'),
@@ -88,8 +107,7 @@
       line('Natural Resources', s.resources),
       line('Manpower', s.manpower),
       ...(made ? [textOf('h3', 'Production - ' + year), ...kinds.map((kind, i) => line(kind, made[i]))] : []),
-      ...(people.length ? [textOf('h3', 'Prominent Characters')] : []),
-      ...(people.length ? CONTENT.offices.map((office) => line(office, holderOf(office).name, () => showCharacter(holderOf(office)))) : [])
+      ...(people.length ? [textOf('h3', 'Prominent Characters'), ...officeLines(nation)] : [])
     ], () => showNation(nation));
     back.focus();
   }
@@ -163,5 +181,5 @@
   find('close').addEventListener('click', () => chooseProvince(null));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') chooseProvince(null); });
 
-  Object.assign(window.GAME, { chooseProvince, showArmy, orderTo, updateCard, drawChosen });
+  Object.assign(window.GAME, { characters, setPlayer: (who) => { player = who; }, showCabinet, chooseProvince, showArmy, orderTo, updateCard, drawChosen });
 })();

@@ -82,7 +82,35 @@ const HELD = {
     return [p.x + box.left, p.y + box.top];
   }, [lon, lat]);
   const text = () => page.innerText('#card');
-  check('you begin as an observer', (await page.innerText('#player')) === '[Observer]');
+  // The start menu
+  const choices = async (which) => (await page.locator('#start .choice' + which).allInnerTexts()).map((t) => t.split('\n').filter(Boolean));
+  const named = (list, i = 0) => list.map((t) => t[i].toLowerCase()).join();
+  check('the menu has its three choices', named(await choices('')) === 'join the online world,load campaign,start campaign');
+  check('only Start Campaign is open at first', named(await choices(':enabled')) === 'start campaign');
+  const still = await cam();
+  await page.keyboard.press('+');
+  check('keys do not reach the map behind the menu', (await cam()).scale === still.scale);
+  await page.click('#start >> text=Start Campaign');
+  check('there are eight great powers', (await choices('')).length === 8);
+  check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
+  await page.click('#start >> text=Austria-Hungary');
+  check('then its seven characters', (await choices('')).length === 7);
+  check('only the Armaments Minister can be chosen', named(await choices(':enabled')) === 'armaments minister');
+  await page.keyboard.press('Escape');
+  check('Esc goes back', (await choices('')).length === 8);
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Alfred von Kropatschek');
+  check('you join as him', !(await page.isVisible('#start')) && (await page.innerText('#playerName')) === 'Alfred von Kropatschek'
+    && (await page.innerText('#playerOffice')) === 'Armaments Minister, Austria-Hungary');
+  await page.click('#btnCabinet');
+  const cabinet = await text();
+  check('the Cabinet button shows the cabinet', /The Cabinet/i.test(cabinet) && cabinet.includes('Head of State: Franz Joseph I')
+    && cabinet.includes('Armaments Minister: Alfred von Kropatschek (you)'));
+  await page.click('#card >> text=Franz Joseph I');
+  await page.click('#card .back');
+  check('and a character leads back to it', /The Cabinet/i.test(await text()));
+  await page.click('#btnCabinet');
+  check('the button closes it again', !(await page.isVisible('#card')));
   check('no province is chosen at first', !(await page.isVisible('#card')));
   await page.mouse.click(...await at(10.6, 48.4));
   const bavaria = await text();
@@ -227,6 +255,14 @@ const HELD = {
   check('every city can be reached ' + hidden, hidden.length === 0);
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.waitForFunction(() => window.GAME.isSharp());
+  // Loading the campaign again
+  const armyPlaces = () => page.evaluate(() => window.GAME.armies.map((a) => [a.name, Math.round(a.x), Math.round(a.y)]).join());
+  const before = await armyPlaces();
+  await page.reload();
+  const fresh = await armyPlaces();
+  await page.click('#start >> text=Load Campaign');
+  check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
+    && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
   await browser.close();

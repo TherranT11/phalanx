@@ -1,0 +1,162 @@
+/*
+ * The start of the game: the main menu, choosing a power and a character, and saving and loading
+ * the campaign. A campaign is kept in the browser, and saved when it starts and when the page closes.
+ */
+(() => {
+  const { CONTENT, redraw, nations, armies, characters, showCabinet, setPlayer } = window.GAME;
+
+  const start = document.getElementById('start');
+  const topBar = document.getElementById('topBar');
+  const SAVE = 'crowns-and-cannons';
+  let player = null; // { nation, person, office }, once the campaign has begun
+  let goBack = null; // what Esc does in the menu
+
+  // --- Saving ----------------------------------------------------------------
+
+  /** The player for a nation and an office, or null if that cannot be played. */
+  function playerFor(nationId, office) {
+    const nation = nations.find((n) => n.id === nationId);
+    const person = characters[nationId]?.find((p) => p.offices.some((o) => o.office === office));
+    return nation && person && CONTENT.campaign.playable[nationId]?.includes(office) ? { nation, person, office } : null;
+  }
+
+  function save() {
+    if (!player) return;
+    const kept = {
+      nation: player.nation.id,
+      office: player.office,
+      armies: armies.map(({ nation, name, x, y, facing, route }) => ({ nation: nation.id, name, x, y, facing, route }))
+    };
+    try {
+      localStorage.setItem(SAVE, JSON.stringify(kept));
+    } catch { /* the browser does not let the page keep anything */ }
+  }
+
+  /** The campaign that was saved, with its player, or null if there is none that can be used. */
+  function saved() {
+    try {
+      const kept = JSON.parse(localStorage.getItem(SAVE));
+      const who = kept && Array.isArray(kept.armies) && playerFor(kept.nation, kept.office);
+      return who ? { ...kept, player: who } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function begin(who) {
+    player = who;
+    setPlayer(who);
+    const { nation, person, office } = who;
+    topBar.querySelector('.flag').innerHTML = flagOf(nation);
+    topBar.querySelector('.flag').classList.remove('empty');
+    document.getElementById('playerName').textContent = person.name;
+    document.getElementById('playerOffice').textContent = office + ', ' + (nation.short || nation.name);
+    start.hidden = true;
+    start.replaceChildren();
+    topBar.inert = false;
+    save();
+    redraw();
+  }
+
+  function load({ player: who, armies: kept }) {
+    for (const { nation, name, x, y, facing, route } of kept) {
+      const army = armies.find((a) => a.nation.id === nation && a.name === name);
+      if (army) Object.assign(army, { x, y, facing, route });
+    }
+    begin(who);
+  }
+
+  // --- The pages -------------------------------------------------------------
+
+  const flagOf = (nation) => '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[nation.id] + '</svg>';
+
+  function make(tag, className, text = '') {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  }
+
+  /** A large button with a line of explanation below its name. Without `onClick` it cannot be chosen. */
+  function choice({ name, above, note, flag, onClick }) {
+    const button = make('button', 'choice');
+    button.type = 'button';
+    button.disabled = !onClick;
+    if (onClick) button.addEventListener('click', onClick);
+    if (flag) {
+      button.append(make('span', 'flag'));
+      button.firstChild.innerHTML = flagOf(flag);
+    }
+    const words = make('span', 'words');
+    if (above) words.append(make('span', 'above', above));
+    words.append(make('strong', '', name));
+    if (note) words.append(make('span', 'about', note));
+    button.append(words);
+    return button;
+  }
+
+  function showPage(title, subtitle, className, choices, back) {
+    goBack = back;
+    const list = make('div', 'choices ' + className);
+    list.append(...choices);
+    const page = make('div', 'page');
+    page.append(make('h1', '', title), make('p', 'subtitle', subtitle), list);
+    if (back) {
+      const button = make('button', 'goBack', '‹ Back');
+      button.type = 'button';
+      button.addEventListener('click', back);
+      page.append(button);
+    }
+    start.replaceChildren(page);
+    start.scrollTop = 0;
+    list.querySelector('button:enabled')?.focus();
+  }
+
+  function showMenu() {
+    const last = saved();
+    showPage('Crowns and Cannons', 'Europe, 1900', 'menu', [
+      choice({ name: 'Join the Online World', note: 'Not open yet' }),
+      choice({
+        name: 'Load Campaign',
+        note: last ? last.player.person.name + ', ' + (last.player.nation.short || last.player.nation.name) : 'No campaign saved yet',
+        onClick: last && (() => load(last))
+      }),
+      choice({ name: 'Start Campaign', note: last ? 'Replaces your saved campaign' : 'Choose a great power and lead it', onClick: showPowers })
+    ], null);
+  }
+
+  function showPowers() {
+    const { powers, playable } = CONTENT.campaign;
+    showPage('Choose Your Faction', 'The eight great powers of 1900', 'powers', powers.map((id) => {
+      const nation = nations.find((n) => n.id === id);
+      return choice({
+        name: nation.short || nation.name,
+        note: playable[id] ? CONTENT.statistics[id].government : 'Not playable yet',
+        flag: nation,
+        onClick: playable[id] && (() => showPeople(nation))
+      });
+    }), showMenu);
+  }
+
+  function showPeople(nation) {
+    showPage('Choose Your Character', nation.name, 'people', CONTENT.offices.map((office) => {
+      const who = playerFor(nation.id, office);
+      const person = characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
+      return choice({ name: person.name, above: office, note: who ? person.about : 'Not playable yet', onClick: who && (() => begin(who)) });
+    }), showPowers);
+  }
+
+  // While the menu is open, keys do not reach the map behind it
+  for (const type of ['keydown', 'keyup']) {
+    window.addEventListener(type, (e) => {
+      if (start.hidden) return;
+      e.stopPropagation();
+      if (type === 'keydown' && e.key === 'Escape') goBack?.();
+    }, true);
+  }
+  window.addEventListener('pagehide', save);
+  document.getElementById('btnCabinet').addEventListener('click', () => showCabinet(player.nation));
+
+  topBar.inert = true;
+  showMenu();
+})();
