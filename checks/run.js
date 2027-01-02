@@ -94,6 +94,14 @@ const HELD = {
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
+  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 2', 'Weapons Manufacturing: 2', 'Aviation Manufacturing: 0',
+    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 0', 'Political Directives: 0'].every((t) => germany.split('\n').includes(t)));
+  const uneven = await page.evaluate(() => {
+    const { production: { kinds, points }, statistics, characters } = window.CONTENT;
+    return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
+      && points[id].reduce((a, b) => a + b) === statistics[id].industry));
+  });
+  check('production adds up to the industry of every great power ' + uneven, !uneven.length);
   check('with its prominent characters', ['Head of State: Wilhelm II', 'Head of Government: Prince Hohenlohe', 'Head of the Army: Heinrich von Goßler',
     'Chief of Staff of the Army: Alfred von Schlieffen', 'Foreign Minister: Bernhard von Bülow', 'Armaments Minister: Friedrich Alfred Krupp',
     'Head of the Navy: Alfred von Tirpitz'].every((t) => germany.split('\n').includes(t)));

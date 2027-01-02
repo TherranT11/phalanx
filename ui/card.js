@@ -76,6 +76,8 @@
   function showNation(nation) {
     const s = CONTENT.statistics[nation.id];
     const people = characters[nation.id];
+    const { year, kinds, points } = CONTENT.production;
+    const made = points[nation.id];
     const holderOf = (office) => people.find((p) => p.offices.some((o) => o.office === office));
     show(nation, nation, [
       line('Government Type', s.government),
@@ -85,6 +87,7 @@
       line('Industrial Production', s.industry),
       line('Natural Resources', s.resources),
       line('Manpower', s.manpower),
+      ...(made ? [textOf('h3', 'Production - ' + year), ...kinds.map((kind, i) => line(kind, made[i]))] : []),
       ...(people.length ? [textOf('h3', 'Prominent Characters')] : []),
       ...(people.length ? CONTENT.offices.map((office) => line(office, holderOf(office).name, () => showCharacter(holderOf(office)))) : [])
     ], () => showNation(nation));
