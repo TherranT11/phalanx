@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Europe, 1900</title>
+  <title>Crowns and Cannons</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -15,9 +15,11 @@
   <header id="topBar">
     <div id="player">
       <span class="flag empty" aria-hidden="true"></span>
-      <span id="playerName">[Observer]</span>
+      <span id="playerName"></span>
+      <span id="playerOffice"></span>
     </div>
     <div id="tools">
+      <button id="btnCabinet" type="button">Cabinet</button>
       <button id="btnOut" type="button" aria-label="Zoom out">−</button>
       <button id="btnIn" type="button" aria-label="Zoom in">+</button>
       <button id="btnWhole" type="button">Whole Map</button>
@@ -33,7 +35,9 @@
     <div class="lines"></div>
   </section>
 
-  <div id="version">V0.8.0</div>
+  <main id="start"></main>
+
+  <div id="version">V0.9.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -44,6 +48,7 @@
   <script src="data/statistics.js"></script>
   <script src="data/production.js"></script>
   <script src="data/characters.js"></script>
+  <script src="data/campaign.js"></script>
   <script src="data/armies.js"></script>
   <script src="map/setup.js"></script>
   <script src="map/world.js"></script>
@@ -53,6 +58,7 @@
   <script src="map/draw-labels.js"></script>
   <script src="ui/card.js"></script>
   <script src="map/input.js"></script>
+  <script src="ui/start.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
