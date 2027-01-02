@@ -1032,6 +1032,59 @@ const HELD = {
   await page.click('#cabinet [aria-label="Restore the constitution"]');
   check('the Sultan can restore the constitution', marched === 'march' && await page.evaluate(() => window.GAME.campaign.isFree()) && await page.locator('#revolution').isHidden());
 
+  // War at sea
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Hermann von Spaun');
+  const atSea = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { statistics, wars } = window.CONTENT;
+    Math.random = () => 0.4;
+    const realm = campaign.mine();
+    const [battle, cruisers, destroyers] = realm.navy.fleets;
+    const found = [campaign.fleetObstacle(battle, 'engage')];
+    wars.push({ name: 'A war', year: 1900, turn: 0, members: ['austria', 'italy'] });
+    Object.assign(statistics.austria, { morale: 10 });
+    Object.assign(statistics.italy, { morale: 10 });
+    campaign.setTactic('torpedo');
+    campaign.commandFleet('Battle Fleet', 'engage');
+    found.push(battle.order, campaign.fleetObstacle(battle, 'blockade'));
+    const news = campaign.endSeason();
+    found.push(news.find((t) => t.startsWith('Battle in')));
+    // In harbor nobody can fight them
+    for (const f of [battle, cruisers, destroyers]) campaign.commandFleet(f.name, 'harbor');
+    found.push(campaign.getFronts('italy').find((f) => f.sea.id === 'adriatic').ours);
+    // And with a great fleet they blockade
+    battle.ships = [5, 9, 0, 0, 0];
+    campaign.commandFleet('Battle Fleet', 'patrol');
+    campaign.commandFleet('Battle Fleet', 'blockade');
+    found.push(battle.order);
+    found.push(campaign.endSeason().some((t) => /Austria-Hungary blockades Italy in the Adriatic: −1 Morale/.test(t)));
+    realm.navy.projects = ['submarine'];
+    realm.navy.advances = ['periscopes', 'diesel', 'torpedoes'];
+    campaign.setHunt('trade');
+    found.push(campaign.huntChance('italy'), campaign.endSeason().some((t) => /Submarines of Austria-Hungary: rolled 3, and needed 5 or less\. They sink merchant ships/.test(t)));
+    return found;
+  });
+  check('a battle at sea ' + atSea.join(' / '), atSea[0] === 'We are at peace' && atSea[1] === 'engage' && atSea[2] === 'You are not 3 stronger than the enemy here'
+    && /^Battle in the Adriatic\. Austria-Hungary 7 \+ Torpedo Attack \d( \(cancelled\))? = \d, Italy/.test(atSea[3]));
+  check('harbor, blockade and submarines', atSea.slice(4).join() === '0,blockade,true,5,true');
+  await page.click('#btnCabinet');
+  check('the Admiralty shows the war at sea', /War at Sea\s+Against Italy[\s\S]*Adriatic: Austria-Hungary [\d.]+, Italy [\d.]+\. You command this sea\.[\s\S]*Submarines hunt/i.test(await cabinet()));
+  await page.click('[aria-label="War at sea: Line of Battle"]');
+  check('a tactic can be chosen', await page.evaluate(() => window.GAME.campaign.mine().navy.tactic) === 'line');
+  const landed = await page.evaluate(() => {
+    const { campaign, armies, project, provinceAt } = window.GAME;
+    const army = armies.find((a) => a.name === 'Army of Vienna');
+    Object.assign(army, project(13.9, 45.7), { route: [], gone: 0 }); // by Trieste
+    const open = campaign.getLandings(army);
+    const south = open.find((v) => v.nation.id === 'italy');
+    const isDone = campaign.land(army, south);
+    return [open.length > 0, isDone, provinceAt(army) === south, campaign.getLandings(army).length].join();
+  });
+  check('an army can land where the navy commands the sea ' + landed, landed === 'true,true,true,0');
+
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

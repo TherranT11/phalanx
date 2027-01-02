@@ -264,6 +264,9 @@ html, body {
 #cabinet .extra b { display: inline-block; min-width: 22px; text-align: center; }
 #cabinet .extra .step { vertical-align: middle; }
 #cabinet .part { margin: 18px 0 7px; }
+#cabinet .matter p + h3 { margin-top: 10px; }
+#cabinet .matter .won { color: #3d6b2c; }
+#cabinet .matter .lost { color: #94281c; }
 #cabinet .fleet .hand { margin-bottom: 0; }
 #cabinet .fleet .hand + .hand { margin-top: 6px; }
 #cabinet .seas { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 14px; align-items: center; margin-bottom: 9px; font-size: 13.5px; }

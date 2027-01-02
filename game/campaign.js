@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies, makePorte } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies, makeSeaWar, makePorte } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -123,6 +123,10 @@
   const warfare = makeWars({
     state, realms, announce, between, yearOf, isLed,
     gunsFor: (...details) => navies.gunsFor(...details),
+    coastsOf: (province) => navies.coastsOf(province),
+    isFortress: (id) => navies.hasFortress(id),
+    commands: (id, enemy, sea) => navies.leadOver(realms.find((r) => r.nation.id === id), enemy, sea) >= CONTENT.navy.superiority,
+    seasOf: (realm) => new Set(realm.navy.fleets.filter((f) => navies.fleetStrength(realm, f)).map((f) => f.sea)),
     change: (...details) => change(...details),
     strengthOf: (units) => strengthOf(units),
     gain: (army, count) => { army.units[rank('Conscript')] += count; },
@@ -230,7 +234,8 @@
       news.push('Armed Forces Training: ' + plural(made.units, training.quality + ' unit') + ' joined the Force Pool, for ' + made.units * training.manpower + ' Manpower.');
     } else if (points[TRAINING]) news.push('Armed Forces Training: there is no Manpower left to train.');
     const before = CONTENT.statistics[id].morale;
-    change(id, 'morale', made.morale);
+    if (!realm.isBlockaded) change(id, 'morale', made.morale);
+    else if (made.morale) news.push('The blockade keeps Consumer Goods out of the shops: no Morale from them.');
     const cheer = CONTENT.statistics[id].morale - before;
     if (cheer) news.push('Consumer Goods: +' + cheer + ' Morale.');
     const growth = addHeavy(realm, points[HEAVY]);
@@ -603,8 +608,11 @@
     changePrestige: (...details) => changePrestige(...details),
     pointsFor: (realm) => pointsOf(realm)[SHIPS],
     addHeavy, hostsOf: (realm) => hostsOf(realm),
-    winOver: (realm, id) => { realm.visit = id; }
+    winOver: (realm, id) => { realm.visit = id; },
+    commandWar: (realm) => seaWar.command(realm),
+    goHome: (realm) => seaWar.goHome(realm)
   });
+  const seaWar = makeSeaWar({ realms, navies, change, announce, between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
 
   // --- The crown -------------------------------------------------------------
 
@@ -884,7 +892,7 @@
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
     restArmies();
-    const fought = warfare.resolve().filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
+    const fought = [...seaWar.resolve(), ...warfare.resolve()].filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
     const before = realms.map(closeSeason);
     state.turn++;
     const after = realms.map(openSeason);
@@ -1014,6 +1022,8 @@
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
         openProjects: navies.openProjects, projectObstacle: navies.projectObstacle, beginProject: navies.beginProject, tryProject: navies.tryProject, openAdvances: navies.openAdvances, buyAdvance: navies.buyAdvance,
+        getFronts: seaWar.frontsOf, setTactic: seaWar.setTactic, setHunt: seaWar.setHunt, huntChance: seaWar.huntChance,
+        getLandings: (realm, army) => warfare.landingsOf(army), land: (realm, army, province) => warfare.land(army, province),
         getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))
     }

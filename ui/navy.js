@@ -113,6 +113,50 @@
     return card;
   }
 
+  /** What is fought over at sea, how to fight, and what the submarines do. */
+  function warSection() {
+    const { nation, navy } = mine();
+    const enemies = campaign.getEnemies();
+    if (!enemies.length) return [];
+    const card = make('article', 'matter');
+    for (const enemy of enemies) {
+      const fronts = campaign.getFronts(enemy);
+      card.append(make('h3', '', 'Against ' + campaign.nameOf(enemy)), ...(fronts.length ? fronts.map(({ sea, ours, theirs, lead }) => {
+        const line = make('p', '', sea.name + ': ' + nation.short + ' ' + ours + ', ' + campaign.nameOf(enemy) + ' ' + theirs + '. ');
+        line.append(make('b', lead >= rules.superiority ? 'won' : lead <= -rules.superiority ? 'lost' : '', lead >= rules.superiority ? 'You command this sea.' : lead <= -rules.superiority ? 'They command this sea.' : 'Nobody commands this sea.'));
+        return line;
+      }) : [make('p', 'faint', 'None of your fleets is near them. Sail to a sea where they have ships or a coast.')]));
+    }
+    card.append(make('p', 'faint', 'Who is ' + rules.superiority + ' stronger than the enemy commands a sea: their fleets can blockade, and their armies can cross it and land.'));
+    const choices = (list, isOn, act) => {
+      const row = make('div', 'hand');
+      row.append(...list.map(({ id, name, about, adds }) => {
+        const b = button('card-choice', '', () => {
+          act(id);
+          refresh();
+          actions.querySelector('[aria-label="War at sea: ' + name + '"]')?.focus();
+        }, 'War at sea: ' + name);
+        b.append(...(adds ? [make('b', '', '+' + adds)] : []), make('span', '', name));
+        b.title = about;
+        b.setAttribute('aria-pressed', isOn(id));
+        return b;
+      }));
+      return row;
+    };
+    const { tactics } = rules.war;
+    const tactic = tactics.find((t) => t.id === navy.tactic);
+    card.append(make('h3', '', 'If there is a battle'), choices([...tactics, { id: '', name: 'Admirals decide', about: 'They choose what their ships can do.' }], (id) => id === navy.tactic, campaign.setTactic),
+      make('p', 'faint', tactic ? tactic.about : 'Torpedo Attack cancels Line of Battle, and Cruiser Screen cancels Torpedo Attack.'));
+    if (campaign.getUndersea(nation.id)[0][1]) {
+      card.append(make('h3', '', 'Submarines hunt'), choices([{ id: 'ships', name: 'Warships', about: 'They sink a ship.' }, { id: 'trade', name: 'Merchant ships', about: '−1 Morale for the enemy.' }], (id) => id === navy.hunt, campaign.setHunt),
+        ...enemies.map((enemy) => {
+          const chance = campaign.huntChance(enemy);
+          return make('p', 'faint', 'Against ' + campaign.nameOf(enemy) + ': ' + (chance ? 'they sink something on a roll of ' + chance + (chance > 1 ? ' or less' : '') + ' each season.' : 'their defenses are too good.'));
+        }));
+    }
+    return [make('h3', 'part', 'War at Sea'), card];
+  }
+
   function refresh() {
     refreshOverview();
     const { navy } = mine();
@@ -208,7 +252,8 @@
         return b;
       };
       const orders = make('div', 'hand');
-      orders.append(...rules.orders.flatMap(({ id, name, about }) => {
+      const isAtWar = campaign.getEnemies().length > 0;
+      orders.append(...rules.orders.filter((o) => !o.war || isAtWar).flatMap(({ id, name, about }) => {
         const why = campaign.fleetObstacle(fleet, id);
         // A button for each power that can be visited
         const hosts = id === 'flag' && !why ? campaign.portsOf(fleet) : [''];
@@ -224,7 +269,7 @@
       const now = rules.orders.find((o) => o.id === fleet.order);
       const done = { train: fleet.drill, trade: fleet.guarded }[fleet.order];
       entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + strength + (fleet.skill ? ', with +' + fleet.skill + ' from training' : '')
-        + (!strength && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'),
+        + (fleet.order === 'harbor' ? ' at sea, while it stays in harbor' : !strength && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'),
       make('p', 'faint', now.about + (done === undefined ? '' : ' Done so far: ' + done + ' of ' + now.seasons + '.')), orders, routes);
       return entry;
     });
@@ -241,7 +286,7 @@
       seas.append(make('b', '', name), who, make('span', ruler ? '' : 'faint', ruler ? campaign.nameOf(ruler) + ' rules' : 'Contested'));
     }
 
-    actions.replaceChildren(...(last ? [result()] : []), make('h3', '', 'Shipyards'), cards, joins,
+    actions.replaceChildren(...(last ? [result()] : []), ...warSection(), make('h3', 'part', 'Shipyards'), cards, joins,
       ...(building.length ? building : [make('p', 'faint', 'No ship is being built. Points are saved up, for 20 at most.')]),
       make('p', 'faint', campaign.slipsOf() + ' ships at a time, and up to ' + rules.pace + ' points into each in a season.'),
       make('h3', 'part', 'Fleets'), ...fleets,

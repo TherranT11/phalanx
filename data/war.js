@@ -23,6 +23,7 @@ window.CONTENT.war = {
     { from: 0, name: 'A deadlock', loser: 0, winner: 0, morale: 0 }
   ],
   unready: 0.5, // what an army that is not mobilized is worth in the season its war begins
+  landing: 1.5, // how much stronger than the enemy there an army of the game must be to land
   plan: 1, // strength that a war plan against the enemy adds
   command: 2, // of the generals of nations that are not great powers
   morale: { province: -1, capital: -3, winter: -1, victory: 2 },

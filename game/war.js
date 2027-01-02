@@ -6,7 +6,8 @@
   const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
-  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory }) {
+  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory, coastsOf, isFortress, commands, seasOf }) {
+    const SPENT = 1e6; // how far an army counts as having come after a landing: it goes nowhere else this season
     const minors = {}; // the generals of nations that are not great powers, by nation and army: { command, hand }
     const nationOf = (id) => nations.find((n) => n.id === id);
     const nameOf = (id) => nationOf(id).short;
@@ -58,12 +59,15 @@
     const areAllies = (a, b) => CONTENT.alliances.some((l) => l.members.includes(a) && l.members.includes(b)) || nationOf(a).under === b || nationOf(b).under === a
       || (nationOf(a).under && nationOf(a).under === nationOf(b).under);
 
-    /** The nations next door that can be reached over land, and are no allies. */
+    /** The nations that can be reached over land from next door, and then those on a sea where there are ships to go there. None of them are allies. */
     function targetsOf(id) {
       const near = (a, b) => a.x0 - 6 < b.x1 && b.x0 - 6 < a.x1 && a.y0 - 6 < b.y1 && b.y0 - 6 < a.y1;
       const ours = nationOf(id).provinces;
-      return nations.filter((n) => n.id !== id && n.provinces.length && !warOf(id, n.id) && !areAllies(id, n.id)
-        && n.provinces.some((v) => ours.some((o) => near(o.box, v.box) && findRoute(o.cities[0], v.cities[0])))).map((n) => n.id);
+      const open = nations.filter((n) => n.id !== id && n.provinces.length && !warOf(id, n.id) && !areAllies(id, n.id));
+      const byLand = open.filter((n) => n.provinces.some((v) => ours.some((o) => near(o.box, v.box) && findRoute(o.cities[0], v.cities[0]))));
+      const seas = realmOf(id) ? seasOf(realmOf(id)) : new Set();
+      const bySea = open.filter((n) => !byLand.includes(n) && n.provinces.some((v) => coastsOf(v).some((sea) => seas.has(sea))));
+      return [...byLand, ...bySea].map((n) => n.id);
     }
 
     function declare(id, enemy) {
@@ -158,6 +162,35 @@
       return reports;
     }
 
+    /** An army goes back to where it was in 1900, or to any land that its nation still has. */
+    function sendHome(army) {
+      const home = project(...army.at);
+      const { x, y } = provinceAt(home)?.nation === army.nation ? home : army.nation.provinces[0].cities[0];
+      Object.assign(army, { x, y, route: [] });
+    }
+
+    // --- Landings ------------------------------------------------------------
+
+    /** Where an army can land now, from any coast: provinces on the seas where its navy commands. Enemy ones first, and then its own. */
+    function landingsOf(army) {
+      const { id } = army.nation;
+      const enemies = enemiesOf(id);
+      const from = provinceAt(army);
+      if (!realmOf(id) || !enemies.length || !from || !isAlive(army) || army.gone > 0.5 || army.route.length) return [];
+      if (!coastsOf(from).length) return [];
+      const isOpen = (province, against) => coastsOf(province).some((sea) => against.every((enemy) => commands(id, enemy, sea)));
+      const theirs = provinces.filter((v) => v !== from && enemies.includes(holderOf(v).id) && !isFortress(v.nation.id) && isOpen(v, [holderOf(v).id]));
+      return [...theirs, ...provinces.filter((v) => v !== from && holderOf(v) === army.nation && isOpen(v, enemies))];
+    }
+    /** An army crosses the sea. It cannot march any more this season. */
+    function land(army, province) {
+      if (!landingsOf(army).includes(province)) return false;
+      const city = province.cities.find((c) => c.port) || province.cities[0];
+      Object.assign(army, besides(city, province, armies.indexOf(army) % 3), { route: [], gone: SPENT });
+      if (holderOf(province) !== army.nation) announce(army, 'has landed in ' + province.name + '!');
+      return true;
+    }
+
     /** Ends a war. Each side keeps what it holds, or only the winner, if there is one. Returns a report. */
     function makePeace(war, winner = '') {
       const gains = war.members.map((id) => {
@@ -177,6 +210,11 @@
       const kept = gains.map((names, i) => (names.length ? nameOf(war.members[i]) + ' gains ' + names.join(' and ') + '.' : '')).filter(Boolean).join(' ') || 'No land changes hands.';
       const fallen = war.members.filter((id) => !nationOf(id).provinces.length);
       for (const id of fallen) for (const army of armiesOf(id)) army.units.fill(0);
+      // Armies that the sea cuts off from home are shipped back
+      for (const army of war.members.flatMap(armiesOf)) {
+        const here = provinceAt(army);
+        if (here && here.nation !== army.nation && !army.nation.provinces.some((v) => findRoute(army, v.cities[0]))) sendHome(army);
+      }
       const end = fallen.map((id) => ' ' + nameOf(id) + ' is no more.').join('');
       const [a, b] = winner ? [winner, enemyIn(war, winner)] : war.members;
       announce({ nation: nationOf(a) }, (winner ? 'has won its war against ' : 'has made peace with ') + nameOf(b) + '. ' + kept + end);
@@ -213,9 +251,7 @@
       }
       // What is destroyed is raised again at home, if there is a home
       for (const army of armies.filter((a) => !isAlive(a) && a.nation.provinces.length)) {
-        const home = project(...army.at);
-        const { x, y } = provinceAt(home)?.nation === army.nation ? home : army.nation.provinces[0].cities[0];
-        Object.assign(army, { x, y, route: [] });
+        sendHome(army);
       }
       return reports;
     }
@@ -271,6 +307,13 @@
           }
           if (!ours.length) break;
         }
+        // One of those with nothing to do may cross the sea, if it is strong enough for what waits there, and another stays at home
+        if (!isBold && ours.length < 2) continue;
+        for (const army of [...ours].sort((a, b) => strengthOf(b.units) - strengthOf(a.units))) {
+          const guards = (v) => powerOf(foes.filter((f) => provinceAt(f) === v));
+          const open = landingsOf(army).filter((v) => enemies.includes(holderOf(v).id) && guards(v) * rules.landing < strengthOf(army.units)).sort((a, b) => guards(a) - guards(b));
+          if (open.length && land(army, open[0])) break;
+        }
       }
     }
 
@@ -293,7 +336,7 @@
       refreshOverview();
     }
 
-    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, wouldTalk, makePeace, resolve, levy, marchArmies, getSave, restore };
+    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, wouldTalk, makePeace, resolve, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
   Object.assign(window.GAME, { makeWars });

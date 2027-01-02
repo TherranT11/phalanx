@@ -7,7 +7,7 @@
   const { make, button, panel, dossier, projectLines, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
-  const ORDERS = ['Operations', 'Strategic Redeployment', 'Sack', 'Promote']; // none can be given yet
+  const ORDERS = ['Strategic Redeployment', 'Sack', 'Promote']; // none can be given yet
   const WORST_FIRST = CONTENT.qualities.map((quality, i) => i).reverse();
   const plurals = { Conscript: 'Conscripts' };
 
@@ -113,19 +113,34 @@
     cards.append(...[...hand].sort().map((c) => choose(c, CONTENT.war.cards[c].name, CONTENT.war.cards[c].about)),
       choose(0, 'No card', 'Keep the cards for later.'), choose(undefined, 'General decides', 'The general plays a card of their own choice.'));
 
+    const foes = campaign.getEnemies();
     const orders = make('div', 'orders');
+    const landings = campaign.getLandings(army);
+    const crossing = make('div', 'petition');
+    if (landings.length) {
+      const select = make('select');
+      select.setAttribute('aria-label', 'Landing: ' + army.name);
+      for (const v of landings) {
+        const isOurs = (v.occupier || v.nation) === nation;
+        const guard = armies.filter((a) => a.strength && foes.includes(a.nation.id) && provinceAt(a) === v).reduce((all, a) => all + strengthOf(a.units), 0);
+        select.append(new Option((isOurs ? 'Ship to ' : 'Land in ') + v.name + (isOurs ? '' : ', ' + v.nation.short + (guard ? ', strength ' + guard : ', undefended')), v.name));
+      }
+      crossing.append(select, button('give', 'Cross the Sea', () => {
+        campaign.land(army, landings.find((v) => v.name === select.value));
+        refreshBattle();
+      }, 'Cross the Sea: ' + army.name), make('p', 'faint', 'Your navy commands these seas. An army that crosses one does nothing else this season.'));
+    }
     orders.append(...ORDERS.map((order) => {
       const b = button('give', order, () => {}, order + ': ' + army.name);
       b.disabled = true;
       b.title = 'Not possible yet';
       return b;
     }));
-    const foes = campaign.getEnemies();
     const here = provinceAt(army);
     const against = armies.filter((a) => a.strength && foes.includes(a.nation.id) && provinceAt(a) === here);
     const front = against.length ? [make('p', 'front', 'In battle at ' + here.cities[0].name + ' against ' + against[0].nation.short + ', strength '
       + against.reduce((all, a) => all + strengthOf(a.units), 0) + '.')] : [];
-    entry.append(title, general, strengths, ...front, cards, orders);
+    entry.append(title, general, strengths, ...front, cards, ...(landings.length ? [crossing] : []), orders);
     return entry;
   }
 

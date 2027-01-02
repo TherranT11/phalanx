@@ -117,6 +117,9 @@
     return best;
   }
 
+  const islands = new Map(); // squares from which some place could not be reached, and a number for everything they can reach
+  let islandCount = 0;
+
   /** The way over land from one point to another, without its start, or null if there is none. */
   function findRoute(from, to) {
     if (!isDry(to)) return null;
@@ -124,6 +127,7 @@
     const start = squareBy(from);
     const end = squareBy(to);
     if (start < 0 || end < 0) return null;
+    if (islands.has(start) && islands.get(start) !== islands.get(end)) return null;
 
     // A* with a heap: the most promising square is always on top
     const goal = middle(end);
@@ -169,7 +173,11 @@
         }
       }
     }
-    if (start !== end && !cameFrom.has(end)) return null;
+    if (start !== end && !cameFrom.has(end)) {
+      islandCount++;
+      for (const i of done) islands.set(i, islandCount);
+      return null;
+    }
     const points = [to];
     for (let i = end; i !== undefined; i = cameFrom.get(i)) points.unshift(middle(i));
 
