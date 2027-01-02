@@ -29,7 +29,7 @@
     const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
-      ' ' + ambition.name + ': rolled ' + roll + (bonus ? signed(bonus) + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : ''));
+      ' ' + ambition.name + ': rolled ' + roll + (bonus ? signed(bonus) + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : 'You can try again in ' + campaign.seasonOf(campaign.waitOf(ambition)) + '.'));
     box.setAttribute('role', 'status');
     box.append(die(roll), words);
     return box;
@@ -53,7 +53,9 @@
       last = { ambition, ...campaign.attempt(ambition) };
       refresh();
     }, ambition.name + ': Roll the Die');
-    roll.title = !good ? 'No roll can succeed now' : mine().political < ambition.cost ? 'Not enough political directives' : '';
+    const wait = campaign.waitOf(ambition);
+    if (wait) roll.textContent = 'Try again in ' + campaign.seasonOf(wait);
+    roll.title = wait ? 'After a failure, an ambition has to wait' : !good ? 'No roll can succeed now' : mine().political < ambition.cost ? 'Not enough political directives' : '';
     roll.disabled = Boolean(roll.title);
     card.append(title, make('p', 'faint', ambition.about), gains, bonuses, odds, roll);
     return card;

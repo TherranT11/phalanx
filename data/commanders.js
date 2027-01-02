@@ -10,6 +10,6 @@ window.CONTENT.commanders = {
   },
   ottoman: {
     'First Army': { rank: 'Marshal', name: 'Mehmed Rauf Pasha' },
-    'Fifth Army': { rank: 'the', name: 'Marshal at Damascus' } // we found no source for who that was in 1900
+    'Fifth Army': { rank: 'Marshal', name: 'Selim Cevdet Pasha' } // made up: we found no source for who it was in 1900
   }
 };

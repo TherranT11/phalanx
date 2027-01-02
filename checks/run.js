@@ -403,6 +403,11 @@ const HELD = {
   await page.click('#btnCabinet');
   await page.click(roll);
   check('2 + 1 fails, and costs 3', /Failure\. .*rolled 2 \+ 1 = 3, and needed 4/.test(await cabinet()) && (await cabinet()).includes('Available Political Directives: 1') && await page.isVisible(roll));
+  check('and has to wait for two seasons', await page.isDisabled(roll) && /Try again in Winter, 1900/.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  await end();
+  await page.click('#btnCabinet');
+  check('so not in the next one', await page.isDisabled(roll) && /Try again in/.test(await cabinet()));
   await page.keyboard.press('Escape');
   await end();
   await rolls(3);
@@ -414,14 +419,14 @@ const HELD = {
     return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
   });
   check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
-  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '12,4,11,13,' + (ottomans - 1));
+  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
   check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('the gains are kept, and counted once', (await gained()) === '12,4,11,13,' + (ottomans - 1));
+  check('the gains are kept, and counted once', (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
   await rolls(3);
   const later = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -439,7 +444,7 @@ const HELD = {
     const signed = events.find((e) => e.text.includes('Mürzsteg'));
     return window.GAME.campaign.seasonOf(signed.turn) + ' — Austria-Hungary';
   })));
-  // With every die a 3, each nation has what it wanted, save the Ottomans: Egypt and Kuwait need a 5
+  // With every die a 3, each nation has what it wanted, save the Ottomans, who need more
   const world14 = () => page.evaluate(() => {
     const { nations, provinces, provinceAt, project, campaign } = window.GAME;
     const { alliances, ambitions, statistics } = window.CONTENT;
@@ -455,7 +460,7 @@ const HELD = {
   const grown = await world14();
   const { unfulfilled, alliances, under, libya } = JSON.parse(grown);
   check('ambitions change alliances and the map ' + unfulfilled, unfulfilled.join() === 'ottoman' && libya === '2Italy' && under.join() === 'france,britain'
-    && alliances.sort().join() === 'Austro-Serbian Alliance,Entente Cordiale,German-Ottoman Alliance,Ottoman-Bulgarian Accord,Triple Alliance*');
+    && alliances.sort().join() === 'Austro-Serbian Alliance,Entente Cordiale,German-Ottoman Alliance,Triple Alliance*');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   check('and all of it is kept', (await world14()) === grown);
@@ -931,12 +936,12 @@ const HELD = {
   check('the Sultan has his own desk', /On the Sultan’s Desk/i.test(sultan) && /The Friday Procession/i.test(sultan) && /Debt: 6 of 12/.test(sultan) && await page.locator('#cabinet .minister').count() === 5);
   const crete = await ottoman('Ahmed Tevfik Pasha');
   check('penalties make them harder', await page.locator('#cabinet li.penalty').count() === 14 && await page.locator('#cabinet li.penalty.on').count() === 8
-    && /Bring Crete Back[\s\S]*?Roll 1D6\. Success on 4, 5, 6\. Chance now: 50%/i.test(crete) && /Restore Rule over Egypt[\s\S]*?Roll 1D6 − 1\. Success on 5 or more\. Chance now: 17%/i.test(crete));
+    && /Bring Crete Back[\s\S]*?Roll 1D6\. Success on 6\. Chance now: 17%/i.test(crete) && /Restore Rule over Egypt[\s\S]*?Roll 1D6 − 1\. Success on 5 or more\. Chance now: 17%/i.test(crete));
   check('the Ottoman Foreign Minister has six ambitions', await page.locator('#cabinet .ambition').count() === 6 && /Success on 5 or more/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
   check('Crete can be taken back, and is kept', (await page.evaluate(() => {
     const { campaign, provinces, armies } = window.GAME;
-    campaign.mine().political = 3;
-    Math.random = () => 0.6; // a 4
+    campaign.mine().political = 5;
+    Math.random = () => 0.9; // a 6
     campaign.attempt(campaign.getOpenAmbitions().find((a) => a.id === 'crete'));
     return provinces.find((v) => v.name === 'Crete').nation.id + armies.find((a) => a.nation.id === 'crete').strength;
   })) === 'ottoman0');
