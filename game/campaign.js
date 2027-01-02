@@ -1,6 +1,6 @@
 /*
  * The rules of the campaign: the seasons, and for each great power its production, directives, units,
- * generals and foreign ambitions. The game holds every office that the player does not.
+ * generals, foreign ambitions and readiness for war. The game holds every office that the player does not.
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
@@ -10,16 +10,20 @@
   const MINISTER = 'Armaments Minister';
   const STAFF = 'Chief of Staff of the Army';
   const FOREIGN = 'Foreign Minister';
+  const DRAFT = 0.6; // the game calls up a class each spring, while it has more than this part of its first manpower
   const FAVOR = [1, 7]; // the least and the most that a general can start with
   const COMMAND = [1, 3];
   const MOST = 20; // directives of a sort that can be kept
   const SUCCESS = 4; // what the die must reach for an ambition
   const LIMITS = { morale: [0, 20], stability: [1, 8], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
+  const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
   const EVENTS = 200; // events that are remembered
   const HASTE = 0.5; // how likely another power is to give a directive in a season when it can
   const PRODUCTION = CONTENT.production.kinds.indexOf('Production Directives');
   const POLITICAL = CONTENT.production.kinds.indexOf('Political Directives');
+  const MILITARY = CONTENT.production.kinds.indexOf('Military Directives');
   const USUAL = structuredClone(CONTENT.production.points); // how each power divides production in 1900
+  const MANPOWER = Object.fromEntries(Object.entries(CONTENT.statistics).map(([id, s]) => [id, s.manpower])); // in 1900
   const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
   const rank = (quality) => CONTENT.qualities.indexOf(quality);
   const between = ([least, most]) => least + Math.floor(Math.random() * (most - least + 1));
@@ -34,6 +38,7 @@
     isPaid: false, // whether this season's directives have been received
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
+    military: 0, // military directives to spend
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
     used: [], // the ids of directives that have been given, and so are gone
     projects: [], // directives under way: { id, upgrade (its place in `upgrades`), left (seasons) }
@@ -42,6 +47,10 @@
       const command = between(COMMAND);
       return [name, { favor: between(FAVOR), command, cards: command }]; // cards: battle cards in hand
     })),
+    hasMoved: false, // whether readiness has changed this season
+    plan: null, // the war plan that is ready: { id, left (seasons) }
+    planning: null, // the one being prepared: { id, left (seasons) }
+    readiness: 0, // place in the list of data/war-office.js, from peace to mobilized
     fulfilled: [] // foreign ambitions that have come true: { id, turn }
   });
   const realms = CONTENT.campaign.powers.map((id) => makeRealm(nations.find((n) => n.id === id)));
@@ -73,13 +82,15 @@
     collect(realm);
   }
 
-  /** Receives the directives of this season, once. Returns how many: [production, political]. */
+  /** Receives the directives of this season, once. Returns how many: [production, political, military]. */
   function collect(realm) {
-    if (realm.isPaid) return [0, 0];
+    if (realm.isPaid) return [0, 0, 0];
     const points = pointsOf(realm);
-    const income = [Math.min(points[PRODUCTION], MOST - realm.directives), Math.min(points[POLITICAL], MOST - realm.political)];
+    const income = [Math.min(points[PRODUCTION], MOST - realm.directives), Math.min(points[POLITICAL], MOST - realm.political),
+      Math.min(points[MILITARY], MOST - realm.military)];
     realm.directives += income[0];
     realm.political += income[1];
+    realm.military += income[2];
     realm.isPaid = true;
     return income;
   }
@@ -87,12 +98,13 @@
   // --- Directives ------------------------------------------------------------
 
   const getDirectives = () => CONTENT.directives[MINISTER];
-  const directiveOf = (id) => getDirectives().find((d) => d.id === id);
+  /** A production directive, or an order of the War Office. */
+  const directiveOf = (id) => [...getDirectives(), ...CONTENT.warOffice.orders].find((d) => d.id === id);
   const openDirectives = (realm) => getDirectives().filter((d) => !realm.used.includes(d.id));
   const armiesOf = ({ nation }) => armies.filter((a) => a.nation === nation);
   /** The units of a realm, in its armies, its pool and between them, as lists that can be changed. */
   const forces = (realm) => [...armiesOf(realm).map((a) => a.units), realm.pool, ...realm.transfers.map((t) => t.units)];
-  const expansionOf = ({ nation }, { adds }) => Math.max(1, Math.floor(nation.provinces.length / adds.perProvinces));
+  const expansionOf = ({ nation }, { adds }) => adds.count || Math.max(1, Math.floor(nation.provinces.length / adds.perProvinces));
   const costOf = ({ nation }, { cost, small }) => (small && nation.provinces.length <= small.provinces ? small.cost : cost);
 
   /** How many units of a quality can still be upgraded: those not promised to a project already. */
@@ -141,17 +153,80 @@
   const unitsText = (units) => CONTENT.qualities.map((quality, i) => [units[i], quality]).filter(([count]) => count > 0)
     .map((part) => part.join(' ')).join(', ');
 
-  /** Sends units from the force pool to an army. They are there when the next season begins. */
+  /** Sends units from the force pool to an army. They are there when the next season begins, or at once if the army is ready. */
   function assign(realm, army, units) {
     if (!sum(units) || units.some((n, i) => n < 0 || n > realm.pool[i])) return;
     realm.transfers.push({ army: army.name, units: [...units] });
     realm.pool = realm.pool.map((n, i) => n - units[i]);
+    if (realm.readiness) deliver(realm);
   }
 
   function arrive(realm, { army: name, units }) {
     const army = armiesOf(realm).find((a) => a.name === name);
     units.forEach((n, i) => { army.units[i] += n; });
     return unitsText(units) + (sum(units) === 1 ? ' unit' : ' units') + ' joined the ' + name + '.';
+  }
+
+  // --- The War Office --------------------------------------------------------
+
+  const POOR = 'Not enough military directives';
+
+  /** Changes a statistic of a nation, within its limits. */
+  function change(id, statistic, by) {
+    const [least, most] = LIMITS[statistic];
+    const statistics = CONTENT.statistics[id];
+    statistics[statistic] = Math.max(least, Math.min(most, statistics[statistic] + by));
+  }
+
+  // Why something cannot be ordered now, or '' if it can
+  const planObstacle = (realm, { cost }) => (realm.planning ? 'Another plan is being prepared' : realm.military < cost ? POOR : '');
+  const readinessObstacle = (realm, level) => (realm.hasMoved || Math.abs(level - realm.readiness) > 1 ? 'One step each season'
+    : realm.military < CONTENT.warOffice.readiness[level].cost ? POOR : '');
+  function orderObstacle(realm, { cost, price, upgrades }) {
+    if (realm.military < cost) return POOR;
+    const poor = Object.keys(price).find((statistic) => CONTENT.statistics[realm.nation.id][statistic] < price[statistic]);
+    if (poor) return 'Not enough ' + LABELS[poor];
+    return upgrades && free(realm, upgrades[0].from) < upgrades[0].count ? 'Too few ' + upgrades[0].from + ' units' : '';
+  }
+
+  function preparePlan(realm, plan) {
+    if (planObstacle(realm, plan)) return;
+    realm.military -= plan.cost;
+    realm.planning = { id: plan.id, left: CONTENT.warOffice.planSeasons };
+  }
+  function giveOrder(realm, order) {
+    if (orderObstacle(realm, order)) return;
+    realm.military -= order.cost;
+    for (const [statistic, price] of Object.entries(order.price)) change(realm.nation.id, statistic, -price);
+    realm.projects.push({ id: order.id, upgrade: order.upgrades ? 0 : null, left: order.seasons });
+  }
+  function setReadiness(realm, level) {
+    if (readinessObstacle(realm, level)) return;
+    realm.military -= CONTENT.warOffice.readiness[level].cost;
+    realm.hasMoved = true;
+    realm.readiness = level;
+    announce(realm, CONTENT.warOffice.readiness[level].news);
+  }
+
+  /** What readiness costs, and the plans that get ready or old, as a season begins. Returns sentences. */
+  function runWarOffice(realm) {
+    const news = [];
+    const { name, morale, every } = CONTENT.warOffice.readiness[realm.readiness];
+    if (morale && state.turn % every === 0) {
+      change(realm.nation.id, 'morale', -morale);
+      news.push(name + ': −' + morale + ' Morale.');
+    }
+    const nameOf = ({ id }) => CONTENT.warOffice.plans[realm.nation.id].find((p) => p.id === id).name;
+    if (realm.plan && --realm.plan.left <= 0) {
+      news.push(nameOf(realm.plan) + ' is out of date.');
+      realm.plan = null;
+    }
+    if (realm.planning && --realm.planning.left <= 0) {
+      realm.plan = { id: realm.planning.id, left: CONTENT.warOffice.planLasts };
+      realm.planning = null;
+      news.push(nameOf(realm.plan) + ' is ready.');
+    }
+    return news;
   }
 
   // --- Foreign ambitions -----------------------------------------------------
@@ -179,10 +254,7 @@
     for (const effect of effects) {
       const { add, ally, members, renew, protect: weak, by, provinces: names, to } = effect;
       if (add) {
-        const statistics = CONTENT.statistics[add];
-        for (const [statistic, [least, most]] of Object.entries(LIMITS)) {
-          statistics[statistic] = Math.max(least, Math.min(most, statistics[statistic] + (effect[statistic] || 0)));
-        }
+        for (const statistic of Object.keys(LIMITS)) change(add, statistic, effect[statistic] || 0);
       }
       if (ally) CONTENT.alliances.push({ name: ally, year: yearOf(turn), members });
       if (renew) CONTENT.alliances.find((a) => a.name === renew).renewed = yearOf(turn);
@@ -192,7 +264,6 @@
     }
   }
 
-  const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
   /** What an ambition changes, in words. */
   const effectsText = ({ effects }) => effects.map((effect) => {
     const { add, ally, members, renew, protect: weak, by, provinces: names, to } = effect;
@@ -232,13 +303,19 @@
         points[kind]++;
       }
     };
-    const serves = isPlayer(realm, FOREIGN); // whether the player waits for political directives
-    if (openAmbitions(realm).some((a) => serves || realm.political < a.cost)) raise(POLITICAL, serves ? 2 : 1);
+    // The player's office comes first
+    const serves = isPlayer(realm, FOREIGN);
+    const ambitions = openAmbitions(realm);
+    if (serves && ambitions.length) raise(POLITICAL, 2);
+    if (isPlayer(realm, STAFF)) raise(MILITARY, 2);
     if (openDirectives(realm).length) raise(PRODUCTION, serves ? 1 : 2);
+    if (!serves && ambitions.some((a) => realm.political < a.cost)) raise(POLITICAL, 1);
+    if (!isPlayer(realm, STAFF) && canDraft(realm) && realm.military < directiveOf('callUp').cost) raise(MILITARY, 1);
     commit(realm, points);
 
     const news = [];
     if (serves && points[POLITICAL]) news.push('The Armaments Minister has granted you ' + plural(points[POLITICAL], 'political directive') + '.');
+    if (isPlayer(realm, STAFF) && points[MILITARY]) news.push('The Armaments Minister has granted you ' + plural(points[MILITARY], 'military directive') + '.');
     for (const directive of openDirectives(realm)) {
       const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
       const upgrade = choices.find((i) => !obstacle(realm, directive, i));
@@ -262,6 +339,15 @@
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
 
+  const canDraft = ({ nation: { id } }) => CONTENT.statistics[id].manpower > MANPOWER[id] * DRAFT;
+  /** Calls up a class each spring, until manpower runs low. Returns sentences. */
+  function draft(realm) {
+    const callUp = directiveOf('callUp');
+    if (state.turn % SEASONS.length || !canDraft(realm) || orderObstacle(realm, callUp)) return [];
+    giveOrder(realm, callUp);
+    return ['The Chief of Staff has called up a class of conscripts.'];
+  }
+
   // --- Seasons ---------------------------------------------------------------
 
   /** Begins a new campaign, for the player who has joined. */
@@ -269,16 +355,24 @@
     for (const realm of realms) if (!isPlayer(realm, MINISTER)) actAsMinister(realm);
   }
 
+  /** Brings the units that are on their way to their armies. Returns sentences. */
+  function deliver(realm) {
+    const news = realm.transfers.map((transfer) => arrive(realm, transfer));
+    realm.transfers = [];
+    return news;
+  }
+
   /** Ends the season for a realm, before the next one comes. Returns sentences. */
   function closeSeason(realm) {
     if (!isPlayer(realm, STAFF)) actAsStaff(realm);
-    const news = realm.transfers.map((transfer) => arrive(realm, transfer));
-    realm.transfers = [];
-    const [production, political] = collect(realm); // if nothing was committed, production went on as before
+    const news = deliver(realm);
+    const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');
     if (political && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(political, 'political directive') + '.');
+    if (military && isPlayer(realm, STAFF)) news.push('You received ' + plural(military, 'military directive') + '.');
     realm.isCommitted = false;
     realm.isPaid = false;
+    realm.hasMoved = false;
     return news;
   }
 
@@ -287,10 +381,12 @@
     for (const project of realm.projects) project.left--;
     const done = realm.projects.filter((p) => p.left <= 0);
     realm.projects = realm.projects.filter((p) => p.left > 0);
+    const news = [...done.map((project) => finish(realm, project)), ...runWarOffice(realm)];
     return [
-      ...done.map((project) => finish(realm, project)),
+      ...news,
       ...(isPlayer(realm, MINISTER) ? [] : actAsMinister(realm)),
-      ...(isPlayer(realm, FOREIGN) ? [] : actAsForeignMinister(realm))
+      ...(isPlayer(realm, FOREIGN) ? [] : actAsForeignMinister(realm)),
+      ...(isPlayer(realm, STAFF) ? [] : draft(realm))
     ];
   }
 
@@ -307,6 +403,7 @@
 
   const getSave = () => ({
     ...state,
+    statistics: Object.fromEntries(nations.map(({ id }) => [id, Object.fromEntries(Object.keys(LIMITS).map((s) => [s, CONTENT.statistics[id][s]]))])),
     realms: Object.fromEntries(realms.map(({ nation, ...realm }) => [nation.id, { ...realm, points: CONTENT.production.points[nation.id] }]))
   });
 
@@ -316,12 +413,15 @@
   /** Takes up a saved realm. Whatever does not fit the game any more is left as it is. */
   function restoreRealm(realm, kept) {
     const { id } = realm.nation;
+    // Before V0.15.0 there were no military directives
+    if (Array.isArray(kept.points)) while (kept.points.length < CONTENT.production.kinds.length) kept.points.push(0);
     if (areCounts(kept.points, CONTENT.production.kinds.length) && sum(kept.points) === CONTENT.statistics[id].industry) {
       CONTENT.production.points[id] = kept.points;
       realm.isCommitted = Boolean(kept.isCommitted);
     }
     if (isCount(kept.directives)) realm.directives = kept.directives;
     if (isCount(kept.political)) realm.political = kept.political;
+    if (isCount(kept.military)) realm.military = kept.military;
     realm.isPaid = Boolean(kept.isPaid);
     if (realm.isCommitted) collect(realm); // campaigns from before V0.12.1 were paid at the end of the season
     if (areCounts(kept.pool, realm.pool.length)) realm.pool = kept.pool;
@@ -335,6 +435,12 @@
     if (Array.isArray(kept.transfers)) {
       realm.transfers = kept.transfers.filter((t) => areCounts(t?.units, realm.pool.length) && armiesOf(realm).some((a) => a.name === t.army));
     }
+    const plans = CONTENT.warOffice.plans[id] || [];
+    realm.hasMoved = Boolean(kept.hasMoved);
+    const fits = (plan) => plans.some((p) => p.id === plan?.id) && plan.left > 0;
+    if (CONTENT.warOffice.readiness[kept.readiness]) realm.readiness = kept.readiness;
+    if (fits(kept.plan)) realm.plan = kept.plan;
+    if (fits(kept.planning)) realm.planning = kept.planning;
     for (const name of Object.keys(realm.generals)) {
       const { favor, command, cards } = kept.generals?.[name] || {};
       if ([favor, command, cards].every(isCount)) realm.generals[name] = { favor, command, cards };
@@ -349,9 +455,15 @@
       const old = kept?.realms ? kept.realms[realm.nation.id] : realm === mine() && kept;
       if (old) restoreRealm(realm, old);
     }
-    // What ambitions have changed is not saved: it follows from them
+    // What ambitions have changed follows from them. Statistics change in other ways too, so they are saved since V0.15.0
     realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
+    for (const { id } of nations) {
+      for (const [statistic, [least, most]] of Object.entries(LIMITS)) {
+        const value = kept?.statistics?.[id]?.[statistic];
+        if (isCount(value) && value >= least && value <= most) CONTENT.statistics[id][statistic] = value;
+      }
+    }
   }
 
   // What the windows do is always for the player's realm
@@ -361,7 +473,8 @@
       state, join, mine, open, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, bonusOf, effectsText, SUCCESS,
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt,
+        planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness
       }).map(([name, act]) => [name, forPlayer(act)]))
     }
   });

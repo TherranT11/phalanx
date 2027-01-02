@@ -1,6 +1,6 @@
 /*
  * The desk of the Chief of Staff of the Army: the force pool, from which they assign units to the
- * armies, and the order of battle, with the general and the strength of each army.
+ * armies, the order of battle, with the general and the strength of each army, and the War Office.
  */
 (() => {
   const { CONTENT, campaign, desks, parts } = window.GAME;
@@ -46,6 +46,7 @@
         chosenArmy = select.value;
         chosen = null;
         refresh();
+        refreshPage(); // they may be there already
       });
       send.disabled = count === 0;
       controls.append(make('p', 'faint', 'Choose units, and the army they join:'), select, send, button('give', 'Cancel', () => {
@@ -67,7 +68,7 @@
       pool.append(make('h3', '', 'Arriving in ' + seasonOf(state.turn + 1)),
         ...mine().transfers.map(({ army, units }) => make('p', '', unitsText(units) + ' → ' + army)));
     }
-    if (mine().projects.length) pool.append(make('h3', '', 'From the Armaments Minister'), ...projectLines());
+    if (mine().projects.length) pool.append(make('h3', '', 'Under Way'), ...projectLines());
   }
 
   /** An army in the order of battle. */
@@ -106,14 +107,42 @@
     return entry;
   }
 
-  desks['Chief of Staff of the Army'] = (player) => {
-    const { nation } = player;
-    chosen = null;
-    refresh();
+  // The panel at the right has two pages
+  const PAGES = ['Order of Battle', 'War Office'];
+  let page = PAGES[0];
+  const box = panel('');
+  const title = box.querySelector('h2');
+  const tabs = make('nav', 'tabs');
+  const content = make('div');
+  box.append(tabs, content);
+
+  function refreshPage() {
+    const { nation } = mine();
+    title.textContent = page;
+    tabs.replaceChildren(...PAGES.map((name) => {
+      const tab = button('', name, () => {
+        page = name;
+        refreshPage();
+        [...tabs.children].find((t) => t.textContent === name).focus();
+      });
+      tab.setAttribute('aria-pressed', name === page);
+      return tab;
+    }));
+    content.className = 'actions' + (page === PAGES[1] ? ' office' : '');
+    if (page === PAGES[1]) {
+      parts.showWarOffice(content, refresh);
+      return;
+    }
     const morale = make('p', 'morale', 'National Morale: ');
     morale.append(make('b', '', CONTENT.statistics[nation.id].morale));
-    const battle = make('div', 'actions');
-    battle.append(morale, ...campaign.getArmies().map((army) => armyEntry(nation, army)));
-    return [dossier(player, [], [pool]), panel('Order of Battle', battle)];
+    content.replaceChildren(morale, ...campaign.getArmies().map((army) => armyEntry(nation, army)));
+  }
+
+  desks['Chief of Staff of the Army'] = (player) => {
+    chosen = null;
+    refresh();
+    refreshPage();
+    box.querySelector('.close')?.remove();
+    return [dossier(player, [], [pool]), box];
   };
 })();
