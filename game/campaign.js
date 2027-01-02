@@ -46,11 +46,12 @@
     unread: [], // the ids of those that the player has not acknowledged
     broken: [], // alliances that nations had to leave: { alliance, member }
     turn: 0, // seasons since the start
-    events: [] // what the world has heard, newest first: { turn, nation (its id), text }
+    events: [] // what the world has heard, newest first: { turn, nation (its id), text, kind (war or alliance, if it is about one) }
   };
   const makeRealm = (nation) => ({
     nation,
     isCommitted: false, // whether production is locked until the next season
+    isSettled: false, // whether production has ever been committed: from then on it changes only step by step
     isPaid: false, // whether this season's directives have been received
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
@@ -118,9 +119,9 @@
   const plural = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
 
   /** Tells the world what a nation has done. */
-  function announce({ nation }, text) {
+  function announce({ nation }, text, kind) {
     const name = nation.short.endsWith('Empire') ? 'the ' + nation.short : nation.short;
-    state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text });
+    state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text, ...(kind ? { kind } : {}) });
     state.events.length = Math.min(state.events.length, EVENTS);
   }
 
@@ -206,7 +207,7 @@
   const isLed = (nation) => player?.office === HEAD && player.nation === nation;
   const canLead = (army) => isLed(army.nation);
   const warfare = makeWars({
-    state, realms, announce, between, yearOf, isLed,
+    state, realms, announce: (who, text) => announce(who, text, 'war'), between, yearOf, isLed,
     gunsFor: (...details) => navies.gunsFor(...details),
     coastsOf: (province) => navies.coastsOf(province),
     isFortress: (id) => navies.hasFortress(id),
@@ -242,14 +243,29 @@
     if (warfare.areAllies(realm.nation.id, enemy)) return 'They are our ally';
     return !isOurs && CONTENT.statistics[realm.nation.id].stability < war.calm ? 'The Head of State wants a Stability of ' + war.calm + ' first' : '';
   }
+  /** What gives a nation the right to go to war with another, in words, or '' if nothing does. Who controls a nation answers for it. */
+  function casusOf(realm, enemy) {
+    const ours = realm.nation.id;
+    const { seasons } = CONTENT.war.casus;
+    const foes = [enemy, ...nations.filter((n) => n.under === enemy).map((n) => n.id), ...(nationOf(enemy).under ? [nationOf(enemy).under] : [])];
+    const taken = provinces.find((v) => v.home === realm.nation && v.nation !== realm.nation && foes.includes(v.nation.id));
+    if (taken) return nationOf(taken.nation.id).short + ' holds ' + taken.name + ', which is ours.';
+    const ally = warfare.enemiesOf(enemy).find((id) => id !== ours && CONTENT.alliances.some((a) => a.members.includes(ours) && a.members.includes(id)));
+    if (ally) return nationOf(enemy).short + ' is at war with ' + nationOf(ally).short + ', our ally.';
+    const failed = realm.failures.filter((f) => state.turn - f.turn <= seasons).map((f) => ambitionsOf(realm).find((a) => a.id === f.id)).find((a) => a?.against?.includes(enemy));
+    return failed ? 'They have defied us: ' + failed.name + '.' : '';
+  }
   /** Begins a war, or asks for peace if there is one. Returns what has happened, in words. */
   function decideWar(realm, enemy) {
     if (warObstacle(realm, enemy)) return '';
     if (warfare.warOf(realm.nation.id, enemy)) return talks.ask(realm, enemy);
+    const casus = casusOf(realm, enemy);
+    const { stability } = CONTENT.war.casus;
     realm.hasDecreed = true;
     changePrestige(realm, -CONTENT.war.prestige);
+    if (!casus) change(realm.nation.id, 'stability', -stability);
     warfare.declare(realm.nation.id, enemy);
-    return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.';
+    return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.' + (casus ? '' : ' There was no casus belli: −' + stability + ' Stability.');
   }
   /** Chooses the card that a general plays in the next battle, 0 for none, or undefined to let them choose. */
   function playCard(realm, army, card) {
@@ -267,9 +283,39 @@
     while (sum(points) > CONTENT.statistics[realm.nation.id].industry) points[points.indexOf(Math.max(...points))]--;
   }
 
+  /** The least and the most points that a kind of production can be given this season. */
+  function limitsOf(realm, kind) {
+    const { industry } = CONTENT.statistics[realm.nation.id];
+    const { step } = CONTENT.production;
+    const now = pointsOf(realm)[kind];
+    return realm.isSettled ? [Math.max(0, now - step), Math.min(industry, now + step)] : [0, industry];
+  }
+  /** As near to the wanted points as the limits of this season allow. `first` is the kind that matters most, if there is one. */
+  function approach(realm, wanted, first) {
+    const limits = wanted.map((_, kind) => limitsOf(realm, kind));
+    const points = wanted.map((n, kind) => Math.max(limits[kind][0], Math.min(limits[kind][1], n)));
+    const missing = (kind) => wanted[kind] - points[kind] + (kind === first ? 100 : 0);
+    const { industry } = CONTENT.statistics[realm.nation.id];
+    const open = (bound) => points.map((_, kind) => kind).filter((kind) => points[kind] !== limits[kind][bound] && !isLocked(kind)).sort((a, b) => missing(b) - missing(a));
+    while (sum(points) > industry) {
+      const last = open(0).pop();
+      if (last === undefined) break;
+      points[last]--;
+    }
+    while (sum(points) < industry) {
+      const [next] = open(1);
+      if (next === undefined) break;
+      points[next]++;
+    }
+    return points;
+  }
+  const isLocked = (kind) => CONTENT.production.unlocks[CONTENT.production.kinds[kind]] > yearOf(state.turn);
+
   function commit(realm, points) {
+    if (points.some((n, kind) => n < limitsOf(realm, kind)[0] || n > limitsOf(realm, kind)[1])) return;
     CONTENT.production.points[realm.nation.id] = [...points];
     realm.isCommitted = true;
+    realm.isSettled = true;
     collect(realm);
   }
 
@@ -597,7 +643,7 @@
       realm.failures.push({ id: ambition.id, turn: state.turn });
     }
     if (crownOf(realm)) changePrestige(realm, isSuccess ? CONTENT.crown.prestige.ambition : -CONTENT.crown.prestige.ambition);
-    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed);
+    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed, ambition.effects.some((e) => e.ally || e.renew) ? 'alliance' : undefined);
     return { roll, bonus, isSuccess };
   }
 
@@ -764,7 +810,7 @@
     commandWar: (realm) => seaWar.command(realm),
     goHome: (realm) => seaWar.goHome(realm)
   });
-  const seaWar = makeSeaWar({ realms, navies, change, announce, between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
+  const seaWar = makeSeaWar({ realms, navies, change, announce: (who, text) => announce(who, text, 'war'), between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
 
   // --- The crown -------------------------------------------------------------
 
@@ -949,6 +995,9 @@
       points[points.reduce((best, n, i) => (i !== wish && (best < 0 || n > points[best]) ? i : best), -1)]--;
       points[wish]++;
     }
+    const first = { [FOREIGN]: POLITICAL, [STAFF]: MILITARY, [ADMIRAL]: SHIPS, ...(isAtWar(realm) ? { [HEAD]: SUPPLY } : {}) };
+    const kind = Object.entries(first).find(([office]) => isPlayer(realm, office))?.[1];
+    points.splice(0, points.length, ...approach(realm, points, points[kind] > 0 ? kind : undefined));
     commit(realm, points);
 
     const news = [];
@@ -1137,6 +1186,7 @@
     if (isCount(kept.political)) realm.political = kept.political;
     if (isCount(kept.heavy)) realm.heavy = kept.heavy;
     if (isCount(kept.military)) realm.military = kept.military;
+    realm.isSettled = Boolean(kept.isSettled ?? state.turn > 0);
     realm.isPaid = Boolean(kept.isPaid);
     if (realm.isCommitted) collect(realm); // campaigns from before V0.12.1 were paid at the end of the season
     if (areCounts(kept.pool, realm.pool.length)) realm.pool = kept.pool;
@@ -1218,7 +1268,7 @@
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
-        getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
+        getPoints: pointsOf, limitsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
         getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
@@ -1226,7 +1276,7 @@
         isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
         openEvents, responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
-        getMatter: matterOf, answer, warObstacle, decideWar, playCard,
+        getMatter: matterOf, answer, warObstacle, decideWar, casusOf, playCard,
         talksWith: talks.talksWith, judgeTerms: talks.judge, proposePeace: talks.propose, getPetition: talks.getPetition, approvalObstacle: talks.approvalObstacle, decidePetition: talks.decide, getOffer: talks.getOffer, replyToOffer: talks.reply,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,

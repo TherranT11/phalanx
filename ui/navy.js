@@ -238,7 +238,7 @@
     /** The admiral of a fleet, and the battle cards that they play next. */
     function admiralOf(fleet) {
       const { command, hand, play } = fleet.admiral;
-      const line = make('p', '', (CONTENT.admirals[mine().nation.id]?.[fleet.name] || 'The admiral') + '. Command: ');
+      const line = make('p', '', CONTENT.admirals[mine().nation.id][fleet.name] + '. Command: ');
       line.append(make('b', '', command), ' · Battle Cards: ', make('b', '', hand.length));
       const row = make('div', 'hand');
       const option = (label, text, about, isOn, cards, isShut) => {

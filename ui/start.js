@@ -4,12 +4,13 @@
  * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, showWorldEvents, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, showWorldEvents, showWelcome, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
   const SAVE = 'crowns-and-cannons';
   let player = null; // { nation, person, office }, once the campaign has begun
+  let isNew = false; // whether the player has still to read the welcome
   let goBack = null; // what Esc does in the menu
 
   // --- Saving ----------------------------------------------------------------
@@ -26,6 +27,7 @@
     const kept = {
       nation: player.nation.id,
       office: player.office,
+      isNew,
       campaign: campaign.getSave(),
       armies: armies.map(({ nation, name, units, x, y, facing, route, gone, byTrain, moved, order }) => ({ nation: nation.id, name, units, x, y, facing, route, gone, byTrain, moved, order }))
     };
@@ -61,17 +63,20 @@
     showFigures();
     save();
     showEvents();
-    showWorldEvents();
+    if (isNew && person.name in CONTENT.welcomes.situations) {
+      showWelcome(who, () => { isNew = false; });
+    } else showWorldEvents();
     redraw();
   }
 
-  function load({ player: who, armies: kept, campaign: progress, budget }) {
+  function load({ player: who, isNew: wasNew, armies: kept, campaign: progress, budget }) {
     campaign.join(who);
     campaign.restore(progress || budget); // campaigns from before the seasons had a budget only
     for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false, order = null } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
       if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, order: order && typeof order.target === 'string' ? order : null, units: units?.map((n) => Math.max(0, n)) || army.units });
     }
+    isNew = wasNew === true && campaign.state.turn === 0;
     campaign.recall(); // before V0.34.0 armies could enter neutral countries
     begin(who);
     if (!who.nation.provinces.length) lose();
@@ -219,6 +224,7 @@
       return choice({ name: person.name, above: office, note: who ? person.about : 'Not playable yet', onClick: who && (() => {
           campaign.join(who);
           campaign.open();
+          isNew = true;
           begin(who);
         }) });
     }), showPowers);

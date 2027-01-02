@@ -25,17 +25,18 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/diplomacy.js` | Alliances, wars, and foreign ambitions |
 | `data/parliament.js` | The peoples of a nation, and the bills of its Head of Government |
 | `data/crown.js` | The decrees of the Head of State, the matters on their desk, and who else could be minister |
+| `data/welcomes.js` | What each character is told when their campaign begins |
 | `data/war.js` | Battles, battle cards, occupation, and the costs of peace |
 | `data/navy.js` | Ships, fleets, seas, and battles at sea |
 | `data/world-events.js` | What happens in the world of its own accord |
 | `data/war-office.js` | War plans, conscription and mobilization |
-| `data/commanders.js` | The generals who lead the armies |
+| `data/commanders.js` | The generals who lead the armies, and the admirals |
 | `data/characters.js` | The prominent characters of the great powers |
 | `data/statistics.js` | Government, population, stability, industry, resources and manpower of each nation |
 | `game/` | The rules of the campaign: seasons, production and directives |
 | `ui/` | What lies over the map: the card of what is chosen, the Cabinet and the start menu |
 | `map/` | The camera, drawing the map and its armies, and moving around it |
-| `checks/run.js` | Opens the map in a real browser and tries it: `node checks/run.js` (needs Playwright) |
+| `checks/run.js` | Opens the map in a real browser and tries it, in two parts at the same time: `node checks/run.js` (needs Playwright) |
 
 Files are plain scripts, loaded in the order listed at the bottom of `index.html`. Map data is from
 Natural Earth (public domain).

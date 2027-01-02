@@ -10,6 +10,7 @@
     order: [0, 1, 2, 3, 8, 4, 5, 6, 7], // in which they are shown
     // What a point does each season. Directives go to the offices that spend them
     training: { quality: 'Standard', manpower: 1 }, // a unit for each point, and what it takes from manpower
+    step: 1, // how far the points of a kind can move from one season to the next, once a nation has committed them for the first time
     heavy: 7, // this many points, over the seasons, add 1 to industrial production
     morale: { peace: [[1, 1]], war: [[3, 2], [2, 1]] }, // consumer goods: [points, morale], the largest first
     march: 300, // km that an army can march in a season

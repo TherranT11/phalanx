@@ -15,7 +15,7 @@
  *   answered                                     how a nation answered a world event: [event, nation, choice]. It is shown only if it applies
  *   law                                          a bill or an edict that has passed: [nation, id]
  *
- * `morale` is what each try costs in morale as well, for those that risk a war.
+ * `morale` is what each try costs in morale as well, for those that risk a war. `against` is whom a failed try gives a casus belli against.
  *
  * What success changes, for good, is in `effects`:
  *   add        a nation, with what is added to its morale, stability, resources or manpower
@@ -46,6 +46,7 @@
         about: 'Ours since 1878, in all but name.',
         cost: 3,
         morale: 2,
+        against: ['ottoman'],
         bonuses: [unstable('russia', 'Russia’s', 5), from(1907)],
         effects: [{ add: 'austria', morale: 1, resources: 1, manpower: 1 }, { add: 'ottoman', stability: -1 }],
         fulfilled: 'has annexed Bosnia and Herzegovina!',
@@ -67,6 +68,7 @@
         about: 'Tie Belgrade to Vienna.',
         cost: 2,
         morale: 1,
+        against: ['serbia'],
         bonuses: [unstable('serbia', 'Serbia’s', 4), unstable('russia', 'Russia’s', 5), { text: 'we have recognized King Peter', answered: ['mayCoup', 'austria', 'recognize'] }],
         penalties: [{ text: 'we said nothing about the May Coup', answered: ['mayCoup', 'austria', 'silence'] }],
         effects: [{ ally: 'Austro-Serbian Alliance', members: ['austria', 'serbia'] }, { add: 'serbia', stability: 1 }, { add: 'russia', morale: -1 }],
@@ -104,6 +106,7 @@
         about: 'Complete French North Africa.',
         cost: 4,
         morale: 2,
+        against: ['morocco'],
         bonuses: [unstable('morocco', 'Morocco’s', 4), from(1911)],
         effects: [{ protect: 'morocco', by: 'france' }, { add: 'france', resources: 1, manpower: 1 }],
         fulfilled: 'has made Morocco its protectorate!',
@@ -129,6 +132,7 @@
         about: 'Let the Black Sea Fleet out to the Mediterranean.',
         cost: 5,
         morale: 3,
+        against: ['ottoman'],
         bonuses: [unstable('ottoman', 'Ottoman', 4), { text: 'Bosnia has been annexed', fulfilled: ['austria', 'bosnia'] }],
         effects: [{ add: 'russia', morale: 2, resources: 2 }, { add: 'ottoman', morale: -1, stability: -1 }],
         fulfilled: 'has opened the Turkish Straits to its warships!',
@@ -142,6 +146,7 @@
         about: 'A fourth shore for Italy.',
         cost: 4,
         morale: 3,
+        against: ['ottoman'],
         bonuses: [unstable('ottoman', 'Ottoman', 4), from(1911)],
         effects: [{ provinces: ['Tripolitania and Fezzan', 'Cyrenaica'], to: 'italy' }, { add: 'italy', morale: 1 }, { add: 'ottoman', morale: -1, stability: -1 }],
         fulfilled: 'has seized Libya from the Ottomans!',
@@ -155,6 +160,7 @@
         about: 'The Khedive is the Sultan’s vassal, in name.',
         cost: 7,
         morale: 3,
+        against: ['egypt', 'britain'],
         success: 5,
         bold: true,
         bonuses: [unstable('britain', 'Britain’s', 6), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
@@ -169,6 +175,7 @@
         about: 'The island governs itself, and flies a Greek flag when it can.',
         cost: 5,
         morale: 2,
+        against: ['crete', 'greece'],
         success: 6,
         bonuses: [unstable('greece', 'Greek', 5), { text: 'it is before 1909', before: 1909 }],
         penalties: [ruled, unstable('ottoman', 'our', 5)],
@@ -194,6 +201,7 @@
         about: 'The Sheikh has signed with the British. A railway to the Gulf needs his harbor.',
         cost: 5,
         morale: 2,
+        against: ['kuwait', 'britain'],
         success: 6,
         bonuses: [unstable('britain', 'British', 7), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
         penalties: [{ text: 'our Industrial Production is less than 4', nation: 'ottoman', industryBelow: 4 }, angry('arabs', 'Arabs'), indebted],
@@ -219,6 +227,7 @@
         about: 'Foreigners pay no tax here, and have courts of their own.',
         cost: 7,
         morale: 1,
+        against: ['britain', 'france'],
         success: 5,
         bonuses: [{ text: 'the edict Restore the Constitution is issued', law: ['ottoman', 'constitution'] }, from(1911)],
         penalties: [unstable('ottoman', 'our', 5), indebted, { text: 'France and Great Britain are allied', allies: ['france', 'britain'] }],
@@ -234,6 +243,7 @@
         about: 'A new start, after the loss of Cuba.',
         cost: 2,
         morale: 1,
+        against: ['morocco'],
         bonuses: [unstable('morocco', 'Morocco’s', 4), { text: 'France has its protectorate', fulfilled: ['france', 'morocco'] }],
         effects: [{ add: 'spain', morale: 2, resources: 1 }],
         fulfilled: 'has claimed the north of Morocco!',

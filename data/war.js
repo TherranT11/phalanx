@@ -53,5 +53,10 @@ window.CONTENT.war = {
     tired: { morale: 6, seasons: 8 } // the game asks for peace at this morale or less, or after so many seasons
   },
   prestige: 3, // what the head of state pays to begin a war
+  /*
+   * A war without a casus belli costs stability. A failed ambition against a nation is one for so many seasons. So is land of
+   * ours that it holds, or a war of it with an ally of ours.
+   */
+  casus: { stability: 2, seasons: 8 },
   calm: 4 // stability that the head of state of the game wants before they agree to a war
 };

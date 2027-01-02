@@ -68,8 +68,9 @@
       slider.style.setProperty('--steps', industry);
       slider.setAttribute('aria-label', kind);
       slider.addEventListener('input', () => {
-        // No further than there are points left
-        draft[i] = Math.min(Number(slider.value), draft[i] + industry - sum(draft));
+        // No further than there are points left, and one step from the last season
+        const [least, most] = campaign.limitsOf(i);
+        draft[i] = Math.max(least, Math.min(Number(slider.value), most, draft[i] + industry - sum(draft)));
         update();
       });
       const value = make('b', 'value');
@@ -110,6 +111,7 @@
         slider.style.setProperty('--part', draft[i] / industry);
         slider.disabled = mine().isCommitted;
         value.textContent = draft[i] + ' / ' + industry;
+        slider.title = mine().isCommitted ? '' : 'This season: ' + campaign.limitsOf(i).join(' to ');
       }
       commit.disabled = mine().isCommitted || total !== industry;
       commit.textContent = mine().isCommitted ? 'Committed' : '[ Commit ]';
@@ -124,6 +126,7 @@
       row(ICONS.resources, 'Natural Resources', make('b', '', resources)),
       row(ICONS.manpower, 'Manpower', make('b', '', manpower)),
       make('h3', '', 'Production - ' + year),
+      make('p', 'faint', mine().isSettled ? 'Each kind can move by ' + plural(CONTENT.production.step, 'point') + ' from last season.' : 'Divide the points as you like now. After this, each kind can move by only ' + plural(CONTENT.production.step, 'point') + ' a season.'),
       ...production
     ]);
   }

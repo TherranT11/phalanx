@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, campaign, trainsOf, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, changeText, projectLines } = parts;
+  const { commanderOf, make, button, panel, dossier, changeText, projectLines } = parts;
   const { state, mine, seasonOf, strengthOf } = campaign;
   const { plans, orders, readiness, planSeasons, planLasts } = CONTENT.warOffice;
 
@@ -27,10 +27,7 @@
     total.classList.add('all');
     const trains = make('p', '', 'Armies that can travel by train: ');
     trains.append(make('b', '', trainsOf(nation)));
-    overview.replaceChildren(morale, make('h3', '', 'Armies'), ...armies.map((army) => {
-      const { rank, name } = CONTENT.commanders[nation.id][army.name];
-      return line(army.name, strengthOf(army.units), rank + ' ' + name);
-    }), total, trains, ...(projects.length ? [make('h3', '', 'Under Way'), ...projectLines()] : []));
+    overview.replaceChildren(morale, make('h3', '', 'Armies'), ...armies.map((army) => line(army.name, strengthOf(army.units), commanderOf(army))), total, trains, ...(projects.length ? [make('h3', '', 'Under Way'), ...projectLines()] : []));
   }
 
   /** A card with its name and cost, some lines, and a button for it, or what is there instead. */

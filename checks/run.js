@@ -1,5 +1,6 @@
-/* Opens the map in a real browser and tries it: node checks/run.js (needs Playwright). */
+/* Opens the map in a real browser and tries it: node checks/run.js (needs Playwright). Add 1 or 2 for one of its two parts. */
 const path = require('path');
+const { spawn } = require('child_process');
 const { chromium } = require('playwright');
 
 // Who held what in 1900: nation, then places with their longitude and latitude
@@ -24,15 +25,10 @@ const HELD = {
   kuwait: [['Kuwait', 47.95, 29.35]]
 };
 
-(async () => {
-  let failed = 0;
-  const check = (name, ok) => {
-    if (!ok) failed++;
-    console.log((ok ? 'ok   ' : 'FAIL ') + name);
-  };
-  const browser = await chromium.launch();
+/** One campaign after another, in one window. */
+async function checkWorld({ browser, check, errors, greet }) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
-  const errors = [];
+  await greet(page);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await page.waitForFunction(() => window.GAME.isSharp());
@@ -284,6 +280,7 @@ const HELD = {
   });
   await end();
   check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /Armed Forces Training: 1 Standard unit joined the Force Pool, for 1 Manpower/.test(await news()) && /Consumer Goods: \+2 Morale/.test(await news()));
+  await page.evaluate(() => { window.GAME.campaign.mine().isSettled = false; }); // as if nothing had been committed yet
   await page.click('#btnCabinet');
   await slide('Consumer Goods', 0);
   await slide('Armed Forces Training', 0);
@@ -330,8 +327,8 @@ const HELD = {
   const events = () => page.innerText('#events');
   check('the events tell what nations choose', /Winter, 1900 — Austria-Hungary/i.test(await events()) && (await events()).includes('The nation of Austria-Hungary has chosen Army Expansion!')
     && /The nation of (?!Austria)/.test(await events()));
-  await page.click('#events button');
-  check('the Events tab can be closed', await page.evaluate(() => document.querySelector('#events .list').inert));
+  await page.click('#events > button');
+  check('the Events tab can be closed', await page.evaluate(() => document.querySelector('#events .page').inert));
   const told = await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events));
   const progress = JSON.stringify(await units());
 
@@ -528,12 +525,12 @@ const HELD = {
   await next('Change to Mobilized');
   check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,8,11,2,B,3' && /Alert: −1 Morale/.test(await news()) && /The Head of State has toured/.test(await news()));
   await next();
-  check('mobilization costs it each season, and consumer goods make up for it ' + await realm(), (await realm()) === '2,7,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
+  check('mobilization costs it each season, and consumer goods make up for it ' + await realm(), (await realm()) === '2,8,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   await page.evaluate(() => { Math.random = () => 0; });
-  check('and it is all kept', (await realm()) === '2,7,11,2,B,2');
+  check('and it is all kept', (await realm()) === '2,8,11,2,B,2');
   await end();
   await end();
   check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,7,11,2,,');
@@ -628,6 +625,8 @@ const HELD = {
   await page.click('#btnCabinet');
   await page.selectOption('[aria-label="Petition"]', 'serbia');
   await page.click('#cabinet >> text=Petition the Head of State');
+  check('a war without a reason is asked about here too', /−2 Stability/.test(await page.innerText('#worldEvent')));
+  await page.click('#worldEvent >> text=Declare War');
   check('the Head of the Army can ask for a war', /Austria-Hungary is at war with Serbia/.test(await cabinet())
     && (await page.evaluate(() => window.CONTENT.wars.map((w) => w.members.join()).join())) === 'austria,serbia');
   const place = (army, ...to) => page.evaluate(([name, spot]) => Object.assign(window.GAME.armies.find((a) => a.name === name), window.GAME.project(...spot), { route: [] }), [army, to]);
@@ -887,8 +886,10 @@ const HELD = {
   await next('Council: Hold Council');
   check('or listen, for a year', /Alfred von Kropatschek will see to it/.test(await cabinet()) && /► Heavy Industry, until Autumn, 1901/.test(await cabinet()));
   const wasAtCourt = (await atCourt()).split(',');
+  const heavy = async () => Number((await made()).split(',')[3]);
+  const wasHeavy = await heavy();
   await next();
-  check('then he does as he was asked', (await made()).split(',')[3] === '3');
+  check('then he does as he was asked, a point each season', await heavy() === wasHeavy + 1);
   check('a matter that is left costs prestige', /You left a matter on your desk: −1 Prestige/.test(await news()) && Number((await atCourt()).split(',')[0]) < Number(wasAtCourt[0]) + 1);
   await pick('Minister to replace', 'Chief of Staff of the Army');
   await pick('Successor', 'conrad');
@@ -1423,11 +1424,15 @@ const HELD = {
     return [open.length > 0, isDone, provinceAt(army) === south, campaign.getLandings(army).length].join();
   });
   check('an army can land where the navy commands the sea ' + landed, landed === 'true,true,true,0');
+}
 
+/** Campaigns of their own, each for something else. */
+async function checkCampaigns({ browser, check, errors, greet }) {
   // What was found in the review of V0.33.2, each in a campaign of its own
   const campaignAs = async (power, office) => {
     const context = await browser.newContext({ viewport: { width: 1500, height: 900 } });
     const other = await context.newPage();
+    await greet(other);
     other.on('pageerror', (e) => errors.push(e.message));
     await other.goto('file://' + path.join(__dirname, '..', 'index.html'));
     await other.click('text=Start Campaign');
@@ -1435,6 +1440,157 @@ const HELD = {
     await other.click('#start .choice:has(.above:text-is("' + office + '"))');
     return other;
   };
+  const reader = await campaignAs('Ottoman', 'Foreign Minister');
+  await reader.evaluate(() => { sessionStorage.keepWelcome = 1; localStorage.clear(); });
+  await reader.goto(reader.url() + '?new');
+  await reader.evaluate(() => localStorage.clear());
+  await reader.reload();
+  await reader.click('text=Start Campaign');
+  await reader.click('#start >> text=Austria-Hungary');
+  await reader.click('#start .choice:has(.above:text-is("Foreign Minister"))');
+  const welcome = (await reader.innerText('#worldEvent')).replace(/\s+/g, ' ');
+  check('a character is welcomed: ' + welcome.slice(0, 90), /^Welcome Agenor Gołuchowski, You are the Foreign Minister of Austria-Hungary\. Your responsibilities include pursuing .+, and .+\. It is Spring, 1900\. Three years ago .+ Acknowledge$/i.test(welcome));
+  await reader.reload();
+  await reader.click('#start >> text=Load Campaign');
+  check('until they acknowledge it', await reader.isVisible('#worldEvent .welcome'));
+  await reader.click('#worldEvent >> text=Acknowledge');
+  await reader.reload();
+  await reader.click('#start >> text=Load Campaign');
+  check('and then no more', !(await reader.isVisible('#worldEvent')));
+  const unread = await reader.evaluate(() => {
+    const { characters, offices, welcomes } = window.CONTENT;
+    const names = new Set(Object.values(characters).flat().map((c) => c.name));
+    return [names.size, [...names].filter((n) => !welcomes.situations[n]), Object.keys(welcomes.situations).filter((n) => !names.has(n)), offices.filter((o) => !welcomes.duties[o])].join('|');
+  });
+  check('every character has a welcome ' + unread, unread === '54|||');
+  // Casus belli, names, and the filters of events
+  const caliph = await campaignAs('Ottoman', 'Head of State');
+  const unnamed = await caliph.evaluate(() => {
+    const { armies } = window.GAME;
+    const { commanders, admirals } = window.CONTENT;
+    return [...armies.filter((a) => !commanders[a.nation.id]?.[a.name]).map((a) => a.name),
+      ...window.GAME.campaign.getNavies().flatMap(({ nation }) => window.GAME.campaign.getSave().realms[nation.id].navy.fleets.filter((f) => !admirals[nation.id]?.[f.name]).map((f) => f.name))].join();
+  });
+  check('every general and admiral has a name ' + unnamed, unnamed === '');
+  await caliph.evaluate(() => Object.assign(window.CONTENT.statistics.ottoman, { stability: 6 }));
+  await caliph.click('#btnCabinet');
+  await caliph.selectOption('#cabinet [aria-label="War or peace"]', 'bulgaria');
+  const toWar = '#cabinet [aria-label="Declare War or Ask for Peace: Declare War"]';
+  const afterwards = () => caliph.evaluate(() => [window.CONTENT.wars.length, window.CONTENT.statistics.ottoman.stability].join());
+  await caliph.click(toWar);
+  const question = (await caliph.innerText('#worldEvent')).replace(/\s+/g, ' ');
+  check('a war without a casus belli is asked about: ' + question, /You have no Casus Belli\. Are you prepared to do this\? −2 Stability/i.test(question) && await afterwards() === '0,6');
+  await caliph.click('#worldEvent >> text=Not Now');
+  check('not now changes nothing', await afterwards() === '0,6' && await caliph.isVisible('#cabinet'));
+  await caliph.click(toWar);
+  await caliph.click('#worldEvent >> text=Declare War');
+  check('it costs 2 stability', await afterwards() === '1,4' && /There was no casus belli: −2 Stability/.test(await caliph.innerText('#cabinet')));
+  const grounds = await caliph.evaluate(() => {
+    const { campaign, provinces, nations } = window.GAME;
+    const found = [campaign.casusOf('greece')];
+    const realm = campaign.mine();
+    realm.failures.push({ id: 'crete', turn: campaign.state.turn });
+    found.push(campaign.casusOf('greece'));
+    campaign.state.turn += 9;
+    found.push(campaign.casusOf('greece'));
+    const v = provinces.find((p) => p.nation === realm.nation);
+    window.GAME.cede(v, nations.find((n) => n.id === 'greece'));
+    found.push(campaign.casusOf('greece') === 'Greece holds ' + v.name + ', which is ours.');
+    window.GAME.cede(v, realm.nation);
+    window.CONTENT.alliances.push({ name: 'Test', year: 1900, members: ['ottoman', 'romania'] });
+    window.CONTENT.wars.push({ name: 'War', year: 1900, turn: 0, members: ['greece', 'romania'] });
+    found.push(campaign.casusOf('greece'));
+    window.CONTENT.wars.pop();
+    window.CONTENT.alliances.pop();
+    Object.assign(realm, { hasDecreed: false, prestige: 9 });
+    realm.failures[realm.failures.length - 1].turn = campaign.state.turn;
+    found.push(campaign.decideWar('greece'));
+    return [...found, window.CONTENT.statistics.ottoman.stability].join('|');
+  });
+  check('what gives a casus belli ' + grounds, /^\|They have defied us: [^|]+\|\|true\|Greece is at war with Romania, our ally\.\|Ottoman Empire is at war with Greece\.\|4$/.test(grounds));
+  await caliph.keyboard.press('Escape');
+  const stories = async () => (await caliph.locator('#events article').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  await caliph.evaluate(() => window.GAME.campaign.state.events.unshift({ turn: 0, nation: 'germany', text: 'The nation of Germany has chosen Army Expansion!' }));
+  await caliph.click('#events [aria-label="Filter"]');
+  const everything = (await stories()).length;
+  await caliph.click('#events .filters [aria-label="Wars"]');
+  const warStories = await stories();
+  check('events can be filtered by wars', warStories.length === 2 && warStories.every((t) => /has declared war on/.test(t)) && everything > 2);
+  await caliph.click('#events .filters [aria-label="Wars"]');
+  await caliph.click('#events .filters [aria-label="Alliances"]');
+  check('and alliances', (await stories()).length === 0 && /Nothing of this kind/.test(await caliph.innerText('#events .list')));
+  await caliph.click('#events .filters [aria-label="Show All"]');
+  await caliph.click('#events .filters [aria-label="Nations"]');
+  await caliph.click('#events .filters [aria-label="Germany"]');
+  const germanStories = await stories();
+  check('and nations', germanStories.length > 0 && germanStories.length < everything && germanStories.every((t) => /Germany/i.test(t)));
+  await caliph.click('#events .filters [aria-label="Show All"]');
+  check('and all are shown again', (await stories()).length === everything);
+  // Production moves step by step
+  const works = await campaignAs('Austria-Hungary', 'Armaments Minister');
+  const bar = (kind) => '#cabinet [aria-label="' + kind + '"]';
+  const pull = async (kind, to) => {
+    await works.fill(bar(kind), String(to));
+    return Number(await works.inputValue(bar(kind)));
+  };
+  await works.click('#btnCabinet');
+  const freely = [await pull('Armed Forces Training', 0), await pull('Consumer Goods', 3)];
+  await works.click('#cabinet .commit');
+  await works.keyboard.press('Escape');
+  await works.click('#btnEnd');
+  await works.click('#btnCabinet');
+  const held = [await pull('Consumer Goods', 0), await pull('Consumer Goods', 2), await pull('Shipbuilding', 3), await pull('Shipbuilding', 0), await pull('Heavy Industry', 1)];
+  await works.click('#cabinet .commit');
+  const divided = await works.evaluate(() => window.CONTENT.production.points.austria.join());
+  check('production is free at first, and then moves by 1 ' + [freely, held, divided], freely.join() === '0,3' && held.join() === '2,2,1,0,1' && divided === '0,1,0,1,2,0,0,0,0');
+  const leaps = await works.evaluate(() => {
+    const { points } = window.CONTENT.production;
+    const { campaign } = window.GAME;
+    const found = [];
+    for (let i = 0; i < 24; i++) {
+      const before = structuredClone(points);
+      campaign.endSeason();
+      for (const [id, now] of Object.entries(points)) {
+        if (now.some((n, kind) => Math.abs(n - before[id][kind]) > 1)) found.push(id + ' ' + before[id] + ' > ' + now);
+        // What is gained after the minister has acted waits for the next season
+        if (id !== 'austria' && Math.abs(window.CONTENT.statistics[id].industry - now.reduce((a, b) => a + b, 0)) > 1 && window.GAME.nations.find((n) => n.id === id).provinces.length) found.push(id + ' has points left');
+      }
+    }
+    return found.join('; ');
+  });
+  check('and so it does for the ministers of the game ' + leaps, leaps === '');
+  // The desks of the others
+  const visitor = await campaignAs('Ottoman', 'Head of State');
+  const maker = await campaignAs('Germany', 'Armaments Minister');
+  const looks = [];
+  for (const who of [visitor, maker]) {
+    const kept = () => who.evaluate(() => JSON.stringify(window.GAME.campaign.getSave()));
+    const before = await kept();
+    await who.click('#btnCabinet');
+    const own = await who.getAttribute('#cabinet .tab[aria-current]', 'aria-label');
+    const others = (await who.$$eval('#cabinet .tab:enabled', (all) => all.map((t) => t.getAttribute('aria-label')))).filter((t) => t !== own);
+    let isLocked = true;
+    for (const name of others) {
+      await who.click('#cabinet .tab[aria-label="' + name + '"]');
+      const armies = who.locator('#cabinet .army-choice');
+      if (await armies.count()) await armies.last().click(); // the desk is drawn anew, and stays locked
+      isLocked &&= /View only/.test(await who.innerText('#cabinet')) && await who.locator('#cabinet .panel :is(button, select, input):enabled:not(.close, .army-choice)').count() === 0;
+    }
+    await who.click('#cabinet .tab[aria-label="' + own + '"]');
+    looks.push(own, others.length, isLocked, before === await kept(), !/View only/.test(await who.innerText('#cabinet')) && await who.locator('#cabinet .panel :is(button, select, input):enabled').count() > 1);
+  }
+  check('the other offices can be looked at, and nothing done there: ' + looks, looks.join() === 'Head of State: Abdul Hamid II (you),6,true,true,true,Armaments Minister: Friedrich Alfred Krupp (you),5,true,true,true');
+  await visitor.keyboard.press('Escape');
+  const successor = await visitor.evaluate(() => {
+    const { campaign } = window.GAME;
+    campaign.mine().prestige = 9;
+    const [one] = campaign.candidatesOf('Foreign Minister');
+    campaign.replaceMinister('Foreign Minister', one.id);
+    return one.name;
+  });
+  await visitor.click('#btnCabinet');
+  await visitor.click('#cabinet .tab:has-text("Foreign Minister")');
+  check('a new minister is at their desk, without a portrait ' + successor, (await visitor.innerText('#cabinet .who')).toLowerCase().includes(successor.toLowerCase()) && await visitor.isVisible('#cabinet .nobody'));
   const chancellor = await campaignAs('Germany', 'Head of Government');
   await chancellor.evaluate(() => { window.GAME.campaign.mine().prestige = 9; });
   await chancellor.reload();
@@ -1606,7 +1762,7 @@ const HELD = {
     const { production: { points, kinds }, statistics } = window.CONTENT;
     return [13, 14, 20].map((morale) => {
       Object.assign(statistics.italy, { morale, industry: 8 });
-      window.GAME.campaign.open(); // the ministers of the game divide production
+      for (let i = 0; i < 8; i++) window.GAME.campaign.open(); // the ministers of the game divide production, a step at a time
       return points.italy[kinds.indexOf('Consumer Goods')] > 0;
     }).join();
   });
@@ -1639,8 +1795,38 @@ const HELD = {
   await spirit.click('#start >> text=Back to the Menu');
   await spirit.waitForSelector('#start >> text=Start Campaign');
   check('and its save is gone', /No campaign saved yet/.test(await spirit.innerText('#start')));
-  check('no errors in these campaigns ' + errors, errors.length === 0);
+}
 
+const PARTS = [checkWorld, checkCampaigns];
+
+async function run(part) {
+  let failed = 0;
+  const check = (name, ok) => {
+    if (!ok) failed++;
+    console.log((ok ? 'ok   ' : 'FAIL ') + name);
+  };
+  const browser = await chromium.launch();
+  const errors = [];
+  // The welcome of a new campaign is acknowledged at once, save where it is looked at itself
+  const greet = (target) => target.addInitScript(() => {
+    window.addEventListener('DOMContentLoaded', () => {
+      const dialog = document.getElementById('worldEvent');
+      new MutationObserver(() => {
+        if (dialog.open && dialog.querySelector('.welcome') && !sessionStorage.keepWelcome) dialog.querySelector('.give').click();
+      }).observe(dialog, { attributes: true });
+    });
+  });
+  await part({ browser, check, errors, greet });
+  check('no errors in ' + part.name + ' ' + errors, errors.length === 0);
   await browser.close();
   process.exit(failed ? 1 : 0);
-})();
+}
+
+// The parts need nothing of each other, so they run at the same time, each as a process of its own
+const which = process.argv[2];
+if (which) run(PARTS[which - 1]);
+else {
+  for (const part of PARTS.keys()) {
+    spawn(process.execPath, [__filename, part + 1], { stdio: 'inherit' }).on('exit', (code) => { if (code !== 0) process.exitCode = 1; });
+  }
+}
