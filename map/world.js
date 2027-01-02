@@ -121,6 +121,8 @@
     }
     return inside;
   }
+  /** Whether men can stand here: on land, and not in a lake. */
+  const isDry = (p) => isLand(p) && !hitTest.isPointInPath(lakePath, p.x, p.y);
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
@@ -164,6 +166,6 @@
   const REACH = boxAround([-10, 29.9], [73, 40.5], [19, 67.1], [33, 23.6]);
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, provinceAt, peaks, WORLD, REACH, OPENING
+    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, isDry, provinceAt, peaks, WORLD, REACH, OPENING
   });
 })();

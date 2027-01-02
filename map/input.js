@@ -1,13 +1,18 @@
 /*
- * Mouse, keyboard and buttons: dragging and zooming the map, and choosing a province.
+ * Mouse, keyboard and buttons: dragging and zooming the map, choosing a province or an army,
+ * and sending the army on its way.
  */
 (() => {
-  const { canvas, cam, viewport, stopFlight, clampCamera, wholeMap, toWorld, zoomAt, flyTo, keys, PAN_KEYS, provinceAt, chooseProvince } = window.GAME;
+  const {
+    canvas, cam, viewport, stopFlight, clampCamera, wholeMap, toWorld, zoomAt, flyTo, keys, PAN_KEYS, provinceAt, chooseProvince,
+    armyAt, showArmy, orderTo
+  } = window.GAME;
 
   const CLICK = 5; // a press that moves less than this many pixels is a click
   let drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) orderTo(toWorld(e.offsetX, e.offsetY));
     if (e.button > 1) return;
     e.preventDefault();
     stopFlight();
@@ -16,7 +21,10 @@
     canvas.classList.add('dragging');
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag) {
+      canvas.classList.toggle('over', Boolean(armyAt(e.offsetX, e.offsetY)));
+      return;
+    }
     drag.moved ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= CLICK;
     if (!drag.moved) return;
     cam.x -= (e.clientX - drag.x) / cam.scale;
@@ -29,10 +37,15 @@
     canvas.classList.remove('dragging');
   };
   canvas.addEventListener('pointerup', (e) => {
-    if (drag && !drag.moved && e.button === 0) chooseProvince(provinceAt(toWorld(e.offsetX, e.offsetY)));
+    if (drag && !drag.moved && e.button === 0) {
+      const army = armyAt(e.offsetX, e.offsetY);
+      if (army) showArmy(army);
+      else chooseProvince(provinceAt(toWorld(e.offsetX, e.offsetY)));
+    }
     endDrag();
   });
   canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // the right button gives orders
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();

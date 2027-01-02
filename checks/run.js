@@ -68,9 +68,9 @@ const HELD = {
 
   // The colour each nation is drawn in, over the land, at its capital's province
   const france = await page.evaluate(() => {
-    const { canvas, ctx, toScreen, project, viewport } = window.GAME;
+    const { canvas, sharp, toScreen, project, viewport } = window.GAME;
     const p = toScreen(project(0.5, 46.3));
-    return [...ctx.getImageData(p.x * viewport.dpr, p.y * viewport.dpr, 1, 1).data].slice(0, 3).concat(canvas.width);
+    return [...sharp.ctx.getImageData(p.x * viewport.dpr, p.y * viewport.dpr, 1, 1).data].slice(0, 3).concat(canvas.width);
   });
   check('France is drawn blue', france[2] > france[0] + 30);
 
@@ -92,7 +92,7 @@ const HELD = {
   await page.click('#card >> text=Germany');
   const germany = await text();
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
-    'Stability: 6 of 8, Steady', 'Industrial Production: 6 of 20', 'Natural Resources: 13 of 20', 'Manpower: 14 of 20'].every((t) => germany.includes(t)));
+    'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   await page.click('#card .back');
   check('and back to the province', /Provincial Capital: Munich/.test(await text()));
   const odd = await page.evaluate(() => {
@@ -108,6 +108,40 @@ const HELD = {
   check('clicking another shows that one', /Poitou/i.test(await text()));
   await page.mouse.click(...await at(-9, 46));
   check('clicking the sea closes it', !(await page.isVisible('#card')));
+  // The army outside Vienna
+  const armyNow = () => page.evaluate(() => {
+    const { armies: [a], provinceAt } = window.GAME;
+    return { x: a.x, y: a.y, marching: a.route.length > 0, facing: a.facing, in: provinceAt(a)?.name };
+  });
+  const pictures = await page.evaluate(() => window.GAME.armies.every(({ look }) => look.soldier.image.naturalWidth === look.soldier.w * 8 && look.officer.image.naturalWidth === look.officer.w));
+  check('the army has its pictures', pictures);
+  check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
+  const spot = await at(16.7, 48.6);
+  await page.mouse.click(spot[0], spot[1] - 20);
+  check('clicking the army shows its card', /Austro-Hungarian Army/i.test(await text()) && (await text()).includes('Strength: 12 units'));
+  await page.mouse.click(...await at(-9, 46), { button: 'right' });
+  check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
+  await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
+  await page.waitForTimeout(200);
+  const going = await armyNow();
+  check('right-clicking sends it marching, facing south-east', going.marching && going.facing === 4);
+  await page.waitForFunction(() => !window.GAME.armies[0].route.length);
+  const there = await page.evaluate(() => {
+    const p = window.GAME.project(19.2, 47.3);
+    return Math.hypot(window.GAME.armies[0].x - p.x, window.GAME.armies[0].y - p.y);
+  });
+  await page.waitForTimeout(50);
+  check('it arrives, and the card says where', there < 2 && (await text()).includes('Stationed in: Central and Western Hungary'));
+  const routes = await page.evaluate(() => {
+    const { armies: [a], march, project, isDry } = window.GAME;
+    const ends = { Spain: [-3.7, 40.4], Cairo: [30.9, 30.3], Denmark: [9.2, 56], London: [-0.5, 51.8], Sicily: [14, 37.5] };
+    const found = Object.entries(ends).map(([name, place]) => [name, march(a, project(...place)), a.route]);
+    a.route = [];
+    return found.map(([name, ok, route]) => name + ' ' + ok + ' ' + (!ok || route.every(isDry)));
+  });
+  check('it finds its way round the sea, but not over it: ' + routes.join(', '), routes.join() === 'Spain true true,Cairo true true,Denmark true true,London false true,Sicily false true');
+  await page.keyboard.press('Escape');
+  check('Esc lets go of the army', !(await page.isVisible('#card')));
   const flagless = await page.evaluate(() => window.GAME.nations.filter((n) => !window.GAME.CONTENT.flags[n.id]).map((n) => n.id));
   check('every nation has a flag ' + flagless, flagless.length === 0);
 
