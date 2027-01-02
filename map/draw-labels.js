@@ -2,7 +2,7 @@
  * Draws cities and every name on the map, without letting names overlap.
  */
 (() => {
-  const { CONTENT, ctx, INK, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld, provinceAt } = window.GAME;
+  const { CONTENT, ctx, INK, project, nations, provinces, cities, cam, viewport, minScale, toScreen, toWorld, provinceAt, armyBoxes } = window.GAME;
 
   // What is taken already, by squares of the screen, so that a label is compared only with what is near it
   const SQUARE = 80; // pixels
@@ -125,6 +125,7 @@
 
     const dots = shown.map(({ p }) => ({ x: p.x - 6, y: p.y - 6, w: 12, h: 12 }));
     dots.forEach(take);
+    armyBoxes().forEach(take);
     const cityLabels = shown.filter(({ city }) => city.tier <= tier || priority(city) <= 2);
     // Capitals come first: of nations on the whole map, and of provinces as well up close. Then the
     // names of nations or provinces, then everything else where there is room.

@@ -4,7 +4,7 @@
 (() => {
   const {
     canvas, ctx, SEA, screen, redraw, cam, viewport, stopFlight, minScale, openingView, clampCamera,
-    moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawChosen, drawLabels
+    moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawChosen, drawLabels, moveArmies, drawArmies, updateCard
   } = window.GAME;
 
   let lastTime = 0;
@@ -19,20 +19,22 @@
     if (sharp.view) blit(sharp);
     drawChosen();
     drawLabels();
+    drawArmies();
   }
 
   function frame(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000 || 0);
     lastTime = now;
     moveCamera(dt);
+    moveArmies(dt);
     if (screen.needsDraw) {
       screen.needsDraw = false;
       if (cam.x !== last.x || cam.y !== last.y || cam.scale !== last.scale) lastMove = now;
       Object.assign(last, cam);
       draw();
-    } else if (!isSharp() && now - lastMove > 120) {
-      if (sharpen()) draw();
+      updateCard();
     }
+    if (!isSharp() && now - lastMove > 120 && sharpen()) draw();
     requestAnimationFrame(frame);
   }
 

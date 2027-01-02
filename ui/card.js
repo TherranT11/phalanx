@@ -1,14 +1,15 @@
 /*
- * The card over the map, for the province or the nation that is chosen, and its glow on the map.
+ * The card over the map, for the province, nation or army that is chosen, and its glow on the map.
  */
 (() => {
-  const { CONTENT, ctx, redraw, landPath, cam, viewport } = window.GAME;
+  const { CONTENT, ctx, redraw, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march } = window.GAME;
 
   const card = document.getElementById('card');
   const find = (name) => card.querySelector('.' + name);
   const back = find('back');
-  let province = null; // the one clicked
-  let chosen = null; // that province, or its nation: the one shown
+  let origin = null; // the province or army clicked
+  let chosen = null; // that, or its nation: the one shown
+  let place = null; // where the army shown is
 
   /** A line of the card. With `onClick`, its value is a button. */
   function line(label, value, onClick) {
@@ -27,8 +28,8 @@
   function show(what, nation, lines) {
     chosen = what;
     card.hidden = false;
-    back.hidden = what === province;
-    back.textContent = '‹ ' + province.name;
+    back.hidden = what === origin;
+    back.textContent = '‹ ' + origin.name;
     const flag = find('flag');
     flag.innerHTML = '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[nation.id] + '</svg>';
     flag.title = nation.name;
@@ -51,8 +52,9 @@
     back.focus();
   }
 
-  function chooseProvince(next) {
-    province = next;
+  function chooseProvince(province) {
+    origin = province;
+    chooseArmy(null);
     if (!province) {
       chosen = null;
       card.hidden = true;
@@ -68,9 +70,40 @@
     ]);
   }
 
+  const placeOf = (army) => provinceAt(army)?.name || 'Beyond the borders';
+  function showArmy(army, note = 'Right-click on land to march there.') {
+    origin = army;
+    chooseArmy(army);
+    place = placeOf(army);
+    const hint = document.createElement('p');
+    hint.className = 'note';
+    hint.textContent = note;
+    show(army, army.nation, [
+      line('Nation', army.nation.short || army.nation.name, () => showNation(army.nation)),
+      line('Strength', army.units + ' units'),
+      line(army.route.length ? 'Marching through' : 'Stationed in', place),
+      hint
+    ]);
+  }
+
+  /** Sends the chosen army to a point of the world. */
+  function orderTo(point) {
+    const army = getChosenArmy();
+    if (army) showArmy(army, march(army, point) ? undefined : 'There is no way there over land.');
+  }
+
+  /** Keeps an army's card up to date as it marches. */
+  let marching = false;
+  function updateCard() {
+    const army = getChosenArmy();
+    const now = Boolean(army?.route.length);
+    if (army && chosen === army && (now !== marching || placeOf(army) !== place)) showArmy(army);
+    marching = now;
+  }
+
   /** Lights up the chosen province or nation, on top of the map. */
   function drawChosen() {
-    if (!chosen) return;
+    if (!chosen?.path) return; // an army draws its own
     const px = 1 / cam.scale;
     ctx.save();
     ctx.translate(viewport.w / 2, viewport.h / 2);
@@ -87,9 +120,9 @@
     ctx.restore();
   }
 
-  back.addEventListener('click', () => chooseProvince(province));
+  back.addEventListener('click', () => (getChosenArmy() ? showArmy(origin) : chooseProvince(origin)));
   find('close').addEventListener('click', () => chooseProvince(null));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') chooseProvince(null); });
 
-  Object.assign(window.GAME, { chooseProvince, drawChosen });
+  Object.assign(window.GAME, { chooseProvince, showArmy, orderTo, updateCard, drawChosen });
 })();
