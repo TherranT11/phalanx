@@ -5,7 +5,7 @@
 window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
-    austria: ['Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister']
+    austria: ['Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister']
   }
 };
 
@@ -22,6 +22,11 @@ window.CONTENT.dossiers = {
   'Friedrich von Beck-Rzikowsky': {
     workplace: 'General Staff (K.u.K. Generalstab)',
     portrait: 'images/beck.webp',
+    emblem: 'images/austrian-eagle.webp'
+  },
+  'Edmund von Krieghammer': {
+    workplace: 'Ministry of War (K.u.K. Kriegsministerium)',
+    portrait: 'images/krieghammer.webp',
     emblem: 'images/austrian-eagle.webp'
   },
   'Agenor Gołuchowski': {

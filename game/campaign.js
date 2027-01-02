@@ -8,6 +8,7 @@
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
+  const HEAD = 'Head of the Army';
   const STAFF = 'Chief of Staff of the Army';
   const FOREIGN = 'Foreign Minister';
   const DRAFT = 0.6; // the game calls up a class each spring, while it has more than this part of its first manpower
@@ -383,7 +384,7 @@
   }
 
   /** Sends everything in the force pool to the weakest army. */
-  function actAsStaff(realm) {
+  function actAsHead(realm) {
     const [weakest] = armiesOf(realm).sort((a, b) => strengthOf(a.units) - strengthOf(b.units));
     if (weakest) assign(realm, weakest, realm.pool);
   }
@@ -420,7 +421,7 @@
 
   /** Ends the season for a realm, before the next one comes. Returns sentences. */
   function closeSeason(realm) {
-    if (!isPlayer(realm, STAFF)) actAsStaff(realm);
+    if (!isPlayer(realm, HEAD)) actAsHead(realm);
     const news = deliver(realm);
     const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');

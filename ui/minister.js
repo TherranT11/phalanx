@@ -179,7 +179,7 @@
     const pool = make('div', 'notes');
     const held = campaign.unitsText(mine().pool);
     pool.append(make('h3', '', 'Force Pool'), make('p', held ? '' : 'faint', held || 'Empty'),
-      make('p', 'faint', 'Trained units. The Chief of Staff assigns them to an army when the season ends.'));
+      make('p', 'faint', 'Trained units. The Head of the Army assigns them to an army when the season ends.'));
 
     const status = make('div', 'status', 'Available Directives: ');
     status.append(make('b', '', mine().directives));

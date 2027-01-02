@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('three of them can be chosen', named(await choices(':enabled')) === 'chief of staff of the army,foreign minister,armaments minister');
+  check('four of them can be chosen', named(await choices(':enabled')) === 'head of the army,chief of staff of the army,foreign minister,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -346,14 +346,14 @@ const HELD = {
   check('and the events', await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events)) === told);
   check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
 
-  // The Chief of Staff of the Army
+  // The Head of the Army
   await page.reload();
   await page.click('#start >> text=Start Campaign');
   await page.click('#start >> text=Austria-Hungary');
-  await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
+  await page.click('#start >> text=Edmund von Krieghammer');
   await page.click('#btnCabinet');
   const staff = await cabinet();
-  check('the Chief of Staff has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
+  check('the Head of the Army has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
     && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
   const generals = await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals));
   check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
@@ -465,10 +465,10 @@ const HELD = {
   await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
   await page.evaluate(() => { Math.random = () => 0; }); // the ambitions of the game fail, as they would change morale
   await page.click('#btnCabinet');
-  const openOffice = () => page.click('#cabinet .tabs >> text=War Office');
-  await openOffice();
   const office = await cabinet();
   check('the Chief of Staff has a War Office', ['War Plans', 'Conscription', 'Mobilization'].every((t) => office.toLowerCase().includes(t.toLowerCase())) && /Peace[^]*✓ Now/i.test(office));
+  check('and sees his armies with their strengths and leaders', office.includes('National Morale: 10') && /Army of Galicia\s+Feldzeugmeister Eugen von Albori\s+3\n/.test(office)
+    && /Total Strength\s+11\b/.test(office) && !/Order of Battle|Force Pool\n/i.test(office));
   check('everything in it costs 1 to 3 military directives', office.includes('Available Military Directives: 2')
     && (await page.locator('#cabinet .order .price').allInnerTexts()).join() === '3,2,2,1,2,1,2,3' && await page.isDisabled('[aria-label="Plan R: Prepare"]'));
   const order = (name) => page.click('#cabinet [aria-label="' + name + '"]');
@@ -488,15 +488,19 @@ const HELD = {
   await next('Call Up a Class: Give Order');
   check('a class costs manpower too', (await realm()) === '1,10,11,0,,' && /Call Up a Class: done in Autumn, 1900/.test(await cabinet()));
   await next('Extend Service: Give Order');
-  check('then the plan is ready for five seasons', /Plan B is ready/.test(await news()) && (await realm()) === '1,9,11,0,B,5' && /Until Winter, 1901/.test(await cabinet()) && (await units()).pool === '0,0,5,4');
+  check('then the plan is ready for five seasons', /Plan B is ready/.test(await news()) && (await realm()) === '1,9,11,0,B,5' && /Until Winter, 1901/.test(await cabinet()) && (await units()).pool === '0,0,0,4' && /5 Standard units joined the/.test(await news()));
   await next('Change to Alert');
   check('he mobilizes one step each season', (await realm()) === '1,9,11,1,B,4' && await page.isDisabled('[aria-label="Change to Mobilized"]')
     && (await page.evaluate(() => window.GAME.campaign.state.events[0].text)) === 'The nation of Austria-Hungary has put its army on alert!');
-  const beforeAlert = (await units()).armies.split(',').map(Number);
-  await page.click('#cabinet .pool .commit');
-  await order('More Conscript');
-  await page.click('text=Assign 1 unit');
-  check('on alert, units arrive at once', Number((await units()).armies.split(',')[3]) === beforeAlert[3] + 1);
+  check('on alert, units arrive at once', await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const [army] = campaign.getArmies();
+    const { pool } = campaign.mine();
+    pool[3]++;
+    const had = army.units[3];
+    campaign.assign(army, [0, 0, 0, 1]);
+    return army.units[3] - had;
+  }) === 1);
   await next('Change to Mobilized');
   check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,9,11,2,B,3' && /Alert: −1 Morale/.test(await news()));
   await next();
