@@ -125,7 +125,7 @@ const HELD = {
       unpainted: armies.filter((a) => !a.look.soldier.sheet || !a.look.officer.sheet).map((a) => a.name)
     };
   });
-  const more = { germany: 4, france: 3, britain: 2, russia: 5, ottoman: 2, italy: 2, spain: 2 };
+  const more = { germany: 4, france: 3, britain: 2, russia: 5, ottoman: 2, italy: 2, spain: 2, austria: 3 };
   check('every nation has its number of armies, ' + forces.total + ' in all', forces.counts.every((c) => Number(c.split(' ')[1]) === (more[c.split(' ')[0]] || 1)));
   check('every army stands in its own nation ' + forces.astray, !forces.astray.length);
   check('and has men, uniforms and pictures ' + [...forces.tiny, ...forces.naked, ...forces.unpainted], !forces.tiny.length && !forces.naked.length && !forces.unpainted.length);
@@ -138,7 +138,7 @@ const HELD = {
   check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
   const spot = await at(16.7, 48.6);
   await page.mouse.click(spot[0], spot[1] - 20);
-  check('clicking the army shows its card', /Austro-Hungarian Army/i.test(await text()) && (await text()).includes('Strength: 12 units'));
+  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('Strength: 5 units'));
   await page.mouse.click(...await at(-9, 46), { button: 'right' });
   check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
