@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, armies, provinceAt, campaign, trainsOf, freeTrains, orderBox, desks, parts } = window.GAME;
-  const { commanderOf, make, button, panel, dossier, projectLines, warOptions, strengthText } = parts;
+  const { commanderOf, make, button, panel, dossier, projectLines, casusLine, beSure, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
   const LATER = ['Sack', 'Promote']; // none can be given yet
@@ -183,11 +183,13 @@
     });
     const why = enemy ? campaign.warObstacle(enemy) : 'There is nobody to fight';
     const ask = button('give', 'Petition the Head of State', () => {
-      reply = campaign.decideWar(enemy);
-      refreshBattle();
+      beSure(enemy, () => {
+        reply = campaign.decideWar(enemy);
+        refreshBattle();
+      });
     });
     ask.disabled = Boolean(why);
-    box.append(select, ask, make('p', 'faint', reply || why || strengthText(enemy)));
+    box.append(select, ask, make('p', 'faint', reply || why || strengthText(enemy)), ...(enemy && !reply && !campaign.getEnemies().includes(enemy) ? [casusLine(enemy)] : []));
     return box;
   }
   function refreshBattle() {

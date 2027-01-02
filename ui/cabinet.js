@@ -98,8 +98,8 @@
 
   /** Who leads an army, in words. */
   function commanderOf(army) {
-    const led = CONTENT.commanders[army.nation.id]?.[army.name];
-    return led ? led.rank + ' ' + led.name : 'an unnamed general';
+    const { rank, name } = CONTENT.commanders[army.nation.id][army.name];
+    return rank + ' ' + name;
   }
 
   const shortOf = (id) => nations.find((n) => n.id === id).short;
@@ -109,6 +109,17 @@
   function strengthText(id) {
     const of = (nation) => armies.filter((a) => a.nation.id === nation).reduce((all, a) => all + campaign.strengthOf(a.units), 0);
     return 'Strength: ' + shortOf(id) + ' ' + of(id) + ', ' + shortOf(campaign.mine().nation.id) + ' ' + of(campaign.mine().nation.id) + '.';
+  }
+
+  /** What a war would rest on, as a line, or what it costs to have nothing. */
+  function casusLine(enemy) {
+    const casus = campaign.casusOf(enemy);
+    return make('p', casus ? 'casus' : 'loss', casus ? 'Casus Belli: ' + casus : 'No Casus Belli: −' + CONTENT.war.casus.stability + ' Stability.');
+  }
+  /** Goes on with a war if there is a casus belli, and asks first if there is none. `declare` begins it. */
+  function beSure(enemy, declare) {
+    if (campaign.getEnemies().includes(enemy) || campaign.casusOf(enemy)) declare();
+    else window.GAME.askPlayer('War on ' + shortOf(enemy) + '?', ['You have no Casus Belli.', 'Are you prepared to do this?'], '−' + CONTENT.war.casus.stability + ' Stability', 'Declare War', declare);
   }
 
   /** Who has the upper hand in a war, and why, as lines. */
@@ -185,5 +196,5 @@
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', redraw);
 
-  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, commanderOf, die, handLines, warOptions, strengthText, changeText, projectLines } });
+  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, commanderOf, die, handLines, casusLine, beSure, warOptions, strengthText, changeText, projectLines } });
 })();

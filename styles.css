@@ -188,7 +188,8 @@ html, body {
 #cabinet .order .state { padding: 5px 0 4px; font-weight: 700; text-align: center; color: #3d6b2c; }
 #cabinet .order .price { width: 23px; height: 23px; font-size: 14px; line-height: 21px; text-align: center; color: #fff6df; background: #94281c; border-radius: 50%; }
 #cabinet .order .loss { padding-bottom: 5px; font-weight: 700; color: #94281c; }
-#cabinet .directive .loss { font-weight: 700; color: #94281c; }
+#cabinet .casus { font-weight: 600; color: #3d6b2c; }
+#cabinet .directive .loss, #cabinet .petition .loss, #cabinet .decrees .loss { font-weight: 700; color: #94281c; }
 #cabinet .office .status { margin-top: 12px; }
 #cabinet .ambitions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 #cabinet .ambitions.rows { grid-template-columns: 1fr; }
@@ -329,10 +330,19 @@ html, body {
 #events { position: fixed; top: 64px; right: 0; display: flex; align-items: flex-start; transform: translateX(290px); transition: transform 0.2s; }
 #events.open { transform: none; }
 #events[hidden] { display: none; }
-#events button { padding: 14px 7px; writing-mode: vertical-rl; font: 700 14px/1.1 'Cinzel', Georgia, serif; color: #ecd9ab; cursor: pointer; background: linear-gradient(90deg, #4a3320, #2f2013); border: 2px solid #b08a4a; border-right: 0; border-radius: 8px 0 0 8px; }
-#events button:hover { filter: brightness(1.2); }
-#events button:focus-visible { outline: 3px solid #f7dc7e; outline-offset: 2px; }
-#events .list { width: 290px; max-height: min(420px, calc(100vh - 110px)); overflow-y: auto; padding: 4px 13px 8px; color: #35240f; background: linear-gradient(160deg, #f0e0bb, #d9c193); border: 2px solid #b08a4a; border-right: 0; border-radius: 0 0 0 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+#events > button { padding: 14px 7px; writing-mode: vertical-rl; font: 700 14px/1.1 'Cinzel', Georgia, serif; color: #ecd9ab; cursor: pointer; background: linear-gradient(90deg, #4a3320, #2f2013); border: 2px solid #b08a4a; border-right: 0; border-radius: 8px 0 0 8px; }
+#events > button:hover { filter: brightness(1.2); }
+#events > button:focus-visible { outline: 3px solid #f7dc7e; outline-offset: 2px; }
+#events .page { width: 290px; color: #35240f; background: linear-gradient(160deg, #f0e0bb, #d9c193); border: 2px solid #b08a4a; border-right: 0; border-radius: 0 0 0 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+#events .list { max-height: min(420px, calc(100vh - 230px)); overflow-y: auto; padding: 4px 13px 8px; }
+#events .filters { display: grid; gap: 7px; padding: 8px 12px 9px; border-top: 2px solid #b08a4a; background: rgba(107, 77, 39, 0.14); }
+#events .filters div { display: flex; flex-wrap: wrap; gap: 6px; }
+#events .pill { padding: 5px 11px; font: 600 13px/1.2 'Inter', system-ui, sans-serif; color: #35240f; cursor: pointer; background: #f7eed9; border: 1px solid #7b6540; border-radius: 14px; }
+#events .pill:hover { background: #fffaf0; }
+#events .pill[aria-pressed="true"] { color: #fff6dd; background: #7b3a1c; border-color: #4a2210; }
+#events .pill.flag { width: 36px; height: 25px; padding: 0; border: 2px solid transparent; border-radius: 3px; background: none; }
+#events .pill.flag[aria-pressed="true"] { border-color: #94281c; box-shadow: 0 0 0 1px #94281c; }
+#events .pill:focus-visible { outline: 3px solid #94281c; outline-offset: 1px; }
 #events article { padding: 9px 0 8px; border-top: 1px solid rgba(107, 77, 39, 0.4); }
 #events article:first-child { border: 0; }
 #events h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 3px; font: 700 13.5px/1.25 'Cinzel', Georgia, serif; }
@@ -370,6 +380,8 @@ html, body {
 #worldEvent p { margin: 0 0 10px; }
 #worldEvent .effect { font-weight: 700; }
 #worldEvent .give { margin-top: 10px; padding: 10px 30px; font: 700 15px/1.3 'Inter', system-ui, sans-serif; color: #35240f; cursor: pointer; background: linear-gradient(#ead7a8, #c9a86a); border: 1px solid #7a5c2c; border-radius: 5px; }
+#worldEvent .loss { font-size: 17px; color: #94281c; }
+#worldEvent .sure { display: flex; gap: 12px; justify-content: center; }
 #worldEvent .who { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; text-align: left; }
 #worldEvent .who h2 { margin: 0; font-size: 24px; }
 #worldEvent .portrait { flex: none; width: 92px; height: 118px; object-fit: contain; }

@@ -12,12 +12,76 @@
   tab.addEventListener('click', () => {
     const isOpen = panel.classList.toggle('open');
     tab.setAttribute('aria-expanded', isOpen);
-    list.inert = !isOpen;
+    panel.querySelector('.page').inert = !isOpen;
   });
+
+  // --- The filters: nothing chosen shows everything
+
+  const filters = panel.querySelector('.filters');
+  const KINDS = { alliance: 'Alliances', war: 'Wars' };
+  let isFiltering = false; // whether the choices are open
+  let isByNation = false; // and the flags
+  const kinds = new Set();
+  const chosen = new Set(); // ids of nations
+  const flagOf = (id) => '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[id] + '</svg>';
+  const shortOf = (id) => nations.find((n) => n.id === id).short;
+  const isAbout = ({ nation, text }, id) => nation === id || text.includes(shortOf(id));
+  const isShown = (event) => (!kinds.size || kinds.has(event.kind)) && (!chosen.size || [...chosen].some((id) => isAbout(event, id)));
+
+  function showFilters() {
+    const pill = (text, isOn, act, label = text) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill';
+      b.textContent = text;
+      b.setAttribute('aria-label', label);
+      b.setAttribute('aria-pressed', isOn);
+      b.addEventListener('click', () => {
+        act();
+        showEvents();
+        filters.querySelector('[aria-label="' + label + '"]')?.focus();
+      });
+      return b;
+    };
+    const toggle = (set, value) => () => { if (!set.delete(value)) set.add(value); };
+    const row = (...content) => {
+      const div = document.createElement('div');
+      div.append(...content);
+      return div;
+    };
+    const names = [...[...chosen].map(shortOf), ...[...kinds].map((k) => KINDS[k])];
+    const main = pill(names.length ? 'Filter: ' + names.join(', ') : 'Filter', isFiltering, () => { isFiltering = !isFiltering; }, 'Filter');
+    main.setAttribute('aria-expanded', isFiltering);
+    const rows = [row(main, ...(names.length ? [pill('Show All', false, () => {
+      kinds.clear();
+      chosen.clear();
+    })] : []))];
+    if (isFiltering) {
+      rows.push(row(pill('Nations', isByNation || chosen.size > 0, () => {
+        isByNation = !isByNation;
+        if (!isByNation) chosen.clear();
+      }), ...Object.entries(KINDS).map(([kind, text]) => pill(text, kinds.has(kind), toggle(kinds, kind)))));
+      if (isByNation) {
+        const heard = new Set([...campaign.state.events.map((e) => e.nation), ...chosen]);
+        const flags = row(...nations.filter((n) => heard.has(n.id)).map((n) => {
+          const b = pill('', chosen.has(n.id), toggle(chosen, n.id), n.short);
+          b.classList.add('flag');
+          b.title = n.short;
+          b.innerHTML = flagOf(n.id);
+          return b;
+        }));
+        flags.className = 'flags';
+        rows.push(flags);
+      }
+    }
+    filters.replaceChildren(...rows);
+  }
 
   function showEvents() {
     panel.hidden = false;
-    list.replaceChildren(...campaign.state.events.map(({ turn, nation: id, text }) => {
+    showFilters();
+    const events = campaign.state.events.filter(isShown);
+    list.replaceChildren(...events.map(({ turn, nation: id, text }) => {
       const nation = nations.find((n) => n.id === id);
       const event = document.createElement('article');
       const head = document.createElement('h3');
@@ -30,7 +94,7 @@
       event.append(head, words);
       return event;
     }));
-    if (!list.children.length) list.textContent = 'Nothing has happened yet.';
+    if (!events.length) list.textContent = campaign.state.events.length ? 'Nothing of this kind has happened yet.' : 'Nothing has happened yet.';
   }
 
   // --- World events ----------------------------------------------------------
@@ -89,6 +153,24 @@
   // --- The welcome -----------------------------------------------------------
 
   let onWelcomed = null; // what happens once the player has read it
+  /** Asks the player whether they mean it. `yes` is what the button says, and `act` what it does. */
+  function askPlayer(name, lines, price, yes, act) {
+    const title = make('h2', '', name);
+    title.id = 'worldEventName';
+    const answers = make('div', 'sure');
+    answers.append(...[['Not Now', null], [yes, act]].map(([text, run]) => {
+      const button = make('button', 'give', text);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        dialog.close();
+        run?.();
+      });
+      return button;
+    }));
+    dialog.replaceChildren(title, ...lines.map((text) => make('p', '', text)), make('p', 'effect loss', price), answers);
+    dialog.showModal();
+  }
+
   /** Tells the player who they are, and what is happening in the spring of 1900. */
   function showWelcome({ nation, person, office }, onSeen) {
     const { duties, situations } = CONTENT.welcomes;
@@ -126,5 +208,5 @@
     showWorldEvents();
   });
 
-  Object.assign(window.GAME, { showEvents, showWorldEvents, showWorldEvent, showWelcome });
+  Object.assign(window.GAME, { showEvents, showWorldEvents, showWorldEvent, showWelcome, askPlayer });
 })();

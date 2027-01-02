@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, nations, campaign, seatMinisters, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, die, handLines, warOptions, strengthText } = parts;
+  const { make, button, panel, dossier, die, handLines, casusLine, beSure, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, gainsText } = campaign;
   const { crown } = CONTENT;
 
@@ -13,7 +13,7 @@
   let last = null; // what the last act brought, as an element
   const wordsOf = () => crown.nations[mine().nation.id].words;
   /** Who leads an army, where we know their name. */
-  const generalOf = (army) => CONTENT.commanders[mine().nation.id]?.[army]?.name || 'The commander of the ' + army;
+  const generalOf = (army) => CONTENT.commanders[mine().nation.id][army].name;
   const chosen = {}; // what is chosen in the lists of the cards, by their label
 
   function refreshCourt() {
@@ -192,9 +192,12 @@
     const [options, shortOf] = warOptions();
     const [who, id] = list('War or peace', options);
     const isPeace = campaign.getEnemies().includes(id);
-    return card('Declare War or Ask for Peace', isPeace ? 0 : CONTENT.war.prestige, [...(options.length ? [who, make('p', 'faint', isPeace ? 'Your Foreign Minister puts together terms, for you to approve. This is no decree.' : strengthText(id))] : [make('p', 'faint', 'There is nobody to fight.')])],
+    return card('Declare War or Ask for Peace', isPeace ? 0 : CONTENT.war.prestige, [...(options.length ? [who, make('p', 'faint', isPeace ? 'Your Foreign Minister puts together terms, for you to approve. This is no decree.' : strengthText(id)), ...(isPeace ? [] : [casusLine(id)])] : [make('p', 'faint', 'There is nobody to fight.')])],
       isPeace ? 'Ask for Terms' : 'Declare War', options.length ? campaign.warObstacle(id) : 'There is nobody to fight', () => {
-        tell(isPeace, isPeace ? 'Terms of peace.' : 'War with ' + shortOf(id) + '!', campaign.decideWar(id));
+        beSure(id, () => {
+          tell(isPeace, isPeace ? 'Terms of peace.' : 'War with ' + shortOf(id) + '!', campaign.decideWar(id));
+          refresh();
+        });
       });
   }
 

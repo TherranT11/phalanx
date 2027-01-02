@@ -46,7 +46,7 @@
     unread: [], // the ids of those that the player has not acknowledged
     broken: [], // alliances that nations had to leave: { alliance, member }
     turn: 0, // seasons since the start
-    events: [] // what the world has heard, newest first: { turn, nation (its id), text }
+    events: [] // what the world has heard, newest first: { turn, nation (its id), text, kind (war or alliance, if it is about one) }
   };
   const makeRealm = (nation) => ({
     nation,
@@ -118,9 +118,9 @@
   const plural = (count, word) => count + ' ' + word + (count === 1 ? '' : 's');
 
   /** Tells the world what a nation has done. */
-  function announce({ nation }, text) {
+  function announce({ nation }, text, kind) {
     const name = nation.short.endsWith('Empire') ? 'the ' + nation.short : nation.short;
-    state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text });
+    state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text, ...(kind ? { kind } : {}) });
     state.events.length = Math.min(state.events.length, EVENTS);
   }
 
@@ -206,7 +206,7 @@
   const isLed = (nation) => player?.office === HEAD && player.nation === nation;
   const canLead = (army) => isLed(army.nation);
   const warfare = makeWars({
-    state, realms, announce, between, yearOf, isLed,
+    state, realms, announce: (who, text) => announce(who, text, 'war'), between, yearOf, isLed,
     gunsFor: (...details) => navies.gunsFor(...details),
     coastsOf: (province) => navies.coastsOf(province),
     isFortress: (id) => navies.hasFortress(id),
@@ -242,14 +242,29 @@
     if (warfare.areAllies(realm.nation.id, enemy)) return 'They are our ally';
     return !isOurs && CONTENT.statistics[realm.nation.id].stability < war.calm ? 'The Head of State wants a Stability of ' + war.calm + ' first' : '';
   }
+  /** What gives a nation the right to go to war with another, in words, or '' if nothing does. Who controls a nation answers for it. */
+  function casusOf(realm, enemy) {
+    const ours = realm.nation.id;
+    const { seasons } = CONTENT.war.casus;
+    const foes = [enemy, ...nations.filter((n) => n.under === enemy).map((n) => n.id), ...(nationOf(enemy).under ? [nationOf(enemy).under] : [])];
+    const taken = provinces.find((v) => v.home === realm.nation && v.nation !== realm.nation && foes.includes(v.nation.id));
+    if (taken) return nationOf(taken.nation.id).short + ' holds ' + taken.name + ', which is ours.';
+    const ally = warfare.enemiesOf(enemy).find((id) => id !== ours && CONTENT.alliances.some((a) => a.members.includes(ours) && a.members.includes(id)));
+    if (ally) return nationOf(enemy).short + ' is at war with ' + nationOf(ally).short + ', our ally.';
+    const failed = realm.failures.filter((f) => state.turn - f.turn <= seasons).map((f) => ambitionsOf(realm).find((a) => a.id === f.id)).find((a) => a?.against?.includes(enemy));
+    return failed ? 'They have defied us: ' + failed.name + '.' : '';
+  }
   /** Begins a war, or asks for peace if there is one. Returns what has happened, in words. */
   function decideWar(realm, enemy) {
     if (warObstacle(realm, enemy)) return '';
     if (warfare.warOf(realm.nation.id, enemy)) return talks.ask(realm, enemy);
+    const casus = casusOf(realm, enemy);
+    const { stability } = CONTENT.war.casus;
     realm.hasDecreed = true;
     changePrestige(realm, -CONTENT.war.prestige);
+    if (!casus) change(realm.nation.id, 'stability', -stability);
     warfare.declare(realm.nation.id, enemy);
-    return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.';
+    return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.' + (casus ? '' : ' There was no casus belli: −' + stability + ' Stability.');
   }
   /** Chooses the card that a general plays in the next battle, 0 for none, or undefined to let them choose. */
   function playCard(realm, army, card) {
@@ -597,7 +612,7 @@
       realm.failures.push({ id: ambition.id, turn: state.turn });
     }
     if (crownOf(realm)) changePrestige(realm, isSuccess ? CONTENT.crown.prestige.ambition : -CONTENT.crown.prestige.ambition);
-    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed);
+    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed, ambition.effects.some((e) => e.ally || e.renew) ? 'alliance' : undefined);
     return { roll, bonus, isSuccess };
   }
 
@@ -764,7 +779,7 @@
     commandWar: (realm) => seaWar.command(realm),
     goHome: (realm) => seaWar.goHome(realm)
   });
-  const seaWar = makeSeaWar({ realms, navies, change, announce, between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
+  const seaWar = makeSeaWar({ realms, navies, change, announce: (who, text) => announce(who, text, 'war'), between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
 
   // --- The crown -------------------------------------------------------------
 
@@ -1226,7 +1241,7 @@
         isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
         openEvents, responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
-        getMatter: matterOf, answer, warObstacle, decideWar, playCard,
+        getMatter: matterOf, answer, warObstacle, decideWar, casusOf, playCard,
         talksWith: talks.talksWith, judgeTerms: talks.judge, proposePeace: talks.propose, getPetition: talks.getPetition, approvalObstacle: talks.approvalObstacle, decidePetition: talks.decide, getOffer: talks.getOffer, replyToOffer: talks.reply,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
