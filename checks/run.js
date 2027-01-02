@@ -426,7 +426,11 @@ const HELD = {
     campaign.join({ nation: campaign.mine().nation, office: 'Armaments Minister' });
     for (let i = 0; i < 60; i++) campaign.endSeason();
     return [campaign.yearOf(campaign.state.turn), window.GAME.armies.every((a) => a.units.every((n) => n >= 0)),
-      Object.entries(window.CONTENT.production.points).every(([id, p]) => p.reduce((x, y) => x + y) === window.CONTENT.statistics[id].industry)].join();
+      Object.entries(window.CONTENT.production.points).every(([id, p]) => {
+        // The player has not given out what protected trade has added
+        const left = window.CONTENT.statistics[id].industry - p.reduce((x, y) => x + y);
+        return id === 'austria' ? left >= 0 : left === 0;
+      })].join();
   });
   check('the minister of the game signs at Mürzsteg in its time', (await page.evaluate(() => window.GAME.campaign.mine().fulfilled.length)) === 4 && /Spring, 1903 — Austria-Hungary/.test(await page.evaluate(() => {
     const { events } = window.GAME.campaign.state;
@@ -663,17 +667,63 @@ const HELD = {
     const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
     campaign.state.turn = 24;
     navy.building = [];
+    navy.projects = ['design'];
     campaign.layDown(window.CONTENT.navy.ships[2], 'Battle Fleet');
     return [...found, far, navy.building.length, provinces.length > 0].join();
   });
   check('a dreadnought outdates battleships, and rules the sea: ' + sea, sea === 'austria7/italy6,austria12/italy4 austria,west/adriatic,1,true');
   await page.click('#btnCabinet');
   check('destroyers escort large ships, one for each', await page.evaluate(() => {
-    const { strengthIn } = window.GAME.campaign;
-    return [[0, 0, 0, 3], [0, 2, 0, 1], [0, 2, 0, 3], [1, 0, 0, 1]].map((ships) => strengthIn('adriatic', ships)).join();
+    const { fleets } = window.GAME.campaign.mine().navy;
+    const kept = fleets.map((f) => f.ships);
+    const strengthIn = (sea, ships) => {
+      fleets.forEach((f, i) => { f.ships = i ? [0, 0, 0, 0] : ships; f.sea = sea; });
+      return window.GAME.campaign.strengthIn(sea);
+    };
+    const found = [[0, 0, 0, 3], [0, 2, 0, 1], [0, 2, 0, 3], [1, 0, 0, 1]].map((ships) => strengthIn('baltic', ships)).join();
+    fleets.forEach((f, i) => { f.ships = kept[i]; f.sea = 'adriatic'; });
+    return found;
   }) === '0,5,6,1');
-  check('from 1906 they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
+  check('once designed they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
   await page.keyboard.press('Escape');
+  // Orders and projects. The campaign is in the spring of 1906
+  const orders = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { navy } = campaign.mine();
+    const [battle, cruisers] = navy.fleets;
+    Math.random = () => 0; // no ambition succeeds meanwhile
+    const found = [];
+    const note = () => found.push(campaign.fleetStrength(battle));
+    Object.assign(battle, { ships: [1, 4, 0, 0], order: 'patrol' });
+    note();
+    campaign.commandFleet('Battle Fleet', 'train');
+    note();
+    const news = [...campaign.endSeason(), ...campaign.endSeason()];
+    campaign.commandFleet('Battle Fleet', 'patrol');
+    note();
+    navy.points = 20;
+    campaign.beginProject(window.CONTENT.navy.projects.find((p) => p.id === 'gunnery'));
+    found.push(campaign.projectObstacle(window.CONTENT.navy.projects.find((p) => p.id === 'slipway')));
+    campaign.endSeason();
+    campaign.endSeason();
+    note();
+    Object.assign(battle, { ships: [1, 9, 9, 0] });
+    campaign.commandFleet('Battle Fleet', 'trade');
+    campaign.commandFleet('Cruiser Squadron', 'trade');
+    found.push(battle.order, cruisers.order);
+    Object.assign(cruisers, { sea: 'black', ships: [1, 0, 0, 0] });
+    found.push(campaign.portsOf(cruisers).join('/'));
+    for (let i = 0; i < 4; i++) news.push(...campaign.endSeason());
+    found.push(news.some((t) => t.includes('Protected trade')));
+    campaign.commandFleet('Cruiser Squadron', 'flag', campaign.portsOf(cruisers)[0]);
+    news.push(...campaign.endSeason());
+    found.push(news.some((t) => /The Cruiser Squadron has visited Russia/.test(t)), news.some((t) => t.includes('better trained')));
+    cruisers.sea = 'adriatic';
+    Object.assign(battle, { ships: [1, 2, 1, 0], skill: 0 });
+    navy.projects = ['design'];
+    return found.join();
+  });
+  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,18,trade,patrol,russia/ottoman,true,true,true');
   const guns = await page.evaluate(() => {
     const { campaign, armies, project } = window.GAME;
     window.CONTENT.wars.push({ name: 'A war', year: 1906, turn: 0, members: ['austria', 'italy'] });

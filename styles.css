@@ -248,6 +248,7 @@ html, body {
 #cabinet .building progress { width: 100%; height: 11px; accent-color: #3d6b2c; }
 #cabinet .part { margin: 18px 0 7px; }
 #cabinet .fleet .hand { margin-bottom: 0; }
+#cabinet .fleet .hand + .hand { margin-top: 6px; }
 #cabinet .seas { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 14px; align-items: center; margin-bottom: 9px; font-size: 13.5px; }
 #cabinet .seas div { display: flex; flex-wrap: wrap; gap: 4px 7px; }
 #cabinet .seas div span:not(.flag) { padding: 1px 6px; border: 1px solid transparent; border-radius: 4px; }

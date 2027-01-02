@@ -5,7 +5,7 @@
   const { CONTENT, campaign, desks, parts } = window.GAME;
   const { make, button, panel, dossier, plural } = parts;
   const { navy: rules } = CONTENT;
-  const { mine } = campaign;
+  const { state, mine, seasonOf } = campaign;
 
   let chosen = ''; // the name of the fleet that new ships join
 
@@ -41,7 +41,7 @@
     };
     const table = make('table', 'navies');
     const head = make('tr');
-    head.append(make('th', '', 'The Navies'), ...campaign.openShips().map(({ id, name }) => {
+    head.append(make('th', '', 'The Navies'), ...campaign.knownShips().map(({ id, name }) => {
       const th = make('th');
       th.append(drawing(id));
       th.title = name + 's';
@@ -52,7 +52,7 @@
       const tr = make('tr', n === nation ? 'own' : '');
       const name = make('td');
       name.append(flag(n), n.short);
-      tr.append(name, ...campaign.openShips().map((ship) => make('td', '', ships[rules.ships.indexOf(ship)] || '–')));
+      tr.append(name, ...campaign.knownShips().map((ship) => make('td', '', ships[rules.ships.indexOf(ship)] || '–')));
       return tr;
     }));
     overview.replaceChildren(figure('National Morale', CONTENT.statistics[nation.id].morale), figure('Ship Points saved', navy.points),
@@ -81,7 +81,27 @@
         refresh();
       }, ship.name + ': Lay Down');
       lay.disabled = Boolean(why);
-      card.append(title, drawing(ship.id), make('p', 'gains', ship.escorts ? 'Escort +' + ship.escorts : 'Strength ' + ship.strength), make('p', '', ship.later && campaign.openShips().length === rules.ships.length ? ship.later : ship.about), lay);
+      card.append(title, drawing(ship.id), make('p', 'gains', ship.escorts ? 'Escort +' + ship.escorts : 'Strength ' + ship.strength), make('p', '', ship.later && campaign.knownShips().length === rules.ships.length ? ship.later : ship.about), lay);
+      return card;
+    }));
+
+    const projects = make('div', 'ambitions decrees');
+    projects.style.gridTemplateColumns = '1fr 1fr';
+    projects.append(...campaign.openProjects().map((project) => {
+      const card = make('article', 'ambition');
+      const title = make('h3', '', project.name);
+      const cost = make('b', 'price', project.cost);
+      cost.title = 'Ship Points';
+      title.append(cost);
+      const isOurs = navy.project?.id === project.id;
+      const why = campaign.projectObstacle(project);
+      const begin = button('give', isOurs ? 'Done in ' + seasonOf(state.turn + navy.project.left) : 'Begin', () => {
+        campaign.beginProject(project);
+        refresh();
+      }, project.name + ': Begin');
+      begin.disabled = Boolean(why);
+      begin.title = why;
+      card.append(title, make('p', 'gains', project.about), make('p', 'faint', plural(project.seasons, 'season')), begin);
       return card;
     }));
 
@@ -108,17 +128,36 @@
       const sea = rules.seas.find((s) => s.id === fleet.sea);
       const title = make('h3', '', fleet.name);
       title.append(make('span', '', ' - ' + sea.name));
-      const routes = make('div', 'hand');
-      routes.append(...campaign.routesOf(fleet).map((to) => {
-        const b = button('card-choice', 'Sail to the ' + to.name, () => {
-          campaign.sail(fleet.name, to.id);
+      const choice = (text, about, why, isOn, act, label) => {
+        const b = button('card-choice', text, () => {
+          act();
           refresh();
-        }, fleet.name + ': ' + to.name);
-        b.disabled = fleet.hasSailed;
-        b.title = fleet.hasSailed ? 'One sea each season' : '';
+          actions.querySelector('[aria-label="' + label + '"]:enabled')?.focus();
+        }, label);
+        b.disabled = Boolean(why);
+        b.title = why || about;
+        b.setAttribute('aria-pressed', isOn);
         return b;
+      };
+      const orders = make('div', 'hand');
+      orders.append(...rules.orders.flatMap(({ id, name, about }) => {
+        const why = campaign.fleetObstacle(fleet, id);
+        // A button for each power that can be visited
+        const hosts = id === 'flag' && !why ? campaign.portsOf(fleet) : [''];
+        return hosts.map((host) => {
+          const text = name + (host && ': ' + campaign.nameOf(host));
+          return choice(text, about, why, fleet.order === id && fleet.host === host, () => campaign.commandFleet(fleet.name, id, host), fleet.name + ': ' + text);
+        });
       }));
-      entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + campaign.strengthIn(fleet.sea, fleet.ships) + (!campaign.strengthIn(fleet.sea, fleet.ships) && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'), routes);
+      const routes = make('div', 'hand');
+      routes.append(...campaign.routesOf(fleet).map((to) => choice('Sail to the ' + to.name, 'It patrols there.', fleet.hasSailed ? 'One sea each season' : '', false,
+        () => campaign.sail(fleet.name, to.id), fleet.name + ': ' + to.name)));
+      const strength = campaign.fleetStrength(fleet);
+      const now = rules.orders.find((o) => o.id === fleet.order);
+      const done = { train: fleet.drill, trade: fleet.guarded }[fleet.order];
+      entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + strength + (fleet.skill ? ', with +' + fleet.skill + ' from training' : '')
+        + (!strength && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'),
+      make('p', 'faint', now.about + (done === undefined ? '' : ' Done so far: ' + done + ' of ' + now.seasons + '.')), orders, routes);
       return entry;
     });
 
@@ -136,8 +175,10 @@
 
     actions.replaceChildren(make('h3', '', 'Shipyards'), cards, joins,
       ...(building.length ? building : [make('p', 'faint', 'No ship is being built. Points are saved up, for 20 at most.')]),
-      make('p', 'faint', rules.slips + ' ships at a time, and up to ' + rules.pace + ' points into each in a season.'),
-      make('h3', 'part', 'Fleets'), ...fleets, make('h3', 'part', 'Naval Superiority'), seas,
+      make('p', 'faint', campaign.slipsOf() + ' ships at a time, and up to ' + rules.pace + ' points into each in a season.'),
+      make('h3', 'part', 'Fleets'), ...fleets,
+      ...(projects.children.length ? [make('h3', 'part', 'Projects'), projects] : []),
+      make('h3', 'part', 'Naval Superiority'), seas,
       make('p', 'faint', 'You rule a sea when you are ' + rules.superiority + ' stronger than any other navy there. Your ships’ guns then add ' + rules.guns + ' Strength to your battles on its coasts.'));
   }
 

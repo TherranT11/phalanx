@@ -540,7 +540,9 @@
   const navies = makeNavies({
     state, realms, yearOf, announce, hasFulfilled,
     changePrestige: (...details) => changePrestige(...details),
-    pointsFor: (realm) => pointsOf(realm)[SHIPS]
+    pointsFor: (realm) => pointsOf(realm)[SHIPS],
+    addHeavy, hostsOf: (realm) => hostsOf(realm),
+    winOver: (realm, id) => { realm.visit = id; }
   });
 
   // --- The crown -------------------------------------------------------------
@@ -926,7 +928,7 @@
   Object.assign(window.GAME, {
     campaign: {
       state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
-      getSeas: navies.getSeas, openShips: navies.openShips, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
+      getSeas: navies.getSeas, knownShips: navies.knownShips, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
@@ -935,7 +937,9 @@
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
-        getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn,
+        getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
+        openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
+        openProjects: navies.openProjects, projectObstacle: navies.projectObstacle, beginProject: navies.beginProject,
         getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))
     }

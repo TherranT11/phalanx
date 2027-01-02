@@ -109,7 +109,7 @@
     ctx.fillText(text, spot[0], spot[1]);
   }
 
-  const CHIP = { w: 46, h: 17 };
+  const CHIP = { w: 54, h: 17 };
   /** Where the strength of each navy is shown: in a column for each sea, under its name. */
   const fleetChips = () => (window.GAME.campaign?.getSeas() || []).flatMap(({ at, fleets, ruler }) => {
     const p = toScreen(project(...at));
