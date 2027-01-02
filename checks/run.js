@@ -111,7 +111,7 @@ const HELD = {
   check('the Cabinet button opens the dossier', /Alfred von Kropatschek — Armaments Minister/i.test(dossier) && dossier.includes('Role: Armaments Minister'));
   check('with its pictures', await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].length === 2
     && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
-  check('there are three directives, and none to spend', /Army Expansion/i.test(dossier) && /State Arsenal Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
+  check('there are four directives, and none to spend', /Army Expansion/i.test(dossier) && /State Arsenal Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
     && await page.locator('#cabinet .give:enabled').count() === 0);
   check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 8);
   check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
@@ -298,9 +298,9 @@ const HELD = {
   check('production unlocks each season', await page.isEnabled('#cabinet .commit') && (await cabinet()).includes('Available Directives: 6'));
   check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
   await give('Army Expansion: Give Directive');
-  check('giving one leaves the others', await page.locator('#cabinet .directive').count() === 2 && !(await page.isVisible('[aria-label="Army Expansion: Give Directive"]')));
+  check('giving one leaves the others', await page.locator('#cabinet .directive').count() === 3 && !(await page.isVisible('[aria-label="Army Expansion: Give Directive"]')));
   await give('Army Modernization: Upgrade 3 Conscript to Standard');
-  check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 1 && await page.isDisabled('[aria-label="State Arsenal Expansion: Give Directive"]'));
+  check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 2 && await page.isDisabled('[aria-label="State Arsenal Expansion: Give Directive"]'));
   check('small nations add one unit, for less', await page.evaluate(() => {
     const { campaign, nations } = window.GAME;
     const expansion = campaign.directiveOf('expansion');
@@ -382,14 +382,14 @@ const HELD = {
   // Luck with the ambitions decides how soon
   const isDone = () => page.evaluate(() => {
     const { used, projects } = window.GAME.campaign.mine();
-    return used.length === 3 && !projects.length;
+    return used.length === 4 && !projects.length;
   });
-  for (let i = 0; i < 12 && !(await isDone()); i++) await end();
+  for (let i = 0; i < 16 && !(await isDone()); i++) await end();
   await end();
   check('the minister of the game also modernizes and builds arsenals, then saves up no more for it', await page.evaluate(() => {
     const { used, projects } = window.GAME.campaign.mine();
     return [...used].sort().join() + projects.length;
-  }) === 'arsenals,expansion,modernization0' && (await made()).split(',')[5] === '0');
+  }) === 'arsenals,expansion,frontier,modernization0' && (await made()).split(',')[5] === '0');
 
   // The Foreign Minister
   await page.reload();
@@ -484,7 +484,7 @@ const HELD = {
   await page.click('#start >> text=Start Campaign');
   await page.click('#start >> text=Austria-Hungary');
   await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
-  await page.evaluate(() => { window.GAME.campaign.mine().used.push('arsenals'); }); // the Armaments Minister does not save up for them
+  await page.evaluate(() => { window.GAME.campaign.mine().used.push('arsenals', 'frontier'); }); // the Armaments Minister does not save up for them
   await page.evaluate(() => { Math.random = () => 0; }); // the ambitions of the game fail, as they would change morale
   await page.click('#btnCabinet');
   const office = await cabinet();
@@ -831,6 +831,7 @@ const HELD = {
     const realm = campaign.mine();
     Math.random = () => 0.4; // a 3: no drift
     realm.moods = [3, 1, 3, 3, 3];
+    realm.used.push('frontier'); // fortifications would add to stability
     realm.laws.push({ id: 'command', turn: campaign.state.turn });
     statistics.austria.stability = 6;
     const has = (id) => campaign.getOpenBills().some((b) => b.id === id);
@@ -1212,7 +1213,7 @@ const HELD = {
   await page.reload();
   await page.click('#start >> text=Start Campaign');
   await page.click('#start >> text=Germany');
-  check('Germany has its Armaments Minister', named(await choices(':enabled')) === 'armaments minister');
+  check('Germany has two offices', named(await choices(':enabled')) === 'head of government,armaments minister');
   await page.click('#start >> text=Friedrich Alfred Krupp');
   await page.click('#btnCabinet');
   const krupp = await cabinet();
@@ -1226,7 +1227,7 @@ const HELD = {
   check('the arsenals cost 3', /Available Directives: 0/.test(await cabinet()) && /State Arsenal Expansion: done in Summer, 1900/.test(await cabinet()));
   await page.keyboard.press('Escape');
   await end();
-  check('and a season later there is more industry, and 2 units', /State Arsenal Expansion: \+1 Industrial Production, and 2 Standard units joined the Force Pool\. There is a new point to allocate\./.test(await news())
+  check('and a season later there is more industry, and 2 units', /State Arsenal Expansion: \+1 Industrial Production\. 2 Standard units joined the Force Pool\. There is a new point to allocate\./.test(await news())
     && await page.evaluate(() => [window.CONTENT.statistics.germany.industry, ...window.GAME.campaign.mine().pool].join()) === '7,0,0,2,0');
   await page.click('#btnCabinet');
   check('the new point can be allocated', /Total Allocated: 6 \/ 7/.test(await cabinet()));
@@ -1236,6 +1237,60 @@ const HELD = {
     const { realms } = window.GAME.campaign.getSave();
     return Object.values(realms).filter((r) => r.used.includes('arsenals')).length;
   }) === 8);
+
+  // Fortifications: a card is drawn, and the lowest discarded
+  const dugIn = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const realm = campaign.mine();
+    const { germany } = window.CONTENT.statistics;
+    realm.used = [];
+    realm.projects = [];
+    realm.directives = 4;
+    germany.stability = 5;
+    const generals = Object.values(realm.generals);
+    for (const g of generals) Object.assign(g, { command: 2, hand: [1, 3] });
+    campaign.give(campaign.directiveOf('frontier'));
+    const found = [realm.directives, realm.projects[0].left];
+    campaign.endSeason();
+    campaign.endSeason();
+    found.push(generals.every((g) => g.hand.join() === '1,3'), germany.stability);
+    Math.random = () => 0.99; // a 5
+    const told = campaign.endSeason().find((t) => t.startsWith('Frontier')) || '';
+    found.push(generals.every((g) => g.hand.join() === '3,5'), germany.stability - 5);
+    return found.join() + ' ' + told;
+  });
+  check('fortifications ' + dugIn, dugIn.startsWith('0,3,true,') && dugIn.includes(',true,') && /\+1 Stability\. Every commander drew a Battle Card, and discarded their lowest\.$/.test(dugIn));
+
+  // The Chancellor of Germany
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Germany');
+  await page.click('#start >> text=Prince Hohenlohe');
+  await page.click('#btnCabinet');
+  const reichstag = await cabinet();
+  check('the Chancellor faces the parties', /The Reichstag/i.test(reichstag) && /Mood of the Parties/i.test(reichstag) && /Social Democrats\s+2 Angry/.test(reichstag)
+    && await page.waitForFunction(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false));
+  check('with five bills', (await bills()) === 'navy,army,insurance,miners,lessons');
+  await rolls(2);
+  const ships = () => page.evaluate(() => window.GAME.campaign.mine().navy.points);
+  const had = await ships();
+  await page.click('[aria-label="Second Navy Law: Vote"]');
+  check('the navy law brings ship points, and angers the workers', /Passed! Second Navy Law: rolled 2 \+ 2 = 4/.test(await cabinet()) && await ships() === had + 4 && await page.evaluate(() => window.GAME.campaign.mine().moods.join('')) === '45512');
+  await rolls(3);
+  await page.keyboard.press('Escape');
+  await end();
+  check('a hostile party costs stability', /The Social Democrats have called a general strike: −1 Stability/.test(await news()));
+  await page.click('#btnCabinet');
+  await page.click('[aria-label="Workers’ Insurance: Decree"]');
+  check('he can dissolve the Reichstag', /Passed! Workers’ Insurance, after new elections/.test(await cabinet())
+    && await page.evaluate(() => window.GAME.campaign.state.events[0].text) === 'The nation of Germany has dissolved the Reichstag, and passed a bill: Workers’ Insurance.');
+  check('each party has a bill when angry and when happy', await page.evaluate(() => {
+    const { bills: all, peoples } = window.CONTENT.parliament.nations.germany;
+    return peoples.every((p) => all.some((b) => b.when?.people === p.id && b.when.atMost) && all.some((b) => b.when?.people === p.id && b.when.atLeast))
+      && all.every((b) => [...b.pleases, ...(b.angers || [])].every((id) => peoples.some((p) => p.id === id)));
+  }));
+  await page.keyboard.press('Escape');
 
   // War at sea
   await page.reload();

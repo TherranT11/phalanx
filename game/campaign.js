@@ -22,7 +22,7 @@
   const SUCCESS = 4; // what the die must reach for an ambition
   const SETBACK = 2; // seasons before an ambition can be tried again after a failure
   const LIMITS = { morale: [0, 20], stability: [1, 8], industry: [0, 20], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
-  const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
+  const LABELS = { morale: 'Morale', stability: 'Stability', industry: 'Industrial Production', resources: 'Natural Resources', manpower: 'Manpower' };
   const EVENTS = 200; // events that are remembered
   const FIRM = 3; // points that a minister gives to what the head of state has asked for
   const HASTE = 0.5; // how likely another power is to give a directive in a season when it can
@@ -378,12 +378,28 @@
   /** Does what a directive promised. Returns a sentence about it. */
   function finish(realm, { id, upgrade }) {
     const directive = directiveOf(id);
-    if (directive.adds) {
-      const count = expansionOf(realm, directive);
-      realm.pool[rank(directive.adds.quality)] += count;
-      if (directive.industry) change(realm.nation.id, 'industry', directive.industry);
-      return directive.name + ': ' + (directive.industry ? '+' + directive.industry + ' Industrial Production, and ' : '') + plural(count, directive.adds.quality + ' unit') + ' joined the Force Pool.'
-        + (directive.industry && isPlayer(realm, MINISTER) ? ' There is a new point to allocate.' : '');
+    if (!directive.upgrades) {
+      const { adds, effects, redraw } = directive;
+      const told = [];
+      if (effects) {
+        gain(realm, effects);
+        told.push(gainsText(effects));
+      }
+      if (adds) {
+        const count = expansionOf(realm, directive);
+        realm.pool[rank(adds.quality)] += count;
+        told.push(plural(count, adds.quality + ' unit') + ' joined the Force Pool.');
+      }
+      if (redraw) {
+        for (const general of Object.values(realm.generals)) {
+          general.hand.push(drawCard(between));
+          general.hand.splice(general.hand.indexOf(Math.min(...general.hand)), 1);
+          if (general.play && !general.hand.includes(general.play)) delete general.play;
+        }
+        told.push('Every commander drew a Battle Card, and discarded their lowest.');
+      }
+      if (effects?.industry && isPlayer(realm, MINISTER)) told.push('There is a new point to allocate.');
+      return directive.name + ': ' + told.join(' ');
     }
     const { count, from, to } = directive.upgrades[upgrade];
     for (let i = 0; i < count; i++) {
@@ -569,6 +585,9 @@
   /** The peoples of a realm, with their mood now. */
   const peopleOf = (realm) => (chamberOf(realm)?.peoples || []).map((p, i) => ({ ...p, mood: realm.moods[i] }));
   const moodOf = (realm, people) => peopleOf(realm).find((p) => p.id === people).mood;
+  /** What a nation calls its parliament and what belongs to it. */
+  const wordsOf = (realm) => ({ ...parliament.words, ...chamberOf(realm).words });
+  const moodName = (realm, mood) => (mood === 1 ? wordsOf(realm).worst : parliament.moods[mood - 1]);
   const billOf = (realm, id) => chamberOf(realm).bills.find((b) => b.id === id);
 
   /** Changes the mood of a people. Returns by how much. */
@@ -620,12 +639,12 @@
   /** What a bill, a minister or a decision changes, in words. */
   function gainsText(effects) {
     const signed = (n, text) => (n > 0 ? '+' : '−') + Math.abs(n) + ' ' + text;
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    const { heavy, ships, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
     if (reform) return 'The constitution comes back. ' + gainsText(constitutionOf().effects) + ' Every people is happier: +1 Mood. There will be no revolution.';
     const porteRealm = realms.find((realm) => realm.porte);
     const named = (id) => Object.values(parliament.nations).flatMap((n) => n.peoples).find((p) => p.id === id).name;
     const parts = [...Object.entries({ ...LABELS, ...SPOILS, ...TREASURY }).filter(([key]) => effects[key] && (!TREASURY[key] || porteRules.counts(porteRealm, key))).map(([key, label]) => signed(effects[key], label)),
-      ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
+      ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(ships ? [signed(ships, 'Ship Points')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
       ...(prestige ? [signed(prestige, 'Prestige')] : []), ...Object.entries(moods).map(([id, by]) => named(id) + ' ' + signed(by, 'Mood')),
       ...Object.entries(loyalty).map(([office, by]) => office + ' ' + signed(by, 'Loyalty')), ...(favor ? ['his ' + signed(favor, 'Favor')] : []),
       ...(visit ? ['+1 to the next ambition that involves ' + nationOf(visit).short] : [])];
@@ -636,7 +655,7 @@
 
   /** Gives a realm what `gainsText` tells of. */
   function gain(realm, effects) {
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    const { heavy, ships, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
     if (reform) {
       enact(realm, constitutionOf(), 'has issued an edict: ' + constitutionOf().name + '.');
       Object.assign(realm.porte, { suspicion: 0, revolution: 0 });
@@ -645,6 +664,7 @@
     for (const kind of Object.keys(SPOILS)) realm[kind] = Math.max(0, Math.min(MOST, realm[kind] + (effects[kind] || 0)));
     if (realm.porte) for (const what of Object.keys(TREASURY)) if (effects[what]) porteRules.add(realm, what, effects[what]);
     if (heavy) addHeavy(realm, heavy);
+    if (ships) realm.navy.points = Math.min(MOST, realm.navy.points + ships);
     if (units) realm.pool[rank(units[0])] += units[1];
     if (prestige) changePrestige(realm, prestige);
     for (const [people, by] of Object.entries(moods)) sway(realm, people, by);
@@ -665,7 +685,7 @@
     const isPassed = isDecree || roll + bonus >= parliament.success;
     if (isDecree) change(realm.nation.id, 'stability', -parliament.decree);
     if (!isPassed) return { roll, bonus, isPassed };
-    enact(realm, bill, 'has passed a bill' + (isDecree ? ' by emergency decree' : '') + ': ' + bill.name + '.');
+    enact(realm, bill, (isDecree ? wordsOf(realm).news : 'has passed a bill') + ': ' + bill.name + '.');
     return { roll, bonus, isPassed };
   }
 
@@ -690,14 +710,14 @@
       gain(realm, bill.late);
       news.push(bill.name + ': it did not pass in time. ' + billText({ effects: bill.late }));
     }
-    for (const { name } of peopleOf(realm).filter((p) => p.mood === 1)) {
+    for (const { name, riots = 'are rioting' } of peopleOf(realm).filter((p) => p.mood === 1)) {
       change(id, 'stability', -parliament.riot);
-      news.push('The ' + name + ' are rioting: −' + parliament.riot + ' Stability.');
+      news.push('The ' + name + ' ' + riots + ': −' + parliament.riot + ' Stability.');
     }
     const by = parliament.drift[between([1, 6])];
     if (by) {
       const { id: people, name } = peopleOf(realm)[between([0, realm.moods.length - 1])];
-      if (sway(realm, people, by)) news.push('The ' + name + ' are ' + (by > 0 ? 'happier' : 'less happy') + ' than they were: ' + parliament.moods[moodOf(realm, people) - 1] + '.');
+      if (sway(realm, people, by)) news.push('The ' + name + ' are ' + (by > 0 ? 'happier' : 'less happy') + ' than they were: ' + moodName(realm, moodOf(realm, people)) + '.');
     }
     return news;
   }
@@ -1128,7 +1148,7 @@
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({

@@ -9,10 +9,13 @@
  *                   A bill for an angry people always comes up when that people riots
  *           due           years by whose end it must have passed, or `late` happens. It comes up five years before
  *           pleases, angers   whose mood goes up or down by 1 when it passes
- *           effects       statistics, heavy (points), directives, political, military, units: [quality, count]
+ *           effects       statistics, heavy (points), directives, political, military, ships (ship points), units: [quality, count]
+ * words     what a nation calls its parliament, its peoples and its decrees, if not as in `words` below.
+ *           `worst` is the mood at 1, and `riots` of a people what it does then
  */
 window.CONTENT.parliament = {
   moods: ['Rioting', 'Angry', 'Restless', 'Content', 'Happy', 'Loyal'],
+  words: { name: 'Parliament', group: 'people', groups: 'Peoples', worst: 'Rioting', decree: 'Decree', passes: 'by emergency decree', news: 'has passed a bill by emergency decree' },
   content: 4, // the mood from which a people supports what pleases it
   success: 4, // what the die must reach
   decree: 1, // stability that an emergency decree costs
@@ -21,9 +24,55 @@ window.CONTENT.parliament = {
   drift: { 1: -1, 2: -1, 6: 1 },
   // What foreign ambitions do to moods
   reactions: { bosnia: { southSlavs: -1 }, serbia: { southSlavs: 1 }, triple: { germans: 1 }, murzsteg: { czechs: 1 },
-    egypt: { arabs: 1 }, crete: { turks: 1 }, bulgaria: { macedonians: 1 }, kuwait: { arabs: 1 }, caliph: { arabs: 1 }, capitulations: { turks: 1 } },
+    egypt: { arabs: 1 }, crete: { turks: 1 }, bulgaria: { macedonians: 1 }, kuwait: { arabs: 1 }, caliph: { arabs: 1 }, capitulations: { turks: 1 }, railway: { liberals: 1 } },
 
   nations: {
+    germany: {
+      words: {
+        name: 'The Reichstag', group: 'party', groups: 'Parties', worst: 'Hostile',
+        decree: 'Dissolve', passes: 'after new elections', news: 'has dissolved the Reichstag, and passed a bill'
+      },
+      peoples: [
+        { id: 'conservatives', name: 'Conservatives', mood: 4, riots: 'refuse every vote' },
+        { id: 'liberals', name: 'National Liberals', mood: 4, riots: 'have broken with the government' },
+        { id: 'catholics', name: 'Catholics', mood: 4, riots: 'block the budget' },
+        { id: 'workers', name: 'Social Democrats', mood: 2, riots: 'have called a general strike' },
+        { id: 'prussianPoles', name: 'Poles', mood: 2, riots: 'are on strike, from the schools to the mines' }
+      ],
+      bills: [
+        { id: 'navy', name: 'Second Navy Law', about: 'Twice as many battleships, to rival the British.', pleases: ['liberals', 'catholics'], angers: ['workers'], effects: { ships: 4, morale: 1 } },
+        { id: 'army', name: 'Army Bill', about: 'More recruits, for five years more.', again: 5, pleases: ['conservatives', 'liberals'], angers: ['workers'], effects: { manpower: 2 } },
+        { id: 'insurance', name: 'Workers’ Insurance', about: 'Bismarck began it. Go further.', again: 6, pleases: ['workers', 'catholics'], effects: { stability: 1 } },
+        {
+          id: 'finance', name: 'Imperial Finance Reform', about: 'The fleet has to be paid for, and nobody wants to pay.', due: [1909],
+          pleases: ['conservatives', 'catholics'], angers: ['liberals'], effects: { heavy: 2 }, late: { stability: -1, morale: -2 }
+        },
+
+        // Tied to their years
+        { id: 'canal', name: 'Mittelland Canal', about: 'From the Rhine to the Elbe. Farmers fear cheap grain.', from: 1901, pleases: ['liberals'], angers: ['conservatives'], effects: { heavy: 4 } },
+        { id: 'tariff', name: 'The Bülow Tariff', about: 'A wall against foreign grain. Bread will cost more.', from: 1902, pleases: ['conservatives', 'catholics'], angers: ['workers'], effects: { resources: 2 } },
+        { id: 'children', name: 'Children out of the Workshops', about: 'School in the morning, and no night work.', from: 1903, pleases: ['workers', 'catholics'], effects: { morale: 1 } },
+        { id: 'jesuits', name: 'Soften the Jesuit Law', about: 'Let the fathers come home.', from: 1904, pleases: ['catholics', 'prussianPoles'], angers: ['liberals'], effects: { stability: 1 } },
+        { id: 'allowances', name: 'Pay for Deputies', about: 'So that a poor man can sit here too.', from: 1906, pleases: ['workers', 'catholics'], angers: ['conservatives'], effects: { political: 2 } },
+        { id: 'expropriation', name: 'Expropriation in Posen', about: 'Take Polish estates for German settlers.', from: 1908, pleases: ['conservatives', 'liberals'], angers: ['prussianPoles'], effects: { resources: 1 } },
+        { id: 'alsace', name: 'A Constitution for Alsace-Lorraine', about: 'A parliament of its own in Strasbourg.', from: 1911, pleases: ['catholics', 'workers'], angers: ['conservatives'], effects: { stability: 1 } },
+        { id: 'greatArmy', name: 'The Great Army Bill', about: 'The largest in the history of the Empire.', from: 1913, pleases: ['conservatives', 'liberals'], effects: { units: ['Standard', 4] } },
+        { id: 'auxiliary', name: 'Auxiliary Service Law', about: 'In a war, every man works for it.', from: 1916, pleases: ['conservatives', 'catholics'], effects: { manpower: 1, directives: 2 } },
+        { id: 'suffrage', name: 'Equal Votes in Prussia', about: 'One man, one vote, before it is too late.', from: 1917, pleases: ['workers', 'catholics', 'prussianPoles'], angers: ['conservatives'], effects: { stability: 2 } },
+
+        // Tied to the mood of a party
+        { id: 'estates', name: 'Relief for the Estates', about: 'The great farms of the East are in debt.', when: { people: 'conservatives', atMost: 2 }, again: 6, pleases: ['conservatives'], angers: ['liberals'], effects: { stability: 1, resources: -1 } },
+        { id: 'volunteers', name: 'Sons of the Junkers', about: 'They bring their own regiments.', when: { people: 'conservatives', atLeast: 5 }, again: 6, pleases: ['conservatives'], effects: { units: ['Standard', 2] } },
+        { id: 'cartels', name: 'Protect the Cartels', about: 'Coal and steel ask for a free hand.', when: { people: 'liberals', atMost: 2 }, again: 6, pleases: ['liberals'], angers: ['conservatives'], effects: { stability: 1 } },
+        { id: 'loan', name: 'A Loan from the Ruhr', about: 'The steelworks lend to the Empire.', when: { people: 'liberals', atLeast: 5 }, again: 6, pleases: ['liberals'], effects: { heavy: 3 } },
+        { id: 'churchSchools', name: 'Schools for the Church', about: 'Bishops want a say in lessons again.', when: { people: 'catholics', atMost: 2 }, again: 6, pleases: ['catholics'], angers: ['liberals'], effects: { stability: 1 } },
+        { id: 'charity', name: 'Catholic Workers’ Clubs', about: 'Bread, song and no revolution.', when: { people: 'catholics', atLeast: 5 }, again: 6, pleases: ['catholics'], effects: { morale: 2 } },
+        { id: 'miners', name: 'Shorter Shifts in the Mines', about: 'The pits of the Ruhr are close to a strike.', when: { people: 'workers', atMost: 2 }, again: 6, pleases: ['workers'], angers: ['liberals'], effects: { stability: 1 } },
+        { id: 'truce', name: 'Truce with the Unions', about: 'No strikes, while the orders last.', when: { people: 'workers', atLeast: 5 }, again: 6, pleases: ['workers'], effects: { directives: 2 } },
+        { id: 'lessons', name: 'Polish in Religious Lessons', about: 'Children were beaten for praying in Polish.', when: { people: 'prussianPoles', atMost: 2 }, again: 6, pleases: ['prussianPoles'], angers: ['conservatives'], effects: { stability: 1 } },
+        { id: 'silesians', name: 'Miners’ Battalions', about: 'Volunteers from Upper Silesia.', when: { people: 'prussianPoles', atLeast: 5 }, again: 6, pleases: ['prussianPoles'], effects: { units: ['Conscript', 4] } }
+      ]
+    },
     austria: {
       peoples: [
         { id: 'germans', name: 'Germans', mood: 4 },

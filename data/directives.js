@@ -7,7 +7,8 @@
  * seasons    how long it takes
  * about      a sentence for its card
  * adds       units of a quality for the force pool: a `count`, or one for every so many provinces, and at least one
- * industry   what it adds to industrial production
+ * effects    what it changes, written like the effects in data/parliament.js
+ * redraw     every general draws a battle card, and then discards the lowest in hand
  * upgrades   the player chooses one: `count` units of a quality become the next better one
  */
 window.CONTENT.qualities = ['Elite', 'Veteran', 'Standard', 'Conscript'];
@@ -22,7 +23,7 @@ window.CONTENT.directives = {
       about: 'Upgrade national manufacturing plants to increase base firearm and equipment output.',
       cost: 3,
       seasons: 1,
-      industry: 1,
+      effects: { industry: 1 },
       adds: { quality: 'Standard', count: 2 }
     },
     {
@@ -35,6 +36,15 @@ window.CONTENT.directives = {
         { count: 3, from: 'Standard', to: 'Veteran' },
         { count: 2, from: 'Veteran', to: 'Elite' }
       ]
+    },
+    {
+      id: 'frontier',
+      name: 'Frontier Fortification Grid',
+      about: 'Excavate reinforced earthworks, bunkers, and masonry defensive lines along critical borders.',
+      cost: 4,
+      seasons: 3,
+      effects: { stability: 1 },
+      redraw: true
     }
   ]
 };

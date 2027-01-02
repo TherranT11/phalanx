@@ -5,7 +5,7 @@
 (() => {
   const { CONTENT, campaign, desks, parts } = window.GAME;
   const { make, button, panel, dossier, die } = parts;
-  const { mine, peopleOf, seasonOf } = campaign;
+  const { mine, peopleOf, wordsOf, moodName, seasonOf } = campaign;
   const { moods, content, success, decree } = CONTENT.parliament;
 
   const home = make('div'); // stability, and the mood of the peoples
@@ -19,12 +19,13 @@
     const line = make('div', 'people' + (mood < 3 ? ' bad' : mood >= content ? ' good' : ''));
     const scale = make('span', 'mood');
     scale.append(...moods.map((m, i) => make('i', i < mood ? 'on' : '')));
-    line.append(make('span', '', name), scale, make('b', '', mood + ' ' + moods[mood - 1]));
+    line.append(make('span', '', name), scale, make('b', '', mood + ' ' + moodName(mine(), mood)));
     return line;
   });
 
   function refreshHome() {
     const { nation } = mine();
+    const { group, groups } = wordsOf(mine());
     const { stability, morale } = CONTENT.statistics[nation.id];
     const figure = (label, value) => {
       const p = make('p', '', label + ': ');
@@ -32,7 +33,7 @@
       return p;
     };
     home.replaceChildren(figure('Stability', stability + ' of 8, ' + CONTENT.stabilities[stability - 1]), figure('National Morale', morale),
-      make('h3', '', 'Mood of the Peoples'), ...peopleLines(), make('p', 'faint', 'At ' + content + ' or more, a people votes for what pleases it. At 1 it riots: −1 Stability each season.'));
+      make('h3', '', 'Mood of the ' + groups), ...peopleLines(), make('p', 'faint', 'At ' + content + ' or more, a ' + group + ' votes for what pleases it. At 1 it ' + (group === 'people' ? 'riots' : 'turns on you') + ': −1 Stability each season.'));
   }
 
   function result() {
@@ -40,7 +41,7 @@
     const box = make('div', 'result ' + (isPassed ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isPassed ? 'Passed!' : 'Voted down.'), ' ' + bill.name
-      + (roll ? ': rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and needed ' + success + '. ' : ', by emergency decree. ')
+      + (roll ? ': rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and needed ' + success + '. ' : ', ' + wordsOf(mine()).passes + '. ')
       + (isPassed ? campaign.billText(bill) : ''));
     box.setAttribute('role', 'status');
     box.append(...(roll ? [die(roll)] : []), words);
@@ -65,11 +66,11 @@
         refresh();
       }, bill.name + ': ' + label);
       b.disabled = Boolean(why);
-      b.title = why || (isDecree ? 'Passes without a vote, for ' + decree + ' Stability' : '');
+      b.title = why || (isDecree ? 'Passes ' + (wordsOf(mine()).group === 'people' ? 'without a vote' : 'after new elections') + ', for ' + decree + ' Stability' : '');
       return b;
     };
     const buttons = make('div', 'choices');
-    buttons.append(act('Vote', 'Vote', campaign.voteObstacle(false), false), act('Decree (−' + decree + ' Stability)', 'Decree', campaign.voteObstacle(true), true));
+    buttons.append(act('Vote', 'Vote', campaign.voteObstacle(false), false), act(wordsOf(mine()).decree + ' (−' + decree + ' Stability)', 'Decree', campaign.voteObstacle(true), true));
     card.append(title, make('p', 'faint', bill.about), gains, sides, odds, buttons);
     return card;
   }
@@ -79,7 +80,7 @@
     const cards = make('div', 'ambitions');
     cards.append(...campaign.getOpenBills().map(billCard));
     const { laws, hasVoted } = mine();
-    const status = make('div', 'status', hasVoted ? 'Parliament has dealt with its bill for this season.' : 'Bills left this season: ');
+    const status = make('div', 'status', hasVoted ? wordsOf(mine()).name + ' has dealt with its bill for this season.' : 'Bills left this season: ');
     if (!hasVoted) status.append(make('b', '', 1));
     actions.replaceChildren(...(last ? [result()] : []), cards, ...(cards.children.length ? [] : [make('p', 'faint', 'There are no bills now.')]),
       ...(laws.length ? [make('h3', 'fulfilled', 'Passed'), ...laws.map(({ id, turn }) => make('p', '', campaign.billOf(id).name + ', ' + seasonOf(turn)))] : []), status);
@@ -90,6 +91,6 @@
   desks['Head of Government'] = (player) => {
     last = null;
     refresh();
-    return [dossier(player, [], [home]), panel('Parliament', actions)];
+    return [dossier(player, [], [home]), panel(wordsOf(mine()).name, actions)];
   };
 })();

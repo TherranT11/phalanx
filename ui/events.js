@@ -64,6 +64,7 @@
       button.type = 'button';
       button.addEventListener('click', () => {
         act?.();
+        markSeen(); // at once: the close event comes a moment later
         showEvents();
         dialog.close();
       });
@@ -85,8 +86,12 @@
     dialog.showModal();
   }
   dialog.addEventListener('keydown', (e) => e.stopPropagation()); // keys do not reach the map behind it
+  function markSeen() {
+    if (shown && shown === campaign.nextEvent()) campaign.acknowledge();
+    shown = null;
+  }
   dialog.addEventListener('close', () => {
-    if (shown === campaign.nextEvent()) campaign.acknowledge();
+    markSeen(); // Esc closes it too
     showWorldEvents();
   });
 

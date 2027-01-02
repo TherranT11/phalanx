@@ -129,7 +129,7 @@ html, body {
 #cabinet .actions { flex: 1; display: flex; flex-direction: column; padding: 18px 18px 0; }
 #cabinet .directives { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 #cabinet .directive { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; text-align: center; background: #f7eed9; border: 5px solid #a5503f; border-radius: 9px; outline: 1px solid #4a2018; box-shadow: 0 3px 8px rgba(60, 35, 15, 0.35); }
-#cabinet .directive:nth-child(3) { grid-column: 1 / -1; }
+#cabinet .directive:nth-child(odd):last-child:not(:first-child) { grid-column: 1 / -1; }
 #cabinet .directive .head { display: flex; justify-content: space-between; align-items: start; font-size: 11px; font-weight: 700; text-transform: uppercase; }
 #cabinet .directive .cost { margin-left: -12px; padding: 5px 9px 4px; background: #ecd9ab; border: solid #a5503f; border-width: 0 2px 2px 0; border-radius: 0 0 9px; }
 #cabinet .directive .cost b { display: block; font: 700 23px/1 'Cinzel', Georgia, serif; }

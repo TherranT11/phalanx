@@ -130,7 +130,7 @@
   // --- The directives --------------------------------------------------------
 
   /** A picture of the nation's own soldiers, for a card. `views` are which of their eight sides to show. */
-  function soldiers(nation, views) {
+  function soldiers(nation, views, isDugIn = false) {
     const canvas = make('canvas', 'art');
     const c = canvas.getContext('2d');
     const { soldier } = armies.find((a) => a.nation === nation).look;
@@ -139,6 +139,21 @@
     canvas.height = soldier.h;
     const sheet = sheetOf(soldier);
     if (sheet) views.forEach((view, i) => c.drawImage(sheet, view * soldier.w, 0, soldier.w, soldier.h, i * gap, 0, soldier.w, soldier.h));
+    if (isDugIn) {
+      // Two rows of sandbags in front of them
+      c.fillStyle = '#b9975f';
+      c.strokeStyle = '#4a3318';
+      c.lineWidth = 2.5;
+      const w = canvas.width / 7;
+      for (const [y, shift] of [[canvas.height - 44, 0.5], [canvas.height - 24, 0]]) {
+        for (let i = 0; i + shift <= 6; i++) {
+          c.beginPath();
+          c.roundRect((i + shift) * w + 1.5, y, w - 1, 22, 9);
+          c.fill();
+          c.stroke();
+        }
+      }
+    }
     return canvas;
   }
 
@@ -148,7 +163,7 @@
     cost.append(make('b', '', campaign.costOf(directive)));
     const head = make('div', 'head');
     head.append(cost, make('span', 'time', plural(directive.seasons, 'season')));
-    card.append(head, soldiers(nation, directive.upgrades ? [3, 4] : [4, 5, 6]), make('h3', '', directive.name));
+    card.append(head, soldiers(nation, directive.upgrades ? [3, 4] : directive.redraw ? [3, 4, 5] : [4, 5, 6], directive.redraw), make('h3', '', directive.name));
     const give = (upgrade) => () => {
       campaign.give(directive, upgrade);
       refresh(nation);
@@ -162,10 +177,13 @@
     };
     if (directive.upgrades) card.append(...directive.upgrades.map((u, i) => choice(changeText(u), i)));
     else {
-      const { adds, industry, about } = directive;
+      const { adds, effects, redraw, about } = directive;
       if (about) card.append(make('p', 'faint', about));
-      card.append(make('p', '', (industry ? '+' + industry + ' Industrial Production. ' : '') + 'Add ' + plural(campaign.expansionOf(directive), adds.quality + ' unit') + ' to the Force Pool'
-        + (adds.perProvinces ? ': 1 for every ' + adds.perProvinces + ' provinces you have, and at least 1.' : '.')), choice('Give Directive'));
+      card.append(make('p', '', [
+        effects ? campaign.gainsText(effects) : '',
+        adds ? 'Add ' + plural(campaign.expansionOf(directive), adds.quality + ' unit') + ' to the Force Pool' + (adds.perProvinces ? ': 1 for every ' + adds.perProvinces + ' provinces you have, and at least 1.' : '.') : '',
+        redraw ? 'Every commander draws 1 Battle Card, then discards the lowest in hand.' : ''
+      ].filter(Boolean).join(' ')), choice('Give Directive'));
     }
     return card;
   }
