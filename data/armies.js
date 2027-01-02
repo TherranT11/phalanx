@@ -96,20 +96,28 @@
  * his cap, his coat, his trousers and a spike. `flag` is the hole for the officer's flag: its left
  * edge, and how far down it starts and ends in each column of pixels.
  */
-window.CONTENT.looks = {
-  austria: {
-    soldier: { src: 'images/austrian-infantry.png', w: 132, h: 128, foot: [66, 123], tall: 120 },
-    officer: { src: 'images/austrian-officer.png', w: 93, h: 94, foot: [65, 92], tall: 65 }
-  },
-  others: {
-    soldier: { src: 'images/infantry.png', w: 132, h: 140, foot: [66, 135], tall: 120 },
-    officer: {
-      src: 'images/officer.png', w: 93, h: 94, foot: [65, 92], tall: 65,
-      flag: {
-        x: 8,
-        top: [17, 17, 18, 18, 18, 18, 19, 19, 19, 19, 19, 19, 19, 19, 18, 18, 18, 17, 17, 16, 15, 15, 14, 14, 13, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13],
-        bottom: [45, 46, 46, 46, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 46, 46, 46, 45, 45, 44, 44, 43, 43, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]
+(() => {
+  const flag = {
+    x: 8,
+    top: [17, 17, 18, 18, 18, 18, 19, 19, 19, 19, 19, 19, 19, 19, 18, 18, 18, 17, 17, 16, 15, 15, 14, 14, 13, 13, 13, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13],
+    bottom: [45, 46, 46, 46, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 46, 46, 46, 45, 45, 44, 44, 43, 43, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42, 42]
+  };
+
+  window.CONTENT.looks = {
+    ottoman: {
+      soldier: { src: 'images/ottoman-infantry.png', w: 132, h: 140, foot: [66, 135], tall: 120 },
+      officer: { src: 'images/ottoman-officer.png', w: 93, h: 94, foot: [65, 92], tall: 65, flag }
+    },
+    austria: {
+      soldier: { src: 'images/austrian-infantry.png', w: 132, h: 128, foot: [66, 123], tall: 120 },
+      officer: { src: 'images/austrian-officer.png', w: 93, h: 94, foot: [65, 92], tall: 65 }
+    },
+    others: {
+      soldier: { src: 'images/infantry.png', w: 132, h: 140, foot: [66, 135], tall: 120 },
+      officer: {
+        src: 'images/officer.png', w: 93, h: 94, foot: [65, 92], tall: 65,
+        flag
       }
     }
-  }
-};
+  };
+})();

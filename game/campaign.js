@@ -20,6 +20,7 @@
   const COMMAND = [1, 3];
   const MOST = 20; // directives of a sort that can be kept
   const SUCCESS = 4; // what the die must reach for an ambition
+  const SETBACK = 2; // seasons before an ambition can be tried again after a failure
   const LIMITS = { morale: [0, 20], stability: [1, 8], industry: [0, 20], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
   const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
   const EVENTS = 200; // events that are remembered
@@ -76,6 +77,8 @@
     porte: porteRules.isPorte({ nation }) ? porteRules.newPorte() : null, // gold, debt and the suspicion of the Sultan, where a Grand Vizier governs
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
+    setbacks: {}, // by the id of an ambition that has failed: the turn from which it can be tried again
+    failures: [], // attempts at foreign ambitions that have failed: { id, turn }
     fulfilled: [] // foreign ambitions that have come true: { id, turn }
   });
   const porteRules = makePorte({
@@ -167,7 +170,7 @@
     const income = [Math.min(points[PRODUCTION], MOST - realm.directives), Math.min(points[POLITICAL], MOST - realm.political),
       Math.min(points[MILITARY], MOST - realm.military)];
     realm.directives += income[0];
-    realm.political += income[1];
+    realm.political += income[1]; // none at the start: they come as soon as the Armaments Minister commits
     realm.military += income[2];
     realm.isPaid = true;
     return income;
@@ -360,7 +363,10 @@
   const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
   const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
   const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id));
-  const fulfilledAmbitions = (realm) => ambitionsOf(realm).filter((a) => hasFulfilled(realm, a.id));
+  /** Every attempt at an ambition, the newest first: { ambition, turn, isSuccess }. */
+  const attemptsOf = (realm) => [...realm.failures.map((f) => ({ ...f, isSuccess: false })), ...realm.fulfilled.map((f) => ({ ...f, isSuccess: true }))]
+    .sort((a, b) => b.turn - a.turn)
+    .map(({ id, turn, isSuccess }) => ({ ambition: ambitionsOf(realm).find((a) => a.id === id), turn, isSuccess }));
 
   /** Whether a bonus or a penalty applies now. */
   function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry }) {
@@ -416,9 +422,12 @@
       .map((s) => (effect[s] > 0 ? '+' : '−') + Math.abs(effect[s]) + ' ' + LABELS[s]).join(', ') + '.';
   }).join(' ');
 
-  /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if there are too few political directives. */
+  /** The turn from which an ambition that has failed can be tried again, or 0 if it does not have to wait. */
+  const waitOf = (realm, { id }) => (realm.setbacks[id] > state.turn ? realm.setbacks[id] : 0);
+
+  /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if it cannot be tried now. */
   function attempt(realm, ambition) {
-    if (realm.political < ambition.cost || hasFulfilled(realm, ambition.id) || !facesFor(realm, ambition)) return null;
+    if (realm.political < ambition.cost || hasFulfilled(realm, ambition.id) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
     realm.political -= ambition.cost;
     const roll = between([1, 6]);
     const bonus = bonusOf(realm, ambition);
@@ -428,6 +437,9 @@
       realm.fulfilled.push({ id: ambition.id, turn: state.turn });
       applyEffects(ambition, state.turn);
       if (chamberOf(realm)) for (const [people, by] of Object.entries(parliament.reactions[ambition.id] || {})) sway(realm, people, by);
+    } else {
+      realm.setbacks[ambition.id] = state.turn + SETBACK;
+      realm.failures.push({ id: ambition.id, turn: state.turn });
     }
     if (crownOf(realm)) changePrestige(realm, isSuccess ? CONTENT.crown.prestige.ambition : -CONTENT.crown.prestige.ambition);
     announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed);
@@ -765,7 +777,7 @@
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
-    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before)))));
+    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
@@ -914,6 +926,8 @@
       const done = kept.fulfilled.map((f) => (typeof f === 'string' ? { id: f, turn: state.turn } : f));
       realm.fulfilled = done.filter((f) => isCount(f?.turn) && ambitionsOf(realm).some((a) => a.id === f.id));
     }
+    if (Array.isArray(kept.failures)) realm.failures = kept.failures.filter((f) => isCount(f?.turn) && ambitionsOf(realm).some((a) => a.id === f.id));
+    for (const { id: ambition } of ambitionsOf(realm)) if (isCount(kept.setbacks?.[ambition])) realm.setbacks[ambition] = kept.setbacks[ambition];
     if (Array.isArray(kept.projects)) realm.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);
     if (Array.isArray(kept.transfers)) {
       realm.transfers = kept.transfers.filter((t) => areCounts(t?.units, realm.pool.length) && armiesOf(realm).some((a) => a.name === t.army));
@@ -973,9 +987,9 @@
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt,
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
-        getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor,
+        getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         isFree: porteRules.isFree, doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,

@@ -1,7 +1,7 @@
 /*
  * The alliances and wars of 1900, and the foreign ambitions of the great powers.
  *
- * An ambition costs political directives each time it is tried. A die is rolled, and 1 is added for
+ * An ambition costs political directives each time it is tried, and after a failure it has to wait. A die is rolled, and 1 is added for
  * each of `bonuses` that applies. It succeeds from 4 up, or from `success` if that is given, and is
  * then fulfilled. Each of `penalties` that applies takes 1 away.
  * The game tries a `bold` one only when every bonus applies. A bonus or a penalty can ask for:
@@ -143,7 +143,7 @@
         id: 'egypt',
         name: 'Restore Rule over Egypt',
         about: 'The Khedive is the Sultan’s vassal, in name.',
-        cost: 5,
+        cost: 7,
         success: 5,
         bold: true,
         bonuses: [unstable('britain', 'Britain’s', 6), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
@@ -156,7 +156,8 @@
         id: 'crete',
         name: 'Bring Crete Back',
         about: 'The island governs itself, and flies a Greek flag when it can.',
-        cost: 3,
+        cost: 5,
+        success: 6,
         bonuses: [unstable('greece', 'Greek', 5), { text: 'it is before 1909', before: 1909 }],
         penalties: [ruled, unstable('ottoman', 'our', 5)],
         effects: [{ provinces: ['Crete'], to: 'ottoman' }, { add: 'ottoman', morale: 1 }, { add: 'greece', morale: -1, stability: -1 }],
@@ -167,7 +168,8 @@
         id: 'bulgaria',
         name: 'Settle with Bulgaria',
         about: 'If Sofia stops the bands, Macedonia can breathe.',
-        cost: 2,
+        cost: 4,
+        success: 5,
         bonuses: [unstable('bulgaria', 'Bulgarian', 5), { text: 'the edict Gendarmes for Macedonia is issued', law: ['ottoman', 'gendarmes'] }],
         penalties: [angry('macedonians', 'Macedonians'), { text: 'Russia’s Stability is 4 or more', nation: 'russia', stabilityFrom: 4 }],
         effects: [{ ally: 'Ottoman-Bulgarian Accord', members: ['ottoman', 'bulgaria'] }, { add: 'ottoman', stability: 1 }],
@@ -178,8 +180,8 @@
         id: 'kuwait',
         name: 'Win Back Kuwait',
         about: 'The Sheikh has signed with the British. A railway to the Gulf needs his harbor.',
-        cost: 3,
-        success: 5,
+        cost: 5,
+        success: 6,
         bonuses: [unstable('britain', 'British', 7), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
         penalties: [{ text: 'our Industrial Production is less than 4', nation: 'ottoman', industryBelow: 4 }, angry('arabs', 'Arabs'), indebted],
         effects: [{ protect: 'kuwait', by: 'ottoman' }, { add: 'ottoman', resources: 1 }, { add: 'britain', morale: -1 }],
@@ -190,7 +192,8 @@
         id: 'caliph',
         name: 'The Call of the Caliph',
         about: 'Millions of Muslims live under the British and the French.',
-        cost: 2,
+        cost: 4,
+        success: 6,
         bonuses: [{ text: 'the edict The Hejaz Railway is issued', law: ['ottoman', 'hejaz'] }, from(1906)],
         penalties: [{ text: 'our Morale is less than 10', nation: 'ottoman', moraleBelow: 10 }, { text: 'the constitution is restored, and the Sultan is only a figurehead', law: ['ottoman', 'constitution'] }],
         effects: [{ add: 'ottoman', morale: 2 }, { add: 'britain', morale: -1 }, { add: 'france', morale: -1 }],
@@ -201,7 +204,8 @@
         id: 'capitulations',
         name: 'End the Capitulations',
         about: 'Foreigners pay no tax here, and have courts of their own.',
-        cost: 4,
+        cost: 7,
+        success: 5,
         bonuses: [{ text: 'the edict Restore the Constitution is issued', law: ['ottoman', 'constitution'] }, from(1911)],
         penalties: [unstable('ottoman', 'our', 5), indebted, { text: 'France and Great Britain are allied', allies: ['france', 'britain'] }],
         effects: [{ add: 'ottoman', morale: 1, stability: 1, resources: 2 }, { add: 'france', resources: -1 }, { add: 'britain', resources: -1 }],

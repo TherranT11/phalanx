@@ -58,6 +58,7 @@
     start.hidden = true;
     start.replaceChildren();
     topBar.inert = false;
+    showFigures();
     save();
     showEvents();
     redraw();
@@ -77,6 +78,12 @@
 
   const news = document.getElementById('news');
   const showDate = () => { document.getElementById('date').textContent = campaign.seasonOf(campaign.state.turn); };
+
+  /** Shows the nation's morale and stability in the top bar. */
+  function showFigures() {
+    if (!player) return;
+    for (const figure of ['morale', 'stability']) document.getElementById(figure).textContent = CONTENT.statistics[player.nation.id][figure];
+  }
 
   function endSeason() {
     const happened = campaign.endSeason();
@@ -188,6 +195,7 @@
   }
   document.getElementById('btnEnd').addEventListener('click', endSeason);
   window.addEventListener('pagehide', save);
+  document.addEventListener('click', showFigures); // whatever changes them starts with a click
   document.getElementById('cabinet').addEventListener('close', () => {
     save();
     showEvents();
