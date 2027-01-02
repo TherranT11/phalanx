@@ -29,7 +29,23 @@ window.CONTENT.war = {
   command: 2, // of the generals of nations that are not great powers
   morale: { province: -1, capital: -3, winter: -1, victory: 2 },
   levy: 1, // conscripts that a nation that is no great power calls up each season of war, for 1 manpower each
-  talks: { morale: 5, seasons: 4 }, // an enemy makes peace at this morale or less, or after so many seasons
-  prestige: 3, // what the head of state pays to begin or to end a war
+  weariness: [0, 1, 2, 3], // morale that each season of a war costs: in its first year, its second, and so on. The last is for all after
+  /*
+   * Peace. What gives a side the upper hand is in `hand`, and `costs` is what demands take of it. An enemy signs if what is
+   * demanded costs no more. Each side can send a petition after `wait` seasons of war, and then as long after the last one.
+   */
+  peace: {
+    hand: { province: 2, capital: 3, blockade: 1, tired: { below: 5, adds: 1 }, beaten: 10 },
+    costs: { held: 3, land: 6, capital: 4, reparations: 3, battleship: 2, alliance: 2, humiliate: 2 }, // `capital` comes on top
+    reparations: { loses: 2, gains: 1 }, // industrial production
+    humiliation: { stability: 1, prestige: 2 },
+    wait: 4,
+    directives: 1, // political ones, for putting terms together
+    prestige: 3, // what the head of state pays when a peace that they asked for is signed
+    shame: 1, // and what it costs more to lose
+    patience: 2, // how much less than the upper hand a head of state of the game still approves
+    tired: { morale: 6, seasons: 8 } // the game asks for peace at this morale or less, or after so many seasons
+  },
+  prestige: 3, // what the head of state pays to begin a war
   calm: 4 // stability that the head of state of the game wants before they agree to a war
 };

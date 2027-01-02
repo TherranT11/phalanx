@@ -637,11 +637,14 @@ const HELD = {
   check('a war is kept', warBefore.includes('Niš') && (await atWar()) === warBefore);
   const peace = await page.evaluate(() => {
     const { campaign, provinces } = window.GAME;
-    campaign.mine().prestige = 5;
-    const words = campaign.decideWar('serbia');
-    return words + ' ' + provinces.find((v) => v.name === 'Niš and the South').nation.id + ' ' + window.CONTENT.wars.length;
+    Object.assign(campaign.mine(), { prestige: 5, political: 1, petition: null });
+    const early = campaign.warObstacle('serbia');
+    window.CONTENT.wars[0].turn -= 4;
+    window.CONTENT.statistics.serbia.morale = 4; // 2 for the province and 1 for this: enough to keep it
+    const words = early + ' ' + campaign.decideWar('serbia');
+    return words + ' ' + campaign.mine().prestige + ' ' + provinces.find((v) => v.name === 'Niš and the South').nation.id + ' ' + window.CONTENT.wars.length;
   });
-  check('at peace each keeps what it holds ' + peace, /have made peace\. Austria-Hungary gains Niš and the South\. austria 0$/.test(peace));
+  check('peace has to wait a year, and then gives what was demanded ' + peace, /^The next petition can be sent in \w+, 190\d Austria-Hungary has won the war against Serbia\. Serbia gives up Niš and the South\. All other land goes back\. 2 austria 0$/.test(peace));
 
   // The Head of the Navy
   await page.reload();
@@ -851,7 +854,7 @@ const HELD = {
   });
   check('the Head of State sees his ministers', /Prestige: 5 of 10/.test(crown) && /Alfred von Kropatschek\s+3\s+Armaments Minister/.test(crown) && await page.locator('#cabinet .minister').count() === 5);
   check('a matter is on his desk', /On the Emperor’s Desk\s+Budapest demands Hungarian/i.test(crown) && await page.locator('#cabinet .answers .give').count() === 2);
-  check('he can begin a war', await page.isEnabled('[aria-label="Declare War or Sue for Peace: Decide"]') && /War on Serbia/.test(await cabinet()));
+  check('he can begin a war', await page.isEnabled('[aria-label="Declare War or Ask for Peace: Declare War"]') && /War on Serbia/.test(await cabinet()));
   await page.click('#cabinet .answers >> text=Allow it');
   check('his answer has its price', (await atCourt()) === '5,9,4,' && /are dealt with/.test(await cabinet()) && (await atHome()).startsWith('44'));
   const pick = (label, value) => page.selectOption('#cabinet [aria-label="' + label + '"]', value);
@@ -1032,6 +1035,90 @@ const HELD = {
   check('the revolution is in the top bar from 1904', isHidden && /Revolution: \d+ of 10/.test(await page.locator('#revolution').textContent()));
   await page.click('#cabinet [aria-label="Restore the constitution"]');
   check('the Sultan can restore the constitution', marched === 'march' && await page.evaluate(() => window.GAME.campaign.isFree()) && await page.locator('#revolution').isHidden());
+
+  // Peace. Austria-Hungary holds two provinces of Italy, and has the upper hand by 4
+  const warWithItaly = () => page.evaluate(() => {
+    const { campaign, provinces } = window.GAME;
+    const { nation } = window.GAME.armies.find((a) => a.nation.id === 'austria');
+    campaign.state.turn = 5;
+    window.CONTENT.wars.push({ name: 'A war', year: 1900, turn: 0, members: ['austria', 'italy'] });
+    Object.assign(campaign.mine(), { political: 5, prestige: 5, petition: null });
+    for (const v of provinces) if (['Lombardy and Venetia', 'Piedmont and Liguria'].includes(v.name)) v.occupier = nation;
+  });
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Agenor');
+  await warWithItaly();
+  await page.click('#btnCabinet');
+  const demand = (name) => page.click('[aria-label="We demand: ' + name + '"]');
+  check('the Foreign Minister sees who has the upper hand', /Upper Hand: Austria-Hungary \+4\s+Austria-Hungary: 2 provinces held \+4\.\s+Italy: nothing\./.test(await cabinet())
+    && /we should demand more/.test(await cabinet()) && await page.isDisabled('[aria-label="Peace with Italy: Send"]'));
+  await demand('Lombardy and Venetia');
+  await demand('Piedmont and Liguria');
+  check('too much is refused', /Italy would refuse: it is 2 too much/.test(await cabinet()));
+  await page.click('[aria-label="Peace with Italy: Send"]');
+  check('and then there is a wait', /Italy has refused the peace/.test(await cabinet()) && /The next petition can be sent in Summer, 1902/.test(await cabinet()) && await page.evaluate(() => window.GAME.campaign.mine().political) === 4);
+  const signed = await page.evaluate(() => {
+    const { campaign, provinces } = window.GAME;
+    const { statistics, wars, alliances } = window.CONTENT;
+    campaign.state.turn = 9;
+    const ships = () => campaign.getNavies().filter((n) => ['austria', 'italy'].includes(n.nation.id)).map((n) => n.ships[1]).join('/');
+    const before = ships() + ' ' + statistics.italy.industry;
+    const isFree = alliances[0].members.includes('italy');
+    const { isSigned } = campaign.proposePeace('italy', { asks: ['battleship', 'alliance:Triple Alliance'], gives: [] });
+    const first = [isSigned, before, ships(), isFree, alliances[0].members.join('/'), provinces.some((v) => v.occupier), wars.length, campaign.mine().prestige];
+    // And one who is losing can buy peace
+    wars.push({ name: 'A war', year: 1900, turn: 0, members: ['austria', 'italy'] });
+    const v = provinces.find((p) => p.name === 'Styria and the Littoral');
+    v.occupier = provinces.find((p) => p.nation.id === 'italy').nation;
+    Object.assign(campaign.mine(), { prestige: 5, political: 1 });
+    const industry = () => statistics.austria.industry + '/' + statistics.italy.industry;
+    const was = industry();
+    const paid = campaign.proposePeace('italy', { asks: [], gives: ['reparations'] });
+    const points = window.CONTENT.production.points.austria.reduce((a, b) => a + b, 0);
+    return [...first, paid.isSigned, was, industry(), points <= statistics.austria.industry, v.nation.id, campaign.mine().prestige].join();
+  });
+  check('ships, alliances and industry change hands ' + signed, /^true,(\d+)\/(\d+) \d+,\d+\/\d+,true,(germany\/austria),false,0,2,true,(\d+)\/(\d+),\d+\/\d+,true,austria,1$/.test(signed));
+  await page.keyboard.press('Escape');
+  await end();
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('an alliance stays broken', await page.evaluate(() => window.CONTENT.alliances[0].members.join()) === 'germany,austria');
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Franz Joseph I');
+  await warWithItaly();
+  await page.evaluate(() => window.GAME.campaign.decideWar('italy'));
+  await page.click('#btnCabinet');
+  check('the Head of State approves what the Foreign Minister puts together', /From the Foreign Minister\s+Peace with Italy/i.test(await cabinet()) && /Italy would sign/.test(await cabinet()));
+  await page.click('[aria-label="Peace with Italy: Reject"]');
+  check('or rejects it, and nothing is sent', await page.evaluate(() => window.CONTENT.wars.length === 1 && !window.CONTENT.wars[0].petitions));
+  await page.keyboard.press('Escape');
+  const ends = await page.evaluate(() => {
+    const { campaign, armies } = window.GAME;
+    const { statistics, wars } = window.CONTENT;
+    for (const a of armies) if (['austria', 'italy'].includes(a.nation.id)) a.units = [0, 0, 0, 0];
+    const found = [campaign.endSeason().filter((t) => /weary/.test(t)).join()];
+    statistics.italy.morale = 0;
+    campaign.mine().offer = null;
+    const news = campaign.endSeason();
+    found.push(news.some((t) => /Italy is beaten, and has to sign/.test(t)), wars.length, Boolean(campaign.getPetition()));
+    const { isSigned, text } = campaign.decidePetition(true);
+    found.push(isSigned, /Austria-Hungary has won the war against Italy\. Italy gives up .*Lombardy and Venetia/.test(text), wars.length);
+    // An offer of the enemy waits for an answer, and is kept
+    wars.push({ name: 'A war', year: 1900, turn: campaign.state.turn, members: ['austria', 'russia'] });
+    campaign.mine().offer = { from: 'russia', terms: { asks: ['humiliate'], gives: [] } };
+    statistics.austria.stability = 4;
+    return found.join(' | ');
+  });
+  check('long wars tire, and who is beaten must sign ' + ends, ends === 'Austria-Hungary is weary of a war in its second year: −1 Morale. | true | 1 | true | true | true | 0');
+  await page.click('#btnCabinet');
+  await page.click('[aria-label="Russia proposes peace: Sign"]');
+  check('the Head of State signs for the enemy', await page.evaluate(() => window.CONTENT.wars.length + '' + window.CONTENT.statistics.austria.stability) === '03');
 
   // War at sea
   await page.reload();

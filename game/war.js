@@ -13,7 +13,7 @@
     return odds.findIndex((o) => (n -= o) <= 0) + 1;
   }
 
-  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory, coastsOf, isFortress, commands, seasOf }) {
+  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory, coastsOf, isFortress, commands, seasOf, dictate }) {
     const SPENT = 1e6; // how far an army counts as having come after a landing: it goes nowhere else this season
     const minors = {}; // the generals of nations that are not great powers, by nation and army: { command, hand }
     const nationOf = (id) => nations.find((n) => n.id === id);
@@ -197,41 +197,33 @@
       return true;
     }
 
-    /** Ends a war. Each side keeps what it holds, or only the winner, if there is one. Returns a report. */
-    function makePeace(war, winner = '') {
-      const gains = war.members.map((id) => {
-        const taken = provinces.filter((v) => v.occupier?.id === id && v.nation.id === enemyIn(war, id));
-        for (const province of taken) {
-          province.occupier = null;
-          if (!winner || winner === id) cede(province, nationOf(id));
-        }
-        return winner && winner !== id ? [] : taken.map((v) => v.name);
-      });
+    /** A province changes hands for good. */
+    function take(province, id) {
+      province.occupier = null;
+      cede(province, nationOf(id));
+    }
+
+    /** Ends a war. `handOver` gives each side what the terms say, and all other land goes back. Returns a report. */
+    function makePeace(war, winner = '', terms = 'White peace: all land goes back.', handOver = () => {}) {
+      handOver();
+      for (const v of provinces) if (v.occupier && war.members.includes(v.occupier.id) && war.members.includes(v.nation.id)) v.occupier = null;
       wars.splice(wars.indexOf(war), 1);
       refreshOverview();
       if (winner) {
         change(winner, 'morale', rules.morale.victory);
         onVictory(winner, enemyIn(war, winner));
       }
-      const kept = gains.map((names, i) => (names.length ? nameOf(war.members[i]) + ' gains ' + names.join(' and ') + '.' : '')).filter(Boolean).join(' ') || 'No land changes hands.';
       const fallen = war.members.filter((id) => !nationOf(id).provinces.length);
       for (const id of fallen) for (const army of armiesOf(id)) army.units.fill(0);
-      // Armies that the sea cuts off from home are shipped back
-      for (const army of war.members.flatMap(armiesOf)) {
+      // Armies go home from the land of the enemy
+      for (const army of war.members.filter((id) => !fallen.includes(id)).flatMap(armiesOf)) {
         const here = provinceAt(army);
-        if (here && here.nation !== army.nation && !army.nation.provinces.some((v) => findRoute(army, v.cities[0]))) sendHome(army);
+        if (here && here.nation !== army.nation && war.members.includes(here.nation.id)) sendHome(army);
       }
       const end = fallen.map((id) => ' ' + nameOf(id) + ' is no more.').join('');
       const [a, b] = winner ? [winner, enemyIn(war, winner)] : war.members;
-      announce({ nation: nationOf(a) }, (winner ? 'has won its war against ' : 'has made peace with ') + nameOf(b) + '. ' + kept + end);
-      return { members: war.members, text: (winner ? nameOf(a) + ' has won the war against ' + nameOf(b) : nameOf(a) + ' and ' + nameOf(b) + ' have made peace') + '. ' + kept + end };
-    }
-
-    /** Whether an enemy would make peace now: if it is tired, holds more than it has lost, or has fought for long. */
-    function wouldTalk(war, id) {
-      const held = (who, whose) => provinces.filter((v) => v.occupier?.id === who && v.nation.id === whose).length;
-      const enemy = enemyIn(war, id);
-      return CONTENT.statistics[id].morale <= rules.talks.morale || held(id, enemy) > held(enemy, id) || state.turn - war.turn >= rules.talks.seasons;
+      announce({ nation: nationOf(a) }, (winner ? 'has won its war against ' : 'has made peace with ') + nameOf(b) + '. ' + terms + end);
+      return { members: war.members, text: (winner ? nameOf(a) + ' has won the war against ' + nameOf(b) : nameOf(a) + ' and ' + nameOf(b) + ' have made peace') + '. ' + terms + end };
     }
 
     // --- Seasons -------------------------------------------------------------
@@ -248,12 +240,20 @@
       }
       reports.push(...occupy());
       const isWinter = state.turn % 4 === 3;
+      // The longer a war, the more tired the people. Of several wars, the longest counts
+      for (const id of new Set(wars.flatMap((w) => w.members))) {
+        const year = Math.max(...warsOf(id).map((w) => Math.floor((state.turn - w.turn) / 4)));
+        const tired = rules.weariness[Math.min(year, rules.weariness.length - 1)];
+        if (!tired) continue;
+        change(id, 'morale', -tired);
+        reports.push({ members: [id], text: nameOf(id) + ' is weary of a war in its ' + (year > 2 ? 'fourth year or later' : ['first', 'second', 'third'][year] + ' year') + ': −' + tired + ' Morale.' });
+      }
       for (const war of [...wars]) {
         if (isWinter) for (const id of war.members) change(id, 'morale', rules.morale.winter);
         if (isWinter) reports.push({ members: war.members, text: 'A winter at war: ' + rules.morale.winter.toString().replace('-', '−') + ' Morale.' });
         const isBeaten = (id) => CONTENT.statistics[id].morale === 0 || nationOf(id).provinces.every((v) => v.occupier);
         const beaten = war.members.filter(isBeaten);
-        if (beaten.length) reports.push(makePeace(war, beaten.length === 1 ? enemyIn(war, beaten[0]) : ''));
+        if (beaten.length) reports.push(beaten.length === 1 ? dictate(war, enemyIn(war, beaten[0])) : makePeace(war));
       }
       // What is destroyed is raised again at home, if there is a home
       for (const army of armies.filter((a) => !isAlive(a) && a.nation.provinces.length)) {
@@ -342,7 +342,7 @@
       refreshOverview();
     }
 
-    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, wouldTalk, makePeace, resolve, levy, marchArmies, landingsOf, land, getSave, restore };
+    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
   Object.assign(window.GAME, { drawCard, makeWars });

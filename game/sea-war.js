@@ -136,7 +136,9 @@
     function resolve() {
       const reports = [];
       for (const realm of realms) realm.blockades = 0;
-      for (const { members } of [...CONTENT.wars]) {
+      for (const conflict of [...CONTENT.wars]) {
+        const { members } = conflict;
+        conflict.blockaders = [];
         const sides = members.map(realmOf);
         for (const sea of sides.every(Boolean) ? rules.seas : []) {
           const seeks = sides.map((r) => afloat(r, sea.id).some((f) => f.order === 'engage'));
@@ -149,6 +151,7 @@
           const enemy = members[1 - i];
           const fleet = realm.navy.fleets.find((f) => f.order === 'blockade' && sum(f.ships) && hasCoast(enemy, f.sea) && leadOver(realm, enemy, f.sea) >= rules.superiority);
           if (fleet) {
+            conflict.blockaders.push(realm.nation.id);
             if (realmOf(enemy)) realmOf(enemy).blockades += war.blockade;
             else change(enemy, 'morale', -war.hunger);
             reports.push({ members, text: nameOf(realm.nation.id) + ' blockades ' + nameOf(enemy) + ' in the ' + rules.seas.find((s) => s.id === fleet.sea).name + ': −' + (realmOf(enemy) ? war.blockade + ' Consumer Goods.' : war.hunger + ' Morale.') });

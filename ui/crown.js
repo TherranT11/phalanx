@@ -4,7 +4,7 @@
  */
 (() => {
   const { CONTENT, nations, campaign, seatMinisters, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, die, warOptions, strengthText } = parts;
+  const { make, button, panel, dossier, die, handLines, warOptions, strengthText } = parts;
   const { state, mine, seasonOf, gainsText } = campaign;
   const { crown } = CONTENT;
 
@@ -66,6 +66,47 @@
     }));
     card.append(make('h3', '', matter.name), choices);
     return card;
+  }
+
+  /** Terms of peace that wait for a yes or a no. */
+  function peacePaper(small, title, enemy, text, notes, answers) {
+    const card = make('article', 'matter peace');
+    const choices = make('div', 'answers');
+    choices.append(...answers.map(([label, about, why, act]) => {
+      const b = button('give', '', () => {
+        const { isSigned, text: words } = act();
+        tell(isSigned, isSigned ? 'Peace!' : 'No peace.', words);
+        refresh();
+      }, title + ': ' + label);
+      b.append(make('b', '', label), make('small', '', why || about));
+      b.disabled = Boolean(why);
+      return b;
+    }));
+    card.append(make('small', '', small), make('h3', '', title), ...handLines(campaign.talksWith(enemy), enemy), make('p', 'terms', text), ...notes, choices);
+    return card;
+  }
+  function peaceCards() {
+    const { nation } = mine();
+    const nameOf = (id) => nations.find((n) => n.id === id).short;
+    const { prestige, shame } = CONTENT.war.peace;
+    const petition = campaign.getPetition();
+    const offer = campaign.getOffer();
+    const cards = [];
+    if (petition) {
+      const { enemy, terms } = petition;
+      const { worth, isSigned } = campaign.judgeTerms(enemy, terms);
+      const { isBeaten } = campaign.talksWith(enemy);
+      cards.push(peacePaper('From the Foreign Minister', 'Peace with ' + nameOf(enemy), enemy, campaign.termsText(nation.id, enemy, terms),
+        [make('p', isSigned ? 'won' : 'lost', nameOf(enemy) + (isBeaten ? ' has to sign.' : isSigned ? ' would sign.' : ' would refuse.'))],
+        [['Approve', isBeaten ? 'The war is over' : '−' + (prestige + (worth < 0 ? shame : 0)) + ' Prestige, if they sign', campaign.approvalObstacle(), () => campaign.decidePetition(true)],
+          ['Reject', 'The war goes on', '', () => campaign.decidePetition(false)]]));
+    }
+    if (offer) {
+      const isLoss = offer.terms.asks.length > 0;
+      cards.push(peacePaper('From ' + nameOf(offer.from), nameOf(offer.from) + ' proposes peace', offer.from, campaign.termsText(offer.from, nation.id, offer.terms), [],
+        [['Sign', isLoss ? '−' + shame + ' Prestige' : 'The war is over', '', () => campaign.replyToOffer(true)], ['Refuse', 'The war goes on', '', () => campaign.replyToOffer(false)]]));
+    }
+    return cards;
   }
 
   /** A list to choose from. `options` are [value, text]. Returns it, and what is chosen in it. */
@@ -150,10 +191,10 @@
   function warCard() {
     const [options, shortOf] = warOptions();
     const [who, id] = list('War or peace', options);
-    return card('Declare War or Sue for Peace', CONTENT.war.prestige, [...(options.length ? [who, make('p', 'faint', strengthText(id))] : [make('p', 'faint', 'There is nobody to fight.')])],
-      'Decide', options.length ? campaign.warObstacle(id) : 'There is nobody to fight', () => {
-        const isPeace = campaign.getEnemies().includes(id);
-        tell(isPeace, isPeace ? 'Peace!' : 'War with ' + shortOf(id) + '!', campaign.decideWar(id));
+    const isPeace = campaign.getEnemies().includes(id);
+    return card('Declare War or Ask for Peace', isPeace ? 0 : CONTENT.war.prestige, [...(options.length ? [who, make('p', 'faint', isPeace ? 'Your Foreign Minister puts together terms, for you to approve. This is no decree.' : strengthText(id))] : [make('p', 'faint', 'There is nobody to fight.')])],
+      isPeace ? 'Ask for Terms' : 'Declare War', options.length ? campaign.warObstacle(id) : 'There is nobody to fight', () => {
+        tell(isPeace, isPeace ? 'Terms of peace.' : 'War with ' + shortOf(id) + '!', campaign.decideWar(id));
       });
   }
 
@@ -169,7 +210,7 @@
       warCard());
     const head = make('h3', 'heading', wordsOf().decrees);
     head.append(make('span', 'faint', mine().hasDecreed ? 'You have given your decree for this season.' : 'One each season. The red circle is its cost in Prestige.'));
-    actions.replaceChildren(...(last ? [last] : []), matterCard(), head, grid);
+    actions.replaceChildren(...(last ? [last] : []), ...peaceCards(), matterCard(), head, grid);
   }
 
   desks['Head of State'] = (player) => {

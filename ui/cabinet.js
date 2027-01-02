@@ -87,6 +87,15 @@
     return 'Strength: ' + shortOf(id) + ' ' + of(id) + ', ' + shortOf(campaign.mine().nation.id) + ' ' + of(campaign.mine().nation.id) + '.';
   }
 
+  /** Who has the upper hand in a war, and why, as lines. */
+  function handLines({ ours, theirs, hand }, enemy) {
+    const who = campaign.mine().nation.short;
+    const line = make('p', 'upper-hand', 'Upper Hand: ');
+    line.append(make('b', hand > 0 ? 'won' : hand < 0 ? 'lost' : '', hand ? (hand > 0 ? who : shortOf(enemy)) + ' +' + Math.abs(hand) : 'even'));
+    const why = (name, counts) => make('p', 'faint', name + ': ' + (counts.map(([text, n]) => text + ' +' + n).join(', ') || 'nothing') + '.');
+    return [line, why(who, ours), why(shortOf(enemy), theirs)];
+  }
+
   function openCabinet(player) {
     const [left, right] = desks[player.office](player);
     right.append(button('close', '×', () => dialog.close(), 'Close'));
@@ -100,5 +109,5 @@
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', redraw);
 
-  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, warOptions, strengthText, changeText, projectLines } });
+  Object.assign(window.GAME, { openCabinet, desks, parts: { make, button, row, plural, panel, dossier, die, handLines, warOptions, strengthText, changeText, projectLines } });
 })();

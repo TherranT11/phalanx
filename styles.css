@@ -264,6 +264,12 @@ html, body {
 #cabinet .extra b { display: inline-block; min-width: 22px; text-align: center; }
 #cabinet .extra .step { vertical-align: middle; }
 #cabinet .part { margin: 18px 0 7px; }
+#cabinet .peace { margin-bottom: 12px; }
+#cabinet .peace .price { float: right; }
+#cabinet .peace .terms { margin: 9px 0; font-weight: 600; }
+#cabinet .peace select + h3 { margin-top: 12px; }
+#cabinet .peace .give { margin: 9px 0 5px; }
+#cabinet .peace select { padding: 5px; font: 600 13px 'Inter', system-ui, sans-serif; color: #35240f; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 4px; }
 #cabinet .matter p + h3 { margin-top: 10px; }
 #cabinet .matter .won { color: #3d6b2c; }
 #cabinet .matter .lost { color: #94281c; }
