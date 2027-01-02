@@ -65,7 +65,7 @@
   function refresh() {
     const open = campaign.getOpenAmbitions();
     const attempts = campaign.getAttempts();
-    const cards = make('div', 'ambitions');
+    const cards = make('div', 'ambitions rows');
     cards.append(...open.map(ambitionCard));
     const status = make('div', 'purse', 'Available Political Directives: ');
     const { nation } = mine();

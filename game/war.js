@@ -6,7 +6,7 @@
   const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
-  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor }) {
+  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory }) {
     const minors = {}; // the generals of nations that are not great powers, by nation and army: { command, hand }
     const nationOf = (id) => nations.find((n) => n.id === id);
     const nameOf = (id) => nationOf(id).short;
@@ -170,7 +170,10 @@
       });
       wars.splice(wars.indexOf(war), 1);
       refreshOverview();
-      if (winner) change(winner, 'morale', rules.morale.victory);
+      if (winner) {
+        change(winner, 'morale', rules.morale.victory);
+        onVictory(winner, enemyIn(war, winner));
+      }
       const kept = gains.map((names, i) => (names.length ? nameOf(war.members[i]) + ' gains ' + names.join(' and ') + '.' : '')).filter(Boolean).join(' ') || 'No land changes hands.';
       const fallen = war.members.filter((id) => !nationOf(id).provinces.length);
       for (const id of fallen) for (const army of armiesOf(id)) army.units.fill(0);

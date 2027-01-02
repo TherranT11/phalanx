@@ -83,10 +83,20 @@
   function showFigures() {
     if (!player) return;
     for (const figure of ['morale', 'stability']) document.getElementById(figure).textContent = CONTENT.statistics[player.nation.id][figure];
+    const realm = campaign.mine();
+    const revolution = document.getElementById('revolution');
+    revolution.hidden = !campaign.hasRevolution();
+    if (revolution.hidden) return;
+    const { most, warning } = CONTENT.porte.revolution;
+    revolution.querySelector('b').textContent = realm.porte.revolution + ' of ' + most;
+    revolution.classList.toggle('danger', realm.porte.revolution >= warning);
+    revolution.title = 'The Young Turks. Each season now: ' + (campaign.getSigns().map(({ by, text }) => (by > 0 ? '+' : '−') + Math.abs(by) + ' as ' + text).join(', ') || 'no change') + '.';
   }
 
   function endSeason() {
     const happened = campaign.endSeason();
+    seatMinisters(); // a revolution brings new ones
+    showFigures();
     showDate();
     chooseProvince(null); // what a card says may have changed
     const close = make('button', 'close', '×');

@@ -8,20 +8,23 @@
   const rules = CONTENT.porte;
 
   /** `campaign` gives what the porte needs from the rest of the rules. */
-  function makePorte({ state, between, change, gain, gainsText, announce, openBills, enact, needOf, sway, nameOf }) {
+  function makePorte({ state, between, yearOf, moodOf, appoint, change, gain, gainsText, announce, openBills, enact, needOf, sway, nameOf }) {
     const isPorte = ({ nation }) => Boolean(CONTENT.parliament.nations[nation.id]?.isPorte);
-    const newPorte = () => ({ gold: rules.gold.start, debt: rules.debt.start, suspicion: rules.suspicion.start, hasDealt: false }); // hasDealt: whether it has borrowed or repaid this season
+    const newPorte = () => ({ gold: rules.gold.start, debt: rules.debt.start, suspicion: rules.suspicion.start, revolution: rules.revolution.start, hasDealt: false }); // hasDealt: whether it has borrowed or repaid this season
     /** Whether the Sultan shares his power. Then he signs everything. */
     const isFree = (realm) => realm.laws.some((law) => law.id === rules.constitution);
 
-    /** Changes gold, debt or suspicion, within their limits. */
+    /** Whether gold, debt, suspicion or revolution matters now: the last two end with the constitution, and the last begins in its year. */
+    const counts = (realm, what) => !((what === 'suspicion' || what === 'revolution') && isFree(realm)) && !(what === 'revolution' && yearOf(state.turn) < rules.revolution.from);
+
+    /** Changes gold, debt, suspicion or revolution, within their limits. */
     function add(realm, what, by) {
-      if (what === 'suspicion' && isFree(realm)) return;
+      if (!counts(realm, what)) return;
       realm.porte[what] = Math.max(0, Math.min(rules[what].most, realm.porte[what] + by));
     }
 
     /** What the die must be higher than, for the Sultan to sign. What calms him he always signs. */
-    const doubtOf = (realm, edict) => (isFree(realm) || edict.effects.suspicion < 0 ? 0 : realm.porte.suspicion + (edict.hated || 0));
+    const doubtOf = (realm, edict) => (isFree(realm) || edict.willing || edict.effects.suspicion < 0 ? 0 : realm.porte.suspicion + (edict.hated || 0));
     const chanceOf = (realm, edict) => Math.max(0, 6 - doubtOf(realm, edict)) / 6;
     const edictObstacle = (realm, edict) => (realm.hasVoted ? 'One edict each season' : realm.porte.gold < edict.cost ? 'Not enough Gold'
       : chanceOf(realm, edict) ? '' : 'The Sultan would never sign this now');
@@ -36,7 +39,7 @@
       if (isPassed) {
         add(realm, 'gold', -edict.cost);
         enact(realm, edict, 'has issued an edict: ' + edict.name + '.');
-        if (isFree(realm)) realm.porte.suspicion = 0;
+        if (isFree(realm)) Object.assign(realm.porte, { suspicion: 0, revolution: 0 });
       }
       return { roll, doubt, isPassed };
     }
@@ -54,6 +57,36 @@
       realm.porte.hasDealt = true;
       add(realm, 'gold', -rules.repay.gold);
       add(realm, 'debt', -rules.repay.debt);
+    }
+
+    const { revolution } = rules;
+    /** What moves the revolution each season, as things are: some of `signs`. */
+    const signsOf = (realm) => revolution.signs.filter(({ statistic, people, atMost, atLeast }) => {
+      const value = statistic ? CONTENT.statistics[realm.nation.id][statistic] : people ? moodOf(realm, people) : realm.porte.suspicion;
+      return atMost ? value <= atMost : value >= atLeast;
+    });
+    /** The constitution comes back by force. */
+    function revolt(realm) {
+      realm.laws.push({ id: rules.constitution, turn: state.turn });
+      realm.porte.suspicion = 0;
+      realm.porte.revolution = 0;
+      gain(realm, revolution.effects);
+      for (const [office, id] of Object.entries(revolution.ministers)) appoint(realm, office, id);
+      announce(realm, revolution.news);
+      return ['Revolution! The army in Macedonia has made the Sultan restore the constitution, and the Young Turks choose new ministers. ' + gainsText(revolution.effects)];
+    }
+    /** A season of the Young Turks. Returns sentences. */
+    function runRevolution(realm) {
+      if (!counts(realm, 'revolution')) return [];
+      const before = realm.porte.revolution;
+      const signs = signsOf(realm);
+      add(realm, 'revolution', signs.reduce((sum, { by }) => sum + by, 0));
+      const now = realm.porte.revolution;
+      if (Math.max(before, now) >= revolution.most) return revolt(realm);
+      if (now === before) return [];
+      const why = signs.filter(({ by }) => (by > 0) === (now > before)).map(({ text }) => text).join(', and ');
+      return ['The Young Turks ' + (now > before ? 'gain' : 'lose') + ' followers, as ' + why + ': Revolution ' + now + ' of ' + revolution.most + '.'
+        + (now >= revolution.warning && now > before ? ' The army in Macedonia is plotting.' : '')];
     }
 
     const interestOf = (realm) => Math.floor(realm.porte.debt / rules.debt.interest);
@@ -82,21 +115,24 @@
         for (const [statistic, by] of Object.entries(rules.bankrupt)) change(realm.nation.id, statistic, by);
         realm.porte.debt = rules.debt.after;
         realm.porte.gold = 0;
+        add(realm, 'revolution', revolution.bankrupt);
         announce(realm, 'is bankrupt!');
         news.push('The state is bankrupt: ' + gainsText(rules.bankrupt));
       }
-      return news;
+      return [...news, ...runRevolution(realm)];
     }
 
     /** What the game does as Grand Vizier: each spring, and when a people is angry. Returns sentences. */
     function actAsVizier(realm, wish) {
       const { porte } = realm;
       if (porte.debt > rules.debt.after && porte.gold > 5) repay(realm);
-      if (!wish && state.turn % 4 && Math.min(...realm.moods) > 2) return [];
-      const open = openBills(realm).filter((e) => chanceOf(realm, e) >= 0.5);
+      const isPressed = porte.revolution >= revolution.warning;
+      if (!wish && state.turn % 4 && Math.min(...realm.moods) > 2 && !isPressed) return [];
+      const open = openBills(realm).filter((e) => chanceOf(realm, e) >= 0.5 && !(porte.revolution < e.remedy));
+      const remedies = isPressed && between([0, 1]) ? open.filter((e) => e.remedy) : []; // he does not always see it coming
       const calming = porte.suspicion > 2 ? open.filter((e) => e.effects.suspicion < 0) : [];
       const pleasing = open.filter((e) => e.pleases.includes(wish));
-      const wanted = [pleasing, calming, open].find((list) => list.length);
+      const wanted = [pleasing, remedies, calming, open].find((list) => list.length);
       if (!wanted) return [];
       const edict = wanted.reduce((best, e) => (needOf(realm, e) < needOf(realm, best) ? e : best));
       if (porte.gold < edict.cost) {
@@ -112,13 +148,13 @@
     }
 
     function restore(realm, kept) {
-      for (const what of ['gold', 'debt', 'suspicion']) {
+      for (const what of ['gold', 'debt', 'suspicion', 'revolution']) {
         if (Number.isInteger(kept?.[what]) && kept[what] >= 0 && kept[what] <= rules[what].most) realm.porte[what] = kept[what];
       }
       realm.porte.hasDealt = Boolean(kept?.hasDealt);
     }
 
-    return { isPorte, newPorte, isFree, add, doubtOf, chanceOf, edictObstacle, issue, loanObstacle, repayObstacle, borrow, repay, interestOf, runTreasury, actAsVizier, restore };
+    return { isPorte, newPorte, isFree, counts, signsOf, add, doubtOf, chanceOf, edictObstacle, issue, loanObstacle, repayObstacle, borrow, repay, interestOf, runTreasury, actAsVizier, restore };
   }
 
   Object.assign(window.GAME, { makePorte });
