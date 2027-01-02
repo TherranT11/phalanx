@@ -181,6 +181,20 @@ html, body {
 #cabinet .bill .angers, #cabinet .people.bad b { color: #94281c; }
 #cabinet .choices { display: grid; grid-template-columns: 2fr 3fr; gap: 7px; margin-top: auto; }
 #cabinet .choices .give { margin: 0; padding-inline: 4px; }
+#cabinet .crown { padding-bottom: 16px; }
+#cabinet .crown select { width: 100%; padding: 4px; font: 600 12.5px 'Inter', system-ui, sans-serif; color: #35240f; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 4px; }
+#cabinet .decrees { grid-template-columns: repeat(3, 1fr); }
+#cabinet .decrees h3 { gap: 6px; }
+#cabinet .decrees .price { flex: none; }
+#cabinet .matter { padding: 11px 14px 13px; background: #fffaf0; border: 1px solid #a58a5a; border-left: 5px solid #94281c; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .matter > small { font-weight: 700; color: #94281c; }
+#cabinet .matter h3 { margin: 2px 0 9px; }
+#cabinet .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#cabinet .answers small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; }
+#cabinet .people.minister { grid-template-columns: 1fr auto; gap: 1px 9px; padding: 5px 0; border-bottom: 1px solid rgba(107, 77, 39, 0.28); }
+#cabinet .minister b { text-align: right; }
+#cabinet .minister small { font-size: 12px; color: #6a4a22; }
+#cabinet .minister .wish { grid-column: 1 / -1; font-weight: 600; color: #3d6b2c; }
 #cabinet .people { display: grid; grid-template-columns: 1fr auto 82px; align-items: center; gap: 9px; padding: 4px 0; }
 #cabinet .mood { display: flex; gap: 3px; }
 #cabinet .mood i { width: 9px; height: 9px; border: 1px solid #6b4d27; border-radius: 50%; }

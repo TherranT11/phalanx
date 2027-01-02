@@ -4,7 +4,7 @@
  * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, restArmies, characters, chooseProvince, setPlayer, openCabinet, showEvents, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, restArmies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -48,6 +48,7 @@
   function begin(who) {
     player = who;
     setPlayer(who);
+    seatMinisters();
     showDate();
     const { nation, person, office } = who;
     topBar.querySelector('.flag').innerHTML = flagOf(nation);

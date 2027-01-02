@@ -24,6 +24,7 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/directives.js` | The qualities of units, and the production directives |
 | `data/diplomacy.js` | Alliances, wars, and foreign ambitions |
 | `data/parliament.js` | The peoples of a nation, and the bills of its Head of Government |
+| `data/crown.js` | The decrees of the Head of State, the matters on their desk, and who else could be minister |
 | `data/war-office.js` | War plans, conscription and mobilization |
 | `data/commanders.js` | The generals who lead the armies |
 | `data/characters.js` | The prominent characters of the great powers |

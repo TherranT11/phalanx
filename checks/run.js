@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('five of them can be chosen', named(await choices(':enabled')) === 'head of government,head of the army,chief of staff of the army,foreign minister,armaments minister');
+  check('six of them can be chosen', named(await choices(':enabled')) === 'head of state,head of government,head of the army,chief of staff of the army,foreign minister,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -502,17 +502,17 @@ const HELD = {
     return army.units[3] - had;
   }) === 1);
   await next('Change to Mobilized');
-  check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,9,11,2,B,3' && /Alert: −1 Morale/.test(await news()));
+  check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,10,11,2,B,3' && /Alert: −1 Morale/.test(await news()) && /The Head of State has toured/.test(await news()));
   await next();
-  check('mobilization costs it each season, and consumer goods make up for it', (await realm()) === '2,9,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
+  check('mobilization costs it each season, and consumer goods make up for it', (await realm()) === '2,10,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   await page.evaluate(() => { Math.random = () => 0; });
-  check('and it is all kept', (await realm()) === '2,9,11,2,B,2');
+  check('and it is all kept', (await realm()) === '2,10,11,2,B,2');
   await end();
   await end();
-  check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,9,11,2,,');
+  check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,10,11,2,,');
 
   // What production brings, and trains
   await page.reload();
@@ -630,6 +630,94 @@ const HELD = {
     return found.join();
   });
   check('riots, years and deadlines ' + unrest, unrest === 'true,5,false,false,true,true,false,6,4,2,false,20,true');
+
+  // The Head of State
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.click('#start >> text=Franz Joseph I');
+  await page.click('#btnCabinet');
+  const crown = await cabinet();
+  const atCourt = () => page.evaluate(() => {
+    const r = window.GAME.campaign.mine();
+    const s = window.CONTENT.statistics.austria;
+    return [r.prestige, s.morale, s.stability, r.matter].join();
+  });
+  check('the Head of State sees his ministers', /Prestige: 5 of 10/.test(crown) && /Alfred von Kropatschek\s+3\s+Armaments Minister/.test(crown) && await page.locator('#cabinet .minister').count() === 5);
+  check('a matter is on his desk', /On the Emperor’s Desk\s+Budapest demands Hungarian/i.test(crown) && await page.locator('#cabinet .answers .give').count() === 2);
+  check('war has to wait', await page.isDisabled('[aria-label="Declare War or Sue for Peace: Decide"]'));
+  await page.click('#cabinet .answers >> text=Allow it');
+  check('his answer has its price', (await atCourt()) === '5,9,4,' && /are dealt with/.test(await cabinet()) && (await atHome()).startsWith('44'));
+  const pick = (label, value) => page.selectOption('#cabinet [aria-label="' + label + '"]', value);
+  await pick('Minister to advise', 'Armaments Minister');
+  await pick('Priority', 'Heavy Industry');
+  await rolls(4);
+  await order('Council: Hold Council');
+  check('a minister may ignore him, and the council still costs morale', /Alfred von Kropatschek ignores you\. Rolled 4, and needed 3 or less/.test(await cabinet()) && (await atCourt()) === '5,8,4,');
+  check('one decree each season', await page.locator('#cabinet .decrees .give:enabled').count() === 0);
+  await rolls(3);
+  await next('Council: Hold Council');
+  check('or listen, for a year', /Alfred von Kropatschek will see to it/.test(await cabinet()) && /► Heavy Industry, until Autumn, 1901/.test(await cabinet()));
+  const wasAtCourt = (await atCourt()).split(',');
+  await next();
+  check('then he does as he was asked', (await made()).split(',')[3] === '3');
+  check('a matter that is left costs prestige', /You left a matter on your desk: −1 Prestige/.test(await news()) && Number((await atCourt()).split(',')[0]) < Number(wasAtCourt[0]) + 1);
+  await pick('Minister to replace', 'Chief of Staff of the Army');
+  await pick('Successor', 'conrad');
+  check('a successor has a strength and a weakness', /Loyalty 2\. Each spring: −1 Stability, \+3 Military Directives\./.test(await cabinet()));
+  const beforeReplacing = Number((await atCourt()).split(',')[0]);
+  await order('Replace a Minister: Appoint');
+  check('Conrad takes over from Beck', /Franz Conrad von Hötzendorf\s+2\s+Chief of Staff/.test(await cabinet()) && Number((await atCourt()).split(',')[0]) === beforeReplacing - 2);
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  await rolls(3);
+  const conrad = () => page.evaluate(() => window.GAME.characters.austria.map((p) => p.name + ': ' + p.offices[0].title).join());
+  check('and he still has it when the campaign is loaded', (await conrad()).includes('Franz Conrad von Hötzendorf: Chief of the General Staff') && !(await conrad()).includes('Beck-Rzikowsky'));
+  const reign = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { statistics, crown: rules, commanders } = window.CONTENT;
+    const realm = campaign.mine();
+    const found = [];
+    const fresh = () => { Object.assign(realm, { hasDecreed: false, prestige: 5 }); };
+    while (campaign.seasonOf(campaign.state.turn) !== 'Winter, 1900') campaign.endSeason();
+    statistics.austria.stability = 5;
+    realm.military = 0;
+    campaign.endSeason();
+    found.push(realm.military >= 2); // Conrad brings 3 in spring, and may call up a class for 1
+    fresh();
+    const [army] = Object.keys(commanders.austria);
+    realm.generals[army].favor = 6;
+    campaign.honor(army);
+    found.push(realm.generals[army].favor, realm.prestige);
+    fresh();
+    statistics.austria.morale = 10;
+    statistics.austria.stability = 5;
+    campaign.goOnTour();
+    found.push(statistics.austria.morale, statistics.austria.stability, realm.prestige);
+    fresh();
+    realm.fulfilled = [];
+    const ambition = window.CONTENT.ambitions.austria[0];
+    const before = campaign.bonusOf(ambition);
+    campaign.visitPower('spain');
+    found.push(realm.visit === '');
+    campaign.visitPower('russia');
+    found.push(campaign.bonusOf(ambition) - before, realm.prestige);
+    realm.political = 3;
+    campaign.attempt(ambition);
+    found.push(realm.visit === '', realm.prestige);
+    const ids = new Set();
+    for (let i = 0; i < 70; i++) {
+      Math.random = () => (i * 0.37) % 1;
+      if (campaign.getMatter()) { ids.add(realm.matter); campaign.answer(i % 2); }
+      campaign.endSeason();
+    }
+    found.push(ids.size === rules.nations.austria.matters.length, realm.matters.filter((m) => m.id === 'jubilee').length);
+    return found.join();
+  });
+  check('honors, tours, visits and matters ' + reign, reign === 'true,7,4,11,6,3,true,1,4,true,5,true,1');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
