@@ -5,7 +5,7 @@
 (() => {
   const { CONTENT, campaign, desks, parts } = window.GAME;
   const { make, button, panel, dossier, projectLines } = parts;
-  const { state, seasonOf, strengthOf, unitsText } = campaign;
+  const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
   const ORDERS = ['Operations', 'Strategic Redeployment', 'Sack', 'Promote']; // none can be given yet
   const WORST_FIRST = CONTENT.qualities.map((quality, i) => i).reverse();
@@ -20,7 +20,7 @@
     const lines = WORST_FIRST.map((i) => {
       const quality = CONTENT.qualities[i];
       const line = make('div', 'units');
-      line.append(make('b', 'count', state.pool[i] - (chosen ? chosen[i] : 0)), make('span', '', plurals[quality] || quality));
+      line.append(make('b', 'count', mine().pool[i] - (chosen ? chosen[i] : 0)), make('span', '', plurals[quality] || quality));
       if (!chosen) return line;
       const move = (by, label, text) => {
         const b = button('step', text, () => {
@@ -28,7 +28,7 @@
           refresh();
           pool.querySelector('[aria-label="' + label + '"]:enabled')?.focus();
         }, label);
-        b.disabled = chosen[i] + by < 0 || chosen[i] + by > state.pool[i];
+        b.disabled = chosen[i] + by < 0 || chosen[i] + by > mine().pool[i];
         return b;
       };
       line.append(move(-1, 'Fewer ' + quality, '−'), make('b', 'value', chosen[i]), move(1, 'More ' + quality, '+'));
@@ -54,26 +54,26 @@
       }));
     } else {
       const begin = button('commit', '[ Assign ]', () => {
-        chosen = state.pool.map(() => 0);
+        chosen = mine().pool.map(() => 0);
         refresh();
       });
-      begin.disabled = state.pool.every((n) => n === 0);
+      begin.disabled = mine().pool.every((n) => n === 0);
       begin.title = begin.disabled ? 'The Force Pool is empty' : '';
       controls.append(begin);
     }
 
     pool.replaceChildren(make('h3', '', 'Force Pool'), ...lines, controls);
-    if (state.transfers.length) {
+    if (mine().transfers.length) {
       pool.append(make('h3', '', 'Arriving in ' + seasonOf(state.turn + 1)),
-        ...state.transfers.map(({ army, units }) => make('p', '', unitsText(units) + ' → ' + army)));
+        ...mine().transfers.map(({ army, units }) => make('p', '', unitsText(units) + ' → ' + army)));
     }
-    if (state.projects.length) pool.append(make('h3', '', 'From the Armaments Minister'), ...projectLines());
+    if (mine().projects.length) pool.append(make('h3', '', 'From the Armaments Minister'), ...projectLines());
   }
 
   /** An army in the order of battle. */
   function armyEntry(nation, army) {
     const { rank, name } = CONTENT.commanders[nation.id][army.name];
-    const { favor, command, cards } = state.generals[army.name];
+    const { favor, command, cards } = mine().generals[army.name];
     const entry = make('article', 'army');
     const title = make('h3', '', army.name);
     title.append(make('span', '', ' - Led by ' + rank + ' ' + name));

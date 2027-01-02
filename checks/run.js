@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('two of them can be chosen', named(await choices(':enabled')) === 'chief of staff of the army,armaments minister');
+  check('three of them can be chosen', named(await choices(':enabled')) === 'chief of staff of the army,foreign minister,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -113,7 +113,7 @@ const HELD = {
     && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
   check('there are two directives, and none to spend', /Army Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
     && await page.locator('#cabinet .give:enabled').count() === 0);
-  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 5);
+  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 6);
   check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
   const slide = (kind, to) => page.fill('#cabinet [aria-label="' + kind + '"]', String(to));
   await slide('Consumer Goods', 3);
@@ -137,8 +137,8 @@ const HELD = {
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
-  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 2', 'Logistics & Supply: 2', 'Aviation Manufacturing: 0',
-    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 0', 'Political Directives: 0'].every((t) => germany.split('\n').includes(t)));
+  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 1', 'Logistics & Supply: 1', 'Aviation Manufacturing: 0',
+    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 0'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
     return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
@@ -280,7 +280,7 @@ const HELD = {
   const units = () => page.evaluate(() => {
     const { armies, campaign } = window.GAME;
     const of = (list) => list.reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]).join();
-    return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.state.pool.join(), directives: campaign.state.directives, used: campaign.state.used };
+    return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.mine().pool.join(), directives: campaign.mine().directives, used: campaign.mine().used };
   });
   await end();
   check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /A quiet season/.test(await news()));
@@ -305,14 +305,14 @@ const HELD = {
   check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 0 && /You have given every directive/.test(await cabinet()));
   check('small nations add one unit, for less', await page.evaluate(() => {
     const { campaign, nations } = window.GAME;
-    const [expansion] = campaign.getDirectives();
+    const expansion = campaign.directiveOf('expansion');
     const austria = nations.find((n) => n.id === 'austria');
-    const of = (count) => {
-      campaign.join({ nation: { ...austria, provinces: austria.provinces.slice(0, count) }, office: 'Armaments Minister' });
+    const all = austria.provinces;
+    const found = [1, 2, 3, 5].map((count) => {
+      austria.provinces = all.slice(0, count);
       return campaign.expansionOf(expansion) + ' for ' + campaign.costOf(expansion);
-    };
-    const found = [1, 2, 3, 5].map(of).join();
-    campaign.join({ nation: austria, office: 'Armaments Minister' });
+    }).join();
+    austria.provinces = all;
     return found;
   }) === '1 for 1,1 for 1,1 for 2,2 for 2');
   check('giving directives costs them', (await units()).directives === 1 && /Army Expansion: done in Spring, 1901/.test(await cabinet())
@@ -323,9 +323,16 @@ const HELD = {
   const expanded = await units();
   check('expansion adds 5 standard units to the pool for 10 provinces', first.pool === '0,0,0,0' && expanded.pool === '0,0,5,0' && expanded.armies === first.armies);
   await end();
-  check('modernization is not done after two seasons', (await units()).armies === '0,1,8,3');
+  check('modernization is not done after two seasons', (await units()).armies === '0,1,13,3');
+  check('the staff of the game assigns the pool', (await units()).pool === '0,0,0,0' && /5 Standard units joined/.test(await news()));
   await end();
-  check('after three it is', (await units()).armies === '0,1,11,0' && /3 Conscript units are now Standard/.test(await news()));
+  check('after three it is', (await units()).armies === '0,1,16,0' && /3 Conscript units are now Standard/.test(await news()));
+  const events = () => page.innerText('#events');
+  check('the events tell what nations choose', /Winter, 1900 — Austria-Hungary/i.test(await events()) && (await events()).includes('The nation of Austria-Hungary has chosen Army Expansion!')
+    && /The nation of (?!Austria)/.test(await events()));
+  await page.click('#events button');
+  check('the Events tab can be closed', await page.evaluate(() => document.querySelector('#events .list').inert));
+  const told = await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events));
   const progress = JSON.stringify(await units());
 
   // Loading the campaign again
@@ -336,6 +343,7 @@ const HELD = {
   await page.click('#start >> text=Load Campaign');
   check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
     && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
+  check('and the events', await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events)) === told);
   check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
 
   // The Chief of Staff of the Army
@@ -347,7 +355,7 @@ const HELD = {
   const staff = await cabinet();
   check('the Chief of Staff has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
     && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
-  const generals = await page.evaluate(() => Object.values(window.GAME.campaign.state.generals));
+  const generals = await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals));
   check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
     && generals.every((g) => g.favor >= 1 && g.favor <= 7 && g.command >= 1 && g.command <= 3 && g.cards === g.command));
   const totals = () => page.locator('#cabinet .total b').allInnerTexts();
@@ -368,13 +376,51 @@ const HELD = {
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('generals are kept', JSON.stringify(await page.evaluate(() => Object.values(window.GAME.campaign.state.generals))) === JSON.stringify(generals));
+  check('generals are kept', JSON.stringify(await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals))) === JSON.stringify(generals));
   await end();
   await page.click('#btnCabinet');
   check('then they join their army', (await totals()).join() === '5.5,5,2.5' && /2 Standard units joined the Army of Galicia/.test(await news()));
   await page.keyboard.press('Escape');
   for (let i = 0; i < 4; i++) await end();
   check('the minister of the game also modernizes, then goes back to other work', (await units()).armies === '0,1,13,0' && (await made()) === '2,1,0,0,1,0,0');
+
+  // The Foreign Minister
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Agenor Gołuchowski');
+  await page.click('#btnCabinet');
+  const foreign = await cabinet();
+  check('the Foreign Minister sees alliances and wars', /Current Alliances/i.test(foreign) && foreign.includes('Triple Alliance (1882)')
+    && foreign.includes('Germany, Italy, Austria-Hungary') && /Current Wars\s+N\/A/i.test(foreign));
+  check('and an ambition, with its bonuses', /Annex Bosnia and Herzegovina\s*3 Political Directives/i.test(foreign) && foreign.includes('Chance now: 67%')
+    && await page.locator('#cabinet li.on').count() === 1);
+  const roll = '#cabinet .ambition .give';
+  check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 2') && await page.isDisabled(roll));
+  await page.keyboard.press('Escape');
+  await end();
+  // The die is made to fall as wanted: 2 fails even with its bonus, and 3 succeeds because of it
+  const rolls = (n) => page.evaluate((x) => { Math.random = () => (x - 0.5) / 6; }, n);
+  await rolls(2);
+  await page.click('#btnCabinet');
+  await page.click(roll);
+  check('2 + 1 fails, and costs 3', /Failure\. .*rolled 2 \+ 1 = 3, and needed 4/.test(await cabinet()) && (await cabinet()).includes('Available Political Directives: 1') && await page.isVisible(roll));
+  await page.keyboard.press('Escape');
+  await end();
+  await rolls(3);
+  await page.click('#btnCabinet');
+  await page.click(roll);
+  check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && /No ambitions are left/.test(await cabinet()) && /Fulfilled/i.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
+  check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
+  const later = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    for (let i = 0; i < 60; i++) campaign.endSeason();
+    return [campaign.yearOf(campaign.state.turn), window.GAME.armies.every((a) => a.units.every((n) => n >= 0)),
+      Object.entries(window.CONTENT.production.points).every(([id, p]) => p.reduce((x, y) => x + y) === window.CONTENT.statistics[id].industry)].join();
+  });
+  check('fifteen years pass without trouble ' + later, later === '1915,true,true');
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));

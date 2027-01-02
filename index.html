@@ -36,13 +36,18 @@
     <div class="lines"></div>
   </section>
 
+  <aside id="events" class="open" aria-label="Events" hidden>
+    <button type="button" aria-expanded="true">Events</button>
+    <div class="list" tabindex="0"></div>
+  </aside>
+
   <section id="news" role="status" hidden></section>
 
   <dialog id="cabinet" aria-label="Cabinet"></dialog>
 
   <main id="start"></main>
 
-  <div id="version">V0.12.1</div>
+  <div id="version">V0.13.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -53,6 +58,7 @@
   <script src="data/statistics.js"></script>
   <script src="data/production.js"></script>
   <script src="data/directives.js"></script>
+  <script src="data/diplomacy.js"></script>
   <script src="data/commanders.js"></script>
   <script src="data/characters.js"></script>
   <script src="data/campaign.js"></script>
@@ -69,6 +75,8 @@
   <script src="ui/cabinet.js"></script>
   <script src="ui/minister.js"></script>
   <script src="ui/staff.js"></script>
+  <script src="ui/foreign.js"></script>
+  <script src="ui/events.js"></script>
   <script src="ui/start.js"></script>
   <script src="main.js"></script>
 </body>

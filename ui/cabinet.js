@@ -1,6 +1,6 @@
 /*
  * The Cabinet: a window with two panels, for the office that the player holds. What is in them comes
- * from the desk of that office: minister.js or staff.js. Here is the window, and what desks share.
+ * from the desk of that office: minister.js, staff.js or foreign.js. Here is the window, and what desks share.
  */
 (() => {
   const { CONTENT, redraw, campaign } = window.GAME;
@@ -62,7 +62,7 @@
 
   const changeText = ({ count, from, to }) => 'Upgrade ' + count + ' ' + from + ' to ' + to;
   /** A line for each directive under way. */
-  const projectLines = () => state.projects.map(({ id, upgrade, left }) => {
+  const projectLines = () => campaign.mine().projects.map(({ id, upgrade, left }) => {
     const { name, upgrades } = campaign.directiveOf(id);
     return make('p', '', name + (upgrades ? ' (' + changeText(upgrades[upgrade]) + ')' : '') + ': done in ' + seasonOf(state.turn + left));
   });

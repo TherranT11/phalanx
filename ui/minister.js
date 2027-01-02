@@ -5,9 +5,8 @@
 (() => {
   const { CONTENT, armies, sheetOf, campaign, desks, parts } = window.GAME;
   const { make, button, row, plural, panel, dossier, changeText, projectLines } = parts;
-  const { state, yearOf, seasonOf, getPoints } = campaign;
+  const { state, mine, yearOf, seasonOf, getPoints } = campaign;
 
-  const LATER = ['Political Directives']; // kinds of production that have no use yet
   let draft = null; // how production is divided here, before it is committed
   let draftTurn = -1; // the season that was for
 
@@ -24,7 +23,8 @@
       '<path d="M11 2h2l1 6 9 4v2l-9-1-1 5 3 2v2l-4-1-4 1v-2l3-2-1-5-9 1v-2l9-4z"/>',
       '<path fill-rule="evenodd" d="M10 1h4l.6 3 2.5 1 2.6-1.7 2.8 2.800L20.8 8.600l1 2.5 3 .9-3 2.9-1 2.5 1.7 2.6-2.8 2.8-2.6-1.7-2.5 1-.6 3h-4l-.6-3-2.5-1-2.6 1.7-2.8-2.8 1.7-2.6-1-2.5-3-.9 3-2.9 1-2.5L1.5 6.100l2.8-2.800L6.9 5l2.5-1zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
       '<path d="M1 3h4l1 3h16l-3 9H8L4 5H1zM8 17h11v1H8z"/><circle cx="9.5" cy="20.5" r="2"/><circle cx="17.5" cy="20.5" r="2"/>',
-      '<path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 3a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 2v7l5 3 1-2-4-2V6z"/>'
+      '<path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 3a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 2v7l5 3 1-2-4-2V6z"/>',
+      '<path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 4l2 5 5 0-4 3 2 6-5-4-5 4 2-6-4-3 5 0z"/>'
     ],
     padlock: '<path fill-rule="evenodd" d="M12 1a6 6 0 0 0-6 6v3H4v13h16V10h-2V7a6 6 0 0 0-6-6zm-3 9V7a3 3 0 0 1 6 0v3zm2 4h2v5h-2z"/>'
   };
@@ -49,15 +49,14 @@
 
     // The sliders, one for each kind of production that is open
     const sliders = [];
-    const production = kinds.flatMap((kind, i) => {
-      if (LATER.includes(kind)) return [];
+    const production = kinds.map((kind, i) => {
       if (unlocks[kind] > year) {
         const line = row(ICONS.padlock, kind);
         line.classList.add('locked');
         const note = make('div', 'note');
         note.append(make('span', '', 'LOCKED (Unlocks ' + unlocks[kind] + ')'), make('span', '', '[ LOCKED ]'));
         line.append(note);
-        return [line];
+        return line;
       }
       const slider = make('input', 'slider');
       slider.type = 'range';
@@ -76,7 +75,7 @@
       control.append(slider, value);
       const line = row(ICONS.kinds[i], kind);
       line.append(control);
-      return [line];
+      return line;
     });
 
     function update() {
@@ -85,12 +84,12 @@
       for (const { i, slider, value } of sliders) {
         slider.value = draft[i];
         slider.style.setProperty('--part', draft[i] / industry);
-        slider.disabled = state.isCommitted;
+        slider.disabled = mine().isCommitted;
         value.textContent = draft[i] + ' / ' + industry;
       }
-      commit.disabled = state.isCommitted || total !== industry;
-      commit.textContent = state.isCommitted ? 'Committed' : '[ Commit ]';
-      warning.textContent = state.isCommitted ? 'Allocations are locked until ' + until + '.'
+      commit.disabled = mine().isCommitted || total !== industry;
+      commit.textContent = mine().isCommitted ? 'Committed' : '[ Commit ]';
+      warning.textContent = mine().isCommitted ? 'Allocations are locked until ' + until + '.'
         : total < industry ? 'Allocate every point before you commit.'
           : 'Warning: Allocations remain locked until ' + until + '.';
     }
@@ -155,16 +154,16 @@
     const rise = make('p', 'faint rise', 'Each directive can be given only once.');
 
     const underWay = make('div', 'notes');
-    underWay.append(make('h3', '', 'Under Way'), ...(state.projects.length ? projectLines()
+    underWay.append(make('h3', '', 'Under Way'), ...(mine().projects.length ? projectLines()
       : [make('p', 'faint', 'Nothing yet. Commit points to Production Directives, and you can spend them at once.')]));
 
     const pool = make('div', 'notes');
-    const held = campaign.unitsText(state.pool);
+    const held = campaign.unitsText(mine().pool);
     pool.append(make('h3', '', 'Force Pool'), make('p', held ? '' : 'faint', held || 'Empty'),
-      make('p', 'faint', 'Trained units, to be assigned to armies by the Chief of Staff.'));
+      make('p', 'faint', 'Trained units. The Chief of Staff assigns them to an army when the season ends.'));
 
     const status = make('div', 'status', 'Available Directives: ');
-    status.append(make('b', '', state.directives));
+    status.append(make('b', '', mine().directives));
     actions.replaceChildren(cards, rise, underWay, pool, status);
   }
 
