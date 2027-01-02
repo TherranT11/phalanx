@@ -713,9 +713,18 @@ const HELD = {
     navy.advances = [];
     found.push(campaign.openAdvances().map((a) => a.id).join('/'));
     campaign.state.turn = was;
+    // Another power was first: it can still be completed, without a prototype
+    const other = campaign.getSave().realms.britain.navy;
+    other.projects.push('submarine');
+    navy.projects = navy.projects.filter((id) => id !== 'submarine');
+    Object.assign(navy, { hasTried: [], points: 10 });
+    found.push(campaign.openProjects().includes(sub));
+    const second = campaign.tryProject(sub, 5);
+    found.push(second.isSuccess, second.isFirst, navy.fleets[0].ships[4], values());
+    other.projects.pop();
     return found.join();
   });
-  check('the submarine: ' + tries, tries === 'false,0,false,11,One try each season,true,1,1,false,1/0 0/0 0/0,6,5/4 0/0 0/0,0,rams/periscopes');
+  check('the submarine: ' + tries, tries === 'false,0,false,11,One try each season,true,1,1,false,1/0 0/0 0/0,6,5/4 0/0 0/0,0,rams/periscopes,true,true,false,1,1/0 1/0 0/0');
   check('times to build', (await page.evaluate(() => window.CONTENT.navy.ships.map((s) => s.seasons || 0).join())) === '2,4,5,1,0');
   // Orders and projects. The campaign is in the spring of 1906
   const orders = await page.evaluate(() => {

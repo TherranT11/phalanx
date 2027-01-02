@@ -159,7 +159,7 @@
     const slipsOf = (realm) => rules.slips[realm.nation.id] + sum(rules.projects.filter((p) => p.slips && has(realm, p.id)).map((p) => p.slips));
 
     /** The projects that are not done yet, and that there can be by now. */
-    const openProjects = (realm) => rules.projects.filter(({ id, from, isFirst }) => !has(realm, id) && !(from > yearOf(state.turn)) && !(isFirst && realms.some((r) => has(r, id))));
+    const openProjects = (realm) => rules.projects.filter(({ id, from }) => !has(realm, id) && !(from > yearOf(state.turn)));
     function projectObstacle(realm, { id, cost, roll }) {
       if (roll) return realm.navy.hasTried.includes(id) ? 'One try each season' : realm.navy.points < cost ? 'Not enough Ship Points' : '';
       if (realm.navy.project) return realm.navy.project.id === id ? 'Under way' : 'One project at a time';
@@ -170,7 +170,7 @@
       realm.navy.points -= project.cost;
       realm.navy.project = { id: project.id, left: project.seasons };
     }
-    /** Tries for a project, with more ship points than it costs to help the die. They are gone either way. Returns { roll, extra, isSuccess }, or null if it cannot be. */
+    /** Tries for a project, with more ship points than it costs to help the die. They are gone either way. Returns { roll, extra, isSuccess, isFirst (in the world) }, or null if it cannot be. */
     function tryProject(realm, project, extra) {
       const { navy } = realm;
       if (!project.roll || !openProjects(realm).includes(project) || projectObstacle(realm, project) || extra < 0 || navy.points < project.cost + extra) return null;
@@ -178,16 +178,17 @@
       navy.hasTried.push(project.id);
       const roll = between([1, 6]);
       const isSuccess = roll + extra >= project.roll;
+      const isFirst = isSuccess && !realms.some((r) => has(r, project.id));
       if (isSuccess) {
         navy.projects.push(project.id);
-        announce(realm, project.news);
-        const prototype = rules.ships.find((s) => s.isPrototype && s.needs === project.id);
+        announce(realm, (isFirst && project.first) || project.news);
+        const prototype = isFirst && rules.ships.find((s) => s.isPrototype && s.needs === project.id);
         if (prototype) {
           navy.fleets[0].ships[rules.ships.indexOf(prototype)]++;
           navy.launched[prototype.id] = 1;
         }
       }
-      return { roll, extra, isSuccess };
+      return { roll, extra, isSuccess, isFirst };
     }
 
     // --- Under the sea ---------------------------------------------------------

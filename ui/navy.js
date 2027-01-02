@@ -69,11 +69,11 @@
 
   /** What the last try for a project came to. */
   function result() {
-    const { project, roll, extra, isSuccess } = last;
+    const { project, roll, extra, isSuccess, isFirst } = last;
     const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
-      ' ' + project.name + ': rolled ' + roll + (extra ? ' + ' + extra + ' = ' + (roll + extra) : '') + ', and needed ' + project.roll + '. ' + (isSuccess ? project.about : 'The Ship Points are spent.'));
+      ' ' + project.name + ': rolled ' + roll + (extra ? ' + ' + extra + ' = ' + (roll + extra) : '') + ', and needed ' + project.roll + '. ' + (isSuccess ? project.about + (project.first ? (isFirst ? ' You are the first!' : ' Another power was first.') : '') : 'The Ship Points are spent.'));
     box.setAttribute('role', 'status');
     box.append(die(roll), words);
     return box;
