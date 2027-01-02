@@ -7,6 +7,8 @@
     year: 1900,
     kinds: ['Armed Forces Training', 'Weapons Manufacturing', 'Aviation Manufacturing', 'Strategic Manufacturing',
       'Consumer Goods', 'Production Directives', 'Political Directives'],
+    // The year from which a kind can be given points, where that is not from the start
+    unlocks: { 'Aviation Manufacturing': 1912 },
     //        training  weapons  aviation  strategic  consumer  production  political
     points: {
       britain: [     2,       2,        0,         1,        2,          0,         0],
