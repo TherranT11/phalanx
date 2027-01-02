@@ -25,7 +25,8 @@
       '<path d="M1 3h4l1 3h16l-3 9H8L4 5H1zM8 17h11v1H8z"/><circle cx="9.5" cy="20.5" r="2"/><circle cx="17.5" cy="20.5" r="2"/>',
       '<path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 3a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 2v7l5 3 1-2-4-2V6z"/>',
       '<path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 4l2 5 5 0-4 3 2 6-5-4-5 4 2-6-4-3 5 0z"/>',
-      '<path d="M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM7 7v3h10V7zM10.5 12v6h3v-6z" fill-rule="evenodd"/>'
+      '<path d="M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zM7 7v3h10V7zM10.5 12v6h3v-6z" fill-rule="evenodd"/>',
+      '<path d="M2 15h20l-3 6H5zM6 14V9h3V5h3V2h2v3h2v4h3v5z"/>'
     ],
     padlock: '<path fill-rule="evenodd" d="M12 1a6 6 0 0 0-6 6v3H4v13h16V10h-2V7a6 6 0 0 0-6-6zm-3 9V7a3 3 0 0 1 6 0v3zm2 4h2v5h-2z"/>'
   };
@@ -50,7 +51,8 @@
 
     // The sliders, one for each kind of production that is open
     const sliders = [];
-    const production = kinds.map((kind, i) => {
+    const production = CONTENT.production.order.map((i) => {
+      const kind = kinds[i];
       if (unlocks[kind] > year) {
         const line = row(ICONS.padlock, kind);
         line.classList.add('locked');
@@ -90,6 +92,7 @@
         'Logistics & Supply': [plural(draft[i], 'train'), 'Each point: 1 army can travel by train, ' + march * train + ' km in a season instead of ' + march + '.'],
         'Heavy Industry': [(made.industry ? '+' + made.industry + ' Industry, ' : '') + made.heavy + ' of ' + heavy, 'For every ' + heavy + ' points, added up over the seasons: +1 Industrial Production.'],
         'Consumer Goods': ['+' + made.morale + ' Morale', 'At peace: +1 Morale for each point. At war: +1 for 2 points, and +2 for 3.'],
+        Shipbuilding: ['+' + plural(draft[i], 'Ship Point'), 'Each point: 1 Ship Point for the Head of the Navy, besides what the yards make for free.'],
         'Production Directives': ['You', 'For you to spend on directives.'],
         'Political Directives': ['Foreign Minister', 'Given to the Foreign Minister.'],
         'Military Directives': ['General Staff', 'Given to the Chief of the General Staff.']

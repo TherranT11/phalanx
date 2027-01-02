@@ -6,7 +6,8 @@
   window.CONTENT.production = {
     year: 1900,
     kinds: ['Armed Forces Training', 'Logistics & Supply', 'Aviation Manufacturing', 'Heavy Industry',
-      'Consumer Goods', 'Production Directives', 'Political Directives', 'Military Directives'],
+      'Consumer Goods', 'Production Directives', 'Political Directives', 'Military Directives', 'Shipbuilding'],
+    order: [0, 1, 2, 3, 8, 4, 5, 6, 7], // in which they are shown
     // What a point does each season. Directives go to the offices that spend them
     training: { quality: 'Standard', manpower: 1 }, // a unit for each point, and what it takes from manpower
     heavy: 7, // this many points, over the seasons, add 1 to industrial production
@@ -15,16 +16,16 @@
     train: 3, // how many times as far it gets by train. Each point of logistics is for one army
     // The year from which a kind can be given points, where that is not from the start
     unlocks: { 'Aviation Manufacturing': 1912 },
-    //        training  supply   aviation  heavy      consumer  production  political  military
+    //        training  supply    aviation  heavy     consumer  product.  political military  ships
     points: {
-      britain: [     2,       2,        0,         1,        2,          0,         0,         0],
-      france:  [     2,       1,        0,         0,        2,          0,         0,         0],
-      germany: [     2,       2,        0,         1,        1,          0,         0,         0],
-      austria: [     2,       1,        0,         0,        1,          0,         0,         0],
-      russia:  [     2,       1,        0,         1,        0,          0,         0,         0],
-      italy:   [     1,       1,        0,         0,        1,          0,         0,         0],
-      ottoman: [     1,       0,        0,         0,        0,          0,         1,         0],
-      spain:   [     1,       0,        0,         0,        2,          0,         0,         0]
+      britain: [1,        1,        0,        1,        2,        0,        0,        0,        2],
+      france:  [1,        1,        0,        0,        2,        0,        0,        0,        1],
+      germany: [2,        1,        0,        1,        1,        0,        0,        0,        1],
+      austria: [2,        1,        0,        0,        1,        0,        0,        0,        0],
+      russia:  [2,        0,        0,        1,        0,        0,        0,        0,        1],
+      italy:   [1,        1,        0,        0,        1,        0,        0,        0,        0],
+      ottoman: [1,        0,        0,        0,        0,        0,        1,        0,        0],
+      spain:   [1,        0,        0,        0,        2,        0,        0,        0,        0]
     }
   };
 })();

@@ -5,7 +5,7 @@
 window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
-    austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister']
+    austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy']
   }
 };
 
@@ -32,6 +32,11 @@ window.CONTENT.dossiers = {
   'Ernest von Koerber': {
     workplace: 'Council of Ministers (K.K. Ministerrat)',
     portrait: 'images/koerber.webp',
+    emblem: 'images/austrian-eagle.webp'
+  },
+  'Hermann von Spaun': {
+    workplace: 'Naval Section, Ministry of War (K.u.K. Marinesektion)',
+    portrait: 'images/spaun.webp',
     emblem: 'images/austrian-eagle.webp'
   },
   'Edmund von Krieghammer': {

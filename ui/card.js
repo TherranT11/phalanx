@@ -95,7 +95,7 @@
   function showNation(nation) {
     const s = CONTENT.statistics[nation.id];
     const people = characters[nation.id];
-    const { kinds, points } = CONTENT.production;
+    const { kinds, order, points } = CONTENT.production;
     const made = points[nation.id];
     show(nation, nation, [
       line('Government Type', s.government),
@@ -106,7 +106,7 @@
       line('Industrial Production', s.industry),
       line('Natural Resources', s.resources),
       line('Manpower', s.manpower),
-      ...(made ? [textOf('h3', 'Production - ' + campaign.yearOf(campaign.state.turn)), ...kinds.map((kind, i) => line(kind, made[i]))] : []),
+      ...(made ? [textOf('h3', 'Production - ' + campaign.yearOf(campaign.state.turn)), ...order.map((i) => line(kinds[i], made[i]))] : []),
       ...(people.length ? [textOf('h3', 'Prominent Characters'), ...officeLines(nation)] : [])
     ], () => showNation(nation));
     back.focus();
