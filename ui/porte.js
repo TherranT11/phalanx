@@ -72,6 +72,21 @@
     return card;
   }
 
+  /** How far the Young Turks have come, what moves them, and what would stop them. */
+  function revolutionCard() {
+    const { most, warning, signs, bankrupt, defeat, victory, ambition, effects } = rules.revolution;
+    const { revolution } = mine().porte;
+    const now = campaign.getSigns();
+    const signed = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
+    const card = make('article', 'ambition revolution');
+    const list = make('ul');
+    list.append(...signs.map((sign) => make('li', (now.includes(sign) ? 'on' : '') + (sign.by > 0 ? ' penalty' : ''), signed(sign.by) + ' if ' + sign.text + '.')));
+    card.append(make('h3', '', 'The Young Turks'), gauge('Revolution', revolution, most, revolution >= warning, revolution + ' of ' + most), make('p', 'gains', 'Each season:'), list,
+      make('p', 'faint', 'Once: ' + signed(bankrupt) + ' for a bankruptcy, ' + signed(defeat) + ' for a lost war, ' + signed(victory) + ' for a war won, ' + signed(ambition) + ' for a foreign ambition fulfilled. At ' + most
+        + ' there is a revolution: ' + gainsText(effects) + ' They choose new ministers too. Restore the constitution yourself, and it never comes.'));
+    return card;
+  }
+
   function edictCard(edict) {
     const card = make('article', 'ambition bill');
     const title = make('h3', '', edict.name);
@@ -104,7 +119,7 @@
     const { laws, hasVoted } = mine();
     const status = make('div', 'status', hasVoted ? 'You have asked for the seal this season.' : 'Edicts left this season: ');
     if (!hasVoted) status.append(make('b', '', 1));
-    actions.replaceChildren(...(last ? [last] : []), treasuryCard(), make('h3', 'part', 'Edicts'), cards,
+    actions.replaceChildren(...(last ? [last] : []), treasuryCard(), ...(campaign.hasRevolution() ? [revolutionCard()] : []), make('h3', 'part', 'Edicts'), cards,
       ...(laws.length ? [make('h3', 'fulfilled', 'Issued'), ...laws.map(({ id, turn }) => make('p', '', campaign.billOf(id).name + ', ' + seasonOf(turn)))] : []), status);
   }
 

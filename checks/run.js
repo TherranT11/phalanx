@@ -996,11 +996,41 @@ const HELD = {
     const edict = campaign.getOpenBills().find((b) => b.id === 'constitution');
     found.push(campaign.edictObstacle(edict));
     campaign.state.turn = 35; // the end of 1908
+    statistics.ottoman.stability = 2;
+    realm.moods = [2, 4, 4, 4, 4];
+    realm.porte.revolution = 5;
+    found.push(campaign.getSigns().length); // stability, the Turks and suspicion
+    campaign.endSeason();
+    found.push(realm.porte.revolution);
+    const arrest = campaign.getOpenBills().find((b) => b.id === 'arrest');
+    realm.porte.gold = 5;
+    campaign.issue(arrest);
+    found.push(realm.porte.revolution, campaign.state.events.some((e) => e.text.includes('revolution')));
+    realm.porte.revolution = 10;
     campaign.endSeason();
     found.push(realm.laws.some((l) => l.id === 'constitution'), realm.porte.suspicion, has('elections'), has('gifts'), campaign.state.events.some((e) => e.text.includes('revolution')));
     return found.join();
   });
-  check('interest, bankruptcy and revolution ' + reformed, reformed === 'false,0,11,44344,6,4,true,false,true,Not enough Gold,true,0,true,false,true');
+  check('interest, bankruptcy and revolution ' + reformed, reformed === 'false,0,11,44344,6,4,true,false,true,Not enough Gold,3,8,5,false,true,0,true,false,true');
+
+  // The Young Turks, as the Sultan sees them
+  await ottoman('Abdul Hamid II');
+  const isHidden = await page.locator('#revolution').isHidden();
+  const marched = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const realm = campaign.mine();
+    campaign.state.turn = 18; // 1904
+    window.CONTENT.statistics.ottoman.stability = 5;
+    realm.moods = [3, 3, 3, 3, 3];
+    Object.assign(realm.porte, { revolution: 8, suspicion: 0, debt: 0, gold: 1 });
+    campaign.endSeason();
+    return campaign.getMatter()?.id;
+  });
+  await page.keyboard.press('Escape');
+  await page.click('#btnCabinet');
+  check('the revolution is in the top bar from 1904', isHidden && /Revolution: \d+ of 10/.test(await page.locator('#revolution').textContent()));
+  await page.click('#cabinet [aria-label="Restore the constitution"]');
+  check('the Sultan can restore the constitution', marched === 'march' && await page.evaluate(() => window.GAME.campaign.isFree()) && await page.locator('#revolution').isHidden());
 
   await browser.close();
   process.exit(failed ? 1 : 0);

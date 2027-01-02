@@ -91,7 +91,10 @@
     enact: (...details) => enact(...details),
     needOf: (...details) => needOf(...details),
     sway: (...details) => sway(...details),
-    nameOf: (realm, people) => peopleOf(realm).find((p) => p.id === people).name
+    nameOf: (realm, people) => peopleOf(realm).find((p) => p.id === people).name,
+    yearOf: (turn) => yearOf(turn),
+    moodOf: (...details) => moodOf(...details),
+    appoint: (realm, office, id) => { if (!isPlayer(realm, office)) seat(realm, office, id); }
   });
   const realms = CONTENT.campaign.powers.map((id) => makeRealm(nations.find((n) => n.id === id)));
 
@@ -122,7 +125,13 @@
     gunsFor: (...details) => navies.gunsFor(...details),
     change: (...details) => change(...details),
     strengthOf: (units) => strengthOf(units),
-    gain: (army, count) => { army.units[rank('Conscript')] += count; }
+    gain: (army, count) => { army.units[rank('Conscript')] += count; },
+    onVictory: (winner, loser) => {
+      for (const [id, by] of [[winner, CONTENT.porte.revolution.victory], [loser, CONTENT.porte.revolution.defeat]]) {
+        const realm = realms.find((r) => r.nation.id === id);
+        if (realm?.porte) porteRules.add(realm, 'revolution', by);
+      }
+    }
   });
 
   /** Why the head of state cannot, or will not, begin or end a war now, or '' if they can. */
@@ -437,6 +446,7 @@
       realm.fulfilled.push({ id: ambition.id, turn: state.turn });
       applyEffects(ambition, state.turn);
       if (chamberOf(realm)) for (const [people, by] of Object.entries(parliament.reactions[ambition.id] || {})) sway(realm, people, by);
+      if (realm.porte) porteRules.add(realm, 'revolution', CONTENT.porte.revolution.ambition);
     } else {
       realm.setbacks[ambition.id] = state.turn + SETBACK;
       realm.failures.push({ id: ambition.id, turn: state.turn });
@@ -499,13 +509,16 @@
   }
 
   const SPOILS = { directives: 'Production Directives', political: 'Political Directives', military: 'Military Directives' };
-  const TREASURY = { gold: 'Gold', debt: 'Debt', suspicion: 'Suspicion' }; // of the Porte
+  const TREASURY = { gold: 'Gold', debt: 'Debt', suspicion: 'Suspicion', revolution: 'Revolution' }; // of the Porte
+  const constitutionOf = () => billOf(realms.find((realm) => realm.porte), CONTENT.porte.constitution);
   /** What a bill, a minister or a decision changes, in words. */
   function gainsText(effects) {
     const signed = (n, text) => (n > 0 ? '+' : '−') + Math.abs(n) + ' ' + text;
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit } = effects;
+    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    if (reform) return 'The constitution comes back. ' + gainsText(constitutionOf().effects) + ' Every people is happier: +1 Mood. There will be no revolution.';
+    const porteRealm = realms.find((realm) => realm.porte);
     const named = (id) => Object.values(parliament.nations).flatMap((n) => n.peoples).find((p) => p.id === id).name;
-    const parts = [...Object.entries({ ...LABELS, ...SPOILS, ...TREASURY }).filter(([key]) => effects[key]).map(([key, label]) => signed(effects[key], label)),
+    const parts = [...Object.entries({ ...LABELS, ...SPOILS, ...TREASURY }).filter(([key]) => effects[key] && (!TREASURY[key] || porteRules.counts(porteRealm, key))).map(([key, label]) => signed(effects[key], label)),
       ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
       ...(prestige ? [signed(prestige, 'Prestige')] : []), ...Object.entries(moods).map(([id, by]) => named(id) + ' ' + signed(by, 'Mood')),
       ...Object.entries(loyalty).map(([office, by]) => office + ' ' + signed(by, 'Loyalty')), ...(favor ? ['his ' + signed(favor, 'Favor')] : []),
@@ -517,7 +530,11 @@
 
   /** Gives a realm what `gainsText` tells of. */
   function gain(realm, effects) {
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit } = effects;
+    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    if (reform) {
+      enact(realm, constitutionOf(), 'has issued an edict: ' + constitutionOf().name + '.');
+      Object.assign(realm.porte, { suspicion: 0, revolution: 0 });
+    }
     for (const statistic of Object.keys(LABELS)) change(realm.nation.id, statistic, effects[statistic] || 0);
     for (const kind of Object.keys(SPOILS)) realm[kind] = Math.max(0, Math.min(MOST, realm[kind] + (effects[kind] || 0)));
     if (realm.porte) for (const what of Object.keys(TREASURY)) if (effects[what]) porteRules.add(realm, what, effects[what]);
@@ -566,11 +583,6 @@
       if (state.turn % SEASONS.length || !bill.due?.includes(year) || passedFrom(realm, bill, year - NOTICE)) continue;
       gain(realm, bill.late);
       news.push(bill.name + ': it did not pass in time. ' + billText({ effects: bill.late }));
-      if (bill.forced) {
-        realm.laws.push({ id: bill.id, turn: state.turn });
-        if (realm.porte) realm.porte.suspicion = 0;
-        announce(realm, bill.forced);
-      }
     }
     for (const { name } of peopleOf(realm).filter((p) => p.mood === 1)) {
       change(id, 'stability', -parliament.riot);
@@ -645,12 +657,17 @@
     if (isHeard) realm.councils[office] = { id, left: crown.council.seasons + 1 };
     return { roll, isHeard };
   }
+  /** Gives an office to someone else. */
+  function seat(realm, office, id) {
+    if (ministerOf(realm, office).id === id) return;
+    realm.ministers[office] = id;
+    realm.loyalty[office] = peopleFor(realm, office).find((p) => p.id === id).loyalty;
+    delete realm.councils[office];
+  }
   function replaceMinister(realm, office, id) {
     const next = candidatesOf(realm, office).find((c) => c.id === id);
     if (!next || !decree(realm, 'replace')) return;
-    realm.ministers[office] = id;
-    realm.loyalty[office] = next.loyalty;
-    delete realm.councils[office];
+    seat(realm, office, id);
     announce(realm, 'has a new ' + office + ': ' + next.name + '.');
   }
   function goOnTour(realm) {
@@ -670,8 +687,8 @@
   function bringMatter(realm) {
     const year = yearOf(state.turn);
     const seen = (m) => realm.matters.some((old) => old.id === m.id && (m.once || state.turn - old.turn < crown.repeat));
-    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m));
-    const matter = open.find((m) => m.once) || open[between([0, open.length - 1])];
+    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m) && !(m.constitution && !porteRules.isFree(realm)) && !(realm.porte?.revolution < m.revolutionFrom));
+    const matter = open.find((m) => m.once || m.revolutionFrom) || open[between([0, open.length - 1])];
     realm.matter = matter.id;
     realm.matters.push({ id: matter.id, turn: state.turn });
   }
@@ -991,7 +1008,7 @@
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
-        isFree: porteRules.isFree, doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
+        isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,

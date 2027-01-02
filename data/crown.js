@@ -8,6 +8,8 @@
  * matters     one each season. `from` and `until` are years, `once` is for what happens in its year only.
  *             Besides what bills can do, a choice can change prestige, moods, loyalty (by office), the
  *             favor of some general, and count as a state `visit` to a nation
+ *             `constitution` is for after the Ottoman one is restored. `revolutionFrom` is how far that revolution
+ *             must have come, and `reform` restores the constitution
  */
 window.CONTENT.crown = {
   prestige: { start: 5, most: 10, yearly: 1, ambition: 1, ignored: 1 }, // `ignored`: lost if a matter is left on the desk
@@ -126,16 +128,16 @@ window.CONTENT.crown = {
       },
 
       matters: [
-        { id: 'spies', name: 'A spy reports that the cadets are reading Namık Kemal', choices: [['Exile them', { stability: 1, moods: { turks: -1 } }], ['Let them read', { moods: { turks: 1 }, prestige: -1 }]] },
+        { id: 'spies', name: 'A spy reports that the cadets are reading Namık Kemal', choices: [['Exile them', { stability: 1, moods: { turks: -1 }, revolution: -1 }], ['Let them read', { moods: { turks: 1 }, prestige: -1, revolution: 1 }]] },
         { id: 'creditors', name: 'The Public Debt Administration asks for the salt tax', choices: [['Give it', { debt: -1, morale: -1 }], ['Refuse', { prestige: 1, debt: 1 }]] },
         { id: 'pilgrims', name: 'The pilgrims to Mecca have been robbed', choices: [['Send an escort', { moods: { arabs: 1 }, gold: -1 }], ['Blame the Sharif', { moods: { arabs: -1 }, prestige: 1 }]] },
         { id: 'ambassador', name: 'The British ambassador lectures you on reform', choices: [['Listen politely', { visit: 'britain', prestige: -1 }], ['Keep the ambassador waiting', { prestige: 1, morale: 1, stability: -1 }]] },
         { id: 'kaiser', name: 'The Kaiser sends a gift, and a list of contracts', choices: [['Sign them', { visit: 'germany', gold: -1 }], ['Send a carpet back', { prestige: 1 }]] },
-        { id: 'paris', name: 'Exiles in Paris print a newspaper against you', choices: [['Buy the editor', { gold: -1, stability: 1 }], ['Ignore it', { moods: { turks: 1 }, prestige: -1 }]] },
+        { id: 'paris', name: 'Exiles in Paris print a newspaper against you', choices: [['Buy the editor', { gold: -1, stability: 1, revolution: -1 }], ['Ignore it', { moods: { turks: 1 }, prestige: -1, revolution: 1 }]] },
         { id: 'zeytun', name: 'Armenian villages ask for protection', choices: [['Send honest governors', { moods: { armenians: 1 }, gold: -1 }], ['File the petition', { moods: { armenians: -1 }, prestige: 1 }]] },
         { id: 'clans', name: 'A blood feud divides the Albanian mountains', choices: [['Send a judge', { moods: { albanians: 1 }, gold: -1 }], ['Arm one side', { moods: { albanians: -1 }, units: ['Conscript', 2] }]] },
         { id: 'bands', name: 'Armed bands cross from Bulgaria into Macedonia', choices: [['Hunt them', { military: 2, moods: { macedonians: -1 } }], ['Offer a pardon', { moods: { macedonians: 1 }, morale: -1 }]] },
-        { id: 'pay', name: 'The garrison has not been paid since winter', choices: [['Pay it', { gold: -2, morale: 2 }], ['Promise to', { morale: -1 }]] },
+        { id: 'pay', name: 'The garrison has not been paid since winter', choices: [['Pay it', { gold: -2, morale: 2, revolution: -1 }], ['Promise to', { morale: -1, revolution: 1 }]] },
         { id: 'carpentry', name: 'You would rather be in your carpentry workshop', choices: [['Take the day', { prestige: -1, morale: 1 }], ['Work through the night', { political: 1, prestige: 1, morale: -1 }]] },
         { id: 'fire', name: 'A fire has burned through a quarter of the capital', choices: [['Rebuild it', { gold: -2, moods: { turks: 1 }, prestige: 1 }], ['Leave it to charity', { moods: { turks: -1 } }]] },
         { id: 'oil', name: 'Foreigners ask about the oil of Mosul', choices: [['Sell a concession', { gold: 3, prestige: -1 }], ['Claim it for the crown', { resources: 1, gold: -1 }]] },
@@ -143,7 +145,8 @@ window.CONTENT.crown = {
         { id: 'silver', name: 'You have ruled for twenty-five years', from: 1901, until: 1901, once: true, choices: [['Clock towers in every town', { prestige: 2, gold: -2 }], ['Fountains for the poor', { morale: 2, gold: -1 }]] },
         { id: 'ilinden', name: 'Macedonia has risen on St Elijah’s Day', from: 1903, until: 1903, once: true, choices: [['Crush the rising', { stability: 1, moods: { macedonians: -2 } }], ['Accept reforms', { moods: { macedonians: 1 }, prestige: -2 }]] },
         { id: 'bomb', name: 'A bomb meant for you went off after Friday prayers', from: 1905, until: 1905, once: true, choices: [['Ride on calmly', { prestige: 2, morale: 1, stability: -1 }], ['Arrest hundreds', { stability: 1, moods: { armenians: -1 } }]] },
-        { id: 'mutiny', name: 'Soldiers in the capital mutiny against the new order', from: 1909, until: 1909, once: true, choices: [['Stand by the constitution', { stability: 1, prestige: -1 }], ['Encourage them in secret', { prestige: 2, stability: -2 }]] },
+        { id: 'march', name: 'The army in Macedonia threatens to march on the capital', revolutionFrom: 7, choices: [['Restore the constitution', { reform: true }], ['Send loyal regiments', { revolution: -3, morale: -2, stability: -1 }]] },
+        { id: 'mutiny', name: 'Soldiers in the capital mutiny against the new order', constitution: true, from: 1909, until: 1909, once: true, choices: [['Stand by the constitution', { stability: 1, prestige: -1 }], ['Encourage them in secret', { prestige: 2, stability: -2 }]] },
         { id: 'revolt', name: 'Albania is in revolt over taxes', from: 1910, until: 1910, once: true, choices: [['Send the army', { stability: 1, moods: { albanians: -2 } }], ['Cut the taxes', { gold: -2, moods: { albanians: 2 } }]] },
         { id: 'league', name: 'The Balkan states have allied against you', from: 1912, until: 1912, once: true, choices: [['Call up the reserves', { military: 3, morale: -1 }], ['Ask Europe to mediate', { political: 2, prestige: -1 }]] },
         { id: 'july', name: 'Europe is going to war, and both sides are asking', from: 1914, until: 1914, once: true, choices: [['Lean to Berlin', { visit: 'germany', gold: 5 }], ['Stay out of it', { stability: 1, morale: 1 }]] }
