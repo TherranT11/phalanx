@@ -192,9 +192,10 @@
   const actions = make('div', 'actions');
   function refresh(nation) {
     const cards = make('div', 'directives');
-    cards.append(...campaign.getDirectives().map((d) => directiveCard(nation, d)));
+    const open = campaign.getOpenDirectives();
+    cards.append(...(open.length ? open.map((d) => directiveCard(nation, d)) : [make('p', 'faint', 'You have given every directive there is.')]));
 
-    const rise = make('p', 'faint rise', 'Each time you give a directive, its cost goes up by 1.');
+    const rise = make('p', 'faint rise', 'Each directive can be given only once.');
 
     const underWay = make('div', 'notes');
     underWay.append(make('h3', '', 'Under Way'), ...(state.projects.length ? state.projects.map(({ id, upgrade, left }) => {

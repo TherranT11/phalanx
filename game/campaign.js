@@ -16,7 +16,7 @@
     isCommitted: false, // whether production is locked until the next season
     directives: 0, // production directives to spend
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
-    used: {}, // how often each directive has been given, by id
+    used: [], // the ids of directives that have been given, and so are gone
     projects: [] // directives under way: { id, upgrade (its place in `upgrades`), left (seasons) }
   };
   let player = null; // { nation, person, office }
@@ -36,15 +36,12 @@
   // --- Directives ------------------------------------------------------------
 
   const getDirectives = () => CONTENT.directives[player.office] || [];
+  const getOpenDirectives = () => getDirectives().filter((d) => !state.used.includes(d.id));
   const directiveOf = (id) => getDirectives().find((d) => d.id === id);
   /** The units of the nation, in its armies and its pool, as lists that can be changed. */
   const forces = () => [...armies.filter((a) => a.nation === player.nation).map((a) => a.units), state.pool];
   const expansionOf = ({ adds }) => Math.max(1, Math.floor(player.nation.provinces.length / adds.perProvinces));
-  /** What a directive costs now: 1 more for each time it has been given. */
-  function costOf({ id, cost, small }) {
-    const first = small && player.nation.provinces.length <= small.provinces ? small.cost : cost;
-    return first + (state.used[id] || 0);
-  }
+  const costOf = ({ cost, small }) => (small && player.nation.provinces.length <= small.provinces ? small.cost : cost);
 
   /** How many units of a quality can still be upgraded: those not promised to a project already. */
   function free(quality) {
@@ -54,6 +51,7 @@
 
   /** Why a directive cannot be given now, or '' if it can. */
   function obstacle(directive, upgrade) {
+    if (state.used.includes(directive.id)) return 'Given already';
     if (state.directives < costOf(directive)) return 'Not enough production directives';
     const change = directive.upgrades?.[upgrade];
     return change && free(change.from) < change.count ? 'Too few ' + change.from + ' units' : '';
@@ -62,7 +60,7 @@
   function give(directive, upgrade = null) {
     if (obstacle(directive, upgrade)) return;
     state.directives -= costOf(directive);
-    state.used[directive.id] = (state.used[directive.id] || 0) + 1;
+    state.used.push(directive.id);
     state.projects.push({ id: directive.id, upgrade, left: directive.seasons });
   }
 
@@ -114,11 +112,11 @@
     if (isCount(kept?.turn)) state.turn = kept.turn;
     if (isCount(kept?.directives)) state.directives = kept.directives;
     if (areCounts(kept?.pool, state.pool.length)) state.pool = kept.pool;
-    for (const { id } of getDirectives()) if (isCount(kept?.used?.[id])) state.used[id] = kept.used[id];
+    if (Array.isArray(kept?.used)) state.used = kept.used.filter(directiveOf);
     if (Array.isArray(kept?.projects)) state.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);
   }
 
   Object.assign(window.GAME, {
-    campaign: { state, join, yearOf, seasonOf, getPoints, commit, getDirectives, directiveOf, expansionOf, costOf, obstacle, give, endSeason, getSave, restore }
+    campaign: { state, join, yearOf, seasonOf, getPoints, commit, getDirectives, getOpenDirectives, directiveOf, expansionOf, costOf, obstacle, give, endSeason, getSave, restore }
   });
 })();

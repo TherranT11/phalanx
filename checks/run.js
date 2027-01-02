@@ -297,15 +297,16 @@ const HELD = {
   check('production unlocks each season', await page.isEnabled('#cabinet .commit') && (await cabinet()).includes('Available Directives: 6'));
   check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
   await give('Army Expansion: Give Directive');
+  check('giving one leaves the other', await page.locator('#cabinet .directive').count() === 1 && !(await page.isVisible('[aria-label="Army Expansion: Give Directive"]')));
   await give('Army Modernization: Upgrade 3 Conscript to Standard');
-  check('a directive costs 1 more each time', await page.evaluate(() => [...document.querySelectorAll('#cabinet .cost b')].map((b) => b.textContent).join()) === '3,4');
+  check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 0 && /You have given every directive/.test(await cabinet()));
   check('small nations add one unit, for less', await page.evaluate(() => {
     const { campaign, nations } = window.GAME;
     const [expansion] = campaign.getDirectives();
     const austria = nations.find((n) => n.id === 'austria');
     const of = (count) => {
       campaign.join({ nation: { ...austria, provinces: austria.provinces.slice(0, count) }, office: 'Armaments Minister' });
-      return campaign.expansionOf(expansion) + ' for ' + (campaign.costOf(expansion) - campaign.state.used.expansion);
+      return campaign.expansionOf(expansion) + ' for ' + campaign.costOf(expansion);
     };
     const found = [1, 2, 3, 5].map(of).join();
     campaign.join({ nation: austria, office: 'Armaments Minister' });

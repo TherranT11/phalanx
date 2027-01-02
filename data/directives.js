@@ -1,7 +1,8 @@
 /*
- * The qualities of units, from best to worst, and the production directives of each office.
+ * The qualities of units, from best to worst, and the production directives of each office. Each can
+ * be given once in a campaign.
  *
- * cost       in production directives, the first time. Each use makes the next one cost 1 more
+ * cost       in production directives
  * small      a different cost for nations of no more than so many provinces
  * seasons    how long it takes
  * adds       units of a quality for the force pool: one for every so many provinces, and at least one
