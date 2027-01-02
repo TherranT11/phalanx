@@ -92,7 +92,7 @@
         'Armed Forces Training': ['+' + made.units + ' ' + training.quality, 'Each point: 1 ' + training.quality + ' unit joins the Force Pool next season, and takes ' + training.manpower + ' Manpower.'],
         'Logistics & Supply': [plural(draft[i], 'train'), 'Each point: 1 army can travel by train, ' + march * train + ' km in a season instead of ' + march + '.'],
         'Heavy Industry': [(made.industry ? '+' + made.industry + ' Industry, ' : '') + made.heavy + ' of ' + heavy, 'For every ' + heavy + ' points, added up over the seasons: +1 Industrial Production.'],
-        'Consumer Goods': [(made.morale < 0 ? '−' + -made.morale : '+' + made.morale) + ' Morale' + (blockades ? ' (blockade: −' + blockades + ')' : ''), 'At peace: +1 Morale for each point. At war: +1 for 2 points, and +2 for 3. An enemy blockade takes 1 point, and if there is none, 1 Morale.'],
+        'Consumer Goods': [(made.morale < 0 ? '−' + -made.morale : '+' + made.morale) + ' Morale' + (blockades ? ' (blockade: −' + blockades + ')' : ''), 'At peace: +1 Morale for each point. At war: +1 for 2 points, and +2 for 3. An enemy blockade takes ' + CONTENT.navy.war.blockade + ' points, and 1 Morale for each that is missing.'],
         Shipbuilding: ['+' + plural(draft[i], 'Ship Point'), 'Each point: 1 Ship Point for the Head of the Navy, besides what the yards make for free.'],
         'Production Directives': ['You', 'For you to spend on directives.'],
         'Political Directives': ['Foreign Minister', 'Given to the Foreign Minister.'],

@@ -149,10 +149,9 @@
           const enemy = members[1 - i];
           const fleet = realm.navy.fleets.find((f) => f.order === 'blockade' && sum(f.ships) && hasCoast(enemy, f.sea) && leadOver(realm, enemy, f.sea) >= rules.superiority);
           if (fleet) {
-            // Nations that are no great powers make no Consumer Goods
             if (realmOf(enemy)) realmOf(enemy).blockades += war.blockade;
-            else change(enemy, 'morale', -war.blockade);
-            reports.push({ members, text: nameOf(realm.nation.id) + ' blockades ' + nameOf(enemy) + ' in the ' + rules.seas.find((s) => s.id === fleet.sea).name + ': −' + war.blockade + (realmOf(enemy) ? ' Consumer Goods.' : ' Morale.') });
+            else change(enemy, 'morale', -war.hunger);
+            reports.push({ members, text: nameOf(realm.nation.id) + ' blockades ' + nameOf(enemy) + ' in the ' + rules.seas.find((s) => s.id === fleet.sea).name + ': −' + (realmOf(enemy) ? war.blockade + ' Consumer Goods.' : war.hunger + ' Morale.') });
           }
           reports.push(...hunt(realm, enemy));
         });

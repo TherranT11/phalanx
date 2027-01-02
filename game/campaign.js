@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies, makeSeaWar, makePorte } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, drawCard, makeNavies, makeSeaWar, makePorte } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -58,7 +58,7 @@
     transfers: [], // units on their way from the pool: { army (its name), units }
     generals: Object.fromEntries(armies.filter((a) => a.nation === nation).map(({ name }) => {
       const command = between(COMMAND);
-      return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => between([1, Object.keys(CONTENT.war.cards).length])) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
+      return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => drawCard(between)) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
     })),
     blockades: 0, // Consumer Goods that blockades took last season
     hasMoved: false, // whether readiness has changed this season

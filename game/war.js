@@ -6,6 +6,13 @@
   const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
+  /** A battle card for a general or an admiral, from 1 to 5: the higher, the rarer. */
+  function drawCard(between) {
+    const { odds } = CONTENT.war;
+    let n = between([1, odds.reduce((a, b) => a + b, 0)]);
+    return odds.findIndex((o) => (n -= o) <= 0) + 1;
+  }
+
   function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor, onVictory, coastsOf, isFortress, commands, seasOf }) {
     const SPENT = 1e6; // how far an army counts as having come after a landing: it goes nowhere else this season
     const minors = {}; // the generals of nations that are not great powers, by nation and army: { command, hand }
@@ -20,8 +27,7 @@
 
     // --- Battle cards --------------------------------------------------------
 
-    const drawCard = () => between([1, Object.keys(rules.cards).length]);
-    const deal = (count) => Array.from({ length: count }, drawCard);
+    const deal = (count) => Array.from({ length: count }, () => drawCard(between));
     function generalOf(army) {
       const realm = realmOf(army.nation.id);
       if (realm) return realm.generals[army.name];
@@ -32,7 +38,7 @@
     /** Every general draws a card, up to their command. */
     function drawCards() {
       for (const general of [...realms.flatMap((r) => Object.values(r.generals)), ...Object.values(minors)]) {
-        if (general.hand.length < general.command) general.hand.push(drawCard());
+        if (general.hand.length < general.command) general.hand.push(drawCard(between));
       }
     }
     const hasMoved = (army) => Boolean(army.moved);
@@ -339,5 +345,5 @@
     return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, wouldTalk, makePeace, resolve, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
-  Object.assign(window.GAME, { makeWars });
+  Object.assign(window.GAME, { drawCard, makeWars });
 })();

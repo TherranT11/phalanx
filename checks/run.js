@@ -1067,7 +1067,7 @@ const HELD = {
     campaign.commandFleet('Battle Fleet', 'patrol');
     campaign.commandFleet('Battle Fleet', 'blockade');
     found.push(battle.order);
-    found.push(campaign.endSeason().some((t) => /Austria-Hungary blockades Italy in the Adriatic: −1 Consumer Goods\./.test(t)));
+    found.push(campaign.endSeason().some((t) => /Austria-Hungary blockades Italy in the Adriatic: −2 Consumer Goods\./.test(t)));
     realm.navy.projects = ['submarine'];
     realm.navy.advances = ['periscopes', 'diesel', 'torpedoes'];
     campaign.setHunt('trade');
@@ -1084,6 +1084,7 @@ const HELD = {
     const { campaign, drawCard } = window.GAME;
     const realm = campaign.mine();
     const [battle] = realm.navy.fleets;
+    window.isFair = window.CONTENT.war.odds.join() === '5,4,3,2,1' && Object.values(realm.generals).every((g) => g.hand.length <= g.command);
     const drawn = Array.from({ length: 15 }, (_, i) => drawCard(() => i + 1)).join('');
     battle.order = 'patrol';
     const isLed = campaign.leaderOf('adriatic') === battle;
@@ -1095,12 +1096,12 @@ const HELD = {
     const points = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     const yields = (goods) => campaign.yieldOf(Object.assign([...points], { [window.CONTENT.production.kinds.indexOf('Consumer Goods')]: goods })).morale;
     const open = [0, 1, 2, 3].map(yields).join();
-    realm.blockades = 1;
-    const shut = [0, 1, 2, 3].map(yields).join();
+    realm.blockades = 2;
+    const shut = [0, 1, 2, 3, 4, 5].map(yields).join();
     realm.blockades = 0;
-    return [drawn, window.isDealt && isLed, isRefused, open, shut].join(' ');
+    return [drawn, window.isDealt && window.isFair && isLed, isRefused, open, shut].join(' ');
   });
-  check('admirals have cards, and blockades take Consumer Goods ' + admirals, admirals === '111112222333445 true true 0,0,1,2 -1,0,0,1');
+  check('admirals have cards, and blockades take Consumer Goods ' + admirals, admirals === '111112222333445 true true 0,0,1,2 -2,-1,0,0,1,2');
   await page.click('[aria-label="War at sea: Admirals decide"]'); // shows the desk anew
   await page.click('[aria-label="Battle Fleet: Battle Card +5"]');
   await page.click('[aria-label="Battle Fleet: Battle Card +1"] >> nth=0');

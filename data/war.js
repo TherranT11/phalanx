@@ -15,6 +15,7 @@ window.CONTENT.war = {
     4: { name: 'Storm Assault', adds: 4, costs: 1, about: 'You lose 1 more, win or lose.' },
     5: { name: 'Artillery Barrage', adds: 5, still: true, about: 'Only if the army has not moved this season.' }
   },
+  odds: [5, 4, 3, 2, 1], // how often a 1, 2, 3, 4 and 5 is drawn, by generals and admirals
   trench: 2, // the card that, played by both sides, means no losses
   // By how much stronger the winner is, the largest gap first: what each side loses in units and gains in morale
   results: [
