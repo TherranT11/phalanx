@@ -280,6 +280,7 @@ async function checkWorld({ browser, check, errors, greet }) {
   });
   await end();
   check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /Armed Forces Training: 1 Standard unit joined the Force Pool, for 1 Manpower/.test(await news()) && /Consumer Goods: \+2 Morale/.test(await news()));
+  await page.evaluate(() => { window.GAME.campaign.mine().isSettled = false; }); // as if nothing had been committed yet
   await page.click('#btnCabinet');
   await slide('Consumer Goods', 0);
   await slide('Armed Forces Training', 0);
@@ -524,12 +525,12 @@ async function checkWorld({ browser, check, errors, greet }) {
   await next('Change to Mobilized');
   check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,8,11,2,B,3' && /Alert: −1 Morale/.test(await news()) && /The Head of State has toured/.test(await news()));
   await next();
-  check('mobilization costs it each season, and consumer goods make up for it ' + await realm(), (await realm()) === '2,7,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
+  check('mobilization costs it each season, and consumer goods make up for it ' + await realm(), (await realm()) === '2,8,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   await page.evaluate(() => { Math.random = () => 0; });
-  check('and it is all kept', (await realm()) === '2,7,11,2,B,2');
+  check('and it is all kept', (await realm()) === '2,8,11,2,B,2');
   await end();
   await end();
   check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,7,11,2,,');
@@ -885,8 +886,10 @@ async function checkWorld({ browser, check, errors, greet }) {
   await next('Council: Hold Council');
   check('or listen, for a year', /Alfred von Kropatschek will see to it/.test(await cabinet()) && /► Heavy Industry, until Autumn, 1901/.test(await cabinet()));
   const wasAtCourt = (await atCourt()).split(',');
+  const heavy = async () => Number((await made()).split(',')[3]);
+  const wasHeavy = await heavy();
   await next();
-  check('then he does as he was asked', (await made()).split(',')[3] === '3');
+  check('then he does as he was asked, a point each season', await heavy() === wasHeavy + 1);
   check('a matter that is left costs prestige', /You left a matter on your desk: −1 Prestige/.test(await news()) && Number((await atCourt()).split(',')[0]) < Number(wasAtCourt[0]) + 1);
   await pick('Minister to replace', 'Chief of Staff of the Army');
   await pick('Successor', 'conrad');
@@ -1523,6 +1526,39 @@ async function checkCampaigns({ browser, check, errors, greet }) {
   check('and nations', germanStories.length > 0 && germanStories.length < everything && germanStories.every((t) => /Germany/i.test(t)));
   await caliph.click('#events .filters [aria-label="Show All"]');
   check('and all are shown again', (await stories()).length === everything);
+  // Production moves step by step
+  const works = await campaignAs('Austria-Hungary', 'Armaments Minister');
+  const bar = (kind) => '#cabinet [aria-label="' + kind + '"]';
+  const pull = async (kind, to) => {
+    await works.fill(bar(kind), String(to));
+    return Number(await works.inputValue(bar(kind)));
+  };
+  await works.click('#btnCabinet');
+  const freely = [await pull('Armed Forces Training', 0), await pull('Consumer Goods', 3)];
+  await works.click('#cabinet .commit');
+  await works.keyboard.press('Escape');
+  await works.click('#btnEnd');
+  await works.click('#btnCabinet');
+  const held = [await pull('Consumer Goods', 0), await pull('Consumer Goods', 2), await pull('Shipbuilding', 3), await pull('Shipbuilding', 0), await pull('Heavy Industry', 1)];
+  await works.click('#cabinet .commit');
+  const divided = await works.evaluate(() => window.CONTENT.production.points.austria.join());
+  check('production is free at first, and then moves by 1 ' + [freely, held, divided], freely.join() === '0,3' && held.join() === '2,2,1,0,1' && divided === '0,1,0,1,2,0,0,0,0');
+  const leaps = await works.evaluate(() => {
+    const { points } = window.CONTENT.production;
+    const { campaign } = window.GAME;
+    const found = [];
+    for (let i = 0; i < 24; i++) {
+      const before = structuredClone(points);
+      campaign.endSeason();
+      for (const [id, now] of Object.entries(points)) {
+        if (now.some((n, kind) => Math.abs(n - before[id][kind]) > 1)) found.push(id + ' ' + before[id] + ' > ' + now);
+        // What is gained after the minister has acted waits for the next season
+        if (id !== 'austria' && Math.abs(window.CONTENT.statistics[id].industry - now.reduce((a, b) => a + b, 0)) > 1 && window.GAME.nations.find((n) => n.id === id).provinces.length) found.push(id + ' has points left');
+      }
+    }
+    return found.join('; ');
+  });
+  check('and so it does for the ministers of the game ' + leaps, leaps === '');
   // The desks of the others
   const visitor = await campaignAs('Ottoman', 'Head of State');
   const maker = await campaignAs('Germany', 'Armaments Minister');
@@ -1726,7 +1762,7 @@ async function checkCampaigns({ browser, check, errors, greet }) {
     const { production: { points, kinds }, statistics } = window.CONTENT;
     return [13, 14, 20].map((morale) => {
       Object.assign(statistics.italy, { morale, industry: 8 });
-      window.GAME.campaign.open(); // the ministers of the game divide production
+      for (let i = 0; i < 8; i++) window.GAME.campaign.open(); // the ministers of the game divide production, a step at a time
       return points.italy[kinds.indexOf('Consumer Goods')] > 0;
     }).join();
   });

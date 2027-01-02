@@ -51,6 +51,7 @@
   const makeRealm = (nation) => ({
     nation,
     isCommitted: false, // whether production is locked until the next season
+    isSettled: false, // whether production has ever been committed: from then on it changes only step by step
     isPaid: false, // whether this season's directives have been received
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
@@ -282,9 +283,39 @@
     while (sum(points) > CONTENT.statistics[realm.nation.id].industry) points[points.indexOf(Math.max(...points))]--;
   }
 
+  /** The least and the most points that a kind of production can be given this season. */
+  function limitsOf(realm, kind) {
+    const { industry } = CONTENT.statistics[realm.nation.id];
+    const { step } = CONTENT.production;
+    const now = pointsOf(realm)[kind];
+    return realm.isSettled ? [Math.max(0, now - step), Math.min(industry, now + step)] : [0, industry];
+  }
+  /** As near to the wanted points as the limits of this season allow. `first` is the kind that matters most, if there is one. */
+  function approach(realm, wanted, first) {
+    const limits = wanted.map((_, kind) => limitsOf(realm, kind));
+    const points = wanted.map((n, kind) => Math.max(limits[kind][0], Math.min(limits[kind][1], n)));
+    const missing = (kind) => wanted[kind] - points[kind] + (kind === first ? 100 : 0);
+    const { industry } = CONTENT.statistics[realm.nation.id];
+    const open = (bound) => points.map((_, kind) => kind).filter((kind) => points[kind] !== limits[kind][bound] && !isLocked(kind)).sort((a, b) => missing(b) - missing(a));
+    while (sum(points) > industry) {
+      const last = open(0).pop();
+      if (last === undefined) break;
+      points[last]--;
+    }
+    while (sum(points) < industry) {
+      const [next] = open(1);
+      if (next === undefined) break;
+      points[next]++;
+    }
+    return points;
+  }
+  const isLocked = (kind) => CONTENT.production.unlocks[CONTENT.production.kinds[kind]] > yearOf(state.turn);
+
   function commit(realm, points) {
+    if (points.some((n, kind) => n < limitsOf(realm, kind)[0] || n > limitsOf(realm, kind)[1])) return;
     CONTENT.production.points[realm.nation.id] = [...points];
     realm.isCommitted = true;
+    realm.isSettled = true;
     collect(realm);
   }
 
@@ -964,6 +995,9 @@
       points[points.reduce((best, n, i) => (i !== wish && (best < 0 || n > points[best]) ? i : best), -1)]--;
       points[wish]++;
     }
+    const first = { [FOREIGN]: POLITICAL, [STAFF]: MILITARY, [ADMIRAL]: SHIPS, ...(isAtWar(realm) ? { [HEAD]: SUPPLY } : {}) };
+    const kind = Object.entries(first).find(([office]) => isPlayer(realm, office))?.[1];
+    points.splice(0, points.length, ...approach(realm, points, points[kind] > 0 ? kind : undefined));
     commit(realm, points);
 
     const news = [];
@@ -1152,6 +1186,7 @@
     if (isCount(kept.political)) realm.political = kept.political;
     if (isCount(kept.heavy)) realm.heavy = kept.heavy;
     if (isCount(kept.military)) realm.military = kept.military;
+    realm.isSettled = Boolean(kept.isSettled ?? state.turn > 0);
     realm.isPaid = Boolean(kept.isPaid);
     if (realm.isCommitted) collect(realm); // campaigns from before V0.12.1 were paid at the end of the season
     if (areCounts(kept.pool, realm.pool.length)) realm.pool = kept.pool;
@@ -1233,7 +1268,7 @@
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
-        getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
+        getPoints: pointsOf, limitsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
         getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
