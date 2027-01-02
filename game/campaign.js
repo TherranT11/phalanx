@@ -50,6 +50,7 @@
     isPaid: false, // whether this season's directives have been received
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
+    granted: 0, // political directives that come when the first season ends
     military: 0, // military directives to spend
     heavy: 0, // points of heavy industry towards the next point of industrial production
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
@@ -169,7 +170,8 @@
     const income = [Math.min(points[PRODUCTION], MOST - realm.directives), Math.min(points[POLITICAL], MOST - realm.political),
       Math.min(points[MILITARY], MOST - realm.military)];
     realm.directives += income[0];
-    realm.political += income[1];
+    if (state.turn) realm.political += income[1];
+    else realm.granted = income[1]; // no foreign ministry has any at the start: the first come when the first season ends
     realm.military += income[2];
     realm.isPaid = true;
     return income;
@@ -830,7 +832,9 @@
     const news = deliver(realm);
     const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');
-    if (political && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(political, 'political directive') + '.');
+    realm.political += realm.granted;
+    if ((realm.granted || political) && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(realm.granted || political, 'political directive') + '.');
+    realm.granted = 0;
     if (military && isPlayer(realm, STAFF)) news.push('You received ' + plural(military, 'military directive') + '.');
     news.push(...produce(realm), ...navies.build(realm));
     realm.isCommitted = false;
@@ -908,6 +912,7 @@
     }
     if (isCount(kept.directives)) realm.directives = kept.directives;
     if (isCount(kept.political)) realm.political = kept.political;
+    if (isCount(kept.granted)) realm.granted = kept.granted;
     if (isCount(kept.heavy)) realm.heavy = kept.heavy;
     if (isCount(kept.military)) realm.military = kept.military;
     realm.isPaid = Boolean(kept.isPaid);

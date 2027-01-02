@@ -386,6 +386,10 @@ html, body {
 
 #btnCabinet { margin-left: 6px; }
 #tools { display: flex; align-items: center; gap: 6px; }
+#tools .figure { margin-right: 10px; white-space: nowrap; font: 500 13px/1 'Inter', system-ui, sans-serif; color: #dcc79a; }
+#tools .figure b { font-size: 15px; color: #faf0d7; }
+@media (max-width: 1439px) { #tools .long { display: none; } }
+@media (max-width: 1320px) { #playerOffice { display: none; } }
 #date { margin: 0 6px 0 12px; white-space: nowrap; font: 700 17px/1 'Cinzel', Georgia, serif; }
 #topBar button {
   padding: 7px 13px;

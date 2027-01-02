@@ -394,7 +394,7 @@ const HELD = {
   check('and an ambition, with its bonuses', /Annex Bosnia and Herzegovina\s*3 Political Directives/i.test(foreign) && foreign.includes('Chance now: 67%')
     && await page.locator('#cabinet li.on').count() === 6 && foreign.includes('Austria-Hungary: +1 Morale, +1 Natural Resources, +1 Manpower. Ottoman Empire: −1 Stability.'));
   const roll = '#cabinet [aria-label="Annex Bosnia and Herzegovina: Roll the Die"]';
-  check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 2') && await page.isDisabled(roll));
+  check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 0') && await page.isDisabled(roll));
   await page.keyboard.press('Escape');
   await end();
   // The die is made to fall as wanted: 2 fails even with its bonus, and 3 succeeds because of it
@@ -419,6 +419,7 @@ const HELD = {
     return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
   });
   check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
+  check('the top bar shows it', /National Morale: 13\s+National Stability: 4/.test((await page.locator('#tools').textContent()).replace(/\s+/g, ' ')));
   check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
