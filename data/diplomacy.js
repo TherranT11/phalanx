@@ -25,6 +25,10 @@
  *
  * `morale` is what each try costs in morale as well, for those that risk a war. `against` is whom a failed try gives a casus belli against.
  *
+ * An ambition with a `partner` needs them as well: { nation, cost }. If the die succeeds, their Foreign Minister gets a request, and has to
+ * approve it and pay `cost` political directives of their own within `patience` seasons. Otherwise all that was spent is lost. Where
+ * the partner has an ambition with the same id, that is fulfilled with it.
+ *
  * What success changes, for good, is in `effects`:
  *   add        a nation, with what is added to its morale, stability, resources or manpower
  *   ally       the name of a new alliance, with its members
@@ -36,6 +40,8 @@
   window.CONTENT.alliances = [
     { name: 'Triple Alliance', year: 1882, members: ['germany', 'italy', 'austria'] }
   ];
+
+  window.CONTENT.patience = 2; // seasons after the one in which a request is made, until it is lost
 
   window.CONTENT.wars = []; // { name, year, members }
 
@@ -133,6 +139,7 @@
         name: 'Berlin–Baghdad Railway',
         about: 'A line to the Persian Gulf, through Ottoman lands.',
         cost: 3,
+        partner: { nation: 'ottoman', cost: 2 },
         morale: 1,
         bonuses: [unstable('ottoman', 'Ottoman', 4), from(1903)],
         effects: [{ ally: 'German-Ottoman Alliance', members: ['germany', 'ottoman'] }, { add: 'germany', resources: 2 }, { add: 'ottoman', resources: 1 }],
@@ -548,6 +555,19 @@
       }
     ],
     ottoman: [
+      {
+        id: 'railway',
+        name: 'Berlin–Baghdad Railway',
+        about: 'German rails and German loans, to tie Baghdad to Constantinople.',
+        cost: 3,
+        partner: { nation: 'germany', cost: 2 },
+        morale: 1,
+        bonuses: [{ text: 'Germany’s Industrial Production is 6 or more', nation: 'germany', industryFrom: 6 }, from(1903)],
+        penalties: [indebted],
+        effects: [{ ally: 'German-Ottoman Alliance', members: ['germany', 'ottoman'] }, { add: 'germany', resources: 2 }, { add: 'ottoman', resources: 1 }],
+        fulfilled: 'has won the Berlin–Baghdad Railway!',
+        failed: 'has offered a railway to Baghdad to the Germans, and failed.'
+      },
       {
         id: 'egypt',
         name: 'Restore Rule over Egypt',

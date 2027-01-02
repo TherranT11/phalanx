@@ -236,6 +236,8 @@ html, body {
 #cabinet .decrees h3 { gap: 6px; }
 #cabinet .decrees .price { flex: none; }
 #cabinet .matter { padding: 11px 14px 13px; background: #fffaf0; border: 1px solid #a58a5a; border-left: 5px solid #94281c; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .request-card { margin-bottom: 14px; }
+#cabinet .request-card p { margin: 0 0 7px; }
 #cabinet .matter > small { font-weight: 700; color: #94281c; }
 #cabinet .treasury .people { grid-template-columns: 1fr auto 62px; }
 #cabinet .treasury .mood i { width: 8px; height: 8px; }

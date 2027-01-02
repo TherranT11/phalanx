@@ -32,7 +32,7 @@
     const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
-      ' ' + ambition.name + ': rolled ' + roll + (bonus ? signed(bonus) + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : 'You can try again in ' + campaign.seasonOf(campaign.waitOf(ambition)) + '.'));
+      ' ' + ambition.name + ': rolled ' + roll + (bonus ? signed(bonus) + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? (ambition.partner ? 'Now ' + nameOf(ambition.partner.nation) + ' has to approve, by the end of ' + campaign.seasonOf(campaign.state.turn + CONTENT.patience) + '. Otherwise what you have spent is lost.' : effectsText(ambition)) : 'You can try again in ' + campaign.seasonOf(campaign.waitOf(ambition)) + '.'));
     box.setAttribute('role', 'status');
     box.append(die(roll), words);
     return box;
@@ -59,12 +59,39 @@
       refresh();
     }, ambition.name + ': Roll the Die');
     const wait = campaign.waitOf(ambition);
+    if (ambition.partner && campaign.ambitionObstacle(ambition) === 'It waits for an answer') roll.textContent = 'Waiting for an answer';
     if (wait) roll.textContent = 'Try again in ' + campaign.seasonOf(wait);
     roll.title = wait ? 'After a failure, an ambition has to wait' : !good ? 'No roll can succeed now' : campaign.ambitionObstacle(ambition);
     roll.disabled = Boolean(roll.title);
-    const notes = [...(ambition.closes ? ['Until the end of ' + ambition.closes] : []), ...(ambition.against ? ['If it fails: a Casus Belli against ' + ambition.against.map(nameOf).join(' and ')] : [])];
+    const { partner } = ambition;
+    const notes = [...(partner ? ['If the die succeeds, the Foreign Minister of ' + nameOf(partner.nation) + ' has to approve, for ' + partner.cost + ' Political Directives. Otherwise what you spent is lost.'] : []), ...(ambition.closes ? ['Until the end of ' + ambition.closes] : []), ...(ambition.against ? ['If it fails: a Casus Belli against ' + ambition.against.map(nameOf).join(' and ')] : [])];
     card.append(title, make('p', 'faint', ambition.about), ...(notes.length ? [make('p', 'faint term', notes.join(' · '))] : []), gains, bonuses, odds, roll);
     return card;
+  }
+
+  /** What the Foreign Minister of another nation asks us to approve. */
+  function requestCard() {
+    const request = campaign.getRequest();
+    if (!request) return [];
+    const { from, until, ambition } = request;
+    const { cost } = ambition.partner;
+    const card = make('article', 'matter request-card');
+    const answers = make('div', 'answers');
+    answers.append(...[[true, 'Approve', campaign.consentObstacle() || '−' + cost + ' Political Directives'], [false, 'Reject', 'What ' + nameOf(from) + ' spent is lost']].map(([isApproved, label, about]) => {
+      const b = button('give', '', () => {
+        campaign.consent(isApproved);
+        last = null;
+        refresh();
+      }, ambition.name + ': ' + label);
+      b.append(make('b', '', label), make('small', '', about));
+      b.disabled = isApproved && Boolean(campaign.consentObstacle());
+      return b;
+    }));
+    const gains = make('p', '', 'Result: ');
+    gains.append(make('b', '', effectsText(ambition)));
+    card.append(make('small', '', 'A Request from ' + nameOf(from)), make('h3', '', ambition.name), gains,
+      make('p', 'faint', 'Approve it for ' + cost + ' Political Directives by the end of ' + campaign.seasonOf(until) + '. Otherwise it is lost.'), answers);
+    return [card];
   }
 
   /** What can be saved up for: the ambitions of the next years, and what others wait for. */
@@ -165,7 +192,8 @@
     const open = campaign.getOpenAmbitions();
     const attempts = campaign.getAttempts();
     const cards = make('div', 'ambitions rows');
-    cards.append(...open.map(ambitionCard));
+    const asked = campaign.getRequest()?.ambition.id; // shown as a request already
+    cards.append(...open.filter((a) => a.id !== asked).map(ambitionCard));
     const status = make('div', 'purse', 'Available Political Directives: ');
     const { nation } = mine();
     const granted = CONTENT.production.points[nation.id][CONTENT.production.kinds.indexOf('Political Directives')];
@@ -179,7 +207,7 @@
       return line;
     }));
     history.replaceChildren(make('h3', '', 'History of Foreign Ambitions'), attempts.length ? list : make('p', 'faint', 'No ambition has been tried yet.'));
-    actions.replaceChildren(status, ...peaceSection(), ...(last ? [result()] : []), cards,
+    actions.replaceChildren(status, ...requestCard(), ...peaceSection(), ...(last ? [result()] : []), cards,
       ...(open.length ? [] : [make('p', 'faint', 'There is no ambition to try now.')]), ...horizon());
   }
 

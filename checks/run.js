@@ -962,9 +962,9 @@ async function checkWorld({ browser, check, errors, greet }) {
   const sultan = await ottoman('Abdul Hamid II');
   check('the Sultan has his own desk', /On the Sultan’s Desk/i.test(sultan) && /The Friday Procession/i.test(sultan) && /Debt: 6 of 12/.test(sultan) && await page.locator('#cabinet .minister').count() === 5);
   const crete = await ottoman('Ahmed Tevfik Pasha');
-  check('penalties make them harder', await page.locator('#cabinet li.penalty').count() === 14 && await page.locator('#cabinet li.penalty.on').count() === 8
+  check('penalties make them harder', await page.locator('#cabinet li.penalty').count() === 15 && await page.locator('#cabinet li.penalty.on').count() === 8
     && /Bring Crete Back[\s\S]*?Roll 1D6\. Success on 6\. Chance now: 17%/i.test(crete) && /Restore Rule over Egypt[\s\S]*?Roll 1D6 − 1\. Success on 5 or more\. Chance now: 17%/i.test(crete));
-  check('the Ottoman Foreign Minister has six ambitions', await page.locator('#cabinet .ambition').count() === 6 && /Success on 5 or more/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
+  check('the Ottoman Foreign Minister has seven ambitions', await page.locator('#cabinet .ambition').count() === 7 && /Success on 5 or more/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
   check('Crete can be taken back, and is kept', (await page.evaluate(() => {
     const { campaign, provinces, armies } = window.GAME;
     campaign.mine().political = 5;
@@ -1005,6 +1005,7 @@ async function checkWorld({ browser, check, errors, greet }) {
     const realm = campaign.mine();
     const has = (id) => campaign.getOpenBills().some((b) => b.id === id);
     const found = [has('constitution')];
+    realm.fulfilled.push({ id: 'railway', turn: 0, isPartner: true }); // a success abroad would calm the Young Turks
     campaign.state.turn = 3;
     realm.moods = [4, 4, 4, 4, 4];
     Object.assign(realm.porte, { gold: 0, debt: 9 });
@@ -1579,6 +1580,72 @@ async function checkCampaigns({ browser, check, errors, greet }) {
     return found.join();
   });
   check('they come and go with the years, and with war ' + times, times === 'false,true,false,false,false,true,true,false,false,They have defied us: The Kaiser Lands in Tangier.,13');
+  // The railway needs both Foreign Ministers
+  const porte = await campaignAs('Ottoman', 'Foreign Minister');
+  const post = () => porte.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { realms } = campaign.getSave();
+    const has = (id) => realms[id].fulfilled.some((f) => f.id === 'railway');
+    return [campaign.mine().political, campaign.mine().request?.from || '', has('ottoman'), has('germany'), window.CONTENT.alliances.filter((a) => a.name === 'German-Ottoman Alliance').length].join();
+  });
+  const send = (from, to) => porte.evaluate(([a, b]) => {
+    const { campaign } = window.GAME;
+    campaign.mine().political = 1;
+    campaign.restore({ ...campaign.getSave(), realms: { ...campaign.getSave().realms, [b]: { ...campaign.getSave().realms[b], request: { from: a, id: 'railway', until: campaign.state.turn + 2 } } } });
+  }, [from, to]);
+  await send('germany', 'ottoman');
+  await porte.click('#btnCabinet');
+  const asks = (await porte.innerText('#cabinet')).replace(/\s+/g, ' ');
+  check('another Foreign Minister asks for approval', /A Request from Germany Berlin–Baghdad Railway Result: New alliance: German-Ottoman Alliance/i.test(asks) && /by the end of Autumn, 1900/.test(asks)
+    && await porte.isDisabled('#cabinet [aria-label="Berlin–Baghdad Railway: Approve"]') && await porte.locator('#cabinet [aria-label="Berlin–Baghdad Railway: Roll the Die"]').count() === 0);
+  await porte.keyboard.press('Escape');
+  await porte.evaluate(() => { window.GAME.campaign.mine().political = 5; });
+  await porte.click('#btnCabinet');
+  await porte.click('#cabinet [aria-label="Berlin–Baghdad Railway: Approve"]');
+  check('approving it costs directives, and fulfils it for both ' + await post(), await post() === '3,,true,true,1');
+  await porte.keyboard.press('Escape');
+  await porte.click('#btnEnd');
+  await porte.reload();
+  await porte.click('#start >> text=Load Campaign');
+  check('and there is one alliance of it after loading ' + await post(), /,,true,true,1$/.test(await post()));
+  const railways = await porte.evaluate(() => {
+    const { campaign } = window.GAME;
+    const railway = window.CONTENT.ambitions.ottoman.find((a) => a.id === 'railway');
+    const found = [];
+    const luck = Math.random;
+    const berlin = (change) => {
+      const kept = campaign.getSave();
+      campaign.restore({ ...kept, realms: { ...kept.realms, germany: { ...kept.realms.germany, fulfilled: [], setbacks: {}, ...change } } });
+    };
+    const reset = () => {
+      window.CONTENT.alliances.splice(0, 9, { name: 'Triple Alliance', year: 1882, members: ['germany', 'italy', 'austria'] });
+      Object.assign(campaign.mine(), { fulfilled: [], failures: [], setbacks: {}, political: 9, request: null });
+      window.CONTENT.statistics.ottoman.morale = 12;
+    };
+    const berlinHas = () => campaign.getSave().realms.germany;
+    // We ask, and they pay
+    reset();
+    berlin({ political: 6, request: null });
+    Math.random = () => 0.99;
+    const { isSuccess } = campaign.attempt(railway);
+    found.push(isSuccess, campaign.mine().fulfilled.length, campaign.mine().political, berlinHas().request.from, campaign.ambitionObstacle(railway));
+    const news = campaign.endSeason().join(' ');
+    found.push(campaign.mine().fulfilled.length, /Germany has approved/.test(news), window.CONTENT.alliances.some((a) => a.name === 'German-Ottoman Alliance'));
+    // They ask, and nobody answers
+    reset();
+    Math.random = () => 0;
+    berlin({});
+    campaign.mine().request = { from: 'germany', id: 'railway', until: campaign.state.turn + 2 };
+    const waits = [0, 1, 2].map(() => /no approval has come from Ottoman Empire/.test(campaign.endSeason().join(' ')));
+    found.push(waits.join('/'), campaign.mine().request, berlinHas().failures.some((f) => f.id === 'railway'));
+    // And once more, and we refuse
+    campaign.mine().request = { from: 'germany', id: 'railway', until: campaign.state.turn + 2 };
+    campaign.consent(false);
+    found.push(campaign.mine().request, campaign.state.events[0].text.includes('has refused'));
+    Math.random = luck;
+    return found.join();
+  });
+  check('a request is approved, lost or refused ' + railways, railways === 'true,0,6,ottoman,It waits for an answer,1,true,true,false/false/true,,true,,true');
   // Requests and advice
   const forge = await campaignAs('Germany', 'Armaments Minister');
   const advised = (advice) => forge.evaluate((a) => { Object.assign(window.GAME.campaign.mine(), { advice: a }); }, advice);
