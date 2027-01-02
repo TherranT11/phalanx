@@ -2,7 +2,7 @@
  * The card over the map, for the province, nation, character or army that is chosen, and its glow on the map.
  */
 (() => {
-  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march } = window.GAME;
+  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march, campaign } = window.GAME;
 
   const card = document.getElementById('card');
   const find = (name) => card.querySelector('.' + name);
@@ -85,7 +85,7 @@
   function showNation(nation) {
     const s = CONTENT.statistics[nation.id];
     const people = characters[nation.id];
-    const { year, kinds, points } = CONTENT.production;
+    const { kinds, points } = CONTENT.production;
     const made = points[nation.id];
     show(nation, nation, [
       line('Government Type', s.government),
@@ -95,7 +95,7 @@
       line('Industrial Production', s.industry),
       line('Natural Resources', s.resources),
       line('Manpower', s.manpower),
-      ...(made ? [textOf('h3', 'Production - ' + year), ...kinds.map((kind, i) => line(kind, made[i]))] : []),
+      ...(made ? [textOf('h3', 'Production - ' + campaign.yearOf(campaign.state.turn)), ...kinds.map((kind, i) => line(kind, made[i]))] : []),
       ...(people.length ? [textOf('h3', 'Prominent Characters'), ...officeLines(nation)] : [])
     ], () => showNation(nation));
     back.focus();
@@ -126,7 +126,8 @@
     place = placeOf(army);
     show(army, army.nation, [
       line('Nation', army.nation.short || army.nation.name, () => showNation(army.nation)),
-      line('Strength', army.units + (army.units === 1 ? ' unit' : ' units')),
+      line('Strength', army.strength + (army.strength === 1 ? ' unit' : ' units')),
+      ...CONTENT.qualities.map((quality, i) => line(quality, army.units[i])),
       line(army.route.length ? 'Marching through' : 'Stationed in', place),
       textOf('p', note, 'note')
     ], () => showArmy(army));

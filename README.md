@@ -2,7 +2,8 @@
 
 A map of Europe, North Africa and the near East in 1900: 27 nations and 133 provinces, each
 province with a capital and two smaller cities. A campaign starts as the Armaments Minister of
-Austria-Hungary. There is little to do in it yet.
+Austria-Hungary. Each season, divide production in the
+Cabinet, give directives, and end the season.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
@@ -20,9 +21,11 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/armies.js`, `images/` | The armies, where they start, and their pictures |
 | `data/campaign.js` | Which powers and offices can be played |
 | `data/production.js` | What the industry of the great powers works on |
+| `data/directives.js` | The qualities of units, and the production directives |
 | `data/characters.js` | The prominent characters of the great powers |
 | `data/statistics.js` | Government, population, stability, industry, resources and manpower of each nation |
-| `ui/` | What lies over the map: the card of the chosen province or nation |
+| `game/` | The rules of the campaign: seasons, production and directives |
+| `ui/` | What lies over the map: the card of what is chosen, the Cabinet and the start menu |
 | `map/` | The camera, drawing the map and its armies, and moving around it |
 | `checks/run.js` | Opens the map in a real browser and tries it: `node checks/run.js` (needs Playwright) |
 

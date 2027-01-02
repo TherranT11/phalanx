@@ -111,8 +111,9 @@ const HELD = {
   check('the Cabinet button opens the dossier', /Alfred von Kropatschek — Armaments Minister/i.test(dossier) && dossier.includes('Role: Armaments Minister'));
   check('with its pictures', await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].length === 2
     && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
-  check('there are no directives yet', dossier.includes('No directives yet') && dossier.includes('Available Directives: 0') && !/Authority|Status/.test(dossier));
-  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 4);
+  check('there are two directives, and none to spend', /Army Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
+    && await page.locator('#cabinet .give:enabled').count() === 0);
+  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 5);
   check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
   const slide = (kind, to) => page.fill('#cabinet [aria-label="' + kind + '"]', String(to));
   await slide('Consumer Goods', 3);
@@ -188,7 +189,7 @@ const HELD = {
       total: armies.length,
       counts: nations.map((n) => n.id + ' ' + armies.filter((a) => a.nation === n).length),
       astray: armies.filter((a) => provinceAt(a)?.nation !== a.nation).map((a) => a.name),
-      tiny: armies.filter((a) => !(a.units >= 1)).map((a) => a.name),
+      tiny: armies.filter((a) => !(a.units.length === 4 && a.units.every((n) => Number.isInteger(n) && n >= 0) && a.strength >= 1)).map((a) => a.name),
       naked: nations.filter((n) => n.id !== 'austria' && !window.CONTENT.uniforms[n.id]).map((n) => n.id),
       unpainted: armies.filter((a) => !a.look.soldier.sheet || !a.look.officer.sheet).map((a) => a.name)
     };
@@ -206,7 +207,10 @@ const HELD = {
   check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
   const spot = await at(16.7, 48.6);
   await page.mouse.click(spot[0], spot[1] - 20);
-  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('Strength: 5 units'));
+  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('Strength: 5 units')
+    && (await text()).includes('Veteran: 1\n') && (await text()).includes('Standard: 4\n'));
+  const russian = await page.evaluate(() => window.GAME.armies.filter((a) => a.nation.id === 'russia').reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]));
+  check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
   await page.mouse.click(...await at(-9, 46), { button: 'right' });
   check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
@@ -269,6 +273,44 @@ const HELD = {
   check('every city can be reached ' + hidden, hidden.length === 0);
   await page.setViewportSize({ width: 1100, height: 700 });
   await page.waitForFunction(() => window.GAME.isSharp());
+  // Seasons and directives
+  const end = () => page.click('#btnEnd');
+  const news = () => page.innerText('#news');
+  const give = (name) => page.click('#cabinet [aria-label="' + name + '"]');
+  const units = () => page.evaluate(() => {
+    const { armies, campaign } = window.GAME;
+    const of = (list) => list.reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]).join();
+    return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.state.pool.join(), directives: campaign.state.directives };
+  });
+  await end();
+  check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /A quiet season/.test(await news()));
+  await page.click('#btnCabinet');
+  await slide('Consumer Goods', 0);
+  await slide('Armed Forces Training', 0);
+  await slide('Production Directives', 3);
+  await page.click('#cabinet .commit');
+  await page.keyboard.press('Escape');
+  await end();
+  check('points for directives arrive when the season ends', (await units()).directives === 3 && /received 3 production directives/.test(await news()));
+  await end();
+  await page.click('#btnCabinet');
+  check('production unlocks each season', await page.isEnabled('#cabinet .commit') && (await cabinet()).includes('Available Directives: 6'));
+  check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
+  await give('Army Expansion: Give Directive');
+  await give('Army Modernization: Upgrade 3 Conscript to Standard');
+  check('giving directives costs them', (await units()).directives === 1 && /Army Expansion: done in Spring, 1901/.test(await cabinet())
+    && /Upgrade 3 Conscript to Standard\): done in Autumn, 1901/.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  const first = await units();
+  await end();
+  const expanded = await units();
+  check('expansion adds a standard unit for each of 10 provinces to the pool', first.pool === '0,0,0,0' && expanded.pool === '0,0,10,0' && expanded.armies === first.armies);
+  await end();
+  check('modernization is not done after two seasons', (await units()).armies === '0,1,8,3');
+  await end();
+  check('after three it is', (await units()).armies === '0,1,11,0' && /3 Conscript units are now Standard/.test(await news()));
+  const progress = JSON.stringify(await units());
+
   // Loading the campaign again
   const armyPlaces = () => page.evaluate(() => window.GAME.armies.map((a) => [a.name, Math.round(a.x), Math.round(a.y)]).join());
   const before = await armyPlaces();
@@ -277,7 +319,7 @@ const HELD = {
   await page.click('#start >> text=Load Campaign');
   check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
     && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
-  check('and its production', (await made()) === '1,1,0,0,2,0,0');
+  check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
   await browser.close();
