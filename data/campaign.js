@@ -6,7 +6,7 @@ window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
     austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy'],
-    germany: ['Head of Government', 'Armaments Minister'],
+    germany: ['Head of Government', 'Foreign Minister', 'Armaments Minister'],
     ottoman: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy']
   }
 };
@@ -19,6 +19,11 @@ window.CONTENT.dossiers = {
   'Prince Hohenlohe': {
     workplace: 'Imperial Chancellery, Wilhelmstraße (Reichskanzlei)',
     portrait: 'images/hohenlohe.webp',
+    emblem: 'images/german-cross.webp'
+  },
+  'Bernhard von Bülow': {
+    workplace: 'Foreign Office, Wilhelmstraße 76 (Auswärtiges Amt)',
+    portrait: 'images/bulow.webp',
     emblem: 'images/german-cross.webp'
   },
   'Friedrich Alfred Krupp': {

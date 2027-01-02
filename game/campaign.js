@@ -20,6 +20,7 @@
   const COMMAND = [1, 3];
   const MOST = 20; // directives of a sort that can be kept
   const SUCCESS = 4; // what the die must reach for an ambition
+  const AHEAD = 2; // years in which the Foreign Minister sees an ambition coming
   const SETBACK = 2; // seasons before an ambition can be tried again after a failure
   const LIMITS = { morale: [0, 20], stability: [1, 8], industry: [0, 20], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
   const LABELS = { morale: 'Morale', stability: 'Stability', industry: 'Industrial Production', resources: 'Natural Resources', manpower: 'Manpower' };
@@ -56,6 +57,8 @@
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
     military: 0, // military directives to spend
+    favor: CONTENT.production.advice.start, // that the Armaments Minister enjoys
+    advice: null, // what the player is advised to produce, as Armaments Minister: { from (an office), kind, points }
     heavy: 0, // points of heavy industry towards the next point of industrial production
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
     used: [], // the ids of directives that have been given, and so are gone
@@ -66,6 +69,7 @@
       return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => drawCard(between)) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
     })),
     petition: null, // the terms of peace that wait for the head of state: { enemy, terms }
+    request: null, // what another Foreign Minister asks ours to approve: { from, id (of their ambition), until (the last turn to answer) }
     offer: null, // those that an enemy proposes: { from, terms }
     rejected: null, // when the head of state last rejected a petition
     blockades: 0, // Consumer Goods that blockades took last season
@@ -311,6 +315,55 @@
   }
   const isLocked = (kind) => CONTENT.production.unlocks[CONTENT.production.kinds[kind]] > yearOf(state.turn);
 
+  /** What the other offices want from the Armaments Minister this season: { office, kind, points, purpose }. Without a kind, they want nothing. */
+  function requestsOf(realm) {
+    const now = pointsOf(realm);
+    const isFighting = isAtWar(realm);
+    const want = (office, kind, points, purpose) => ({ office, kind, points, purpose });
+    const nothing = (office, purpose) => ({ office, purpose });
+    const next = openAmbitions(realm).filter((a) => a.cost > realm.political && !waitOf(realm, a)).sort((a, b) => a.cost - b.cost)[0];
+    return [
+      moraleOf(realm) < COMFORT ? want(PREMIER, CONSUMER, Math.min(3, 1 + realm.blockades + (isFighting ? 1 : 0)), 'public Morale') : want(PREMIER, HEAVY, 1, 'new factories'),
+      isFighting && !now[SUPPLY] ? want(HEAD, SUPPLY, 1, 'a train to the front')
+        : canDraft(realm) ? want(HEAD, TRAINING, isFighting ? 2 : 1, isFighting ? 'men at the front' : 'fresh units') : nothing(HEAD, 'There are no men left to train.'),
+      realm.military < directiveOf('callUp').cost ? want(STAFF, MILITARY, 1, 'war plans') : nothing(STAFF, 'The General Staff has directives enough.'),
+      isFighting && realm.political < CONTENT.war.peace.directives ? want(FOREIGN, POLITICAL, 1, 'terms of peace')
+        : consentObstacle(realm) ? want(FOREIGN, POLITICAL, 1, requestOf(realm).ambition.name)
+        : next ? want(FOREIGN, POLITICAL, next.cost - realm.political > 2 ? 2 : 1, next.name) : nothing(FOREIGN, 'The Foreign Minister has directives enough.'),
+      want(ADMIRAL, SHIPS, 1, 'warships')
+    ];
+  }
+  /** Lets the head of state or of government take up one of the requests, for a player who is Armaments Minister. */
+  function advise(realm) {
+    const open = requestsOf(realm).filter((r) => r.kind !== undefined);
+    const { kind, points } = open[between([0, open.length - 1])];
+    const now = pointsOf(realm)[kind];
+    // More than there is now, as far as one can go this season
+    const wanted = Math.min(CONTENT.production.advice.most, Math.max(points, now + 1));
+    const [least, most] = limitsOf(realm, kind);
+    realm.advice = { from: [EMPEROR, PREMIER][between([0, 1])], kind, points: Math.max(1, least, Math.min(most, wanted)) };
+  }
+  function adviceOf(realm) {
+    if (!isPlayer(realm, MINISTER)) return null;
+    if (!realm.advice) advise(realm);
+    return realm.advice;
+  }
+  /** What comes of the advice, at the end of the season. Returns sentences. */
+  function heed(realm) {
+    const advice = adviceOf(realm);
+    if (!advice) return [];
+    const { favor, chance } = CONTENT.production.advice;
+    const { from, kind, points } = advice;
+    realm.advice = null;
+    const isHeeded = pointsOf(realm)[kind] >= points;
+    const before = realm.favor;
+    if (isHeeded) changeFavor(realm, favor);
+    else if (Math.random() < chance) changeFavor(realm, -favor);
+    const by = realm.favor - before;
+    return ['The ' + from + (isHeeded ? ' is pleased with ' : ' has not got what was advised for ') + CONTENT.production.kinds[kind] + '. '
+      + (by ? (by > 0 ? '+' : '−') + Math.abs(by) + ' Favor.' : isHeeded ? 'You could not be in higher Favor.' : 'You keep your Favor.')];
+  }
+
   function commit(realm, points) {
     if (points.some((n, kind) => n < limitsOf(realm, kind)[0] || n > limitsOf(realm, kind)[1])) return;
     CONTENT.production.points[realm.nation.id] = [...points];
@@ -545,6 +598,7 @@
   // --- Foreign ambitions -----------------------------------------------------
 
   const nationOf = (id) => nations.find((n) => n.id === id);
+  const realmOf = (id) => realms.find((r) => r.nation.id === id);
   const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
   const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
   const isAlly = (realm, alliance) => CONTENT.alliances.some((a) => a.name === alliance && a.members.includes(realm.nation.id));
@@ -557,20 +611,31 @@
         && provinces.every((v) => !names.includes(v.name) || v.nation === v.home);
     });
   }
-  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && isPossible(realm, a));
+  /** What an ambition still waits for, in words. */
+  const wantsOf = (realm, { needs = [], peace = [] }) => [...needs.filter((n) => !applies(n)).map((n) => n.text),
+    ...peace.filter((id) => !nationOf(id).provinces.length || warfare.warOf(realm.nation.id, id)).map((id) => 'we are at peace with ' + nationOf(id).short)];
+  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && !(yearOf(state.turn) < a.opens || yearOf(state.turn) > a.closes)
+    && isPossible(realm, a) && !wantsOf(realm, a).length && !(a.partner && hasFulfilled(realmOf(a.partner.nation), a.id)));
+  /** The ambitions that open within some years, or only wait for something: { ambition, wants }. */
+  const comingAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && !(a.opens > yearOf(state.turn) + AHEAD || yearOf(state.turn) > a.closes) && isPossible(realm, a))
+    .map((ambition) => ({ ambition, wants: wantsOf(realm, ambition) })).filter(({ ambition, wants }) => ambition.opens > yearOf(state.turn) || wants.length);
   /** Every attempt at an ambition, the newest first: { ambition, turn, isSuccess }. */
   const attemptsOf = (realm) => [...realm.failures.map((f) => ({ ...f, isSuccess: false })), ...realm.fulfilled.map((f) => ({ ...f, isSuccess: true }))]
     .sort((a, b) => b.turn - a.turn)
     .map(({ id, turn, isSuccess }) => ({ ambition: ambitionsOf(realm).find((a) => a.id === id), turn, isSuccess }));
 
   /** Whether a bonus or a penalty applies now. */
-  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry, answered }) {
+  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry, answered, war, calm, free, mood }) {
     const year = yearOf(state.turn);
     if (from) return year >= from;
     if (before) return year < before;
     if (allies) return CONTENT.alliances.some((a) => allies.every((id) => a.members.includes(id)));
     if (fulfilled) return hasFulfilled(realms.find((r) => r.nation.id === fulfilled[0]), fulfilled[1]);
     if (answered) return state.answers[answered[0]]?.[answered[1]] === answered[2];
+    if (war) return CONTENT.wars.some((w) => war.every((id) => w.members.includes(id)));
+    if (calm) return !CONTENT.wars.some((w) => w.members.includes(calm));
+    if (free) return !nationOf(free).under;
+    if (mood) return moodOf(realms.find((r) => r.nation.id === mood[0]), mood[1]) <= mood[2];
     if (law) return realms.find((r) => r.nation.id === law[0]).laws.some((l) => l.id === law[1]);
     if (ruled) return navies.getSeas().find((s) => s.id === ruled[0]).ruler === ruled[1];
     const porteRealm = realms.find((r) => r.porte);
@@ -621,8 +686,10 @@
   /** The turn from which an ambition that has failed can be tried again, or 0 if it does not have to wait. */
   const waitOf = (realm, { id }) => (realm.setbacks[id] > state.turn ? realm.setbacks[id] : 0);
 
-  /** Why an ambition cannot be paid for, or ''. */
-  const ambitionObstacle = (realm, { cost, morale = 0 }) => (realm.political < cost ? 'Not enough political directives' : moraleOf(realm) < morale ? 'Not enough Morale' : '');
+  /** Whether one of the two has asked the other for it. A nation can have only one request at a time. */
+  const isPending = (realm, { nation }, id) => Boolean(realmOf(nation).request) || (realm.request?.id === id && realm.request.from === nation);
+  /** Why an ambition cannot be paid for now, or ''. */
+  const ambitionObstacle = (realm, { id, partner, cost, morale = 0 }) => (partner && isPending(realm, partner, id) ? 'It waits for an answer' : realm.political < cost ? 'Not enough political directives' : moraleOf(realm) < morale ? 'Not enough Morale' : '');
 
   /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if it cannot be tried now. */
   function attempt(realm, ambition) {
@@ -633,18 +700,67 @@
     const bonus = bonusOf(realm, ambition);
     if (isWonOver(realm, ambition)) realm.visit = '';
     const isSuccess = roll + bonus >= (ambition.success || SUCCESS);
-    if (isSuccess) {
-      realm.fulfilled.push({ id: ambition.id, turn: state.turn });
-      applyEffects(ambition, state.turn);
-      if (chamberOf(realm)) for (const [people, by] of Object.entries(parliament.reactions[ambition.id] || {})) sway(realm, people, by);
-      if (realm.porte) porteRules.add(realm, 'revolution', CONTENT.porte.revolution.ambition);
-    } else {
-      realm.setbacks[ambition.id] = state.turn + SETBACK;
-      realm.failures.push({ id: ambition.id, turn: state.turn });
-    }
-    if (crownOf(realm)) changePrestige(realm, isSuccess ? CONTENT.crown.prestige.ambition : -CONTENT.crown.prestige.ambition);
-    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed, ambition.effects.some((e) => e.ally || e.renew) ? 'alliance' : undefined);
+    if (isSuccess && ambition.partner) ask(realm, ambition);
+    else if (isSuccess) succeed(realm, ambition);
+    else fail(realm, ambition, ambition.failed);
     return { roll, bonus, isSuccess };
+  }
+  const kindOf = ({ effects }) => (effects.some((e) => e.ally || e.renew) ? 'alliance' : undefined);
+
+  /** An ambition is fulfilled, for a nation and for the partner that it needed. */
+  function succeed(realm, ambition) {
+    applyEffects(ambition, state.turn);
+    const partner = ambition.partner && realmOf(ambition.partner.nation);
+    for (const one of [realm, ...(partner && ambitionsOf(partner).some((a) => a.id === ambition.id) ? [partner] : [])]) {
+      one.fulfilled.push({ id: ambition.id, turn: state.turn, ...(one === realm ? {} : { isPartner: true }) }); // what it changes is counted once
+      if (chamberOf(one)) for (const [people, by] of Object.entries(parliament.reactions[ambition.id] || {})) sway(one, people, by);
+      if (one.porte) porteRules.add(one, 'revolution', CONTENT.porte.revolution.ambition);
+      if (crownOf(one)) changePrestige(one, CONTENT.crown.prestige.ambition);
+    }
+    announce(realm, ambition.fulfilled + ' ' + effectsText(ambition), kindOf(ambition));
+  }
+  function fail(realm, ambition, text) {
+    realm.setbacks[ambition.id] = state.turn + SETBACK;
+    realm.failures.push({ id: ambition.id, turn: state.turn });
+    if (crownOf(realm)) changePrestige(realm, -CONTENT.crown.prestige.ambition);
+    announce(realm, text, kindOf(ambition));
+  }
+
+  // --- Requests to the Foreign Minister of a partner
+
+  const letters = []; // what has come of them since the season began, for the report: { members, text }
+  const write = (realm, other, text) => letters.push({ members: [realm.nation.id, other.nation.id], text });
+  /** The ambition that a request is about, with who asks. */
+  const requestOf = ({ request }) => request && { ...request, realm: realmOf(request.from), ambition: ambitionsOf(realmOf(request.from)).find((a) => a.id === request.id) };
+  function ask(realm, ambition) {
+    const partner = realmOf(ambition.partner.nation);
+    partner.request = { from: realm.nation.id, id: ambition.id, until: state.turn + CONTENT.patience };
+    const text = nationOf(realm.nation.id).short + ' asks ' + partner.nation.short + ' to approve the ' + ambition.name + ', by the end of ' + seasonOf(partner.request.until) + '.';
+    write(realm, partner, text + (isPlayer(partner, FOREIGN) ? ' The request is on your desk.' : ''));
+    announce(realm, 'asks ' + partner.nation.short + ' to approve the ' + ambition.name + '.', kindOf(ambition));
+  }
+  /** Why a request cannot be approved now, or ''. */
+  const consentObstacle = (realm) => (realm.request && realm.political < requestOf(realm).ambition.partner.cost ? 'Not enough political directives' : '');
+  /** Answers the request on the desk. */
+  function consent(realm, isApproved) {
+    if (!realm.request || (isApproved && consentObstacle(realm))) return;
+    const { realm: other, ambition } = requestOf(realm);
+    realm.request = null;
+    if (isApproved) {
+      realm.political -= ambition.partner.cost;
+      succeed(other, ambition);
+    } else fail(other, ambition, 'has asked for the ' + ambition.name + ', and ' + realm.nation.short + ' has refused.');
+    write(other, realm, ambition.name + ': ' + realm.nation.short + (isApproved ? ' has approved. ' + effectsText(ambition) : ' has refused. What ' + other.nation.short + ' spent on it is lost.'));
+  }
+  /** Ends the requests that nobody has answered in time, or that have become impossible. */
+  function endRequests() {
+    for (const realm of realms.filter((r) => r.request)) {
+      const { realm: other, ambition, until } = requestOf(realm);
+      if (state.turn < until && isPossible(other, ambition)) continue;
+      realm.request = null;
+      fail(other, ambition, 'has waited in vain for ' + realm.nation.short + ' to approve the ' + ambition.name + '.');
+      write(other, realm, ambition.name + ': no approval has come from ' + realm.nation.short + '. What ' + other.nation.short + ' spent on it is lost.');
+    }
   }
 
   // --- Parliament ------------------------------------------------------------
@@ -961,6 +1077,7 @@
     const serves = isPlayer(realm, FOREIGN);
     const ambitions = openAmbitions(realm);
     if (serves && ambitions.length) raise(POLITICAL, 2);
+    if (!serves && realm.request && consentObstacle(realm)) raise(POLITICAL, 2);
     if (isPlayer(realm, STAFF)) raise(MILITARY, 2);
     if (isPlayer(realm, ADMIRAL)) raise(SHIPS, 1);
     if (openDirectives(realm).length) raise(PRODUCTION, serves ? 1 : 2);
@@ -1022,10 +1139,16 @@
 
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
+    if (realm.request) {
+      // It comes before all else, and is saved up for
+      if (!consentObstacle(realm)) consent(realm, true);
+      return [];
+    }
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
     const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => !ambitionObstacle(realm, a) && canBear(realm, a.morale) && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before || b.answered)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
-    return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
+    const { isSuccess } = attempt(realm, ambition);
+    return isSuccess && ambition.partner ? [] : ['The Foreign Minister ' + (isSuccess ? ambition.fulfilled : ambition.failed)];
   }
 
   /** How badly a bill is needed: the lower, the more. */
@@ -1072,6 +1195,7 @@
       if (!isPlayer(realm, ADMIRAL)) navies.actAsAdmiral(realm);
     }
     if (isPlayer(mine(), EMPEROR)) bringMatter(mine());
+    if (isPlayer(mine(), MINISTER)) advise(mine());
   }
 
   /** Brings the units that are on their way to their armies. Returns sentences. */
@@ -1097,7 +1221,7 @@
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');
     if (political && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(political, 'political directive') + '.');
     if (military && isPlayer(realm, STAFF)) news.push('You received ' + plural(military, 'military directive') + '.');
-    news.push(...produce(realm), ...navies.build(realm));
+    news.push(...heed(realm), ...produce(realm), ...navies.build(realm));
     realm.isCommitted = false;
     realm.isPaid = false;
     realm.hasMoved = false;
@@ -1125,18 +1249,21 @@
 
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
+    letters.length = 0; // the player has seen what came of them during the season
     const supplied = realms.filter((r) => freeTrains(r.nation)); // whose trains have not all carried an army
     restArmies();
     const unanswered = closeWorld();
     const toldOf = (reports) => reports.filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
     const fought = toldOf([...talks.close(), ...seaWar.resolve(), ...warfare.resolve()]);
     const before = realms.map(closeSeason);
+    endRequests();
     state.turn++;
     runWorld();
     const after = realms.map(openSeason);
     // Answers come once the Armaments Ministers have assigned the directives of the season
     for (const { id, turn } of state.happened) if (turn === state.turn) hearWorld(worldEventOf(id));
     const i = realms.indexOf(mine());
+    if (isPlayer(mine(), MINISTER)) advise(mine());
     const offers = toldOf(talks.open());
     warfare.recall();
     warfare.drawCards();
@@ -1146,7 +1273,7 @@
     warfare.levy();
     warfare.marchArmies();
     const marching = isLed(mine().nation) ? warfare.followOrders(mine().nation) : [];
-    return [...unanswered, ...fought, ...before[i], ...after[i], ...offers, ...trains, ...marching];
+    return [...toldOf(letters), ...unanswered, ...fought, ...before[i], ...after[i], ...offers, ...trains, ...marching];
   }
 
   // --- Saving ----------------------------------------------------------------
@@ -1186,6 +1313,10 @@
     if (isCount(kept.political)) realm.political = kept.political;
     if (isCount(kept.heavy)) realm.heavy = kept.heavy;
     if (isCount(kept.military)) realm.military = kept.military;
+    const { request } = kept;
+    if (isCount(request?.until) && CONTENT.ambitions[request.from]?.some((a) => a.id === request.id && a.partner?.nation === id)) realm.request = request;
+    if (kept.favor >= FAVOR[0] && kept.favor <= FAVOR[1]) realm.favor = Math.round(kept.favor);
+    if (CONTENT.production.kinds[kept.advice?.kind] && isCount(kept.advice.points) && CONTENT.offices.includes(kept.advice.from)) realm.advice = kept.advice;
     realm.isSettled = Boolean(kept.isSettled ?? state.turn > 0);
     realm.isPaid = Boolean(kept.isPaid);
     if (realm.isCommitted) collect(realm); // campaigns from before V0.12.1 were paid at the end of the season
@@ -1245,7 +1376,7 @@
       if (old) restoreRealm(realm, old);
     }
     // What ambitions have changed follows from them. Statistics change in other ways too, so they are saved since V0.15.0
-    realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
+    realms.flatMap((realm) => realm.fulfilled.filter((f) => !f.isPartner).map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
     if (Array.isArray(kept?.happened)) state.happened = kept.happened.filter((e) => isCount(e?.turn) && worldEventOf(e.id));
     if (Array.isArray(kept?.unread)) state.unread = kept.unread.filter(hasHappened);
@@ -1268,8 +1399,8 @@
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
-        getPoints: pointsOf, limitsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
+        getPoints: pointsOf, limitsOf, getRequests: requestsOf, getAdvice: adviceOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getRequest: requestOf, consentObstacle, consent, getComingAmbitions: comingAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,

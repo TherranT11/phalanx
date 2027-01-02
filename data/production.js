@@ -10,6 +10,11 @@
     order: [0, 1, 2, 3, 8, 4, 5, 6, 7], // in which they are shown
     // What a point does each season. Directives go to the offices that spend them
     training: { quality: 'Standard', manpower: 1 }, // a unit for each point, and what it takes from manpower
+    /*
+     * What the head of state or of government advises the Armaments Minister to do each season: to give a kind so many points, `most` at
+     * the highest. Who follows it gains `favor`. Who does not may lose it, with that `chance`. The minister begins with `start`
+     */
+    advice: { most: 3, favor: 1, chance: 0.5, start: 3 },
     step: 1, // how far the points of a kind can move from one season to the next, once a nation has committed them for the first time
     heavy: 7, // this many points, over the seasons, add 1 to industrial production
     morale: { peace: [[1, 1]], war: [[3, 2], [2, 1]] }, // consumer goods: [points, morale], the largest first
