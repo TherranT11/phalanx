@@ -92,7 +92,25 @@ const HELD = {
   await page.click('#card >> text=Germany');
   const germany = await text();
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
-    'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
+    'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
+  check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
+  check('with its prominent characters', ['Head of State: Wilhelm II', 'Head of Government: Prince Hohenlohe', 'Head of the Army: Heinrich von Goßler',
+    'Chief of Staff of the Army: Alfred von Schlieffen', 'Foreign Minister: Bernhard von Bülow', 'Armaments Minister: Friedrich Alfred Krupp',
+    'Head of the Navy: Alfred von Tirpitz'].every((t) => germany.split('\n').includes(t)));
+  await page.click('#card >> text=Alfred von Tirpitz');
+  const tirpitz = await text();
+  check('clicking a character shows their card', /^.*Alfred von Tirpitz/im.test(tirpitz) && tirpitz.includes('Nation: Germany') && tirpitz.includes('Born: 1849'));
+  await page.click('#card .back');
+  check('and back to the nation', /Government Type/.test(await text()));
+  const powers = await page.evaluate(() => {
+    const { characters, offices } = window.CONTENT;
+    const lists = Object.entries(characters);
+    return {
+      ids: Object.keys(characters).sort().join(),
+      wrong: lists.filter(([, people]) => people.length !== offices.length || people.some((p) => !p.title || !people.some((q) => q.name === p.name && q.about))).map(([id]) => id)
+    };
+  });
+  check('the great powers have someone in every office ' + powers.wrong, powers.ids === 'austria,britain,france,germany,italy,ottoman,russia,spain' && !powers.wrong.length);
   await page.click('#card .back');
   check('and back to the province', /Provincial Capital: Munich/.test(await text()));
   const odd = await page.evaluate(() => {
@@ -100,7 +118,7 @@ const HELD = {
     const within = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
     return nations.filter(({ id }) => {
       const s = CONTENT.statistics[id];
-      return !(s && s.government && s.population > 0 && within(s.stability, 1, 8) && within(s.industry, 2, 7) && within(s.resources, 0, 20) && within(s.manpower, 0, 20));
+      return !(s && s.government && s.population > 0 && within(s.morale, 0, 20) && within(s.stability, 1, 8) && within(s.industry, 2, 7) && within(s.resources, 0, 20) && within(s.manpower, 0, 20));
     }).map((n) => n.id).concat(CONTENT.stabilities.length === 8 ? [] : ['stabilities']);
   });
   check('every nation has figures within their limits ' + odd, odd.length === 0);
@@ -125,7 +143,7 @@ const HELD = {
       unpainted: armies.filter((a) => !a.look.soldier.sheet || !a.look.officer.sheet).map((a) => a.name)
     };
   });
-  const more = { germany: 4, france: 3, britain: 2, russia: 5, ottoman: 2, italy: 2, spain: 2 };
+  const more = { germany: 4, france: 3, britain: 2, russia: 5, ottoman: 2, italy: 2, spain: 2, austria: 3 };
   check('every nation has its number of armies, ' + forces.total + ' in all', forces.counts.every((c) => Number(c.split(' ')[1]) === (more[c.split(' ')[0]] || 1)));
   check('every army stands in its own nation ' + forces.astray, !forces.astray.length);
   check('and has men, uniforms and pictures ' + [...forces.tiny, ...forces.naked, ...forces.unpainted], !forces.tiny.length && !forces.naked.length && !forces.unpainted.length);
@@ -138,7 +156,7 @@ const HELD = {
   check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
   const spot = await at(16.7, 48.6);
   await page.mouse.click(spot[0], spot[1] - 20);
-  check('clicking the army shows its card', /Austro-Hungarian Army/i.test(await text()) && (await text()).includes('Strength: 12 units'));
+  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('Strength: 5 units'));
   await page.mouse.click(...await at(-9, 46), { button: 'right' });
   check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });

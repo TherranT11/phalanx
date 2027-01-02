@@ -17,6 +17,7 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/mountains.js` | Mountain ridges |
 | `data/flags.js` | The flags of 1900, simplified |
 | `data/armies.js`, `images/` | The armies, where they start, and their pictures |
+| `data/characters.js` | The prominent characters of the great powers |
 | `data/statistics.js` | Government, population, stability, industry, resources and manpower of each nation |
 | `ui/` | What lies over the map: the card of the chosen province or nation |
 | `map/` | The camera, drawing the map and its armies, and moving around it |
