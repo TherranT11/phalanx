@@ -162,8 +162,10 @@
     };
     if (directive.upgrades) card.append(...directive.upgrades.map((u, i) => choice(changeText(u), i)));
     else {
-      card.append(make('p', '', 'Add ' + plural(campaign.expansionOf(directive), directive.adds.quality + ' unit')
-        + ' to the Force Pool: 1 for every ' + directive.adds.perProvinces + ' provinces you have, and at least 1.'), choice('Give Directive'));
+      const { adds, industry, about } = directive;
+      if (about) card.append(make('p', 'faint', about));
+      card.append(make('p', '', (industry ? '+' + industry + ' Industrial Production. ' : '') + 'Add ' + plural(campaign.expansionOf(directive), adds.quality + ' unit') + ' to the Force Pool'
+        + (adds.perProvinces ? ': 1 for every ' + adds.perProvinces + ' provinces you have, and at least 1.' : '.')), choice('Give Directive'));
     }
     return card;
   }

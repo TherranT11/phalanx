@@ -92,7 +92,7 @@ const HELD = {
   check('keys do not reach the map behind the menu', (await cam()).scale === still.scale);
   await page.click('#start >> text=Start Campaign');
   check('there are eight great powers', (await choices('')).length === 8);
-  check('Austria-Hungary and the Ottoman Empire can be chosen', named(await choices(':enabled')) === 'austria-hungary,ottoman empire');
+  check('three powers can be chosen', named(await choices(':enabled')) === 'austria-hungary,germany,ottoman empire');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
   check('all of them can be chosen', named(await choices(':enabled')) === 'head of state,head of government,head of the army,chief of staff of the army,foreign minister,armaments minister,head of the navy');
@@ -111,7 +111,7 @@ const HELD = {
   check('the Cabinet button opens the dossier', /Alfred von Kropatschek — Armaments Minister/i.test(dossier) && dossier.includes('Role: Armaments Minister'));
   check('with its pictures', await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].length === 2
     && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
-  check('there are two directives, and none to spend', /Army Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
+  check('there are three directives, and none to spend', /Army Expansion/i.test(dossier) && /State Arsenal Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
     && await page.locator('#cabinet .give:enabled').count() === 0);
   check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 8);
   check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
@@ -298,9 +298,9 @@ const HELD = {
   check('production unlocks each season', await page.isEnabled('#cabinet .commit') && (await cabinet()).includes('Available Directives: 6'));
   check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
   await give('Army Expansion: Give Directive');
-  check('giving one leaves the other', await page.locator('#cabinet .directive').count() === 1 && !(await page.isVisible('[aria-label="Army Expansion: Give Directive"]')));
+  check('giving one leaves the others', await page.locator('#cabinet .directive').count() === 2 && !(await page.isVisible('[aria-label="Army Expansion: Give Directive"]')));
   await give('Army Modernization: Upgrade 3 Conscript to Standard');
-  check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 0 && /You have given every directive/.test(await cabinet()));
+  check('a directive that is given is gone', await page.locator('#cabinet .directive').count() === 1 && await page.isDisabled('[aria-label="State Arsenal Expansion: Give Directive"]'));
   check('small nations add one unit, for less', await page.evaluate(() => {
     const { campaign, nations } = window.GAME;
     const expansion = campaign.directiveOf('expansion');
@@ -379,8 +379,17 @@ const HELD = {
   await page.click('#btnCabinet');
   check('then they join their army', (await totals()).join() === '5.5,5,2.5' && /2 Standard units joined the Army of Galicia/.test(await news()));
   await page.keyboard.press('Escape');
-  for (let i = 0; i < 4; i++) await end();
-  check('the minister of the game also modernizes, then saves up no more for it', (await units()).armies === '0,1,13,0' && (await made()).split(',')[5] === '0');
+  // Luck with the ambitions decides how soon
+  const isDone = () => page.evaluate(() => {
+    const { used, projects } = window.GAME.campaign.mine();
+    return used.length === 3 && !projects.length;
+  });
+  for (let i = 0; i < 12 && !(await isDone()); i++) await end();
+  await end();
+  check('the minister of the game also modernizes and builds arsenals, then saves up no more for it', await page.evaluate(() => {
+    const { used, projects } = window.GAME.campaign.mine();
+    return [...used].sort().join() + projects.length;
+  }) === 'arsenals,expansion,modernization0' && (await made()).split(',')[5] === '0');
 
   // The Foreign Minister
   await page.reload();
@@ -475,6 +484,7 @@ const HELD = {
   await page.click('#start >> text=Start Campaign');
   await page.click('#start >> text=Austria-Hungary');
   await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
+  await page.evaluate(() => { window.GAME.campaign.mine().used.push('arsenals'); }); // the Armaments Minister does not save up for them
   await page.evaluate(() => { Math.random = () => 0; }); // the ambitions of the game fail, as they would change morale
   await page.click('#btnCabinet');
   const office = await cabinet();
@@ -1196,6 +1206,36 @@ const HELD = {
     return found.join();
   });
   check('the Sultan purges his officers ' + purged, purged === '2,-2,2');
+
+  // The Armaments Minister of Germany
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Germany');
+  check('Germany has its Armaments Minister', named(await choices(':enabled')) === 'armaments minister');
+  await page.click('#start >> text=Friedrich Alfred Krupp');
+  await page.click('#btnCabinet');
+  const krupp = await cabinet();
+  check('who works in Essen, with 6 points', /Krupp Works, Essen/.test(krupp) && /Total Allocated: 6 \/ 6/.test(krupp)
+    && await page.waitForFunction(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false));
+  for (const kind of ['Consumer Goods', 'Armed Forces Training', 'Logistics & Supply', 'Heavy Industry', 'Shipbuilding', 'Political Directives', 'Military Directives']) await slide(kind, 0);
+  await slide('Production Directives', 6);
+  await page.click('#cabinet .commit');
+  await give('State Arsenal Expansion: Give Directive');
+  await give('Army Modernization: Upgrade 3 Standard to Veteran');
+  check('the arsenals cost 3', /Available Directives: 0/.test(await cabinet()) && /State Arsenal Expansion: done in Summer, 1900/.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  await end();
+  check('and a season later there is more industry, and 2 units', /State Arsenal Expansion: \+1 Industrial Production, and 2 Standard units joined the Force Pool\. There is a new point to allocate\./.test(await news())
+    && await page.evaluate(() => [window.CONTENT.statistics.germany.industry, ...window.GAME.campaign.mine().pool].join()) === '7,0,0,2,0');
+  await page.click('#btnCabinet');
+  check('the new point can be allocated', /Total Allocated: 6 \/ 7/.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  check('other nations build arsenals too', await page.evaluate(() => {
+    for (let i = 0; i < 24; i++) window.GAME.campaign.endSeason();
+    const { realms } = window.GAME.campaign.getSave();
+    return Object.values(realms).filter((r) => r.used.includes('arsenals')).length;
+  }) === 8);
 
   // War at sea
   await page.reload();

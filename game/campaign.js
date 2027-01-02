@@ -381,7 +381,9 @@
     if (directive.adds) {
       const count = expansionOf(realm, directive);
       realm.pool[rank(directive.adds.quality)] += count;
-      return directive.name + ': ' + plural(count, directive.adds.quality + ' unit') + ' joined the Force Pool.';
+      if (directive.industry) change(realm.nation.id, 'industry', directive.industry);
+      return directive.name + ': ' + (directive.industry ? '+' + directive.industry + ' Industrial Production, and ' : '') + plural(count, directive.adds.quality + ' unit') + ' joined the Force Pool.'
+        + (directive.industry && isPlayer(realm, MINISTER) ? ' There is a new point to allocate.' : '');
     }
     const { count, from, to } = directive.upgrades[upgrade];
     for (let i = 0; i < count; i++) {

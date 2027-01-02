@@ -87,7 +87,7 @@
     const realm = campaign.mine();
     const prestige = document.getElementById('prestige');
     prestige.textContent = realm.prestige;
-    prestige.parentNode.hidden = !CONTENT.crown.nations[player.nation.id];
+    prestige.parentNode.hidden = false;
     const revolution = document.getElementById('revolution');
     revolution.hidden = !campaign.hasRevolution();
     if (revolution.hidden) return;
