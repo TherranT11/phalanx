@@ -1164,9 +1164,13 @@ const HELD = {
   await toCoup('Austria-Hungary', 'Agenor');
   await page.evaluate(() => { window.GAME.campaign.mine().political = 1; });
   await end();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  check('the Foreign Minister has to answer', await page.isVisible('#worldEvent') && !/Acknowledge/.test(await page.innerText('#worldEvent')) && await page.locator('#worldEvent .give').count() === 3);
+  check('the Foreign Minister can answer', !/Acknowledge/.test(await page.innerText('#worldEvent')) && await page.locator('#worldEvent .give').count() === 4);
+  await page.click('#worldEvent >> text=Decide Later');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  await page.click('#btnCabinet');
+  check('or decide later: it waits in the Cabinet', !(await page.isVisible('#worldEvent')) && /World Event\s+The May Coup/i.test(await cabinet()));
+  await page.click('[aria-label="The May Coup: Answer"]');
   const bonusBefore = await serbia();
   const purse = await page.evaluate(() => window.GAME.campaign.mine().political);
   await page.click('#worldEvent >> text=Recognize King Peter');
@@ -1176,8 +1180,8 @@ const HELD = {
   await page.click('#start >> text=Load Campaign');
   check('the answer is kept', await serbia() === 1 && !(await page.isVisible('#worldEvent')));
   await toCoup('Austria-Hungary', 'Agenor');
-  await page.evaluate(() => { window.GAME.campaign.endSeason(); window.GAME.campaign.endSeason(); });
-  check('no answer is an answer too', await serbia() === -1);
+  const silent = await page.evaluate(() => { window.GAME.campaign.endSeason(); return window.GAME.campaign.endSeason()[0]; });
+  check('no answer is an answer too', await serbia() === -1 && silent === 'The May Coup: you gave no answer, and so it is: Say Nothing.');
 
   await toCoup('Ottoman', 'Abdul Hamid');
   await page.evaluate(() => { window.GAME.campaign.mine().prestige = 5; });

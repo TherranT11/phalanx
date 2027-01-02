@@ -1,6 +1,6 @@
 /*
  * The Events tab at the right of the map: what the great powers have done, newest first. And the window
- * of a world event, which the player has to acknowledge, or to answer if that is for their office.
+ * of a world event, which the player has to acknowledge. If it is for their office to answer, they have the season for it.
  */
 (() => {
   const { CONTENT, nations, campaign } = window.GAME;
@@ -43,10 +43,15 @@
     return element;
   };
 
+  let shown = null; // the event in the window
+
   /** Shows the world events that the player has not seen yet, one after the other. */
   function showWorldEvents() {
     const event = campaign.nextEvent();
-    if (!event || dialog.open) return;
+    if (event && !dialog.open) showWorldEvent(event);
+  }
+  function showWorldEvent(event) {
+    shown = event;
     const nation = nations.find((n) => n.id === event.nation);
     const flag = make('span', 'flag');
     flag.innerHTML = '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[nation.id] + '</svg>';
@@ -74,25 +79,16 @@
         button.append(make('b', '', choice.name), make('i', '', why ? campaign.costText(choice) + ' — ' + why : campaign.costText(choice)), make('span', '', campaign.responseText(event, choice)));
         button.disabled = Boolean(why);
         return button;
-      }));
+      }), give('Decide Later'), make('p', 'faint', 'It waits in your Cabinet until the season ends. Without an answer: ' + open.choices.at(-1).name + '.'));
     } else answers.append(...(answer ? [make('p', 'faint', 'The ' + open.office + ' has answered: ' + answer.name + '. ' + campaign.responseText(event, answer))] : []), give('Acknowledge'));
     dialog.replaceChildren(make('small', '', campaign.seasonOf(campaign.state.turn)), title, country, make('p', '', event.about), make('p', 'effect', nation.short + ': ' + campaign.eventText(event) + '.'), answers);
     dialog.showModal();
   }
-  const isOpen = () => Boolean(campaign.nextEvent()) && campaign.awaitsAnswer(campaign.nextEvent());
-  dialog.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // keys do not reach the map behind it
-    if (e.key === 'Escape' && isOpen()) e.preventDefault(); // Esc is no answer
-  });
-  dialog.addEventListener('cancel', (e) => { if (isOpen()) e.preventDefault(); });
+  dialog.addEventListener('keydown', (e) => e.stopPropagation()); // keys do not reach the map behind it
   dialog.addEventListener('close', () => {
-    if (isOpen()) { // some browsers close it all the same
-      showWorldEvents();
-      return;
-    }
-    campaign.acknowledge();
+    if (shown === campaign.nextEvent()) campaign.acknowledge();
     showWorldEvents();
   });
 
-  Object.assign(window.GAME, { showEvents, showWorldEvents });
+  Object.assign(window.GAME, { showEvents, showWorldEvents, showWorldEvent });
 })();

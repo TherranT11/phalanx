@@ -264,6 +264,11 @@ html, body {
 #cabinet .extra b { display: inline-block; min-width: 22px; text-align: center; }
 #cabinet .extra .step { vertical-align: middle; }
 #cabinet .part { margin: 18px 0 7px; }
+#cabinet .waiting { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; align-items: center; margin: 14px 16px 0; }
+#cabinet .waiting small { grid-column: 1 / -1; }
+#cabinet .waiting h3 { margin: 2px 0; }
+#cabinet .waiting .give { grid-row: 2 / 4; grid-column: 2; padding: 9px 26px; }
+#cabinet .waiting p { margin: 0; }
 #cabinet .peace { margin-bottom: 12px; }
 #cabinet .peace .price { float: right; }
 #cabinet .peace .terms { margin: 9px 0; font-weight: 600; }

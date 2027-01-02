@@ -98,6 +98,15 @@
 
   function openCabinet(player) {
     const [left, right] = desks[player.office](player);
+    // World events that wait for an answer
+    right.querySelector('h2').after(...campaign.openEvents().map((event) => {
+      const card = make('article', 'matter waiting');
+      card.append(make('small', '', 'World Event'), make('h3', '', event.name), button('give', 'Answer', () => {
+        dialog.close();
+        window.GAME.showWorldEvent(event);
+      }, event.name + ': Answer'), make('p', 'faint', 'By the end of this season.'));
+      return card;
+    }));
     right.append(button('close', '×', () => dialog.close(), 'Close'));
     dialog.replaceChildren(left, right);
     dialog.showModal();

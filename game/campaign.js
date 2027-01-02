@@ -158,6 +158,8 @@
   }
   /** Whether the player has to answer an event. */
   const awaitsAnswer = (realm, event) => Boolean(responsesOf(realm, event)) && isPlayer(realm, responsesOf(realm, event).office) && !answerOf(realm, event);
+  /** The events of this season that the player can still answer. */
+  const openEvents = (realm) => state.happened.filter((e) => e.turn === state.turn).map((e) => worldEventOf(e.id)).filter((event) => awaitsAnswer(realm, event));
   /** The other nations answer, and so do the offices that the player does not hold. */
   function hearWorld(event) {
     for (const realm of realms) {
@@ -171,10 +173,14 @@
       announce({ nation: nationOf(nation) }, told);
     }
   }
-  /** What the player has not answered when the season ends gets the free answer. */
+  /** What the player has not answered when the season ends gets the free answer. Returns sentences. */
   function closeWorld() {
-    for (const event of state.unread.map(worldEventOf)) if (awaitsAnswer(mine(), event)) respond(mine(), event, responsesOf(mine(), event).choices.at(-1).id);
     state.unread = [];
+    return openEvents(mine()).map((event) => {
+      const { id, name } = responsesOf(mine(), event).choices.at(-1);
+      respond(mine(), event, id);
+      return event.name + ': you gave no answer, and so it is: ' + name + '.';
+    });
   }
 
   /** What happens in the world this season. */
@@ -186,7 +192,6 @@
       state.unread.push(event.id);
       for (const statistic of Object.keys(LABELS)) change(event.nation, statistic, event.effects[statistic] || 0);
       reform(event);
-      hearWorld(event);
       announce({ nation }, event.told);
     }
   }
@@ -989,20 +994,22 @@
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
     restArmies();
-    closeWorld();
+    const unanswered = closeWorld();
     const toldOf = (reports) => reports.filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
     const fought = toldOf([...talks.close(), ...seaWar.resolve(), ...warfare.resolve()]);
     const before = realms.map(closeSeason);
     state.turn++;
     runWorld();
     const after = realms.map(openSeason);
+    // Answers come once the Armaments Ministers have assigned the directives of the season
+    for (const { id, turn } of state.happened) if (turn === state.turn) hearWorld(worldEventOf(id));
     const i = realms.indexOf(mine());
     const offers = toldOf(talks.open());
     warfare.drawCards();
     seaWar.drawCards();
     warfare.levy();
     warfare.marchArmies();
-    return [...fought, ...before[i], ...after[i], ...offers];
+    return [...unanswered, ...fought, ...before[i], ...after[i], ...offers];
   }
 
   // --- Saving ----------------------------------------------------------------
@@ -1130,7 +1137,7 @@
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
-        responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
+        openEvents, responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
         talksWith: talks.talksWith, judgeTerms: talks.judge, proposePeace: talks.propose, getPetition: talks.getPetition, approvalObstacle: talks.approvalObstacle, decidePetition: talks.decide, getOffer: talks.getOffer, replyToOffer: talks.reply,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,

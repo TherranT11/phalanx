@@ -8,7 +8,7 @@
  *   responses   by nation: the `office` that answers, and its `choices`. Each has a `cost`, `effects` like those of bills,
  *               `target` with statistics of the nation of the event, `early` with what the Young Turks gain or lose before their
  *               revolution begins, `notes` for what else it changes, and `told` for the list of events.
- *               The last is free, and is what happens without an answer. The game takes the first that it can pay,
+ *               The last is free, and is what happens without an answer by the end of the season. The game takes the first that it can pay,
  *               in the order of `game`
  *   others      what other powers do: what is `told`, and statistics that it changes, by nation, in `changes`
  */
