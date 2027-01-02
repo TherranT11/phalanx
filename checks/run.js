@@ -1104,6 +1104,7 @@ const HELD = {
     for (const a of armies) if (['austria', 'italy'].includes(a.nation.id)) a.units = [0, 0, 0, 0];
     const found = [campaign.endSeason().filter((t) => /weary/.test(t)).join()];
     statistics.italy.morale = 0;
+    for (const f of campaign.mine().navy.fleets) f.ships.fill(0); // a victory at sea would cheer Italy up
     campaign.mine().offer = null;
     const news = campaign.endSeason();
     found.push(news.some((t) => /Italy is beaten, and has to sign/.test(t)), wars.length, Boolean(campaign.getPetition()));
@@ -1119,6 +1120,32 @@ const HELD = {
   await page.click('#btnCabinet');
   await page.click('[aria-label="Russia proposes peace: Sign"]');
   check('the Head of State signs for the enemy', await page.evaluate(() => window.CONTENT.wars.length + '' + window.CONTENT.statistics.austria.stability) === '03');
+
+  // World events
+  const setTurn = (turn) => page.evaluate((t) => { window.GAME.campaign.state.turn = t; }, turn);
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Franz Joseph I');
+  await setTurn(11);
+  await end();
+  check('nothing happens in Belgrade before the summer of 1903', !(await page.isVisible('#worldEvent')) && await page.evaluate(() => window.GAME.campaign.getMatter().id) !== 'belgrade');
+  const stable = await page.evaluate(() => {
+    window.GAME.campaign.mine().political = -9; // no ambition changes Serbia in the same season
+    return window.CONTENT.statistics.serbia.stability;
+  });
+  await end();
+  const coup = (await page.innerText('#worldEvent')).replace(/\s+/g, ' ');
+  check('a world event is shown, with its nation and flag: ' + coup, /^Summer, 1903 THE MAY COUP SERBIA .*Serbia: −1 Stability, now a Parliamentary Monarchy\. Acknowledge$/i.test(coup) && await page.isVisible('#worldEvent .flag svg')
+    && await page.evaluate(() => window.CONTENT.statistics.serbia.stability) === Math.max(1, stable - 1) && /The nation of Serbia has a new king/.test(await events()));
+  check('and comes to the desk of the Head of State', await page.evaluate(() => window.GAME.campaign.getMatter().id) === 'belgrade');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('it waits until it is acknowledged', await page.isVisible('#worldEvent'));
+  await page.click('#worldEvent >> text=Acknowledge');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('and then it is over', !(await page.isVisible('#worldEvent')) && await page.evaluate(() => window.CONTENT.statistics.serbia.government) === 'Parliamentary Monarchy');
 
   // War at sea
   await page.reload();

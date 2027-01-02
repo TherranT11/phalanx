@@ -4,7 +4,7 @@
  * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, showWorldEvents, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -61,6 +61,7 @@
     showFigures();
     save();
     showEvents();
+    showWorldEvents();
     redraw();
   }
 
@@ -108,6 +109,7 @@
     news.hidden = false;
     save();
     showEvents();
+    showWorldEvents();
     redraw();
   }
 
@@ -210,6 +212,7 @@
     save();
     showEvents();
   });
+  document.getElementById('worldEvent').addEventListener('close', save);
   document.getElementById('btnCabinet').addEventListener('click', () => openCabinet(player));
 
   topBar.inert = true;

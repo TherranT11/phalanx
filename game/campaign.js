@@ -41,6 +41,8 @@
   const between = ([least, most]) => least + Math.floor(Math.random() * (most - least + 1));
 
   const state = {
+    happened: [], // world events so far: { id, turn }
+    unread: [], // the ids of those that the player has not acknowledged
     broken: [], // alliances that nations had to leave: { alliance, member }
     turn: 0, // seasons since the start
     events: [] // what the world has heard, newest first: { turn, nation (its id), text }
@@ -119,6 +121,30 @@
     state.events.unshift({ turn: state.turn, nation: nation.id, text: 'The nation of ' + name + ' ' + text });
     state.events.length = Math.min(state.events.length, EVENTS);
   }
+
+  // --- World events ----------------------------------------------------------
+
+  const worldEventOf = (id) => CONTENT.worldEvents.find((e) => e.id === id);
+  const hasHappened = (id) => state.happened.some((e) => e.id === id);
+  /** What an event changes for its nation, in words. */
+  const eventText = ({ effects: { government, ...statistics } }) => [
+    ...Object.entries(statistics).map(([key, by]) => (by > 0 ? '+' : '−') + Math.abs(by) + ' ' + LABELS[key]), ...(government ? ['now a ' + government] : [])].join(', ');
+  const reform = ({ nation, effects }) => { if (effects.government) CONTENT.statistics[nation].government = effects.government; };
+  /** What happens in the world this season. */
+  function runWorld() {
+    for (const event of CONTENT.worldEvents) {
+      const nation = nationOf(event.nation);
+      if (yearOf(state.turn) !== event.year || state.turn % SEASONS.length !== event.season || hasHappened(event.id) || !nation.provinces.length) continue;
+      state.happened.push({ id: event.id, turn: state.turn });
+      state.unread.push(event.id);
+      for (const statistic of Object.keys(LABELS)) change(event.nation, statistic, event.effects[statistic] || 0);
+      reform(event);
+      announce({ nation }, event.told);
+    }
+  }
+  /** The world event that the player has to see next, or null. */
+  const nextEvent = () => worldEventOf(state.unread[0]) || null;
+  const acknowledge = () => { state.unread.shift(); };
 
   // --- War -------------------------------------------------------------------
 
@@ -714,7 +740,7 @@
   function bringMatter(realm) {
     const year = yearOf(state.turn);
     const seen = (m) => realm.matters.some((old) => old.id === m.id && (m.once || state.turn - old.turn < crown.repeat));
-    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m) && !(m.constitution && !porteRules.isFree(realm)) && !(realm.porte?.revolution < m.revolutionFrom));
+    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m) && !(m.constitution && !porteRules.isFree(realm)) && (!m.event || hasHappened(m.event)) && !(realm.porte?.revolution < m.revolutionFrom));
     const matter = open.find((m) => m.once || m.revolutionFrom) || open[between([0, open.length - 1])];
     realm.matter = matter.id;
     realm.matters.push({ id: matter.id, turn: state.turn });
@@ -918,6 +944,7 @@
     const fought = toldOf([...talks.close(), ...seaWar.resolve(), ...warfare.resolve()]);
     const before = realms.map(closeSeason);
     state.turn++;
+    runWorld();
     const after = realms.map(openSeason);
     const i = realms.indexOf(mine());
     const offers = toldOf(talks.open());
@@ -1025,6 +1052,9 @@
     // What ambitions have changed follows from them. Statistics change in other ways too, so they are saved since V0.15.0
     realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
+    if (Array.isArray(kept?.happened)) state.happened = kept.happened.filter((e) => isCount(e?.turn) && worldEventOf(e.id));
+    if (Array.isArray(kept?.unread)) state.unread = kept.unread.filter(hasHappened);
+    for (const { id } of state.happened) reform(worldEventOf(id));
     if (Array.isArray(kept?.broken)) state.broken = kept.broken.filter((b) => nationOf(b?.member));
     talks.breakAlliances(state.broken);
     restoreStatistics(kept);
@@ -1037,7 +1067,7 @@
   Object.assign(window.GAME, {
     campaign: {
       state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
-      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText,
+      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
