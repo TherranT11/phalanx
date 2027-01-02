@@ -138,7 +138,7 @@ const HELD = {
     'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
   check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 0', 'Logistics & Supply: 0', 'Aviation Manufacturing: 0',
-    'Heavy Industry: 0', 'Shipbuilding: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
+    'Heavy Industry: 0', 'Shipbuilding: 2', 'Consumer Goods: 0', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
     return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
@@ -1499,6 +1499,31 @@ const HELD = {
     return found.join();
   });
   check('armies enter only their own land and that of enemies ' + borders, borders === 'true,false,false,true,false,true,false,serbia,austria,133');
+  const ruin = await general.evaluate(() => {
+    const { campaign, armies, nations } = window.GAME;
+    const city = nations.find((n) => n.id === 'serbia').cities[0];
+    const s = window.CONTENT.statistics;
+    const army = armies.find((a) => a.name === 'Royal Hungarian Honvéd');
+    window.CONTENT.wars.push({ name: 'War', year: 1900, turn: campaign.state.turn, members: ['austria', 'serbia'] });
+    Object.assign(army, { x: city.x, y: city.y, route: [], units: [0, 0, 0, 20] });
+    armies.filter((a) => a.nation.id === 'serbia').forEach((a, i) => Object.assign(a, { x: city.x, y: city.y, route: [], units: [i ? 0 : 1, 0, 0, 0] }));
+    Object.assign(s.serbia, { stability: 6 });
+    const news = campaign.endSeason().join(' ');
+    const after = s.serbia.stability;
+    window.CONTENT.wars.length = 0;
+    campaign.recall();
+    return after + ' ' + (news.match(/Destroyed: [^.]+\. Serbia: −1 Stability\./g) || []).length;
+  });
+  check('an army destroyed in battle costs stability ' + ruin, ruin === '5 1');
+  const comfort = await general.evaluate(() => {
+    const { production: { points, kinds }, statistics } = window.CONTENT;
+    return [13, 14, 20].map((morale) => {
+      Object.assign(statistics.italy, { morale, industry: 8 });
+      window.GAME.campaign.open(); // the ministers of the game divide production
+      return points.italy[kinds.indexOf('Consumer Goods')] > 0;
+    }).join();
+  });
+  check('the game makes no consumer goods from 14 morale ' + comfort, comfort === 'true,false,false');
   const spirit = await campaignAs('Austria-Hungary', 'Foreign Minister');
   const costs = await spirit.evaluate(() => {
     const { campaign } = window.GAME;

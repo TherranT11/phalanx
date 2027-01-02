@@ -19,6 +19,7 @@ window.CONTENT.war = {
   cardMorale: 1, // what it costs in morale to play a card, whatever comes of it. Those of admirals cost nothing
   spare: 3, // at this morale or less, generals who decide for themselves play no card
   trench: 2, // the card that, played by both sides, means no losses
+  destroyed: 1, // stability that a nation loses for each of its armies that is destroyed in battle
   // By how much stronger the winner is, the largest gap first: what each side loses in units and gains in morale
   results: [
     { from: 3, name: 'A clear win', loser: 2, winner: 1, morale: 1 },

@@ -361,6 +361,7 @@
   }
 
   const moraleOf = ({ nation }) => CONTENT.statistics[nation.id].morale;
+  const COMFORT = 14; // the morale from which the game makes no more consumer goods
   const SPIRIT = 6; // the game keeps at least this morale, when something costs some
   const canBear = (realm, cost = 0) => !cost || moraleOf(realm) - cost >= SPIRIT;
 
@@ -922,8 +923,18 @@
     // What the head of state asks for
     if (wishOf(realm, FOREIGN)) raise(POLITICAL, 2);
     if (wishOf(realm, STAFF)) raise(MILITARY, 2);
+    if (moraleOf(realm) >= COMFORT) {
+      // The people have enough. A point of it builds ships, half of the rest trains men, while there are any, and logistics gets what is left
+      const spare = points[CONSUMER];
+      const ships = Math.min(1, spare);
+      const drill = canDraft(realm) ? Math.ceil((spare - ships) / 2) : 0;
+      points[CONSUMER] = 0;
+      points[SHIPS] += ships;
+      points[TRAINING] += drill;
+      points[SUPPLY] += spare - ships - drill;
+    }
     if (isAtWar(realm)) {
-      raise(CONSUMER, realm.blockades);
+      if (moraleOf(realm) < COMFORT) raise(CONSUMER, realm.blockades);
       if (!realm.political) raise(POLITICAL, CONTENT.war.peace.directives); // for terms of peace
     }
     const wish = CONTENT.production.kinds.indexOf(wishOf(realm, MINISTER));

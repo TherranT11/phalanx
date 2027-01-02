@@ -129,12 +129,16 @@
       const result = isTrench ? rules.results[rules.results.length - 1] : rules.results.find((r) => winner.total - loser.total >= r.from);
       const cardOf = (side) => rules.cards[side.play?.card] || {};
       const isWon = result.loser > 0;
+      const fighting = sides.map((s) => s.list.filter(isAlive));
       winner.lost = lose(winner, result.winner + (cardOf(winner).costs || 0));
       loser.lost = lose(loser, result.loser + (cardOf(loser).costs || 0) + (isWon && !winner.isCancelled ? cardOf(winner).breaks || 0 : 0));
       if (result.morale) {
         change(winner.id, 'morale', result.morale);
         change(loser.id, 'morale', -result.morale);
       }
+      // An army that is destroyed shakes its nation
+      const destroyed = fighting.flat().filter((a) => !isAlive(a));
+      for (const army of destroyed) change(army.nation.id, 'stability', -rules.destroyed);
       for (const { play } of sides) {
         if (!play) continue;
         change(play.army.nation.id, 'morale', -rules.cardMorale);
@@ -148,9 +152,11 @@
       const spent = sides.filter((s) => s.play).map((s) => nameOf(s.id) + ' −' + rules.cardMorale).join(', ');
       const gone = (side) => nameOf(side.id) + ' lost ' + (side.lost ? plural(side.lost, 'unit') : 'nobody') + (side.list.some(isAlive) ? '' : ', and its army there is no more');
       const text = 'Battle of ' + place + '. ' + sides.map(told).join(', ') + '. ' + result.name + (isWon ? ' for ' + nameOf(winner.id) : '') + ': '
-        + gone(winner) + ', ' + gone(loser) + '.' + (spent ? ' Morale for Battle Cards: ' + spent + '.' : '');
+        + gone(winner) + ', ' + gone(loser) + '.' + (spent ? ' Morale for Battle Cards: ' + spent + '.' : '')
+        + destroyed.map((a) => ' Destroyed: ' + a.name + '. ' + nameOf(a.nation.id) + ': −' + rules.destroyed + ' Stability.').join('');
       announce({ nation: nationOf(isWon ? winner.id : war.members[0]) }, (isWon ? 'has won the battle of ' + place + ' against ' + nameOf(loser.id)
-        : 'fights on at ' + place + ' against ' + nameOf(enemyIn(war, war.members[0])) + ', and neither side gains') + '. Units lost: ' + sides.map((s) => nameOf(s.id) + ' ' + s.lost).join(', ') + '.');
+        : 'fights on at ' + place + ' against ' + nameOf(enemyIn(war, war.members[0])) + ', and neither side gains') + '. Units lost: ' + sides.map((s) => nameOf(s.id) + ' ' + s.lost).join(', ') + '.'
+        + destroyed.map((a) => ' ' + a.name + ' was destroyed.').join(''));
       return { members: war.members, text };
     }
 
