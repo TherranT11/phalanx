@@ -80,7 +80,7 @@
     hint.textContent = note;
     show(army, army.nation, [
       line('Nation', army.nation.short || army.nation.name, () => showNation(army.nation)),
-      line('Strength', army.units + ' units'),
+      line('Strength', army.units + (army.units === 1 ? ' unit' : ' units')),
       line(army.route.length ? 'Marching through' : 'Stationed in', place),
       hint
     ]);
