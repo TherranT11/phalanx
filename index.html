@@ -17,9 +17,9 @@
       <span class="flag empty" aria-hidden="true"></span>
       <span id="playerName"></span>
       <span id="playerOffice"></span>
+      <button id="btnCabinet" type="button">Cabinet</button>
     </div>
     <div id="tools">
-      <button id="btnCabinet" type="button">Cabinet</button>
       <button id="btnOut" type="button" aria-label="Zoom out">−</button>
       <button id="btnIn" type="button" aria-label="Zoom in">+</button>
       <button id="btnWhole" type="button">Whole Map</button>
@@ -35,9 +35,11 @@
     <div class="lines"></div>
   </section>
 
+  <dialog id="cabinet" aria-label="Cabinet"></dialog>
+
   <main id="start"></main>
 
-  <div id="version">V0.9.0</div>
+  <div id="version">V0.10.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -58,6 +60,7 @@
   <script src="map/draw-labels.js"></script>
   <script src="ui/card.js"></script>
   <script src="map/input.js"></script>
+  <script src="ui/cabinet.js"></script>
   <script src="ui/start.js"></script>
   <script src="main.js"></script>
 </body>

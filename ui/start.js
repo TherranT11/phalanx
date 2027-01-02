@@ -3,7 +3,7 @@
  * the campaign. A campaign is kept in the browser, and saved when it starts and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, showCabinet, setPlayer } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, setPlayer, openCabinet, getBudget, restoreBudget } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -25,6 +25,7 @@
     const kept = {
       nation: player.nation.id,
       office: player.office,
+      budget: getBudget(player.nation),
       armies: armies.map(({ nation, name, x, y, facing, route }) => ({ nation: nation.id, name, x, y, facing, route }))
     };
     try {
@@ -58,7 +59,8 @@
     redraw();
   }
 
-  function load({ player: who, armies: kept }) {
+  function load({ player: who, armies: kept, budget }) {
+    restoreBudget(who.nation, budget);
     for (const { nation, name, x, y, facing, route } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
       if (army) Object.assign(army, { x, y, facing, route });
@@ -155,7 +157,8 @@
     }, true);
   }
   window.addEventListener('pagehide', save);
-  document.getElementById('btnCabinet').addEventListener('click', () => showCabinet(player.nation));
+  document.getElementById('cabinet').addEventListener('close', save);
+  document.getElementById('btnCabinet').addEventListener('click', () => openCabinet(player));
 
   topBar.inert = true;
   showMenu();

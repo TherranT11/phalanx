@@ -102,16 +102,30 @@ const HELD = {
   await page.click('#start >> text=Alfred von Kropatschek');
   check('you join as him', !(await page.isVisible('#start')) && (await page.innerText('#playerName')) === 'Alfred von Kropatschek'
     && (await page.innerText('#playerOffice')) === 'Armaments Minister, Austria-Hungary');
-  await page.click('#btnCabinet');
-  const cabinet = await text();
-  check('the Cabinet button shows the cabinet', /The Cabinet/i.test(cabinet) && cabinet.includes('Head of State: Franz Joseph I')
-    && cabinet.includes('Armaments Minister: Alfred von Kropatschek (you)'));
-  await page.click('#card >> text=Franz Joseph I');
-  await page.click('#card .back');
-  check('and a character leads back to it', /The Cabinet/i.test(await text()));
-  await page.click('#btnCabinet');
-  check('the button closes it again', !(await page.isVisible('#card')));
-  check('no province is chosen at first', !(await page.isVisible('#card')));
+
+  // The Cabinet
+  const made = () => page.evaluate(() => window.CONTENT.production.points.austria.join());
+  const cabinet = () => page.innerText('#cabinet');
+  await page.click('#player #btnCabinet');
+  const dossier = await cabinet();
+  check('the Cabinet button opens the dossier', /Alfred von Kropatschek — Armaments Minister/i.test(dossier) && dossier.includes('Role: Armaments Minister'));
+  check('with its pictures', await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].length === 2
+    && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
+  check('there are no directives yet', dossier.includes('No directives yet') && dossier.includes('Available Directives: 0') && !/Authority|Status/.test(dossier));
+  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 4);
+  check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
+  const slide = (kind, to) => page.fill('#cabinet [aria-label="' + kind + '"]', String(to));
+  await slide('Consumer Goods', 3);
+  check('no more can be given than there is', (await page.inputValue('#cabinet [aria-label="Consumer Goods"]')) === '1');
+  await slide('Armed Forces Training', 1);
+  check('a point left over cannot be committed', (await cabinet()).includes('Total Allocated: 3 / 4') && await page.isDisabled('#cabinet .commit'));
+  await slide('Consumer Goods', 4);
+  check('nothing changes before it is committed', (await made()) === '2,1,0,0,1,0,0');
+  await page.click('#cabinet .commit');
+  check('committing changes production', (await made()) === '1,1,0,0,2,0,0');
+  check('and locks it', await page.evaluate(() => [...document.querySelectorAll('#cabinet .slider, #cabinet .commit')].every((x) => x.disabled)));
+  await page.keyboard.press('Escape');
+  check('Esc closes the Cabinet', !(await page.isVisible('#cabinet')));
   await page.mouse.click(...await at(10.6, 48.4));
   const bavaria = await text();
   check('clicking a province shows its name and cities', /Bavaria/i.test(bavaria) && bavaria.includes('Provincial Capital: Munich')
@@ -263,6 +277,7 @@ const HELD = {
   await page.click('#start >> text=Load Campaign');
   check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
     && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
+  check('and its production', (await made()) === '1,1,0,0,2,0,0');
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
   await browser.close();

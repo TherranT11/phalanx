@@ -1,5 +1,5 @@
 /*
- * The card over the map, for the province, nation, character, cabinet or army that is chosen, and its glow on the map.
+ * The card over the map, for the province, nation, character or army that is chosen, and its glow on the map.
  */
 (() => {
   const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march } = window.GAME;
@@ -81,17 +81,6 @@
     if (person === player?.person) p.append(' (you)');
     return p;
   });
-
-  /** Opens the cabinet of a nation, or closes it if it is open. */
-  const cabinets = new Map();
-  function showCabinet(nation) {
-    if (!cabinets.has(nation)) cabinets.set(nation, { name: 'The Cabinet', path: nation.path });
-    const cabinet = cabinets.get(nation);
-    const open = () => show(cabinet, nation, [line('Nation', nation.short || nation.name, () => showNation(nation)), ...officeLines(nation)], open);
-    const isOpen = chosen === cabinet;
-    chooseProvince(null);
-    if (!isOpen) open();
-  }
 
   function showNation(nation) {
     const s = CONTENT.statistics[nation.id];
@@ -181,5 +170,5 @@
   find('close').addEventListener('click', () => chooseProvince(null));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') chooseProvince(null); });
 
-  Object.assign(window.GAME, { characters, setPlayer: (who) => { player = who; }, showCabinet, chooseProvince, showArmy, orderTo, updateCard, drawChosen });
+  Object.assign(window.GAME, { characters, setPlayer: (who) => { player = who; }, chooseProvince, showArmy, orderTo, updateCard, drawChosen });
 })();

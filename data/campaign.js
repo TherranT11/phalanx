@@ -8,3 +8,15 @@ window.CONTENT.campaign = {
     austria: ['Armaments Minister']
   }
 };
+
+/*
+ * What the Cabinet window shows of a playable character, by name: where they work and their
+ * portrait, with the emblem above it.
+ */
+window.CONTENT.dossiers = {
+  'Alfred von Kropatschek': {
+    workplace: 'Ministry of War (K.u.K. Kriegsministerium)',
+    portrait: 'images/kropatschek.webp',
+    emblem: 'images/austrian-eagle.webp'
+  }
+};
