@@ -20,7 +20,8 @@ window.CONTENT.parliament = {
   // What the die does to the mood of some people each season
   drift: { 1: -1, 2: -1, 6: 1 },
   // What foreign ambitions do to moods
-  reactions: { bosnia: { southSlavs: -1 }, serbia: { southSlavs: 1 }, triple: { germans: 1 }, murzsteg: { czechs: 1 } },
+  reactions: { bosnia: { southSlavs: -1 }, serbia: { southSlavs: 1 }, triple: { germans: 1 }, murzsteg: { czechs: 1 },
+    egypt: { arabs: 1 }, crete: { turks: 1 }, bulgaria: { macedonians: 1 }, kuwait: { arabs: 1 }, caliph: { arabs: 1 }, capitulations: { turks: 1 } },
 
   nations: {
     austria: {

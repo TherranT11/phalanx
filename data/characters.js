@@ -72,7 +72,7 @@
       holds('Halil Rifat Pasha', 'Grand Vizier', null, 'In office since 1895, while the palace makes the decisions.'),
       holds('Mehmed Rıza Pasha', 'Serasker', 1844, 'The Minister of War, in office since 1891.'),
       holds('Edhem Pasha', 'Marshal', null, 'Beat the Greeks in the war of 1897. We do not know who led the staff in 1900, so he stands in.'),
-      holds('Ahmed Tevfik Pasha', 'Minister of Foreign Affairs', null, 'A former ambassador in Berlin, in office since the 1890s.'),
+      holds('Ahmed Tevfik Pasha', 'Minister of Foreign Affairs', 1845, 'A former ambassador in Berlin, in office since the 1890s.'),
       holds('Mustafa Zeki Pasha', 'Marshal of the Imperial Arsenal', null, 'Runs the Tophane arsenal and the military schools, and is close to the Sultan.'),
       holds('Hasan Hüsnü Pasha', 'Minister of the Navy', 1832, 'In office for some twenty years, while the fleet rusts in the Golden Horn.')
     ],

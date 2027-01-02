@@ -5,7 +5,8 @@
 window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
-    austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy']
+    austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy'],
+    ottoman: ['Head of State', 'Head of Government', 'Foreign Minister']
   }
 };
 
@@ -14,6 +15,21 @@ window.CONTENT.campaign = {
  * portrait, with the emblem above it.
  */
 window.CONTENT.dossiers = {
+  'Abdul Hamid II': {
+    workplace: 'Yıldız Palace, Constantinople',
+    portrait: 'images/abdul-hamid.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
+  'Halil Rifat Pasha': {
+    workplace: 'The Sublime Porte (Bâb-ı Âli)',
+    portrait: 'images/halil-rifat.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
+  'Ahmed Tevfik Pasha': {
+    workplace: 'Foreign Ministry (Hariciye Nezareti)',
+    portrait: 'images/tevfik.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
   'Alfred von Kropatschek': {
     workplace: 'Ministry of War (K.u.K. Kriegsministerium)',
     portrait: 'images/kropatschek.webp',

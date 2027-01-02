@@ -28,7 +28,7 @@
     const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
-      ' ' + ambition.name + ': rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and needed ' + SUCCESS + '. ' + (isSuccess ? effectsText(ambition) : ''));
+      ' ' + ambition.name + ': rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : ''));
     box.setAttribute('role', 'status');
     box.append(die(roll), words);
     return box;
@@ -42,8 +42,9 @@
     bonuses.append(...ambition.bonuses.map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')));
     const faces = [1, 2, 3, 4, 5, 6];
     const bonus = bonusOf(ambition);
-    const good = faces.filter((n) => n + bonus >= SUCCESS);
-    const odds = make('p', 'odds', 'Roll 1D6' + (bonus ? ' + ' + bonus : '') + '. Success on ' + (bonus ? SUCCESS + ' or more' : faces.filter((n) => n >= SUCCESS).join(', ')) + '. ');
+    const needed = ambition.success || SUCCESS;
+    const good = faces.filter((n) => n + bonus >= needed);
+    const odds = make('p', 'odds', 'Roll 1D6' + (bonus ? ' + ' + bonus : '') + '. Success on ' + (bonus ? needed + ' or more' : good.join(', ')) + '. ');
     odds.append(make('b', '', 'Chance now: ' + Math.round(good.length / 6 * 100) + '%'));
     const gains = make('p', 'gains', 'Result: ');
     gains.append(make('b', '', effectsText(ambition)));

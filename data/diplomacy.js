@@ -2,11 +2,13 @@
  * The alliances and wars of 1900, and the foreign ambitions of the great powers.
  *
  * An ambition costs political directives each time it is tried. A die is rolled, and 1 is added for
- * each of `bonuses` that applies. It succeeds from 4 up, and is then fulfilled. A bonus can ask for:
+ * each of `bonuses` that applies. It succeeds from 4 up, or from `success` if that is given, and is
+ * then fulfilled. The game tries a `bold` one only when every bonus applies. A bonus can ask for:
  *   nation with stabilityBelow or industryFrom   a statistic of that nation
  *   from, before                                 a year
  *   allies                                       two nations in one alliance
  *   fulfilled                                    another ambition: [nation, id]
+ *   law                                          a bill or an edict that has passed: [nation, id]
  *
  * What success changes, for good, is in `effects`:
  *   add        a nation, with what is added to its morale, stability, resources or manpower
@@ -134,10 +136,63 @@
         name: 'Restore Rule over Egypt',
         about: 'The Khedive is the Sultan’s vassal, in name.',
         cost: 5,
+        success: 5,
+        bold: true,
         bonuses: [unstable('britain', 'Britain’s', 6), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
         effects: [{ protect: 'egypt', by: 'ottoman' }, { add: 'ottoman', morale: 2, resources: 2 }, { add: 'britain', morale: -1, resources: -1 }],
         fulfilled: 'has restored its rule over Egypt!',
         failed: 'has demanded Egypt back from Britain, and failed.'
+      },
+      {
+        id: 'crete',
+        name: 'Bring Crete Back',
+        about: 'The island governs itself, and flies a Greek flag when it can.',
+        cost: 3,
+        bonuses: [unstable('greece', 'Greek', 5), { text: 'it is before 1909', before: 1909 }],
+        effects: [{ provinces: ['Crete'], to: 'ottoman' }, { add: 'ottoman', morale: 1 }, { add: 'greece', morale: -1, stability: -1 }],
+        fulfilled: 'has taken Crete back!',
+        failed: 'has demanded Crete, and Europe said no.'
+      },
+      {
+        id: 'bulgaria',
+        name: 'Settle with Bulgaria',
+        about: 'If Sofia stops the bands, Macedonia can breathe.',
+        cost: 2,
+        bonuses: [unstable('bulgaria', 'Bulgarian', 5), { text: 'the edict Gendarmes for Macedonia is issued', law: ['ottoman', 'gendarmes'] }],
+        effects: [{ ally: 'Ottoman-Bulgarian Accord', members: ['ottoman', 'bulgaria'] }, { add: 'ottoman', stability: 1 }],
+        fulfilled: 'has settled its quarrel with Bulgaria!',
+        failed: 'has sought an accord with Bulgaria, and failed.'
+      },
+      {
+        id: 'kuwait',
+        name: 'Win Back Kuwait',
+        about: 'The Sheikh has signed with the British. A railway to the Gulf needs his harbor.',
+        cost: 3,
+        success: 5,
+        bonuses: [unstable('britain', 'British', 7), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
+        effects: [{ protect: 'kuwait', by: 'ottoman' }, { add: 'ottoman', resources: 1 }, { add: 'britain', morale: -1 }],
+        fulfilled: 'has won back Kuwait!',
+        failed: 'has sent troops towards Kuwait, and a British ship was there first.'
+      },
+      {
+        id: 'caliph',
+        name: 'The Call of the Caliph',
+        about: 'Millions of Muslims live under the British and the French.',
+        cost: 2,
+        bonuses: [{ text: 'the edict The Hejaz Railway is issued', law: ['ottoman', 'hejaz'] }, from(1906)],
+        effects: [{ add: 'ottoman', morale: 2 }, { add: 'britain', morale: -1 }, { add: 'france', morale: -1 }],
+        fulfilled: 'is heard by Muslims from Morocco to India!',
+        failed: 'has called on the Muslims of the world, and few have answered.'
+      },
+      {
+        id: 'capitulations',
+        name: 'End the Capitulations',
+        about: 'Foreigners pay no tax here, and have courts of their own.',
+        cost: 4,
+        bonuses: [{ text: 'the edict Restore the Constitution is issued', law: ['ottoman', 'constitution'] }, from(1911)],
+        effects: [{ add: 'ottoman', morale: 1, stability: 1, resources: 2 }, { add: 'france', resources: -1 }, { add: 'britain', resources: -1 }],
+        fulfilled: 'has ended the privileges of foreigners!',
+        failed: 'has tried to end the privileges of foreigners, and failed.'
       }
     ],
     spain: [

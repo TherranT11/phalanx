@@ -284,8 +284,8 @@
       const { navy } = realm;
       const news = [];
       const open = openProjects(realm);
-      const tried = open.find((p) => p.roll && !projectObstacle(realm, p) && navy.points >= p.cost + rules.help);
-      if (tried) {
+      const tried = open.find((p) => p.roll); // one after the other, or it would never have enough for the dearer one
+      if (tried && !projectObstacle(realm, tried) && navy.points >= tried.cost + rules.help) {
         const { isSuccess } = tryProject(realm, tried, Math.min(navy.points - tried.cost, tried.roll - 1));
         news.push('The Head of the Navy has tried for a ' + tried.name + (isSuccess ? ', and succeeded!' : ', and failed.'));
       }
@@ -295,10 +295,12 @@
         if (navy.project) news.push('The Head of the Navy has begun a project: ' + gunnery.name + '.');
         return news;
       }
-      const advance = openAdvances(realm).find((a) => a.cost <= navy.points);
-      if (advance) buyAdvance(realm, advance);
-      // No new ships while it saves for dreadnoughts, or for an advance
-      if (openAdvances(realm).length || openProjects(realm).some((p) => p.id === 'design')) return news;
+      const isHunter = rules.hunters.includes(realm.nation.id);
+      const order = isHunter ? (a) => (a.kind === 'attack' ? 0 : 1) : () => 0;
+      const advances = openAdvances(realm).filter((a) => a.cost <= Math.max(navy.points, incomeOf(realm) * rules.patience)).sort((a, b) => order(a) - order(b));
+      if (advances[0]?.cost <= navy.points) buyAdvance(realm, advances.shift());
+      // No new ships while it saves for dreadnoughts, for an advance, or for submarines if it wants those most
+      if (advances.length || openProjects(realm).some((p) => p.id === 'design' || (isHunter && p.id === 'submarine'))) return news;
       const unpaid = sum(navy.building.map((b) => shipOf(b.ship).cost - b.paid));
       for (let promised = unpaid; navy.building.length < slipsOf(realm) && promised <= rules.pace;) {
         const ships = rules.ships.map(({ id }, i) => shipsOf(realm)[i] + navy.building.filter((b) => b.ship === id).length);

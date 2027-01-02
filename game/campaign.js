@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies, makePorte } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -73,9 +73,22 @@
     matters: [], // what has been there: { id, turn }
     hasDecreed: false, // whether the head of state has given a decree this season
     navy: newNavy(nation.id),
+    porte: porteRules.isPorte({ nation }) ? porteRules.newPorte() : null, // gold, debt and the suspicion of the Sultan, where a Grand Vizier governs
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
     fulfilled: [] // foreign ambitions that have come true: { id, turn }
+  });
+  const porteRules = makePorte({
+    state, between,
+    change: (...details) => change(...details),
+    gain: (...details) => gain(...details),
+    gainsText: (effects) => gainsText(effects),
+    announce: (...details) => announce(...details),
+    openBills: (realm) => openBills(realm),
+    enact: (...details) => enact(...details),
+    needOf: (...details) => needOf(...details),
+    sway: (...details) => sway(...details),
+    nameOf: (realm, people) => peopleOf(realm).find((p) => p.id === people).name
   });
   const realms = CONTENT.campaign.powers.map((id) => makeRealm(nations.find((n) => n.id === id)));
 
@@ -350,12 +363,13 @@
   const fulfilledAmbitions = (realm) => ambitionsOf(realm).filter((a) => hasFulfilled(realm, a.id));
 
   /** Whether a bonus applies now. */
-  function applies({ nation, stabilityBelow, industryFrom, from, before, allies, fulfilled }) {
+  function applies({ nation, stabilityBelow, industryFrom, from, before, allies, fulfilled, law }) {
     const year = yearOf(state.turn);
     if (from) return year >= from;
     if (before) return year < before;
     if (allies) return CONTENT.alliances.some((a) => allies.every((id) => a.members.includes(id)));
     if (fulfilled) return hasFulfilled(realms.find((r) => r.nation.id === fulfilled[0]), fulfilled[1]);
+    if (law) return realms.find((r) => r.nation.id === law[0]).laws.some((l) => l.id === law[1]);
     const { stability, industry } = CONTENT.statistics[nation];
     return stabilityBelow ? stability < stabilityBelow : industry >= industryFrom;
   }
@@ -376,6 +390,8 @@
       if (renew) CONTENT.alliances.find((a) => a.name === renew).renewed = yearOf(turn);
       if (weak) protect(nationOf(weak), nationOf(by));
       if (names) provinces.filter((v) => names.includes(v.name)).forEach((v) => cede(v, nationOf(to)));
+      // A nation that has lost everything has no army either
+      if (names) for (const army of armies.filter((a) => !a.nation.provinces.length)) army.units.fill(0);
       if (weak || names) refreshOverview();
     }
   }
@@ -386,7 +402,7 @@
     if (ally) return 'New alliance: ' + ally + ' (' + members.map((id) => nationOf(id).short).join(', ') + ').';
     if (renew) return renew + ' renewed.';
     if (weak) return nationOf(weak).short + ' comes under ' + nationOf(by).short + '.';
-    if (names) return names.join(' and ') + ' go to ' + nationOf(to).short + '.';
+    if (names) return names.join(' and ') + (names.length > 1 ? ' go to ' : ' goes to ') + nationOf(to).short + '.';
     return nationOf(add).short + ': ' + Object.keys(LABELS).filter((s) => effect[s])
       .map((s) => (effect[s] > 0 ? '+' : '−') + Math.abs(effect[s]) + ' ' + LABELS[s]).join(', ') + '.';
   }).join(' ');
@@ -398,7 +414,7 @@
     const roll = between([1, 6]);
     const bonus = bonusOf(realm, ambition);
     if (isWonOver(realm, ambition)) realm.visit = '';
-    const isSuccess = roll + bonus >= SUCCESS;
+    const isSuccess = roll + bonus >= (ambition.success || SUCCESS);
     if (isSuccess) {
       realm.fulfilled.push({ id: ambition.id, turn: state.turn });
       applyEffects(ambition, state.turn);
@@ -433,7 +449,8 @@
 
   /** Whether a bill can be put to the vote now. */
   function isUp(realm, bill) {
-    const { from, until, when, after, again, due } = bill;
+    const { from, until, when, after, again, due, sultan, constitution } = bill;
+    if (realm.porte && ((sultan && porteRules.isFree(realm)) || (constitution && !porteRules.isFree(realm)))) return false;
     const year = yearOf(state.turn);
     if (year < from || year > until || (after && !hasFulfilled(realm, after))) return false;
     if (when && !(when.atMost ? moodOf(realm, when.people) <= when.atMost : moodOf(realm, when.people) >= when.atLeast)) return false;
@@ -461,12 +478,13 @@
   }
 
   const SPOILS = { directives: 'Production Directives', political: 'Political Directives', military: 'Military Directives' };
+  const TREASURY = { gold: 'Gold', debt: 'Debt', suspicion: 'Suspicion' }; // of the Porte
   /** What a bill, a minister or a decision changes, in words. */
   function gainsText(effects) {
     const signed = (n, text) => (n > 0 ? '+' : '−') + Math.abs(n) + ' ' + text;
     const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit } = effects;
     const named = (id) => Object.values(parliament.nations).flatMap((n) => n.peoples).find((p) => p.id === id).name;
-    const parts = [...Object.entries({ ...LABELS, ...SPOILS }).filter(([key]) => effects[key]).map(([key, label]) => signed(effects[key], label)),
+    const parts = [...Object.entries({ ...LABELS, ...SPOILS, ...TREASURY }).filter(([key]) => effects[key]).map(([key, label]) => signed(effects[key], label)),
       ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
       ...(prestige ? [signed(prestige, 'Prestige')] : []), ...Object.entries(moods).map(([id, by]) => named(id) + ' ' + signed(by, 'Mood')),
       ...Object.entries(loyalty).map(([office, by]) => office + ' ' + signed(by, 'Loyalty')), ...(favor ? ['his ' + signed(favor, 'Favor')] : []),
@@ -481,6 +499,7 @@
     const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit } = effects;
     for (const statistic of Object.keys(LABELS)) change(realm.nation.id, statistic, effects[statistic] || 0);
     for (const kind of Object.keys(SPOILS)) realm[kind] = Math.max(0, Math.min(MOST, realm[kind] + (effects[kind] || 0)));
+    if (realm.porte) for (const what of Object.keys(TREASURY)) if (effects[what]) porteRules.add(realm, what, effects[what]);
     if (heavy) addHeavy(realm, heavy);
     if (units) realm.pool[rank(units[0])] += units[1];
     if (prestige) changePrestige(realm, prestige);
@@ -502,13 +521,18 @@
     const isPassed = isDecree || roll + bonus >= parliament.success;
     if (isDecree) change(realm.nation.id, 'stability', -parliament.decree);
     if (!isPassed) return { roll, bonus, isPassed };
+    enact(realm, bill, 'has passed a bill' + (isDecree ? ' by emergency decree' : '') + ': ' + bill.name + '.');
+    return { roll, bonus, isPassed };
+  }
+
+  /** A bill or an edict becomes law. `news` is what the world hears. */
+  function enact(realm, bill, news) {
     realm.laws.push({ id: bill.id, turn: state.turn });
     const { effects, pleases, angers = [] } = bill;
     gain(realm, effects);
     for (const people of pleases) sway(realm, people, 1);
     for (const people of angers) sway(realm, people, -1);
-    announce(realm, 'has passed a bill' + (isDecree ? ' by emergency decree' : '') + ': ' + bill.name + '.');
-    return { roll, bonus, isPassed };
+    announce(realm, news);
   }
 
   /** What the peoples do as a season begins: riots, bills that are late, and how their moods change. Returns sentences. */
@@ -519,9 +543,13 @@
     for (const bill of chamberOf(realm).bills) {
       const year = yearOf(state.turn) - 1;
       if (state.turn % SEASONS.length || !bill.due?.includes(year) || passedFrom(realm, bill, year - NOTICE)) continue;
-      change(id, 'stability', bill.late.stability);
-      for (const [people, by] of Object.entries(bill.late.moods)) sway(realm, people, by);
+      gain(realm, bill.late);
       news.push(bill.name + ': it did not pass in time. ' + billText({ effects: bill.late }));
+      if (bill.forced) {
+        realm.laws.push({ id: bill.id, turn: state.turn });
+        if (realm.porte) realm.porte.suspicion = 0;
+        announce(realm, bill.forced);
+      }
     }
     for (const { name } of peopleOf(realm).filter((p) => p.mood === 1)) {
       change(id, 'stability', -parliament.riot);
@@ -728,19 +756,22 @@
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
-    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && (wish || isWonOver(realm, a) || a.bonuses.every((b) => b.stabilityBelow || b.before || applies(b))));
+    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
 
+  /** How badly a bill is needed: the lower, the more. */
+  const needOf = (realm, bill) => Math.min(6, ...bill.pleases.map((p) => moodOf(realm, p))) - (bill.due ? 2 : 0);
+
   /** Puts a bill to the vote each spring, and whenever a people is angry: for the unhappiest that one would please. Returns sentences. */
   function actAsPremier(realm) {
     const wish = wishOf(realm, PREMIER);
+    if (realm.porte) return porteRules.actAsVizier(realm, wish);
     const pleasing = openBills(realm).filter((b) => b.pleases.includes(wish));
     const open = pleasing.length ? pleasing : openBills(realm);
     if (!open.length || (!pleasing.length && state.turn % SEASONS.length && Math.min(...realm.moods) > 2)) return [];
-    const needOf = (bill) => Math.min(...bill.pleases.map((p) => moodOf(realm, p))) - (bill.due ? 2 : 0);
-    const bill = open.reduce((best, b) => (needOf(b) < needOf(best) ? b : best));
+    const bill = open.reduce((best, b) => (needOf(realm, b) < needOf(realm, best) ? b : best));
     return [vote(realm, bill, false).isPassed ? 'The Head of Government has passed a bill: ' + bill.name + '. ' + billText(bill)
       : 'Parliament has voted down a bill: ' + bill.name + '.'];
   }
@@ -801,7 +832,7 @@
     for (const project of realm.projects) project.left--;
     const done = realm.projects.filter((p) => p.left <= 0);
     realm.projects = realm.projects.filter((p) => p.left > 0);
-    const news = [...done.map((project) => finish(realm, project)), ...runWarOffice(realm), ...hearPeoples(realm), ...runCourt(realm)];
+    const news = [...done.map((project) => finish(realm, project)), ...runWarOffice(realm), ...hearPeoples(realm), ...porteRules.runTreasury(realm), ...runCourt(realm)];
     return [
       ...news,
       ...(isPlayer(realm, MINISTER) ? [] : actAsMinister(realm)),
@@ -882,6 +913,7 @@
     const plans = CONTENT.warOffice.plans[id] || [];
     realm.hasMoved = Boolean(kept.hasMoved);
     realm.hasVoted = Boolean(kept.hasVoted);
+    if (realm.porte) porteRules.restore(realm, kept.porte);
     if (crownOf(realm)) restoreCourt(realm, kept);
     if (areCounts(kept.moods, realm.moods.length) && kept.moods.every((m) => m >= 1 && m <= parliament.moods.length)) realm.moods = kept.moods;
     if (Array.isArray(kept.laws) && chamberOf(realm)) realm.laws = kept.laws.filter((law) => isCount(law?.turn) && billOf(realm, law.id));
@@ -936,6 +968,8 @@
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
+        isFree: porteRules.isFree, doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
+        loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,

@@ -4,6 +4,7 @@
  *
  * ministers   by office: the loyalty (1 to 6) of who holds it in 1900, and who else there is. `yearly` is
  *             what having them brings each spring, written like the effects in data/parliament.js
+ * words       what the desk, the tour and the decrees are called there
  * matters     one each season. `from` and `until` are years, `once` is for what happens in its year only.
  *             Besides what bills can do, a choice can change prestige, moods, loyalty (by office), the
  *             favor of some general, and count as a state `visit` to a nation
@@ -19,6 +20,7 @@ window.CONTENT.crown = {
 
   nations: {
     austria: {
+      words: { desk: 'On the Emperor’s Desk', decrees: 'Imperial Decrees', tour: 'Imperial Tour', travel: 'Travel the Empire, and be seen.', go: 'Set Out' },
       ministers: {
         'Head of Government': {
           loyalty: 4,
@@ -79,6 +81,72 @@ window.CONTENT.crown = {
         { id: 'balkans', name: 'War in the Balkans, at our very border', from: 1912, until: 1912, once: true, choices: [['Call up reserves', { military: 3, morale: -1 }], ['Stay calm', { morale: 1, prestige: -1 }]] },
         { id: 'redl', name: 'Colonel Redl of the General Staff was a Russian spy', from: 1913, until: 1913, once: true, choices: [['Hush it up', { stability: -1, prestige: 1 }], ['Tell the truth', { stability: 1, prestige: -2 }]] },
         { id: 'murder', name: 'Franz Ferdinand has been shot in Sarajevo', from: 1914, until: 1914, once: true, choices: [['Demand satisfaction', { morale: 2, stability: -1 }], ['Mourn in silence', { stability: 1, morale: -1 }]] }
+      ]
+    },
+
+    ottoman: {
+      words: { desk: 'On the Sultan’s Desk', decrees: 'Decrees of the Sultan', tour: 'The Friday Procession', travel: 'Ride to the mosque, where all can see their Caliph.', go: 'Ride Out' },
+      ministers: {
+        'Head of Government': {
+          loyalty: 5,
+          others: [
+            { id: 'said', name: 'Mehmed Said Pasha', title: 'Grand Vizier', born: 1838, about: 'Small, sharp, and back in office again and again.', loyalty: 3, yearly: { gold: 2, stability: -1 } },
+            { id: 'ferid', name: 'Mehmed Ferid Pasha', title: 'Grand Vizier', born: 1851, about: 'An Albanian from Vlorë, and a patient administrator.', loyalty: 5, yearly: { moods: { albanians: 1 }, gold: -1 } },
+            { id: 'kamil', name: 'Kâmil Pasha', title: 'Grand Vizier', born: 1833, about: 'The friend of the British, born in Cyprus.', loyalty: 2, yearly: { stability: 1, prestige: -1 } }
+          ]
+        },
+        'Foreign Minister': {
+          loyalty: 5,
+          others: [
+            { id: 'rifat', name: 'Mehmed Rifat Pasha', title: 'Minister of Foreign Affairs', born: 1862, about: 'An ambassador who knows London well.', loyalty: 4, yearly: { political: 2, morale: -1 } },
+            { id: 'noradunkyan', name: 'Gabriel Noradunkyan', title: 'Minister of Foreign Affairs', born: 1852, about: 'An Armenian jurist, who knows every treaty by heart.', loyalty: 3, yearly: { moods: { armenians: 1 }, political: -1 } }
+          ]
+        },
+        'Head of the Army': {
+          loyalty: 6,
+          others: [
+            { id: 'nazim', name: 'Nâzım Pasha', title: 'Minister of War', born: 1848, about: 'Trained in France, and sure of himself.', loyalty: 2, yearly: { military: 2, stability: -1 } },
+            { id: 'sevket', name: 'Mahmud Şevket Pasha', title: 'Minister of War', born: 1856, about: 'An expert on rifles, whom the young officers follow.', loyalty: 1, yearly: { units: ['Standard', 2], prestige: -1 } }
+          ]
+        },
+        'Chief of Staff of the Army': {
+          loyalty: 4,
+          others: [
+            { id: 'izzet', name: 'Ahmed İzzet Pasha', title: 'Chief of the General Staff', born: 1864, about: 'A pupil of the Germans, calm and careful.', loyalty: 4, yearly: { military: 2, gold: -1 } },
+            { id: 'goltz', name: 'Colmar von der Goltz', title: 'Chief of the General Staff', born: 1843, about: 'The Prussian who taught a generation of Ottoman officers.', loyalty: 3, yearly: { units: ['Veteran', 1], gold: -2 } }
+          ]
+        },
+        'Armaments Minister': {
+          loyalty: 6,
+          others: [
+            { id: 'muhtar', name: 'Mahmud Muhtar Pasha', title: 'Marshal of the Imperial Arsenal', born: 1867, about: 'Young, and trained in the Prussian Guard.', loyalty: 3, yearly: { heavy: 3, gold: -1 } },
+            { id: 'salih', name: 'Salih Hulusi Pasha', title: 'Marshal of the Imperial Arsenal', born: 1864, about: 'A quiet engineer, who wastes nothing.', loyalty: 5, yearly: { gold: 1, heavy: -2 } }
+          ]
+        }
+      },
+
+      matters: [
+        { id: 'spies', name: 'A spy reports that the cadets are reading Namık Kemal', choices: [['Exile them', { stability: 1, moods: { turks: -1 } }], ['Let them read', { moods: { turks: 1 }, prestige: -1 }]] },
+        { id: 'creditors', name: 'The Public Debt Administration asks for the salt tax', choices: [['Give it', { debt: -1, morale: -1 }], ['Refuse', { prestige: 1, debt: 1 }]] },
+        { id: 'pilgrims', name: 'The pilgrims to Mecca have been robbed', choices: [['Send an escort', { moods: { arabs: 1 }, gold: -1 }], ['Blame the Sharif', { moods: { arabs: -1 }, prestige: 1 }]] },
+        { id: 'ambassador', name: 'The British ambassador lectures you on reform', choices: [['Listen politely', { visit: 'britain', prestige: -1 }], ['Keep the ambassador waiting', { prestige: 1, morale: 1, stability: -1 }]] },
+        { id: 'kaiser', name: 'The Kaiser sends a gift, and a list of contracts', choices: [['Sign them', { visit: 'germany', gold: -1 }], ['Send a carpet back', { prestige: 1 }]] },
+        { id: 'paris', name: 'Exiles in Paris print a newspaper against you', choices: [['Buy the editor', { gold: -1, stability: 1 }], ['Ignore it', { moods: { turks: 1 }, prestige: -1 }]] },
+        { id: 'zeytun', name: 'Armenian villages ask for protection', choices: [['Send honest governors', { moods: { armenians: 1 }, gold: -1 }], ['File the petition', { moods: { armenians: -1 }, prestige: 1 }]] },
+        { id: 'clans', name: 'A blood feud divides the Albanian mountains', choices: [['Send a judge', { moods: { albanians: 1 }, gold: -1 }], ['Arm one side', { moods: { albanians: -1 }, units: ['Conscript', 2] }]] },
+        { id: 'bands', name: 'Armed bands cross from Bulgaria into Macedonia', choices: [['Hunt them', { military: 2, moods: { macedonians: -1 } }], ['Offer a pardon', { moods: { macedonians: 1 }, morale: -1 }]] },
+        { id: 'pay', name: 'The garrison has not been paid since winter', choices: [['Pay it', { gold: -2, morale: 2 }], ['Promise to', { morale: -1 }]] },
+        { id: 'carpentry', name: 'You would rather be in your carpentry workshop', choices: [['Take the day', { prestige: -1, morale: 1 }], ['Work through the night', { political: 1, prestige: 1, morale: -1 }]] },
+        { id: 'fire', name: 'A fire has burned through a quarter of the capital', choices: [['Rebuild it', { gold: -2, moods: { turks: 1 }, prestige: 1 }], ['Leave it to charity', { moods: { turks: -1 } }]] },
+        { id: 'oil', name: 'Foreigners ask about the oil of Mosul', choices: [['Sell a concession', { gold: 3, prestige: -1 }], ['Claim it for the crown', { resources: 1, gold: -1 }]] },
+        { id: 'marshal', name: 'A marshal is accused of plotting', choices: [['Trust him', { favor: 2, prestige: -1 }], ['Have him watched', { favor: -2, prestige: 1 }]] },
+        { id: 'silver', name: 'You have ruled for twenty-five years', from: 1901, until: 1901, once: true, choices: [['Clock towers in every town', { prestige: 2, gold: -2 }], ['Fountains for the poor', { morale: 2, gold: -1 }]] },
+        { id: 'ilinden', name: 'Macedonia has risen on St Elijah’s Day', from: 1903, until: 1903, once: true, choices: [['Crush the rising', { stability: 1, moods: { macedonians: -2 } }], ['Accept reforms', { moods: { macedonians: 1 }, prestige: -2 }]] },
+        { id: 'bomb', name: 'A bomb meant for you went off after Friday prayers', from: 1905, until: 1905, once: true, choices: [['Ride on calmly', { prestige: 2, morale: 1, stability: -1 }], ['Arrest hundreds', { stability: 1, moods: { armenians: -1 } }]] },
+        { id: 'mutiny', name: 'Soldiers in the capital mutiny against the new order', from: 1909, until: 1909, once: true, choices: [['Stand by the constitution', { stability: 1, prestige: -1 }], ['Encourage them in secret', { prestige: 2, stability: -2 }]] },
+        { id: 'revolt', name: 'Albania is in revolt over taxes', from: 1910, until: 1910, once: true, choices: [['Send the army', { stability: 1, moods: { albanians: -2 } }], ['Cut the taxes', { gold: -2, moods: { albanians: 2 } }]] },
+        { id: 'league', name: 'The Balkan states have allied against you', from: 1912, until: 1912, once: true, choices: [['Call up the reserves', { military: 3, morale: -1 }], ['Ask Europe to mediate', { political: 2, prestige: -1 }]] },
+        { id: 'july', name: 'Europe is going to war, and both sides are asking', from: 1914, until: 1914, once: true, choices: [['Lean to Berlin', { visit: 'germany', gold: 5 }], ['Stay out of it', { stability: 1, morale: 1 }]] }
       ]
     }
   }

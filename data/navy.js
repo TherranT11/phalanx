@@ -56,9 +56,9 @@
   ];
   const undersea = { attack: 'Submarine Warfare', defence: 'Anti-Submarine Warfare' };
   const advances = [
-    { id: 'rams', kind: 'defence', name: 'Ramming Bows', cost: 1, from: 1906, adds: 1 },
-    { id: 'nets', kind: 'defence', name: 'Harbor Nets and Mines', cost: 2, from: 1908, adds: 1 },
-    { id: 'hydrophones', kind: 'defence', name: 'Hydrophones', cost: 3, from: 1910, adds: 2 },
+    { id: 'rams', kind: 'defence', name: 'Ramming Bows', cost: 3, from: 1906, adds: 1 },
+    { id: 'nets', kind: 'defence', name: 'Harbor Nets and Mines', cost: 5, from: 1908, adds: 1 },
+    { id: 'hydrophones', kind: 'defence', name: 'Hydrophones', cost: 7, from: 1910, adds: 2 },
     { id: 'periscopes', kind: 'attack', name: 'Better Periscopes', cost: 1, from: 1907, adds: 1 },
     { id: 'diesel', kind: 'attack', name: 'Diesel Engines', cost: 2, from: 1910, adds: 2 },
     { id: 'torpedoes', kind: 'attack', name: 'Long-Range Torpedoes', cost: 3, from: 1912, adds: 1 }
@@ -79,6 +79,8 @@
     guns: 1, // strength that ruling a sea adds to battles on its coasts
     straits: { seas: ['east', 'black'], open: ['ottoman'], ambition: ['russia', 'straits'] }, // who can pass them, or once what ambition is fulfilled
     help: 2, // ship points that the admirals of the game save up besides its cost, before they try for a project
+    hunters: ['germany', 'france'], // whose admirals, once they have the dreadnought, save up for the submarine and all that improves it before they build more ships
+    patience: 3, // seasons of income that an admiral of the game will save up for an advance
     gunnery: 1902, // the year from which the admirals of the game want better guns
     fleets: {
       austria: [fleet('Battle Fleet', 'adriatic', 1, 2), fleet('Cruiser Squadron', 'adriatic', 1, 0), fleet('Destroyer Squadron', 'adriatic', 0, 0, 1)],

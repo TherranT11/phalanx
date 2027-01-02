@@ -11,10 +11,13 @@
   const court = make('div'); // prestige, morale, stability and the ministers
   const actions = make('div', 'actions office crown');
   let last = null; // what the last act brought, as an element
+  const wordsOf = () => crown.nations[mine().nation.id].words;
+  /** Who leads an army, where we know their name. */
+  const generalOf = (army) => CONTENT.commanders[mine().nation.id]?.[army]?.name || 'The commander of the ' + army;
   const chosen = {}; // what is chosen in the lists of the cards, by their label
 
   function refreshCourt() {
-    const { nation, prestige, councils } = mine();
+    const { nation, prestige, councils, porte } = mine();
     const { stability, morale } = CONTENT.statistics[nation.id];
     const figure = (label, value) => {
       const p = make('p', '', label + ': ');
@@ -22,7 +25,8 @@
       return p;
     };
     court.replaceChildren(figure('Prestige', prestige + ' of ' + crown.prestige.most), figure('National Morale', morale),
-      figure('Stability', stability + ' of 8, ' + CONTENT.stabilities[stability - 1]), make('h3', '', 'Ministers and Loyalty'),
+      figure('Stability', stability + ' of 8, ' + CONTENT.stabilities[stability - 1]),
+      ...(porte ? [figure('Gold', porte.gold), figure('Debt', porte.debt + ' of ' + CONTENT.porte.debt.most)] : []), make('h3', '', 'Ministers and Loyalty'),
       ...campaign.getMinisters().map(({ office, name, loyalty }) => {
         const line = make('div', 'people minister' + (loyalty < 3 ? ' bad' : loyalty > 3 ? ' good' : ''));
         const scale = make('span', 'mood');
@@ -46,7 +50,7 @@
   function matterCard() {
     const matter = campaign.getMatter();
     const card = make('article', 'matter');
-    card.append(make('small', '', 'On the Emperor’s Desk'));
+    card.append(make('small', '', wordsOf().desk));
     if (!matter) {
       card.append(make('p', 'faint', 'The papers of this season are dealt with.'));
       return card;
@@ -134,12 +138,12 @@
   }
 
   function honorsCard() {
-    const { nation, generals } = mine();
-    const [whom, army] = list('General', campaign.getArmies().map((a) => [a.name, CONTENT.commanders[nation.id][a.name].name]));
+    const { generals } = mine();
+    const [whom, army] = list('General', campaign.getArmies().map((a) => [a.name, generalOf(a.name)]));
     return card('Honors', crown.honors.cost, [make('p', '', 'Decorate a general: +' + crown.honors.favor + ' Favor.'), whom, make('p', 'faint', 'Favor now: ' + generals[army].favor)], 'Decorate',
       campaign.decreeObstacle('honors') || (generals[army].favor >= campaign.MOST_FAVOR ? 'He could not be in higher favor' : ''), () => {
         campaign.honor(army);
-        tell(true, CONTENT.commanders[nation.id][army].name, 'has been decorated. Favor: ' + mine().generals[army].favor + '.');
+        tell(true, generalOf(army), 'has been decorated. Favor: ' + mine().generals[army].favor + '.');
       });
   }
 
@@ -157,13 +161,13 @@
     refreshCourt();
     const grid = make('div', 'orders-row decrees');
     grid.append(councilCard(), replaceCard(),
-      card('Imperial Tour', crown.tour.cost, [make('p', '', 'Travel the Empire, and be seen.'), make('p', '', gainsText(crown.tour.effects))], 'Set Out', campaign.decreeObstacle('tour'), () => {
+      card(wordsOf().tour, crown.tour.cost, [make('p', '', wordsOf().travel), make('p', '', gainsText(crown.tour.effects))], wordsOf().go, campaign.decreeObstacle('tour'), () => {
         campaign.goOnTour();
         tell(true, 'The crowds cheer.', gainsText(crown.tour.effects));
       }),
       visitCard(), honorsCard(),
       warCard());
-    const head = make('h3', 'heading', 'Imperial Decrees');
+    const head = make('h3', 'heading', wordsOf().decrees);
     head.append(make('span', 'faint', mine().hasDecreed ? 'You have given your decree for this season.' : 'One each season. The red circle is its cost in Prestige.'));
     actions.replaceChildren(...(last ? [last] : []), matterCard(), head, grid);
   }
