@@ -3,292 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crowns and Cannon</title>
+  <title>Europe, 1900</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
   <link href="styles.css" rel="stylesheet" />
 </head>
-<body data-screen="home">
-  <canvas id="map" aria-label="Map of Europe, North Africa and the near East in 1789"></canvas>
+<body>
+  <canvas id="map" aria-label="Map of Europe, North Africa and the near East in 1900"></canvas>
 
-  <main id="home" class="screen menu">
-    <h1 class="display">Crowns <span>and</span> Cannon</h1>
-    <p>Spring, 1789. Be a king or a lieutenant, a minister or a merchant, in any of thirty-three nations on the eve of revolution.</p>
-    <nav aria-label="Play">
-      <button id="btnOnline" type="button">Join the Online World</button>
-      <button id="btnLoad" type="button">Load Campaign</button>
-      <button id="btnStart" type="button">Start Campaign</button>
-    </nav>
-  </main>
-
-  <main id="nations" class="screen menu">
-    <h1 class="display">Choose Your Faction</h1>
-    <div id="nationList"></div>
-    <a href="#">Back</a>
-  </main>
-
-  <main id="people" class="screen menu">
-    <h1 id="peopleTitle" class="display"></h1>
-    <p id="peopleNote"></p>
-    <div id="paths" role="group" aria-label="Show"></div>
-    <div id="peopleList" class="parchment"></div>
-    <a href="#nations">Back to factions</a>
-  </main>
-
-  <div id="campaign" class="screen">
-    <header id="topBar">
-      <div id="topLeft">
-        <button id="you" type="button">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 4 8 9v14c0 10 6 17 16 21 10-4 16-11 16-21V9zm-11 9 9-3v12h-9zm13 13h9c-1 6-4 9-9 12z"/></svg>
-          <span><b id="youName" class="display"></b><small id="youCareer"></small></span>
-        </button>
-        <button id="tabActions" class="tab" type="button" aria-expanded="false" aria-controls="actions">Actions</button>
-        <button id="tabCharacter" class="tab" type="button" aria-expanded="false" aria-controls="character">Character</button>
-        <button id="tabDiplomacy" class="tab" type="button" aria-expanded="false" aria-controls="diplomacy">Diplomacy</button>
-        <button id="tabPolitics" class="tab" type="button" aria-expanded="false" aria-controls="politics">Politics</button>
-      </div>
-      <div id="date" class="display"></div>
-      <div id="topRight">
-        <div id="gear">
-          <button id="btnGear" type="button" aria-label="Game menu" aria-expanded="false" aria-controls="gearMenu">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.300 2h3.400l.5 2.700 1.700.7L18.200 3.800l2.400 2.400-1.600 2.300.7 1.700 2.700.5v3.400l-2.700.5-.7 1.700 1.600 2.300-2.400 2.400-2.300-1.600-1.700.7-.5 2.700h-3.400l-.5-2.700-1.700-.7-2.300 1.600-2.400-2.400L5 16.300l-.7-1.700-2.700-.5v-3.400l2.700-.5.7-1.700-1.600-2.300 2.400-2.400 2.300 1.600 1.700-.7zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/></svg>
-          </button>
-          <div id="gearMenu" class="parchment" hidden>
-            <button id="btnSave" class="btn" type="button">Save Campaign</button>
-            <button id="btnHome" class="btn" type="button">Quit to Home</button>
-            <p id="saveStatus" role="status"></p>
-          </div>
-        </div>
-        <button id="btnAdvance" class="display" type="button">Advance Season<small id="advanceLeft"></small></button>
-      </div>
-    </header>
-
-    <div id="tools" class="parchment">
-      <button class="btn" type="button" id="btnZoomOut" aria-label="Zoom out">−</button>
-      <button class="btn" type="button" id="btnZoomIn" aria-label="Zoom in">+</button>
-      <button class="btn" type="button" id="btnWhole">Whole Map</button>
-      <button class="btn" type="button" id="btnNation">My Nation</button>
-      <span id="layers" role="group" aria-label="Show on the map">
-        <button class="btn" type="button" data-layer="armies">Armies</button>
-        <button class="btn" type="button" data-layer="unrest">Unrest</button>
-        <button class="btn" type="button" data-layer="assets">Assets</button>
-      </span>
-      <select id="assetFilter" aria-label="Which assets">
-        <option value="close">All, up close</option>
-      </select>
-    </div>
-
-    <section id="character" class="parchment" aria-labelledby="sheetName" hidden>
-      <button id="btnCloseCharacter" class="close" type="button" aria-label="Close">×</button>
-      <p id="sheetWho" class="note"></p>
-      <dl>
-        <dt>Name</dt><dd><h2 id="sheetName" class="display" tabindex="-1"></h2></dd>
-        <dt>Age</dt><dd id="sheetAge"></dd>
-        <dt>Location</dt><dd><button id="sheetHome" class="link" type="button"></button><small id="sheetNation"></small></dd>
-        <dt>Career</dt><dd><span id="sheetCareer"></span><small id="sheetStanding"></small></dd>
-        <dt class="in-army">Army</dt><dd class="in-army"><button id="sheetArmy" class="link" type="button"></button><small id="sheetDuty"></small></dd>
-        <dt>Wealth</dt><dd id="sheetWealth"></dd>
-        <dt>Influence</dt><dd id="sheetInfluence"></dd>
-        <dt>Command</dt><dd id="sheetCommand"></dd>
-        <dt>Legacy</dt><dd id="sheetLegacy"></dd>
-      </dl>
-      <button id="btnMarry" class="btn" type="button" hidden>Seek Marriage</button>
-      <p id="sheetNote"></p>
-      <div id="sheetOwns">
-        <h3>Assets</h3>
-        <ul id="sheetAssets"></ul>
-      </div>
-      <h3>Relationships</h3>
-      <ul id="sheetRelations"></ul>
-      <p id="sheetAlone" class="note">Nobody known.</p>
-      <button id="btnBackToYou" class="btn" type="button">Back to Your Character</button>
-    </section>
-
-    <section id="actions" class="parchment" aria-labelledby="actionsTitle" hidden>
-      <button id="btnCloseActions" class="close" type="button" aria-label="Close">×</button>
-      <h2 id="actionsTitle" class="display">Actions</h2>
-      <p id="actionsLeft"></p>
-      <dl id="actionFacts"></dl>
-      <p id="actionResult" role="status" tabindex="-1"></p>
-      <div id="actionList"></div>
-    </section>
-
-    <section id="diplomacy" class="parchment" aria-labelledby="diplomacyTitle" hidden>
-      <button id="btnCloseDiplomacy" class="close" type="button" aria-label="Close">×</button>
-      <h2 id="diplomacyTitle" class="display">Diplomacy</h2>
-      <p id="dealYours"></p>
-      <div id="dealCoalitions"></div>
-      <h3>Wars</h3>
-      <div id="dealWars"></div>
-      <h3>How nations stand with you</h3>
-      <div id="dealNations"></div>
-    </section>
-
-    <section id="politics" class="parchment" aria-labelledby="politicsTitle" hidden>
-      <button id="btnClosePolitics" class="close" type="button" aria-label="Close">×</button>
-      <h2 id="politicsTitle" class="display">Politics</h2>
-      <div id="politicsBody"></div>
-    </section>
-
-    <div id="side">
-      <aside id="card" class="parchment" aria-labelledby="cardTitle" hidden>
-        <button id="btnCloseCard" class="close" type="button" aria-label="Close">×</button>
-        <h2 id="cardTitle" class="display"></h2>
-        <div id="cardBody"></div>
-      </aside>
-      <section id="events" class="parchment" aria-label="Events">
-        <button id="btnEvents" type="button" aria-expanded="true" aria-controls="eventsBody"><span class="display">Events</span><span id="eventsUnread"></span><span class="sign" aria-hidden="true"></span></button>
-        <div id="eventsBody">
-          <select id="eventNation" aria-label="Show events of"></select>
-          <div id="eventList" tabindex="0" role="log" aria-label="Events, latest first"></div>
-        </div>
-      </section>
-    </div>
-
-    <div id="legend" class="parchment"></div>
+  <div id="tools">
+    <button id="btnOut" type="button" aria-label="Zoom out">−</button>
+    <button id="btnIn" type="button" aria-label="Zoom in">+</button>
+    <button id="btnWhole" type="button">Whole Map</button>
   </div>
-
-  <dialog id="onlineWindow" class="parchment window" aria-labelledby="onlineTitle">
-    <h2 id="onlineTitle" class="display">The Online World is not open yet</h2>
-    <p>This will be one map shared by every player, with a new turn every eight hours. For now, you can start a campaign of your own.</p>
-    <form method="dialog"><button class="btn">Close</button></form>
-  </dialog>
-
-  <dialog id="loadWindow" class="parchment window" aria-labelledby="loadTitle">
-    <h2 id="loadTitle" class="display">Load Campaign</h2>
-    <p id="noSaves">No saved campaigns yet. While playing, open the gear menu and choose Save Campaign.</p>
-    <ul id="savedList"></ul>
-    <form method="dialog"><button class="btn">Close</button></form>
-  </dialog>
-
-  <dialog id="openingWindow" class="parchment window" aria-labelledby="openingTitle">
-    <h2 id="openingTitle" class="display">The year is 1789.</h2>
-    <p id="openingText"></p>
-    <button id="btnBegin" class="btn" type="button">OK</button>
-  </dialog>
-
-  <dialog id="battleWindow" class="parchment window" aria-labelledby="battleTitle">
-    <h2 id="battleTitle" class="display"></h2>
-    <div id="battleSides"></div>
-    <p id="battleText" role="status"></p>
-    <div id="battleHand" class="hand"></div>
-    <div id="battleButtons"><button id="btnPass" class="btn" type="button">Pass</button> <button id="btnStaff" class="btn plain" type="button">Leave It to Your Staff</button> <button id="btnResult" class="btn" type="button">Result</button> <button id="btnBattleOver" class="btn" type="button">OK</button> <button id="btnBattleSkip" class="btn plain" type="button"></button></div>
-  </dialog>
-
-  <dialog id="newsWindow" class="parchment window" aria-labelledby="newsTitle">
-    <h2 id="newsTitle" class="display"></h2>
-    <p id="newsText"></p>
-    <p id="newsSay"></p>
-    <div id="newsOptions"></div>
-    <dl id="newsRows"></dl>
-    <form method="dialog"><button id="btnNewsYes" class="btn" value="yes">OK</button> <button id="btnNewsNo" class="btn plain" value="no">Refuse</button></form>
-  </dialog>
-
-  <dialog id="deathWindow" class="parchment window" aria-labelledby="deathTitle">
-    <h2 id="deathTitle" class="display"></h2>
-    <p id="deathText"></p>
-    <form method="dialog">
-      <button id="btnNextLife" class="btn">Choose Someone Else</button>
-      <button id="btnDeathLoad" class="btn">Load Campaign</button>
-      <button id="btnDeathHome" class="btn">Quit to Home</button>
-    </form>
-  </dialog>
-
-  <dialog id="quitWindow" class="parchment window" aria-labelledby="quitTitle">
-    <h2 id="quitTitle" class="display">Quit this campaign?</h2>
-    <p>Things have happened since your last save.</p>
-    <p id="quitStatus" class="problem" role="status"></p>
-    <form method="dialog">
-      <button id="btnSaveAndQuit" class="btn" type="button">Save and Quit</button>
-      <button id="btnQuitAnyway" class="btn" type="button">Quit Without Saving</button>
-      <button class="btn">Keep Playing</button>
-    </form>
-  </dialog>
-
-  <div id="version">V0.16.0</div>
+  <div id="version">V0.2.1</div>
 
   <!-- Order matters: each file may use only the ones above it -->
-  <!-- Content: edit these to change the world -->
   <script src="data/coastlines.js"></script>
-  <script src="data/mountains.js"></script>
   <script src="data/shapes.js"></script>
+  <script src="data/mountains.js"></script>
   <script src="data/nations.js"></script>
-  <script src="data/people.js"></script>
-  <script src="data/names.js"></script>
-  <script src="data/families.js"></script>
-  <script src="data/marriage.js"></script>
-  <script src="data/openings.js"></script>
-  <script src="data/timeline.js"></script>
-  <script src="data/revolution.js"></script>
-  <script src="data/assets.js"></script>
-  <script src="data/actions.js"></script>
-  <script src="data/officers.js"></script>
-  <script src="data/stats.js"></script>
-  <script src="data/unrest.js"></script>
-  <script src="data/battles.js"></script>
-  <script src="data/diplomacy.js"></script>
-  <script src="data/treasury.js"></script>
-  <script src="data/politics.js"></script>
-  <script src="data/armies.js"></script>
-
-  <!-- The game -->
-  <script src="game/state.js"></script>
-  <script src="game/world.js"></script>
-  <script src="game/people.js"></script>
-  <script src="game/families.js"></script>
-  <script src="game/history.js"></script>
-  <script src="game/assets.js"></script>
-  <script src="game/stats.js"></script>
-  <script src="game/life.js"></script>
-  <script src="game/unrest.js"></script>
-  <script src="game/diplomacy.js"></script>
-  <script src="game/officers.js"></script>
-  <script src="game/armies.js"></script>
-  <script src="game/treasury.js"></script>
-  <script src="game/business.js"></script>
-  <script src="game/marching.js"></script>
-  <script src="game/battles.js"></script>
-  <script src="game/sieges.js"></script>
-  <script src="game/orders.js"></script>
-  <script src="game/generals.js"></script>
-  <script src="game/rulers.js"></script>
-  <script src="game/politics.js"></script>
-  <script src="game/raising.js"></script>
-  <script src="game/garrison.js"></script>
-  <script src="game/aging.js"></script>
-  <script src="game/marriage.js"></script>
-  <script src="game/revolution.js"></script>
-  <script src="game/saves.js"></script>
-
-  <!-- The map -->
+  <script src="map/setup.js"></script>
+  <script src="map/world.js"></script>
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
-  <script src="map/draw-assets.js"></script>
-  <script src="map/draw-soldiers.js"></script>
   <script src="map/draw-labels.js"></script>
-
-  <!-- The page -->
-  <script src="ui/character.js"></script>
-  <script src="ui/events.js"></script>
-  <script src="ui/card.js"></script>
-  <script src="ui/actions.js"></script>
-  <script src="ui/actions-business.js"></script>
-  <script src="ui/actions-officers.js"></script>
-  <script src="ui/actions-generals.js"></script>
-  <script src="ui/actions-orders.js"></script>
-  <script src="ui/actions-rulers.js"></script>
-  <script src="ui/actions-politics.js"></script>
-  <script src="ui/actions-raising.js"></script>
-  <script src="ui/actions-marriage.js"></script>
-  <script src="ui/diplomacy.js"></script>
-  <script src="ui/revolution.js"></script>
-  <script src="ui/input.js"></script>
-  <script src="ui/choosing.js"></script>
-  <script src="ui/battle.js"></script>
-  <script src="ui/windows.js"></script>
-  <script src="ui/screens.js"></script>
-
+  <script src="map/input.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
  * "world" units. The camera then turns world into screen.
  */
 (() => {
-  const { CONTENT, game } = window.GAME;
+  const { CONTENT } = window.GAME;
   const { coast, shapes, mountains } = CONTENT;
 
   // Lambert conformal conic; one degree of latitude is about 40 world units.
@@ -60,8 +60,8 @@
   const riverPath = shapePath(coast.rivers, false);
 
   // Cities worth a name on the whole map, and those worth one a little closer
-  const GREAT_CITY = 150;
-  const LARGE_CITY = 40;
+  const GREAT_CITY = 450;
+  const LARGE_CITY = 60;
 
   const governedPath = new Path2D(); // all the land that belongs to somebody
   const nations = CONTENT.nations.map((n) => {
@@ -75,8 +75,7 @@
     };
     governedPath.addPath(nation.path);
     nation.provinces = n.provinces.map(([name, at, list]) => {
-      // `home` is the nation it began in, and `nation` whoever holds it now
-      const province = { name, home: nation, get nation() { return (game.life?.owners[name] && nationNamed(game.life.owners[name])) || nation; }, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
+      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
         id: n.id + '/' + city,
         name: city,
@@ -90,20 +89,13 @@
           : thousands >= LARGE_CITY || i === 0 || city === n.capital ? 2 : 3,
         ...project(lon, lat)
       }));
-      province.capital = province.cities[0];
-      province.population = province.cities.reduce((sum, c) => sum + c.population, 0);
       return province;
     });
     nation.cities = nation.provinces.flatMap((v) => v.cities);
-    nation.capital = nation.cities.find((c) => c.isCapital);
     return nation;
   });
   const provinces = nations.flatMap((n) => n.provinces);
   const cities = nations.flatMap((n) => n.cities);
-  const citiesById = new Map(cities.map((c) => [c.id, c]));
-  const cityNamed = (id) => citiesById.get(id) || null;
-  const nationsById = new Map(nations.map((n) => [n.id, n]));
-  const nationNamed = (id) => nationsById.get(id) || null;
 
   // Hit tests run on their own untransformed canvas, in world units.
   const hitTest = document.createElement('canvas').getContext('2d');
@@ -132,19 +124,8 @@
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
-    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.home.path)) || null;
+    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.nation.path)) || null;
     return found && isLand(p) ? found : null;
-  }
-
-  let held = { owners: undefined, by: new Map() };
-  /** The provinces a nation has now. Asked for so often that it is worked out only when one changes hands. Do not change the list. */
-  function provincesOf(nation) {
-    const owners = game.life?.owners;
-    if (held.owners !== owners || !held.by.size) {
-      held = { owners, by: new Map(nations.map((n) => [n, []])) };
-      for (const v of provinces) held.by.get(v.nation).push(v);
-    }
-    return held.by.get(nation);
   }
 
   // Peaks are scattered along each ridge once, so they never move.
@@ -174,12 +155,15 @@
     peaks.sort((a, b) => a.y - b.y);
   }
 
-  // How far the map can be seen: west, east, north and south. The coastline data stops near
-  // 65° north, so cities go no further than that, and the view stops a little short.
-  const [left, right, top, bottom] = [[-11, 38], [55, 31], [19, 62], [33, 26.2]].map((p) => project(...p));
-  const WORLD = { x0: left.x, x1: right.x, y0: top.y, y1: bottom.y };
+  const boxAround = (west, east, north, south) => ({ x0: project(...west).x, x1: project(...east).x, y0: project(...north).y, y1: project(...south).y });
+  // What it opens on: most of Europe and the Mediterranean
+  const OPENING = boxAround([-11, 38], [55, 31], [19, 62], [33, 26.2]);
+  // The whole map, when zoomed out as far as it goes
+  const WORLD = boxAround([-10, 29.9], [59, 28.6], [19, 65.4], [33, 23.6]);
+  // How far it can be moved when closer. The borders stop at 67.9° north, so this stops a little short.
+  const REACH = boxAround([-10, 29.9], [73, 40.5], [19, 67.1], [33, 23.6]);
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, nationNamed, provinces, provincesOf, cities, cityNamed, isLand, provinceAt, peaks, WORLD
+    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, provinceAt, peaks, WORLD, REACH, OPENING
   });
 })();

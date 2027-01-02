@@ -1,9 +1,9 @@
 /*
- * Draws the ground: land, sea, borders, mountains and the selected province.
+ * Draws the ground: land, sea, borders and mountains.
  */
 (() => {
   const {
-    nations, provinces, isOccupied, ctx, INK, SEA, game, redraw, project, landPath, lakePath, riverPath, governedPath,
+    nations, ctx, INK, SEA, redraw, project, landPath, lakePath, riverPath, governedPath,
     peaks, WORLD, cam, viewport, MARGIN, minScale, wholeMap
   } = window.GAME;
 
@@ -72,18 +72,6 @@
       yield 1;
     }
 
-    // Conquered provinces take their conqueror's colour, and only faintly until there is peace
-    const taken = provinces.filter((v) => v.nation !== v.home && inView(v.box));
-    for (const v of taken) {
-      c.save();
-      c.clip(v.home.path);
-      c.fillStyle = landFill();
-      c.fill(v.path);
-      c.fillStyle = isOccupied(v) ? v.nation.colour + '58' : v.nation.fill;
-      c.fill(v.path);
-      c.restore();
-    }
-
     c.strokeStyle = '#4f7f8e';
     c.lineWidth = Math.min(2.6, 0.7 + view.scale * 0.45) * px;
     c.stroke(riverPath);
@@ -99,26 +87,14 @@
       yield 1;
     }
 
-    // Your own border is edged in gold, and drawn last to stay on top.
-    for (const nation of [...shown].sort((a, b) => (a === game.nation) - (b === game.nation))) {
-      c.strokeStyle = nation === game.nation ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
-      c.lineWidth = (nation === game.nation ? 7 : 5) * px;
+    for (const nation of shown) {
+      c.strokeStyle = 'rgba(250, 226, 170, 0.6)';
+      c.lineWidth = 5 * px;
       c.stroke(nation.path);
       c.strokeStyle = '#33261a';
       c.lineWidth = 2.6 * px;
       c.stroke(nation.path);
       yield 1;
-    }
-    for (const v of taken) {
-      c.save();
-      c.clip(v.home.path);
-      c.strokeStyle = v.nation === game.nation ? '#ffd45e' : 'rgba(250, 226, 170, 0.6)';
-      c.lineWidth = (v.nation === game.nation ? 7 : 5) * px;
-      c.stroke(v.path);
-      c.strokeStyle = '#33261a';
-      c.lineWidth = 2.6 * px;
-      c.stroke(v.path);
-      c.restore();
     }
     c.restore();
 
@@ -203,7 +179,7 @@
       work = null;
       return true;
     }
-    // Browsers put drawing off until a picture is used. Using a corner of it, under the top bar, has this much done now
+    // Browsers put drawing off until a picture is used. Using a corner of it has this much done now
     ctx.drawImage(spare.canvas, 0, 0, 1, 1, 0, 0, 1, 1);
     return false;
   }
@@ -212,7 +188,7 @@
     // Rendered larger than the camera limits, since wide windows see past them.
     const whole = wholeMap();
     const w = Math.max(viewport.w, (WORLD.x1 - WORLD.x0) * MARGIN * whole.scale);
-    const h = Math.max(viewport.h, (WORLD.y1 - WORLD.y0) * whole.scale);
+    const h = Math.max(viewport.h, (WORLD.y1 - WORLD.y0) * MARGIN * whole.scale);
     renderLayer(overview, whole, w, h, viewport.dpr);
     sharp.view = null;
     work = null; // it would show what has just changed
@@ -232,26 +208,7 @@
 
   const isSharp = () => Boolean(sharp.view) && isAt(sharp.view);
 
-  function drawProvince(v, fill, edge) {
-    ctx.save();
-    ctx.translate(viewport.w / 2, viewport.h / 2);
-    ctx.scale(cam.scale, cam.scale);
-    ctx.translate(-cam.x, -cam.y);
-    ctx.clip(landPath);
-    ctx.clip(v.home.path);
-    ctx.fillStyle = fill;
-    ctx.fill(v.path);
-    if (edge) {
-      ctx.clip(v.path);
-      ctx.strokeStyle = edge;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 7 / cam.scale; // half falls outside the clip
-      for (const path of [v.path, v.home.path, landPath]) ctx.stroke(path);
-    }
-    ctx.restore();
-  }
-
   Object.assign(window.GAME, {
-    sharp, overview, renderLayer, sharpen, refreshOverview, blit, isSharp, drawProvince
+    sharp, overview, sharpen, refreshOverview, blit, isSharp
   });
 })();
