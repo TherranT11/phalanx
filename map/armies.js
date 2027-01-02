@@ -171,7 +171,7 @@
   /** How an army looks now: how tall its men are, and where each stands, seen from the front man. */
   function formation(army) {
     const zoom = cam.scale / minScale();
-    const tall = Math.round(Math.min(46, 24 + zoom * 4)); // in pixels
+    const tall = Math.round(Math.min(46, 8 + zoom * 8)); // in pixels
     // More men are seen from closer by
     const most = zoom < 1.7 ? 4 : zoom < 3 ? 9 : 16;
     const count = Math.min(army.units, most);
@@ -186,17 +186,20 @@
     return { tall, spots, officer: { x: 0, y: back - tall * 0.42 } };
   }
 
-  const PLATE = { font: "700 11px 'Cinzel', Georgia, serif", h: 19, flag: 18 };
+  // The name plate, in pixels at its full size. It shrinks along with the men.
+  const PLATE = { font: 11, h: 19, flag: 18, pad: 17 };
+  const plateFont = (k) => '700 ' + PLATE.font * k + "px 'Cinzel', Georgia, serif";
   /** Where an army is on the screen, and the box around it. */
   function placed(army) {
     const shape = formation(army);
     const p = toScreen(army);
     const half = Math.max(...shape.spots.map((s) => Math.abs(s.x))) + shape.tall * 0.5;
     const text = army.plate + ' (' + army.units + ')';
-    ctx.font = PLATE.font;
-    const w = PLATE.flag + ctx.measureText(text).width + 17;
+    const k = Math.min(1, 0.55 + shape.tall / 90);
+    ctx.font = plateFont(k);
+    const w = (PLATE.flag + PLATE.pad) * k + ctx.measureText(text).width;
     const top = shape.officer.y - shape.tall * 1.5;
-    const plate = { x: p.x - w / 2, y: p.y + top - PLATE.h, w, h: PLATE.h };
+    const plate = { x: p.x - w / 2, y: p.y + top - PLATE.h * k, w, h: PLATE.h * k, k };
     const wide = Math.max(half, w / 2);
     return { army, p, text, plate, ...shape, box: { x: p.x - wide, y: plate.y, w: wide * 2, h: p.y - plate.y + 4 } };
   }
@@ -256,19 +259,20 @@
 
   function drawPlate({ army, plate, text }) {
     const chosen = army === chosenArmy;
+    const { k } = plate;
     ctx.beginPath();
-    ctx.roundRect(plate.x, plate.y, plate.w, plate.h, 5);
+    ctx.roundRect(plate.x, plate.y, plate.w, plate.h, 5 * k);
     ctx.fillStyle = 'rgba(52, 43, 32, 0.94)';
     ctx.fill();
     ctx.strokeStyle = chosen ? '#ffe9a8' : '#b08a4a';
     ctx.lineWidth = chosen ? 2.2 : 1.2;
     ctx.stroke();
-    if (army.flag.complete && army.flag.naturalWidth) ctx.drawImage(army.flag, plate.x + 5, plate.y + 4, PLATE.flag - 1.5, 11);
-    ctx.font = PLATE.font;
+    if (army.flag.complete && army.flag.naturalWidth) ctx.drawImage(army.flag, plate.x + 5 * k, plate.y + 4 * k, (PLATE.flag - 1.5) * k, 11 * k);
+    ctx.font = plateFont(k);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#faf0d7';
-    ctx.fillText(text, plate.x + PLATE.flag + 9, plate.y + plate.h / 2 + 0.5);
+    ctx.fillText(text, plate.x + (PLATE.flag + 9) * k, plate.y + plate.h / 2 + 0.5);
   }
 
   function drawArmies() {
@@ -279,16 +283,6 @@
       if (box.x > viewport.w || box.x + box.w < 0 || box.y > viewport.h || box.y + box.h < 0) continue;
       const marching = army.route.length > 0 && !reducedMotion;
       const step = (i) => (marching ? Math.abs(Math.sin(army.walked * 0.55 + i * 1.3)) * tall * 0.07 : 0);
-      if (army === chosenArmy) {
-        const middleY = (spots[0].y + officer.y) / 2;
-        ctx.beginPath();
-        ctx.ellipse(p.x, p.y + middleY, box.w / 2 + 3, -middleY + tall * 0.35, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 233, 168, 0.25)';
-        ctx.fill();
-        ctx.strokeStyle = '#ffe9a8';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
       drawMan(army.look.officer, 0, p.x + officer.x, p.y + officer.y, tall, step(0));
       [...spots].reverse().forEach((s, i) => drawMan(army.look.soldier, army.facing, p.x + s.x, p.y + s.y, tall, step(i + 1)));
       drawPlate(one);
