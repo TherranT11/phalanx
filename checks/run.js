@@ -137,7 +137,7 @@ const HELD = {
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
-  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 2', 'Weapons Manufacturing: 2', 'Aviation Manufacturing: 0',
+  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 2', 'Logistics & Supply: 2', 'Aviation Manufacturing: 0',
     'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 0', 'Political Directives: 0'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
@@ -280,7 +280,7 @@ const HELD = {
   const units = () => page.evaluate(() => {
     const { armies, campaign } = window.GAME;
     const of = (list) => list.reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]).join();
-    return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.state.pool.join(), directives: campaign.state.directives };
+    return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.state.pool.join(), directives: campaign.state.directives, used: campaign.state.used };
   });
   await end();
   check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /A quiet season/.test(await news()));
@@ -298,13 +298,26 @@ const HELD = {
   check('veterans are too few to become elite', await page.isDisabled('#cabinet [aria-label="Army Modernization: Upgrade 2 Veteran to Elite"]'));
   await give('Army Expansion: Give Directive');
   await give('Army Modernization: Upgrade 3 Conscript to Standard');
+  check('a directive costs 1 more each time', await page.evaluate(() => [...document.querySelectorAll('#cabinet .cost b')].map((b) => b.textContent).join()) === '3,4');
+  check('small nations add one unit, for less', await page.evaluate(() => {
+    const { campaign, nations } = window.GAME;
+    const [expansion] = campaign.getDirectives();
+    const austria = nations.find((n) => n.id === 'austria');
+    const of = (count) => {
+      campaign.join({ nation: { ...austria, provinces: austria.provinces.slice(0, count) }, office: 'Armaments Minister' });
+      return campaign.expansionOf(expansion) + ' for ' + (campaign.costOf(expansion) - campaign.state.used.expansion);
+    };
+    const found = [1, 2, 3, 5].map(of).join();
+    campaign.join({ nation: austria, office: 'Armaments Minister' });
+    return found;
+  }) === '1 for 1,1 for 1,1 for 2,2 for 2');
   check('giving directives costs them', (await units()).directives === 1 && /Army Expansion: done in Spring, 1901/.test(await cabinet())
     && /Upgrade 3 Conscript to Standard\): done in Autumn, 1901/.test(await cabinet()));
   await page.keyboard.press('Escape');
   const first = await units();
   await end();
   const expanded = await units();
-  check('expansion adds a standard unit for each of 10 provinces to the pool', first.pool === '0,0,0,0' && expanded.pool === '0,0,10,0' && expanded.armies === first.armies);
+  check('expansion adds 5 standard units to the pool for 10 provinces', first.pool === '0,0,0,0' && expanded.pool === '0,0,5,0' && expanded.armies === first.armies);
   await end();
   check('modernization is not done after two seasons', (await units()).armies === '0,1,8,3');
   await end();

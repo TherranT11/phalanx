@@ -1,16 +1,17 @@
 /*
  * The qualities of units, from best to worst, and the production directives of each office.
  *
- * cost       in production directives
+ * cost       in production directives, the first time. Each use makes the next one cost 1 more
+ * small      a different cost for nations of no more than so many provinces
  * seasons    how long it takes
- * perProvince   adds units of a quality to the force pool, for each province of the nation
+ * adds       units of a quality for the force pool: one for every so many provinces, and at least one
  * upgrades   the player chooses one: `count` units of a quality become the next better one
  */
 window.CONTENT.qualities = ['Elite', 'Veteran', 'Standard', 'Conscript'];
 
 window.CONTENT.directives = {
   'Armaments Minister': [
-    { id: 'expansion', name: 'Army Expansion', cost: 2, seasons: 1, perProvince: { count: 1, quality: 'Standard' } },
+    { id: 'expansion', name: 'Army Expansion', cost: 2, small: { provinces: 2, cost: 1 }, seasons: 1, adds: { quality: 'Standard', perProvinces: 2 } },
     {
       id: 'modernization',
       name: 'Army Modernization',

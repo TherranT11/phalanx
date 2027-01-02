@@ -141,6 +141,7 @@ html, body {
 #cabinet .notes { margin-top: 15px; }
 #cabinet .notes h3 { margin-bottom: 3px; }
 #cabinet .faint { font-size: 13px; font-style: italic; color: #7b6540; }
+#cabinet .rise { margin-top: 10px; text-align: center; }
 #cabinet .status { margin-top: auto; padding: 11px 0 13px; text-align: center; border-top: 1px solid rgba(107, 77, 39, 0.5); }
 @media (max-width: 980px) { #cabinet[open] { grid-template-columns: 1fr; } }
 

@@ -20,7 +20,7 @@
     manpower: '<circle cx="12" cy="6" r="3.5"/><circle cx="4.5" cy="8" r="2.5"/><circle cx="19.5" cy="8" r="2.5"/><path d="M7 21v-7q0-3 5-3t5 3v7zM1 19v-5q0-2 4.5-2v7zM23 19v-5q0-2-4.5-2v7z"/>',
     kinds: [
       '<path d="M4 2l8 8 8-8 2 2-8 8 6 6 2 0 0 3-3 0 0-1-7-6-7 6 0 1-3 0 0-3 2 0 6-6-8-8z"/>',
-      '<path d="M22 2l1 2-9 8-1 3-3 0-5 7-4-2 6-9 2 0z"/>',
+      '<path d="M3 12q-3-9 2-9h14q5 0 2 9zM1 13h22v3H1z"/><circle cx="6" cy="18.5" r="3.5"/><circle cx="18" cy="18.5" r="3.5"/>',
       '<path d="M11 2h2l1 6 9 4v2l-9-1-1 5 3 2v2l-4-1-4 1v-2l3-2-1-5-9 1v-2l9-4z"/>',
       '<path fill-rule="evenodd" d="M10 1h4l.6 3 2.5 1 2.6-1.7 2.8 2.800L20.8 8.600l1 2.5 3 .9-3 2.9-1 2.5 1.7 2.6-2.8 2.8-2.6-1.7-2.5 1-.6 3h-4l-.6-3-2.5-1-2.6 1.7-2.8-2.8 1.7-2.6-1-2.5-3-.9 3-2.9 1-2.5L1.5 6.100l2.8-2.800L6.9 5l2.5-1zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
       '<path d="M1 3h4l1 3h16l-3 9H8L4 5H1zM8 17h11v1H8z"/><circle cx="9.5" cy="20.5" r="2"/><circle cx="17.5" cy="20.5" r="2"/>',
@@ -166,7 +166,7 @@
   function directiveCard(nation, directive) {
     const card = make('article', 'directive');
     const cost = make('span', 'cost', 'PRD cost');
-    cost.append(make('b', '', directive.cost));
+    cost.append(make('b', '', campaign.costOf(directive)));
     const head = make('div', 'head');
     head.append(cost, make('span', 'time', plural(directive.seasons, 'season')));
     card.append(head, soldiers(nation, directive.upgrades ? [3, 4] : [4, 5, 6]), make('h3', '', directive.name));
@@ -183,8 +183,8 @@
     };
     if (directive.upgrades) card.append(...directive.upgrades.map((u, i) => choice(changeText(u), i)));
     else {
-      card.append(make('p', '', 'Add ' + campaign.expansionOf(directive) + ' ' + directive.perProvince.quality
-        + ' units to the Force Pool, one for each province.'), choice('Give Directive'));
+      card.append(make('p', '', 'Add ' + plural(campaign.expansionOf(directive), directive.adds.quality + ' unit')
+        + ' to the Force Pool: 1 for every ' + directive.adds.perProvinces + ' provinces you have, and at least 1.'), choice('Give Directive'));
     }
     return card;
   }
@@ -193,6 +193,8 @@
   function refresh(nation) {
     const cards = make('div', 'directives');
     cards.append(...campaign.getDirectives().map((d) => directiveCard(nation, d)));
+
+    const rise = make('p', 'faint rise', 'Each time you give a directive, its cost goes up by 1.');
 
     const underWay = make('div', 'notes');
     underWay.append(make('h3', '', 'Under Way'), ...(state.projects.length ? state.projects.map(({ id, upgrade, left }) => {
@@ -207,7 +209,7 @@
 
     const status = make('div', 'status', 'Available Directives: ');
     status.append(make('b', '', state.directives));
-    actions.replaceChildren(cards, underWay, pool, status);
+    actions.replaceChildren(cards, rise, underWay, pool, status);
   }
 
   function openCabinet(player) {

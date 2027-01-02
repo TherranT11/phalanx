@@ -5,11 +5,11 @@
 (() => {
   window.CONTENT.production = {
     year: 1900,
-    kinds: ['Armed Forces Training', 'Weapons Manufacturing', 'Aviation Manufacturing', 'Strategic Manufacturing',
+    kinds: ['Armed Forces Training', 'Logistics & Supply', 'Aviation Manufacturing', 'Strategic Manufacturing',
       'Consumer Goods', 'Production Directives', 'Political Directives'],
     // The year from which a kind can be given points, where that is not from the start
     unlocks: { 'Aviation Manufacturing': 1912 },
-    //        training  weapons  aviation  strategic  consumer  production  political
+    //        training  supply   aviation  strategic  consumer  production  political
     points: {
       britain: [     2,       2,        0,         1,        2,          0,         0],
       france:  [     2,       1,        0,         0,        2,          0,         0],
