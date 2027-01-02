@@ -165,6 +165,7 @@
     const head = make('div', 'head');
     head.append(cost, make('span', 'time', plural(directive.seasons, 'season')));
     card.append(head, soldiers(nation, directive.upgrades ? [3, 4] : directive.redraw ? [3, 4, 5] : [4, 5, 6], directive.redraw), make('h3', '', directive.name));
+    if (directive.morale) card.append(make('p', 'loss', '−' + directive.morale + ' Morale'));
     const give = (upgrade) => () => {
       campaign.give(directive, upgrade);
       refresh(nation);

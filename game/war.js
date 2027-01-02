@@ -3,7 +3,7 @@
  * season, the land that is occupied, and peace. It is given what it needs by campaign.js.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, cede, refreshOverview } = window.GAME;
+  const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, setBorders, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
   /** A battle card for a general or an admiral, from 1 to 5: the higher, the rarer. */
@@ -49,7 +49,8 @@
       const told = side.filter((a) => realmOf(a.nation.id) && generalOf(a).play !== undefined && isLed(a.nation));
       const ordered = told.find((a) => canPlay(a, generalOf(a).play));
       if (ordered) return { army: ordered, card: generalOf(ordered).play };
-      const free = side.filter((a) => !told.includes(a) && generalOf(a).hand.some((c) => canPlay(a, c)))
+      // Who is left to choose does not spend the last morale of the nation on a card
+      const free = side.filter((a) => !told.includes(a) && CONTENT.statistics[a.nation.id].morale > rules.spare && generalOf(a).hand.some((c) => canPlay(a, c)))
         .sort((a, b) => generalOf(b).command - generalOf(a).command);
       if (!free.length) return null;
       const cards = generalOf(free[0]).hand.filter((c) => canPlay(free[0], c));
@@ -65,15 +66,29 @@
     const areAllies = (a, b) => CONTENT.alliances.some((l) => l.members.includes(a) && l.members.includes(b)) || nationOf(a).under === b || nationOf(b).under === a
       || (nationOf(a).under && nationOf(a).under === nationOf(b).under);
 
+    /** Whether a province belongs to a nation, or to one under its protection. */
+    const isOwn = (id, { nation }) => nation.id === id || nation.under === id;
+    /** Whether the armies of a nation may enter a province: its own land and that of its enemies. Everyone else is neutral, allies as well. */
+    const mayEnter = (id, province) => isOwn(id, province) || Boolean(warOf(id, province.nation.id));
+    setBorders(({ id }) => (province) => mayEnter(id, province));
+
     /** The nations that can be reached over land from next door, and then those on a sea where there are ships to go there. None of them are allies. */
     function targetsOf(id) {
-      const near = (a, b) => a.x0 - 6 < b.x1 && b.x0 - 6 < a.x1 && a.y0 - 6 < b.y1 && b.y0 - 6 < a.y1;
-      const ours = nationOf(id).provinces;
       const open = nations.filter((n) => n.id !== id && n.provinces.length && !warOf(id, n.id) && !areAllies(id, n.id));
-      const byLand = open.filter((n) => n.provinces.some((v) => ours.some((o) => near(o.box, v.box) && findRoute(o.cities[0], v.cities[0]))));
+      const ours = provinces.filter((v) => isOwn(id, v));
+      const byLand = open.filter((n) => n.provinces.some((v) => ours.some((o) => areNeighbors(o, v))));
       const seas = realmOf(id) ? seasOf(realmOf(id)) : new Set();
       const bySea = open.filter((n) => !byLand.includes(n) && n.provinces.some((v) => coastsOf(v).some((sea) => seas.has(sea))));
       return [...byLand, ...bySea].map((n) => n.id);
+    }
+    const borders = new Map(); // by two provinces: whether an army can walk from one into the other. It never changes
+    function areNeighbors(a, b) {
+      const key = [provinces.indexOf(a), provinces.indexOf(b)].sort((x, y) => x - y).join();
+      if (!borders.has(key)) {
+        const isNear = a.box.x0 - 6 < b.box.x1 && b.box.x0 - 6 < a.box.x1 && a.box.y0 - 6 < b.box.y1 && b.box.y0 - 6 < a.box.y1;
+        borders.set(key, isNear && Boolean(findRoute(a.cities[0], b.cities[0], (v) => v === a || v === b)));
+      }
+      return borders.get(key);
     }
 
     function declare(id, enemy) {
@@ -122,6 +137,7 @@
       }
       for (const { play } of sides) {
         if (!play) continue;
+        change(play.army.nation.id, 'morale', -rules.cardMorale);
         const general = generalOf(play.army);
         general.hand.splice(general.hand.indexOf(play.card), 1);
         delete general.play;
@@ -129,9 +145,10 @@
       const place = province.cities[0].name;
       const told = (side) => nameOf(side.id) + ' ' + side.base + (side.isReady ? '' : ' (not mobilized)') + (side.plan ? ' + War Plan ' + side.plan : '') + (side.guns ? ' + Coastal Guns ' + side.guns : '')
         + (side.play ? ' + ' + cardOf(side).name + ' ' + (side.isCancelled ? '0 (cancelled)' : cardOf(side).adds) : '') + ' = ' + side.total;
+      const spent = sides.filter((s) => s.play).map((s) => nameOf(s.id) + ' −' + rules.cardMorale).join(', ');
       const gone = (side) => nameOf(side.id) + ' lost ' + (side.lost ? plural(side.lost, 'unit') : 'nobody') + (side.list.some(isAlive) ? '' : ', and its army there is no more');
       const text = 'Battle of ' + place + '. ' + sides.map(told).join(', ') + '. ' + result.name + (isWon ? ' for ' + nameOf(winner.id) : '') + ': '
-        + gone(winner) + ', ' + gone(loser) + '.';
+        + gone(winner) + ', ' + gone(loser) + '.' + (spent ? ' Morale for Battle Cards: ' + spent + '.' : '');
       announce({ nation: nationOf(isWon ? winner.id : war.members[0]) }, (isWon ? 'has won the battle of ' + place + ' against ' + nameOf(loser.id)
         : 'fights on at ' + place + ' against ' + nameOf(enemyIn(war, war.members[0])) + ', and neither side gains') + '. Units lost: ' + sides.map((s) => nameOf(s.id) + ' ' + s.lost).join(', ') + '.');
       return { members: war.members, text };
@@ -175,6 +192,17 @@
       Object.assign(army, { x, y, route: [] });
     }
 
+    /** Armies that stand where they may not be any more, as a war is over, leave: a step back over the border, or home. */
+    function recall() {
+      for (const army of armies.filter((a) => isAlive(a) && a.nation.provinces.length)) {
+        const isFine = (p) => isDry(p) && (!provinceAt(p) || mayEnter(army.nation.id, provinceAt(p)));
+        if (isFine(army)) continue;
+        const near = Array.from({ length: 8 }, (_, i) => ({ x: army.x + Math.cos(i * Math.PI / 4) * 3, y: army.y + Math.sin(i * Math.PI / 4) * 3 })).find(isFine);
+        if (near) Object.assign(army, near, { route: [] });
+        else sendHome(army);
+      }
+    }
+
     // --- Landings ------------------------------------------------------------
 
     /** Where an army can land now, from any coast: provinces on the seas where its navy commands. Enemy ones first, and then its own. */
@@ -185,7 +213,7 @@
       if (!realmOf(id) || !enemies.length || !from || !isAlive(army) || army.gone > 0.5 || army.route.length) return [];
       if (!coastsOf(from).length) return [];
       const isOpen = (province, against) => coastsOf(province).some((sea) => against.every((enemy) => commands(id, enemy, sea)));
-      const theirs = provinces.filter((v) => v !== from && enemies.includes(holderOf(v).id) && !isFortress(v.nation.id) && isOpen(v, [holderOf(v).id]));
+      const theirs = provinces.filter((v) => v !== from && enemies.includes(holderOf(v).id) && mayEnter(id, v) && !isFortress(v.nation.id) && isOpen(v, [holderOf(v).id]));
       return [...theirs, ...provinces.filter((v) => v !== from && holderOf(v) === army.nation && isOpen(v, enemies))];
     }
     /** An army crosses the sea. It cannot march any more this season. */
@@ -342,7 +370,7 @@
       refreshOverview();
     }
 
-    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, levy, marchArmies, landingsOf, land, getSave, restore };
+    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, recall, mayEnter, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
   Object.assign(window.GAME, { drawCard, makeWars });

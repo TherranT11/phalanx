@@ -176,6 +176,7 @@ html, body {
 #cabinet .order .state { padding: 5px 0 4px; font-weight: 700; text-align: center; color: #3d6b2c; }
 #cabinet .order .price { width: 23px; height: 23px; font-size: 14px; line-height: 21px; text-align: center; color: #fff6df; background: #94281c; border-radius: 50%; }
 #cabinet .order .loss { padding-bottom: 5px; font-weight: 700; color: #94281c; }
+#cabinet .directive .loss { font-weight: 700; color: #94281c; }
 #cabinet .office .status { margin-top: 12px; }
 #cabinet .ambitions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 #cabinet .ambitions.rows { grid-template-columns: 1fr; }

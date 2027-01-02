@@ -2,7 +2,7 @@
  * The armies: drawing them in formation, and marching them over land.
  */
 (() => {
-  const { CONTENT, ctx, INK, redraw, reducedMotion, project, nations, isDry, REACH, cam, viewport, minScale, toScreen } = window.GAME;
+  const { CONTENT, ctx, INK, redraw, reducedMotion, project, nations, isDry, provinceAt, REACH, cam, viewport, minScale, toScreen } = window.GAME;
 
   function picture(src) {
     const image = new Image();
@@ -97,37 +97,49 @@
     return dry.get(i);
   };
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  /** Whether a straight line stays on dry land. */
-  function isClear(a, b) {
+  /** Whether a straight line stays on dry land, and in provinces where `isAllowed`. */
+  function isClear(a, b, isAllowed) {
     const steps = Math.ceil(distance(a, b) / 2);
-    for (let i = 1; i < steps; i++) if (!isDry({ x: a.x + (b.x - a.x) * i / steps, y: a.y + (b.y - a.y) * i / steps })) return false;
+    for (let i = 1; i < steps; i++) {
+      const p = { x: a.x + (b.x - a.x) * i / steps, y: a.y + (b.y - a.y) * i / steps };
+      if (!isDry(p) || !isAllowed(provinceAt(p))) return false;
+    }
     return true;
   }
+  const edges = new Map(); // by two squares side by side: the provinces between them, or null if there is water
+  /** Whether an army can go from one square to the next. */
+  function isOpenEdge(i, next, isAllowed) {
+    const key = Math.min(i, next) * across * down + Math.max(i, next);
+    if (!edges.has(key)) {
+      const crossed = new Set();
+      edges.set(key, isClear(middle(i), middle(next), (v) => crossed.add(v)) ? [...crossed.add(provinceAt(middle(i))).add(provinceAt(middle(next)))] : null);
+    }
+    return Boolean(edges.get(key)?.every(isAllowed));
+  }
   /** The square nearest to a point that can be walked to from it, or -1. */
-  function squareBy(p) {
+  function squareBy(p, isAllowed) {
     const cx = Math.floor((p.x - REACH.x0) / CELL);
     const cy = Math.floor((p.y - REACH.y0) / CELL);
     let best = -1;
     for (let y = Math.max(0, cy - 2); y <= Math.min(down - 1, cy + 2); y++) {
       for (let x = Math.max(0, cx - 2); x <= Math.min(across - 1, cx + 2); x++) {
         const i = y * across + x;
-        if ((best < 0 || distance(middle(i), p) < distance(middle(best), p)) && isOpen(i) && isClear(p, middle(i))) best = i;
+        if ((best < 0 || distance(middle(i), p) < distance(middle(best), p)) && isOpen(i) && isAllowed(provinceAt(middle(i))) && isClear(p, middle(i), isAllowed)) best = i;
       }
     }
     return best;
   }
 
-  const islands = new Map(); // squares from which some place could not be reached, and a number for everything they can reach
-  let islandCount = 0;
-
-  /** The way over land from one point to another, without its start, or null if there is none. */
-  function findRoute(from, to) {
-    if (!isDry(to)) return null;
-    if (isClear(from, to)) return [to];
-    const start = squareBy(from);
-    const end = squareBy(to);
+  /** The way over land from one point to another, without its start, or null if there is none. It goes only through provinces that `mayEnter`, and land that nobody governs. */
+  function findRoute(from, to, mayEnter) {
+    const here = provinceAt(from); // it can always leave where it is
+    const isAllowed = (v) => !v || v === here || mayEnter(v);
+    const goalIn = provinceAt(to);
+    if (!isDry(to) || (goalIn && !mayEnter(goalIn))) return null;
+    if (isClear(from, to, isAllowed)) return [to];
+    const start = squareBy(from, isAllowed);
+    const end = squareBy(to, isAllowed);
     if (start < 0 || end < 0) return null;
-    if (islands.has(start) && islands.get(start) !== islands.get(end)) return null;
 
     // A* with a heap: the most promising square is always on top
     const goal = middle(end);
@@ -166,29 +178,25 @@
           const next = (y + dy) * across + x + dx;
           if ((!dx && !dy) || x + dx < 0 || x + dx >= across || y + dy < 0 || y + dy >= down || done.has(next) || !isOpen(next)) continue;
           const sum = cost.get(i) + Math.hypot(dx, dy) * CELL;
-          if (sum >= (cost.get(next) ?? Infinity) || !isClear(middle(i), middle(next))) continue;
+          if (sum >= (cost.get(next) ?? Infinity) || !isOpenEdge(i, next, isAllowed)) continue;
           cost.set(next, sum);
           cameFrom.set(next, i);
           push([sum + distance(middle(next), goal), next]);
         }
       }
     }
-    if (start !== end && !cameFrom.has(end)) {
-      islandCount++;
-      for (const i of done) islands.set(i, islandCount);
-      return null;
-    }
+    if (start !== end && !cameFrom.has(end)) return null;
     const points = [to];
     for (let i = end; i !== undefined; i = cameFrom.get(i)) points.unshift(middle(i));
 
     // Cut the corners: from each point, go straight to the furthest that can be reached
     const route = [];
-    let here = from;
+    let at = from;
     for (let i = 0; i < points.length;) {
       let far = i;
-      while (far + 1 < points.length && isClear(here, points[far + 1])) far++;
-      here = points[far];
-      route.push(here);
+      while (far + 1 < points.length && isClear(at, points[far + 1], isAllowed)) far++;
+      at = points[far];
+      route.push(at);
       i = far + 1;
     }
     return route;
@@ -229,12 +237,15 @@
     redraw();
   }
 
+  let bordersOf = () => () => true; // by nation: which provinces its armies may enter. The rules of war set it
+  const setBorders = (rule) => { bordersOf = rule; };
+
   /**
    * Sends an army somewhere, by train if that is further than it can march and there is one for it.
    * It goes as far as it can this season. Returns whether there is a way.
    */
   function march(army, to) {
-    const route = findRoute(army, to);
+    const route = findRoute(army, to, bordersOf(army.nation));
     if (!route) return false;
     const length = route.reduce((all, p, i) => all + distance(i ? route[i - 1] : army, p), 0);
     const [onFoot, byTrain] = rangeOf(army).map((km) => km * KM);
@@ -413,5 +424,5 @@
     }
   }
 
-  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, findRoute, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
+  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, findRoute, setBorders, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
 })();

@@ -110,6 +110,7 @@
       if (card && CONTENT.war.cards[card].still) b.disabled = !isStill;
       return b;
     };
+    const price = make('p', 'faint', 'Playing a Battle Card costs ' + CONTENT.war.cardMorale + ' Morale.');
     cards.append(...[...hand].sort().map((c) => choose(c, CONTENT.war.cards[c].name, CONTENT.war.cards[c].about)),
       choose(0, 'No card', 'Keep the cards for later.'), choose(undefined, 'General decides', 'The general plays a card of their own choice.'));
 
@@ -140,7 +141,7 @@
     const against = armies.filter((a) => a.strength && foes.includes(a.nation.id) && provinceAt(a) === here);
     const front = against.length ? [make('p', 'front', 'In battle at ' + here.cities[0].name + ' against ' + against[0].nation.short + ', strength '
       + against.reduce((all, a) => all + strengthOf(a.units), 0) + '.')] : [];
-    entry.append(title, general, strengths, ...front, cards, ...(landings.length ? [crossing] : []), orders);
+    entry.append(title, general, strengths, ...front, cards, price, ...(landings.length ? [crossing] : []), orders);
     return entry;
   }
 

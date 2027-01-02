@@ -43,7 +43,7 @@
   function ambitionCard(ambition) {
     const card = make('article', 'ambition');
     const title = make('h3', '', ambition.name);
-    title.append(make('span', 'price', ambition.cost + (ambition.cost === 1 ? ' Political Directive' : ' Political Directives')));
+    title.append(make('span', 'price', ambition.cost + (ambition.cost === 1 ? ' Political Directive' : ' Political Directives') + (ambition.morale ? ', −' + ambition.morale + ' Morale' : '')));
     const bonuses = make('ul');
     bonuses.append(...ambition.bonuses.filter(isShown).map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')),
       ...(ambition.penalties || []).filter(isShown).map((penalty) => make('li', 'penalty' + (applies(penalty) ? ' on' : ''), '−1 if ' + penalty.text + '.')));
@@ -60,7 +60,7 @@
     }, ambition.name + ': Roll the Die');
     const wait = campaign.waitOf(ambition);
     if (wait) roll.textContent = 'Try again in ' + campaign.seasonOf(wait);
-    roll.title = wait ? 'After a failure, an ambition has to wait' : !good ? 'No roll can succeed now' : mine().political < ambition.cost ? 'Not enough political directives' : '';
+    roll.title = wait ? 'After a failure, an ambition has to wait' : !good ? 'No roll can succeed now' : campaign.ambitionObstacle(ambition);
     roll.disabled = Boolean(roll.title);
     card.append(title, make('p', 'faint', ambition.about), gains, bonuses, odds, roll);
     return card;

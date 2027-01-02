@@ -8,7 +8,7 @@
   const rules = CONTENT.porte;
 
   /** `campaign` gives what the porte needs from the rest of the rules. */
-  function makePorte({ state, between, yearOf, moodOf, appoint, change, gain, gainsText, announce, openBills, enact, needOf, sway, nameOf }) {
+  function makePorte({ state, between, yearOf, moodOf, appoint, change, gain, gainsText, announce, openBills, bearableBills, enact, needOf, sway, nameOf }) {
     const isPorte = ({ nation }) => Boolean(CONTENT.parliament.nations[nation.id]?.isPorte);
     const newPorte = () => ({ gold: rules.gold.start, debt: rules.debt.start, suspicion: rules.suspicion.start, revolution: rules.revolution.start, hasDealt: false, early: 0 }); // hasDealt: whether it has borrowed or repaid this season. early: what the revolution begins with, or how many of its first points do not count
     /** Whether the Sultan shares his power. Then he signs everything. */
@@ -137,7 +137,7 @@
       if (porte.debt > rules.debt.after && porte.gold > 5) repay(realm);
       const isPressed = porte.revolution >= revolution.warning;
       if (!wish && state.turn % 4 && Math.min(...realm.moods) > 2 && !isPressed) return [];
-      const open = openBills(realm).filter((e) => chanceOf(realm, e) >= 0.5 && !(porte.revolution < e.remedy));
+      const open = bearableBills(realm).filter((e) => chanceOf(realm, e) >= 0.5 && !(porte.revolution < e.remedy));
       const remedies = isPressed && between([0, 1]) ? open.filter((e) => e.remedy) : []; // he does not always see it coming
       const calming = porte.suspicion > 2 ? open.filter((e) => e.effects.suspicion < 0) : [];
       const pleasing = open.filter((e) => e.pleases.includes(wish));

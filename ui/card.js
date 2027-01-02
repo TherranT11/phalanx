@@ -157,7 +157,9 @@
     if (!army || !campaign.canLead(army)) return;
     const isWay = march(army, point);
     const isThere = army.route[army.route.length - 1] === point;
-    showArmy(army, !isWay ? 'There is no way there over land.' : isThere ? undefined : 'It can get no further than this in one season.');
+    const there = provinceAt(point);
+    const isShut = there && !campaign.mayEnter(army, there);
+    showArmy(army, isShut ? 'We are not at war with ' + there.nation.short + ', so our armies cannot enter.' : !isWay ? 'There is no way there over land, without crossing a country that we are not at war with.' : isThere ? undefined : 'It can get no further than this in one season.');
   }
 
   /** Keeps an army's card up to date as it marches. */

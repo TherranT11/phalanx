@@ -72,7 +72,9 @@
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
       if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, units: units?.map((n) => Math.max(0, n)) || army.units });
     }
+    campaign.recall(); // before V0.34.0 armies could enter neutral countries
     begin(who);
+    if (!who.nation.provinces.length) lose();
   }
 
   // --- The seasons -----------------------------------------------------------
@@ -97,8 +99,30 @@
     revolution.title = 'The Young Turks. Each season now: ' + (campaign.getSigns().map(({ by, text }) => (by > 0 ? '+' : '−') + Math.abs(by) + ' as ' + text).join(', ') || 'no change') + '.';
   }
 
+  /** The nation of the player has no land left: the campaign is over, and so is its save. */
+  function lose() {
+    const { nation, person, office } = player;
+    const name = nation.short || nation.name;
+    player = null;
+    try {
+      localStorage.removeItem(SAVE);
+    } catch { /* there is none */ }
+    chooseProvince(null);
+    news.hidden = true;
+    topBar.inert = true;
+    start.hidden = false;
+    showPage('Game Over', name + ' has lost all its land, and is no more.', 'menu', [
+      choice({ name: 'Back to the Menu', note: person.name + ', ' + office + ', ' + campaign.seasonOf(0) + ' to ' + campaign.seasonOf(campaign.state.turn), onClick: () => location.reload() })
+    ], null);
+    redraw();
+  }
+
   function endSeason() {
     const happened = campaign.endSeason();
+    if (!player.nation.provinces.length) {
+      lose();
+      return;
+    }
     seatMinisters(); // a revolution brings new ones
     showFigures();
     showDate();

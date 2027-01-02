@@ -96,6 +96,7 @@
     gainsText: (effects) => gainsText(effects),
     announce: (...details) => announce(...details),
     openBills: (realm) => openBills(realm),
+    bearableBills: (realm) => bearableBills(realm),
     enact: (...details) => enact(...details),
     needOf: (...details) => needOf(...details),
     sway: (...details) => sway(...details),
@@ -359,10 +360,15 @@
     return sum(forces(realm).map((units) => units[rank(quality)])) - sum(promised.map((u) => u.count));
   }
 
+  const moraleOf = ({ nation }) => CONTENT.statistics[nation.id].morale;
+  const SPIRIT = 6; // the game keeps at least this morale, when something costs some
+  const canBear = (realm, cost = 0) => !cost || moraleOf(realm) - cost >= SPIRIT;
+
   /** Why a directive cannot be given now, or '' if it can. */
   function obstacle(realm, directive, upgrade) {
     if (realm.used.includes(directive.id)) return 'Given already';
     if (realm.directives < costOf(realm, directive)) return 'Not enough production directives';
+    if (moraleOf(realm) < (directive.morale || 0)) return 'Not enough Morale';
     const change = directive.upgrades?.[upgrade];
     return change && free(realm, change.from) < change.count ? 'Too few ' + change.from + ' units' : '';
   }
@@ -370,6 +376,7 @@
   function give(realm, directive, upgrade = null) {
     if (obstacle(realm, directive, upgrade)) return;
     realm.directives -= costOf(realm, directive);
+    change(realm.nation.id, 'morale', -(directive.morale || 0));
     realm.used.push(directive.id);
     realm.projects.push({ id: directive.id, upgrade, left: directive.seasons });
     announce(realm, 'has chosen ' + directive.name + '!');
@@ -567,10 +574,14 @@
   /** The turn from which an ambition that has failed can be tried again, or 0 if it does not have to wait. */
   const waitOf = (realm, { id }) => (realm.setbacks[id] > state.turn ? realm.setbacks[id] : 0);
 
+  /** Why an ambition cannot be paid for, or ''. */
+  const ambitionObstacle = (realm, { cost, morale = 0 }) => (realm.political < cost ? 'Not enough political directives' : moraleOf(realm) < morale ? 'Not enough Morale' : '');
+
   /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if it cannot be tried now. */
   function attempt(realm, ambition) {
-    if (realm.political < ambition.cost || !openAmbitions(realm).includes(ambition) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
+    if (ambitionObstacle(realm, ambition) || !openAmbitions(realm).includes(ambition) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
     realm.political -= ambition.cost;
+    change(realm.nation.id, 'morale', -(ambition.morale || 0));
     const roll = between([1, 6]);
     const bonus = bonusOf(realm, ambition);
     if (isWonOver(realm, ambition)) realm.visit = '';
@@ -928,7 +939,7 @@
     for (const directive of openDirectives(realm)) {
       const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
       const upgrade = choices.find((i) => !obstacle(realm, directive, i));
-      if (upgrade === undefined || (realm !== mine() && Math.random() > HASTE)) continue;
+      if (upgrade === undefined || !canBear(realm, directive.morale) || (realm !== mine() && Math.random() > HASTE)) continue;
       give(realm, directive, upgrade);
       news.push('The Armaments Minister has ordered ' + directive.name + '.');
     }
@@ -945,7 +956,7 @@
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
-    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before || b.answered)))));
+    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => !ambitionObstacle(realm, a) && canBear(realm, a.morale) && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before || b.answered)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
@@ -953,12 +964,16 @@
   /** How badly a bill is needed: the lower, the more. */
   const needOf = (realm, bill) => Math.min(6, ...bill.pleases.map((p) => moodOf(realm, p))) - (bill.due ? 2 : 0);
 
+  /** The bills that do not cost more morale than the game would pay. */
+  const bearableBills = (realm) => openBills(realm).filter(({ effects }) => canBear(realm, Math.max(0, -(effects.morale || 0))));
+
   /** Puts a bill to the vote each spring, and whenever a people is angry: for the unhappiest that one would please. Returns sentences. */
   function actAsPremier(realm) {
     const wish = wishOf(realm, PREMIER);
     if (realm.porte) return porteRules.actAsVizier(realm, wish);
-    const pleasing = openBills(realm).filter((b) => b.pleases.includes(wish));
-    const open = pleasing.length ? pleasing : openBills(realm);
+    const bearable = bearableBills(realm);
+    const pleasing = bearable.filter((b) => b.pleases.includes(wish));
+    const open = pleasing.length ? pleasing : bearable;
     if (!open.length || (!pleasing.length && state.turn % SEASONS.length && Math.min(...realm.moods) > 2)) return [];
     const bill = open.reduce((best, b) => (needOf(realm, b) < needOf(realm, best) ? b : best));
     return [vote(realm, bill, false).isPassed ? 'The Head of Government has passed a bill: ' + bill.name + '. ' + billText(bill)
@@ -1055,6 +1070,7 @@
     for (const { id, turn } of state.happened) if (turn === state.turn) hearWorld(worldEventOf(id));
     const i = realms.indexOf(mine());
     const offers = toldOf(talks.open());
+    warfare.recall();
     warfare.drawCards();
     seaWar.drawCards();
     warfare.levy();
@@ -1176,12 +1192,12 @@
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      state, join, mine, open, canLead, recall: warfare.recall, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getAttempts: attemptsOf, attempt,
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
