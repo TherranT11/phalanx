@@ -18,6 +18,7 @@
   const state = {
     turn: 0, // seasons since the start
     isCommitted: false, // whether production is locked until the next season
+    isPaid: false, // whether this season's production directives have been received
     directives: 0, // production directives to spend
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
     used: [], // the ids of directives that have been given, and so are gone
@@ -40,9 +41,7 @@
 
   /** Begins a new campaign, for the player who has joined. */
   function open() {
-    if (player.office === MINISTER) return;
-    state.directives = 2; // the minister of the game has something to give at once
-    actAsMinister();
+    if (player.office !== MINISTER) actAsMinister();
   }
 
   const yearOf = (turn) => CONTENT.production.year + Math.floor(turn / SEASONS.length);
@@ -54,6 +53,16 @@
   function commit(points) {
     CONTENT.production.points[player.nation.id] = [...points];
     state.isCommitted = true;
+    collect();
+  }
+
+  /** Receives the production directives of this season, once. Returns how many. */
+  function collect() {
+    if (state.isPaid) return 0;
+    const income = Math.min(getPoints()[DIRECTIVES], MOST - state.directives);
+    state.directives += income;
+    state.isPaid = true;
+    return income;
   }
 
   // --- Directives ------------------------------------------------------------
@@ -105,16 +114,8 @@
     return directive.name + ': ' + count + ' ' + from + ' units are now ' + to + '.';
   }
 
-  /** What the game does as Armaments Minister: give what it can, and save up for the rest. Returns sentences. */
+  /** What the game does as Armaments Minister: save up for directives, and give what it can. Returns sentences. */
   function actAsMinister() {
-    const news = [];
-    for (const directive of getOpenDirectives()) {
-      const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
-      const upgrade = choices.find((i) => !obstacle(directive, i));
-      if (upgrade === undefined) continue;
-      give(directive, upgrade);
-      news.push('The Armaments Minister has ordered ' + directive.name + '.');
-    }
     const points = [...getPoints()];
     const wanted = getOpenDirectives().length ? 2 : 0;
     while (points[DIRECTIVES] < wanted) {
@@ -128,6 +129,14 @@
       points[DIRECTIVES] = 0;
     }
     commit(points);
+    const news = [];
+    for (const directive of getOpenDirectives()) {
+      const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
+      const upgrade = choices.find((i) => !obstacle(directive, i));
+      if (upgrade === undefined) continue;
+      give(directive, upgrade);
+      news.push('The Armaments Minister has ordered ' + directive.name + '.');
+    }
     return news;
   }
 
@@ -155,10 +164,10 @@
     const isMinister = player.office === MINISTER;
     const news = state.transfers.map(arrive);
     state.transfers = [];
-    const income = Math.min(getPoints()[DIRECTIVES], MOST - state.directives);
+    const income = collect(); // if nothing was committed, production went on as before
     state.turn++;
     state.isCommitted = false;
-    state.directives += income;
+    state.isPaid = false;
     if (income && isMinister) news.push('You received ' + income + ' production ' + (income === 1 ? 'directive.' : 'directives.'));
     for (const project of state.projects) project.left--;
     const done = state.projects.filter((p) => p.left <= 0);
@@ -182,6 +191,8 @@
     }
     if (isCount(kept?.turn)) state.turn = kept.turn;
     if (isCount(kept?.directives)) state.directives = kept.directives;
+    state.isPaid = Boolean(kept?.isPaid);
+    if (state.isCommitted) collect(); // campaigns from before V0.12.1 were paid at the end of the season
     if (areCounts(kept?.pool, state.pool.length)) state.pool = kept.pool;
     if (Array.isArray(kept?.used)) state.used = kept.used.filter(directiveOf);
     if (Array.isArray(kept?.projects)) state.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);

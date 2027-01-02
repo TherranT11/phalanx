@@ -44,6 +44,7 @@
     const commit = button('commit', '', () => {
       campaign.commit(draft);
       update();
+      refresh(player.nation);
     });
 
     // The sliders, one for each kind of production that is open
@@ -155,7 +156,7 @@
 
     const underWay = make('div', 'notes');
     underWay.append(make('h3', '', 'Under Way'), ...(state.projects.length ? projectLines()
-      : [make('p', 'faint', 'Nothing yet. Points for Production Directives reach you when the season ends.')]));
+      : [make('p', 'faint', 'Nothing yet. Commit points to Production Directives, and you can spend them at once.')]));
 
     const pool = make('div', 'notes');
     const held = campaign.unitsText(state.pool);
