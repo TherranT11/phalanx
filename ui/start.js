@@ -4,7 +4,7 @@
  * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, chooseProvince, setPlayer, openCabinet, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, chooseProvince, setPlayer, openCabinet, showEvents, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -58,6 +58,7 @@
     start.replaceChildren();
     topBar.inert = false;
     save();
+    showEvents();
     redraw();
   }
 
@@ -88,6 +89,7 @@
       ...(happened.length ? happened : ['A quiet season.']).map((text) => make('p', '', text)));
     news.hidden = false;
     save();
+    showEvents();
     redraw();
   }
 
@@ -185,7 +187,10 @@
   }
   document.getElementById('btnEnd').addEventListener('click', endSeason);
   window.addEventListener('pagehide', save);
-  document.getElementById('cabinet').addEventListener('close', save);
+  document.getElementById('cabinet').addEventListener('close', () => {
+    save();
+    showEvents();
+  });
   document.getElementById('btnCabinet').addEventListener('click', () => openCabinet(player));
 
   topBar.inert = true;
