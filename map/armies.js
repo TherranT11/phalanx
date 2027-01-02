@@ -391,6 +391,22 @@
     ctx.setLineDash([]);
   }
 
+  /** Around the capitals that the chosen army could take: how close it has to come. */
+  function drawPrizes(army) {
+    for (const { city, km } of window.GAME.campaign.getPrizes(army)) {
+      const { x, y } = toScreen(city);
+      ctx.beginPath();
+      ctx.arc(x, y, km * KM * cam.scale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(168, 40, 28, 0.13)';
+      ctx.fill();
+      for (const [colour, width] of [['rgba(30, 20, 12, 0.5)', 3.2], ['#e2573f', 1.6]]) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    }
+  }
+
   function drawPlate({ army, plate, text }) {
     const chosen = army === chosenArmy;
     const { k } = plate;
@@ -411,6 +427,7 @@
 
   function drawArmies() {
     const seen = alive().map(placed).sort((a, b) => a.p.y - b.p.y);
+    if (chosenArmy && window.GAME.campaign.canLead(chosenArmy)) drawPrizes(chosenArmy);
     if (chosenArmy && !chosenArmy.route.length && window.GAME.campaign.canLead(chosenArmy)) drawRange(chosenArmy);
     for (const { army } of seen) if (army.route.length) drawRoute(army);
     for (const one of seen) {
@@ -424,5 +441,5 @@
     }
   }
 
-  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, findRoute, setBorders, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
+  Object.assign(window.GAME, { KM, armies, sheetOf, armyAt, armyBoxes, chooseArmy, findRoute, setBorders, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
 })();

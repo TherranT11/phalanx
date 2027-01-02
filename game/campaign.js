@@ -1203,7 +1203,7 @@
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, canLead, recall: warfare.recall, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      state, join, mine, open, canLead, recall: warfare.recall, getPrizes: warfare.getPrizes, prospectOf: warfare.prospectOf, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({

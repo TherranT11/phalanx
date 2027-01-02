@@ -133,7 +133,8 @@
   }
 
   const placeOf = (army) => provinceAt(army)?.name || 'Beyond the borders';
-  function showArmy(army, note = campaign.canLead(army) ? 'Right-click on land to march there.' : 'Only the Head of the Army of its own nation can move it.') {
+  const goalOf = (army) => army.route[army.route.length - 1] || army;
+  function showArmy(army, note = campaign.canLead(army) ? campaign.prospectOf(army, goalOf(army)) || 'Right-click on land to march there.' : 'Only the Head of the Army of its own nation can move it.') {
     const led = CONTENT.commanders[army.nation.id]?.[army.name];
     trail = [];
     chooseArmy(army);
@@ -151,6 +152,7 @@
     ], () => showArmy(army));
   }
 
+  let marching = false;
   /** Sends the chosen army to a point of the world. */
   function orderTo(point) {
     const army = getChosenArmy();
@@ -160,10 +162,10 @@
     const there = provinceAt(point);
     const isShut = there && !campaign.mayEnter(army, there);
     showArmy(army, isShut ? 'We are not at war with ' + there.nation.short + ', so our armies cannot enter.' : !isWay ? 'There is no way there over land, without crossing a country that we are not at war with.' : isThere ? undefined : 'It can get no further than this in one season.');
+    marching = army.route.length > 0; // what the card says now is not replaced as it sets off
   }
 
   /** Keeps an army's card up to date as it marches. */
-  let marching = false;
   function updateCard() {
     const army = getChosenArmy();
     const now = Boolean(army?.route.length);

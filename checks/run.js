@@ -637,7 +637,7 @@ const HELD = {
   await place('Army of Vienna', 20.9, 43.9);
   await play('Army of Vienna', 3, [3]);
   await end();
-  check('a battle: strength and cards, and both lose one', /Battle of Belgrade\. Austria-Hungary 2\.75 \(not mobilized\) \+ Flanking March 3 = 5\.75, Serbia 3 \+ Charge 1 = 4\. A stalemate for Austria-Hungary: Austria-Hungary lost 1 unit, Serbia lost 1 unit\. Morale for Battle Cards: Austria-Hungary −1, Serbia −1\./.test(await news()));
+  check('a battle: strength and cards, and both lose one', /Battle of Belgrade\. Austria-Hungary 2\.75 \(not mobilized\) \+ Flanking March 3 = 5\.75, Serbia 3 \+ Charge 1 = 4\. A stalemate for Austria-Hungary: Austria-Hungary lost 1 unit, Serbia lost 1 unit\. Morale: Austria-Hungary \+2, Serbia −1\. Morale for Battle Cards: Austria-Hungary −1, Serbia −1\./.test(await news()));
   check('the weakest die first, and Serbia calls up another', (await nation('austria')).startsWith('0130') && (await nation('serbia')) === '0022');
   await page.evaluate(() => { const a = window.GAME.armies.find((x) => x.name === 'Royal Hungarian Honvéd'); a.units = [0, 0, 2, 1]; });
   await place('Royal Hungarian Honvéd', 21.9, 43.1);
@@ -1237,7 +1237,10 @@ const HELD = {
   check('the new point can be allocated', /Total Allocated: 6 \/ 7/.test(await cabinet()));
   await page.keyboard.press('Escape');
   check('other nations build arsenals too', await page.evaluate(() => {
-    for (let i = 0; i < 24; i++) window.GAME.campaign.endSeason();
+    for (let i = 0; i < 24; i++) {
+      for (const s of Object.values(window.CONTENT.statistics)) s.morale = 15; // it costs some, and luck decides who has it
+      window.GAME.campaign.endSeason();
+    }
     const { realms } = window.GAME.campaign.getSave();
     return Object.values(realms).filter((r) => r.used.includes('arsenals')).length;
   }) === 8);
@@ -1515,6 +1518,33 @@ const HELD = {
     return after + ' ' + (news.match(/Destroyed: [^.]+\. Serbia: −1 Stability\./g) || []).length;
   });
   check('an army destroyed in battle costs stability ' + ruin, ruin === '5 1');
+  const siege = await general.evaluate(() => {
+    const { campaign, armies, provinces, provinceAt, project, KM } = window.GAME;
+    const army = armies.find((a) => a.name === 'Royal Hungarian Honvéd');
+    window.CONTENT.wars.push({ name: 'War', year: 1900, turn: campaign.state.turn, members: ['austria', 'russia'] });
+    armies.filter((a) => a.nation.id === 'russia').forEach((a) => Object.assign(a, project(37.6, 55.7), { route: [] }));
+    const poland = provinces.find((v) => v.nation.id === 'russia' && v.cities[0].name === 'Warsaw');
+    const [city] = poland.cities;
+    const at = (km) => {
+      for (let i = 0; i < 64; i++) {
+        const p = { x: city.x + Math.cos(i / 10) * km * KM, y: city.y + Math.sin(i / 10) * km * KM };
+        if (provinceAt(p) === poland) return p;
+      }
+      return null;
+    };
+    const found = [campaign.getPrizes(army).some((p) => p.city === city)];
+    for (const km of [110, 90]) {
+      Object.assign(army, at(km), { route: [], units: [0, 0, 0, 20] });
+      const note = campaign.prospectOf(army, army);
+      const news = campaign.endSeason().join(' ');
+      found.push(note.slice(0, 9), /has to end a season within 100 km/.test(news), poland.occupier?.id);
+    }
+    window.CONTENT.wars.length = 0;
+    poland.occupier = null;
+    campaign.recall();
+    return found.join();
+  });
+  check('a province falls within 100 km of its capital ' + siege, siege === 'true,Too far f,true,,Close eno,false,austria');
   const comfort = await general.evaluate(() => {
     const { production: { points, kinds }, statistics } = window.CONTENT;
     return [13, 14, 20].map((morale) => {

@@ -19,12 +19,15 @@ window.CONTENT.war = {
   cardMorale: 1, // what it costs in morale to play a card, whatever comes of it. Those of admirals cost nothing
   spare: 3, // at this morale or less, generals who decide for themselves play no card
   trench: 2, // the card that, played by both sides, means no losses
+  won: 2, // morale for the winner of a battle
+  lost: -1, // and for the loser
+  reach: 100, // km: how close to a provincial capital an army must end the season to take the province
   destroyed: 1, // stability that a nation loses for each of its armies that is destroyed in battle
-  // By how much stronger the winner is, the largest gap first: what each side loses in units and gains in morale
+  // By how much stronger the winner is, the largest gap first: what each side loses in units. Nobody wins a deadlock
   results: [
-    { from: 3, name: 'A clear win', loser: 2, winner: 1, morale: 1 },
-    { from: 1, name: 'A stalemate', loser: 1, winner: 1, morale: 1 },
-    { from: 0, name: 'A deadlock', loser: 0, winner: 0, morale: 0 }
+    { from: 3, name: 'A clear win', loser: 2, winner: 1 },
+    { from: 1, name: 'A stalemate', loser: 1, winner: 1 },
+    { from: 0, name: 'A deadlock', loser: 0, winner: 0 }
   ],
   unready: 0.5, // what an army that is not mobilized is worth in the season its war begins
   landing: 1.5, // how much stronger than the enemy there an army of the game must be to land

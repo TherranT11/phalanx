@@ -3,7 +3,7 @@
  * season, the land that is occupied, and peace. It is given what it needs by campaign.js.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, setBorders, cede, refreshOverview } = window.GAME;
+  const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, KM, setBorders, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
   /** A battle card for a general or an admiral, from 1 to 5: the higher, the rarer. */
@@ -132,9 +132,9 @@
       const fighting = sides.map((s) => s.list.filter(isAlive));
       winner.lost = lose(winner, result.winner + (cardOf(winner).costs || 0));
       loser.lost = lose(loser, result.loser + (cardOf(loser).costs || 0) + (isWon && !winner.isCancelled ? cardOf(winner).breaks || 0 : 0));
-      if (result.morale) {
-        change(winner.id, 'morale', result.morale);
-        change(loser.id, 'morale', -result.morale);
+      if (isWon) {
+        change(winner.id, 'morale', rules.won);
+        change(loser.id, 'morale', rules.lost);
       }
       // An army that is destroyed shakes its nation
       const destroyed = fighting.flat().filter((a) => !isAlive(a));
@@ -152,7 +152,8 @@
       const spent = sides.filter((s) => s.play).map((s) => nameOf(s.id) + ' −' + rules.cardMorale).join(', ');
       const gone = (side) => nameOf(side.id) + ' lost ' + (side.lost ? plural(side.lost, 'unit') : 'nobody') + (side.list.some(isAlive) ? '' : ', and its army there is no more');
       const text = 'Battle of ' + place + '. ' + sides.map(told).join(', ') + '. ' + result.name + (isWon ? ' for ' + nameOf(winner.id) : '') + ': '
-        + gone(winner) + ', ' + gone(loser) + '.' + (spent ? ' Morale for Battle Cards: ' + spent + '.' : '')
+        + gone(winner) + ', ' + gone(loser) + '.'
+        + (isWon ? ' Morale: ' + nameOf(winner.id) + ' +' + rules.won + ', ' + nameOf(loser.id) + ' ' + String(rules.lost).replace('-', '−') + '.' : '') + (spent ? ' Morale for Battle Cards: ' + spent + '.' : '')
         + destroyed.map((a) => ' Destroyed: ' + a.name + '. ' + nameOf(a.nation.id) + ': −' + rules.destroyed + ' Stability.').join('');
       announce({ nation: nationOf(isWon ? winner.id : war.members[0]) }, (isWon ? 'has won the battle of ' + place + ' against ' + nameOf(loser.id)
         : 'fights on at ' + place + ' against ' + nameOf(enemyIn(war, war.members[0])) + ', and neither side gains') + '. Units lost: ' + sides.map((s) => nameOf(s.id) + ' ' + s.lost).join(', ') + '.'
@@ -166,7 +167,26 @@
     const holderOf = (province) => province.occupier || province.nation;
     const isCapital = (province) => province.cities.some((c) => c.isCapital && c.province.home === province.nation);
 
-    /** Armies with no enemy beside them take the land of enemies, and free their own. Returns reports. */
+    /** How many km it is to the capital of a province. */
+    const kmTo = (point, province) => Math.round(Math.hypot(point.x - province.cities[0].x, point.y - province.cities[0].y) / KM);
+    /** Whether an army that stands there can take the province, if no enemy is in it. */
+    const isInReach = (point, province) => kmTo(point, province) <= rules.reach;
+    /** The capitals that an army could take in its wars. */
+    function getPrizes(army) {
+      const enemies = enemiesOf(army.nation.id);
+      return provinces.filter((v) => enemies.includes(holderOf(v).id) && mayEnter(army.nation.id, v)).map((v) => ({ city: v.cities[0], km: rules.reach }));
+    }
+
+    /** What an army can hope for where it is sent: a sentence, or nothing if no enemy holds that land. */
+    function prospectOf(army, point) {
+      const province = provinceAt(point);
+      if (!province || !enemiesOf(army.nation.id).includes(holderOf(province).id)) return undefined;
+      const city = province.cities[0].name;
+      return isInReach(point, province) ? 'Close enough to ' + city + ' to take ' + province.name + ', if no enemy army is left in it when the season ends.'
+        : 'Too far from ' + city + ' to take ' + province.name + ': ' + kmTo(point, province) + ' km, and it must be within ' + rules.reach + ' km.';
+    }
+
+    /** Armies that are close to the capital of a province, with no enemy in it, take it from enemies, or free it. Returns reports. */
     function occupy() {
       const reports = [];
       for (const army of armies.filter((a) => isAlive(a) && warsOf(a.nation.id).length)) {
@@ -178,6 +198,12 @@
         if (armiesOf(holder.id).some((a) => provinceAt(a) === province)) continue;
         const isFreed = province.nation === nation;
         if (!isFreed && !warOf(province.nation.id, nation.id)) continue;
+        if (!isInReach(army, province)) {
+          const city = province.cities[0].name;
+          const isHelped = armiesOf(nation.id).some((a) => provinceAt(a) === province && isInReach(a, province));
+          if (!isHelped) reports.push({ members: [nation.id], text: army.name + ' is ' + kmTo(army, province) + ' km from ' + city + '. It has to end a season within ' + rules.reach + ' km to ' + (isFreed ? 'free ' : 'take ') + province.name + '.' });
+          continue;
+        }
         province.occupier = isFreed ? null : nation;
         const by = isCapital(province) ? rules.morale.capital : rules.morale.province;
         change(province.nation.id, 'morale', isFreed ? -by : by);
@@ -329,6 +355,13 @@
         const ours = armiesOf(id).filter((a) => !foes.some((f) => provinceAt(f) === provinceAt(a)));
         if (!ours.length) continue;
         const gap = (a, p) => Math.hypot(a.x - p.x, a.y - p.y);
+        // Those that stand alone in a province of the enemy go for its capital
+        for (const army of [...ours]) {
+          const here = provinceAt(army);
+          if (!here || !enemies.includes(holderOf(here).id) || isInReach(army, here)) continue;
+          if (march(army, besides(here.cities[0], here, 0))) ours.splice(ours.indexOf(army), 1);
+        }
+        if (!ours.length) continue;
         const nearest = (list) => [...list].sort((a, b) => Math.min(...ours.map((o) => gap(o, a))) - Math.min(...ours.map((o) => gap(o, b))));
         const intruders = foes.filter((f) => provinceAt(f)?.nation === nation);
         const isBold = powerOf(armiesOf(id)) >= powerOf(foes);
@@ -376,7 +409,7 @@
       refreshOverview();
     }
 
-    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, recall, mayEnter, levy, marchArmies, landingsOf, land, getSave, restore };
+    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, recall, mayEnter, getPrizes, prospectOf, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
   Object.assign(window.GAME, { drawCard, makeWars });
