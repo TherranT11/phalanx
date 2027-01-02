@@ -5,7 +5,8 @@ province with a capital and two smaller cities. There is no game on it yet.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
-Click a province to see its flag, capital and minor cities. Drag to move, scroll to zoom, or use the arrow keys, + and −. Plain HTML, CSS and JavaScript:
+Click a province to see its flag, nation, capital and minor cities, and the
+name of the nation to see its government, population and strength. Drag to move, scroll to zoom, or use the arrow keys, + and −. Plain HTML, CSS and JavaScript:
 open `index.html` in a browser. There is nothing to install or build.
 
 | File | What it holds |
@@ -14,7 +15,8 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/shapes.js`, `data/coastlines.js` | Borders and coasts. Generated, so do not edit them by hand |
 | `data/mountains.js` | Mountain ridges |
 | `data/flags.js` | The flags of 1900, simplified |
-| `ui/` | What lies over the map: the card of the chosen province |
+| `data/statistics.js` | Government, population, stability, industry, resources and manpower of each nation |
+| `ui/` | What lies over the map: the card of the chosen province or nation |
 | `map/` | The camera, drawing the map, and moving around it |
 | `checks/run.js` | Opens the map in a real browser and tries it: `node checks/run.js` (needs Playwright) |
 

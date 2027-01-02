@@ -37,7 +37,7 @@ html, body {
 .flag svg { display: block; width: 100%; height: 100%; }
 .flag.empty { border: 1px dashed #b08a4a; background: rgba(0, 0, 0, 0.25); }
 
-#province {
+#card {
   position: fixed;
   top: 64px;
   left: 12px;
@@ -54,13 +54,18 @@ html, body {
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
-#province[hidden] { display: none; }
-#province h2 { margin: 0; font: 700 17px/1.25 'Cinzel', Georgia, serif; }
-#province p { grid-column: 1 / -1; margin: 0; }
-#province h2 ~ p:first-of-type { margin-top: 6px; }
-#province .close { align-self: start; padding: 0 6px; font: 600 20px/1.2 'Inter', system-ui, sans-serif; color: inherit; background: none; border: 0; border-radius: 4px; cursor: pointer; }
-#province .close:hover { background: rgba(53, 36, 15, 0.14); }
-#province .close:focus-visible { outline: 2px solid #35240f; }
+#card[hidden] { display: none; }
+#card h2 { margin: 0; font: 700 17px/1.25 'Cinzel', Georgia, serif; }
+#card p { margin: 4px 0 0; }
+#card .lines { grid-column: 1 / -1; }
+#card .back { grid-column: 1 / -1; justify-self: start; }
+#card .link { padding: 0; font: inherit; font-weight: 700; color: #7a2e12; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; border-radius: 3px; cursor: pointer; }
+#card .link[hidden] { display: none; }
+#card .link:hover { color: #a8431c; }
+#card .link:focus-visible { outline: 2px solid #35240f; outline-offset: 2px; }
+#card .close { align-self: start; padding: 0 6px; font: 600 20px/1.2 'Inter', system-ui, sans-serif; color: inherit; background: none; border: 0; border-radius: 4px; cursor: pointer; }
+#card .close:hover { background: rgba(53, 36, 15, 0.14); }
+#card .close:focus-visible { outline: 2px solid #35240f; }
 
 #tools { display: flex; gap: 6px; }
 #tools button {

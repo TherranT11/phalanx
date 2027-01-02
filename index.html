@@ -24,15 +24,15 @@
     </div>
   </header>
 
-  <section id="province" aria-live="polite" hidden>
+  <section id="card" aria-live="polite" hidden>
+    <button class="back link" type="button" hidden></button>
     <span class="flag" role="img"></span>
     <h2 class="name"></h2>
     <button class="close" type="button" aria-label="Close">×</button>
-    <p>Provincial Capital: <b class="capital"></b></p>
-    <p>Minor Cities: <b class="minor"></b></p>
+    <div class="lines"></div>
   </section>
 
-  <div id="version">V0.3.0</div>
+  <div id="version">V0.4.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -40,12 +40,13 @@
   <script src="data/mountains.js"></script>
   <script src="data/nations.js"></script>
   <script src="data/flags.js"></script>
+  <script src="data/statistics.js"></script>
   <script src="map/setup.js"></script>
   <script src="map/world.js"></script>
   <script src="map/camera.js"></script>
   <script src="map/draw-map.js"></script>
   <script src="map/draw-labels.js"></script>
-  <script src="ui/province.js"></script>
+  <script src="ui/card.js"></script>
   <script src="map/input.js"></script>
   <script src="main.js"></script>
 </body>
