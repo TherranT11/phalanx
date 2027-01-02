@@ -146,15 +146,35 @@ html, body {
 #cabinet .fulfilled { margin-top: 14px; }
 #cabinet .relation { margin-bottom: 6px; }
 #cabinet .relation b, #cabinet .relation span { display: block; }
-#cabinet .figures h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
-#cabinet .ambition { padding: 12px 15px 14px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .figures > h3:first-child, #cabinet .figures > div > h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
+#cabinet .ambition { display: flex; flex-direction: column; padding: 10px 12px 12px; font-size: 13.5px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .tabs { display: flex; gap: 6px; padding: 10px 18px 0; border-bottom: 2px solid #a58a5a; }
+#cabinet .tabs button { padding: 7px 15px 6px; font: 700 14px/1.2 'Cinzel', Georgia, serif; color: #6a4a22; cursor: pointer; background: #e0cfa8; border: 1px solid #a58a5a; border-bottom: 0; border-radius: 7px 7px 0 0; }
+#cabinet .tabs button[aria-pressed='true'] { color: #ecd9ab; background: #4a3a28; }
+#cabinet .tabs + .actions { padding-top: 12px; }
+#cabinet .office .heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 12px 0 6px; }
+#cabinet .office .heading:first-child { margin-top: 0; }
+#cabinet .office .heading .faint { font-family: 'Inter', system-ui, sans-serif; font-weight: 400; font-size: 12.5px; }
+#cabinet .orders-row { display: grid; gap: 10px; }
+#cabinet .order { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 9px; font-size: 13px; line-height: 1.35; background: #f7eed9; border: 1px solid #a58a5a; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.2); }
+#cabinet .order.chosen { background: #ecd9ab; border-color: #3d6b2c; box-shadow: inset 0 0 0 1px #3d6b2c; }
+#cabinet .order h3 { display: flex; justify-content: space-between; margin: 0; }
+#cabinet .order .give, #cabinet .order .state { margin-top: auto; }
+#cabinet .order .give { padding: 6px; }
+#cabinet .order .state { padding: 5px 0 4px; font-weight: 700; text-align: center; color: #3d6b2c; }
+#cabinet .order .price { width: 23px; height: 23px; font-size: 14px; line-height: 21px; text-align: center; color: #fff6df; background: #94281c; border-radius: 50%; }
+#cabinet .order .loss { padding-bottom: 5px; font-weight: 700; color: #94281c; }
+#cabinet .office .status { margin-top: 12px; }
+#cabinet .ambitions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+#cabinet .ambition .give { margin-top: auto; }
+#cabinet .ambition .gains { margin-top: 7px; }
 #cabinet .ambition h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
-#cabinet .ambition .price { color: #94281c; }
-#cabinet .ambition ul { margin: 9px 0; padding: 0; list-style: none; color: #80745f; }
+#cabinet .ambition .price { font-size: 13px; color: #94281c; }
+#cabinet .ambition ul { margin: 7px 0; padding: 0; list-style: none; color: #80745f; }
 #cabinet .ambition li::before { content: '○'; display: inline-block; width: 21px; }
 #cabinet .ambition li.on { font-weight: 600; color: #35240f; }
 #cabinet .ambition li.on::before { content: '✓'; color: #3d6b2c; }
-#cabinet .ambition .give { width: 100%; margin-top: 11px; }
+#cabinet .ambition .odds { margin-bottom: 9px; }
 #cabinet .result { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 10px 14px; background: #e0cfa8; border: 2px solid #94281c; border-radius: 6px; }
 #cabinet .result.won { border-color: #3d6b2c; }
 #cabinet .die { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); width: 44px; height: 44px; padding: 6px; background: #fffdf7; border: 2px solid #35240f; border-radius: 8px; }

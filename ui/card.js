@@ -89,6 +89,7 @@
     const made = points[nation.id];
     show(nation, nation, [
       line('Government Type', s.government),
+      ...(nation.under ? [line('Under', nations.find((n) => n.id === nation.under).short)] : []),
       line('Population', s.population + ' million'),
       line('Morale', s.morale),
       line('Stability', s.stability + ' of 8, ' + CONTENT.stabilities[s.stability - 1]),

@@ -1,30 +1,156 @@
 /*
- * The alliances and wars of 1900, and the foreign ambitions of each nation.
+ * The alliances and wars of 1900, and the foreign ambitions of the great powers.
  *
- * An ambition costs political directives each time it is tried. A die is rolled, and what applies
- * of `bonuses` is added. It succeeds from `success` up, and is then fulfilled. A bonus applies if
- * the stability of a nation is below a number, or from a year on.
+ * An ambition costs political directives each time it is tried. A die is rolled, and 1 is added for
+ * each of `bonuses` that applies. It succeeds from 4 up, and is then fulfilled. A bonus can ask for:
+ *   nation with stabilityBelow or industryFrom   a statistic of that nation
+ *   from, before                                 a year
+ *   allies                                       two nations in one alliance
+ *   fulfilled                                    another ambition: [nation, id]
+ *
+ * What success changes, for good, is in `effects`:
+ *   add        a nation, with what is added to its morale, stability, resources or manpower
+ *   ally       the name of a new alliance, with its members
+ *   renew      the name of an alliance
+ *   protect    a nation that comes under another: `by`
+ *   provinces  that go to another nation: `to`
  */
-window.CONTENT.alliances = [
-  { name: 'Triple Alliance', year: 1882, members: ['germany', 'italy', 'austria'] }
-];
+(() => {
+  window.CONTENT.alliances = [
+    { name: 'Triple Alliance', year: 1882, members: ['germany', 'italy', 'austria'] }
+  ];
 
-window.CONTENT.wars = []; // { name, year, members }
+  window.CONTENT.wars = []; // { name, year, members }
 
-window.CONTENT.ambitions = {
-  austria: [
-    {
-      id: 'bosnia',
-      name: 'Annex Bosnia and Herzegovina',
-      about: 'Austria-Hungary has occupied it since 1878, but it still belongs to the Ottoman Empire on paper.',
-      cost: 3,
-      success: 4,
-      bonuses: [
-        { text: 'Russia’s Stability is less than 5', nation: 'russia', stabilityBelow: 5 },
-        { text: 'it is 1907 or later', from: 1907 }
-      ],
-      fulfilled: 'has annexed Bosnia and Herzegovina!',
-      failed: 'has tried to annex Bosnia and Herzegovina, and failed.'
-    }
-  ]
-};
+  const unstable = (nation, name, stabilityBelow) => ({ text: name + ' Stability is less than ' + stabilityBelow, nation, stabilityBelow });
+  const from = (year) => ({ text: 'it is ' + year + ' or later', from: year });
+
+  window.CONTENT.ambitions = {
+    austria: [
+      {
+        id: 'bosnia',
+        name: 'Annex Bosnia and Herzegovina',
+        about: 'Ours since 1878, in all but name.',
+        cost: 3,
+        bonuses: [unstable('russia', 'Russia’s', 5), from(1907)],
+        effects: [{ add: 'austria', morale: 1, resources: 1, manpower: 1 }, { add: 'ottoman', stability: -1 }],
+        fulfilled: 'has annexed Bosnia and Herzegovina!',
+        failed: 'has tried to annex Bosnia and Herzegovina, and failed.'
+      },
+      {
+        id: 'murzsteg',
+        name: 'Mürzsteg Agreement',
+        about: 'Reforms in Macedonia, with Russia.',
+        cost: 1,
+        bonuses: [unstable('russia', 'Russia’s', 5), from(1903)],
+        effects: [{ add: 'austria', stability: 1 }, { add: 'ottoman', stability: 1 }],
+        fulfilled: 'has signed the Mürzsteg Agreement with Russia!',
+        failed: 'has sought an agreement with Russia on the Balkans, and failed.'
+      },
+      {
+        id: 'serbia',
+        name: 'Bring Serbia into our Orbit',
+        about: 'Tie Belgrade to Vienna.',
+        cost: 2,
+        bonuses: [unstable('serbia', 'Serbia’s', 4), unstable('russia', 'Russia’s', 5)],
+        effects: [{ ally: 'Austro-Serbian Alliance', members: ['austria', 'serbia'] }, { add: 'serbia', stability: 1 }, { add: 'russia', morale: -1 }],
+        fulfilled: 'has brought Serbia into its orbit!',
+        failed: 'has courted Serbia, and failed.'
+      },
+      {
+        id: 'triple',
+        name: 'Renew the Triple Alliance',
+        about: 'Keep Italy on our side for years to come.',
+        cost: 1,
+        bonuses: [unstable('italy', 'Italy’s', 5), { text: 'it is before 1903', before: 1903 }],
+        effects: [{ renew: 'Triple Alliance' }, { add: 'austria', morale: 1 }, { add: 'germany', morale: 1 }, { add: 'italy', morale: 1 }],
+        fulfilled: 'has renewed the Triple Alliance!',
+        failed: 'has tried to renew the Triple Alliance, and failed.'
+      }
+    ],
+    germany: [
+      {
+        id: 'railway',
+        name: 'Berlin–Baghdad Railway',
+        about: 'A line to the Persian Gulf, through Ottoman lands.',
+        cost: 3,
+        bonuses: [unstable('ottoman', 'Ottoman', 4), from(1903)],
+        effects: [{ ally: 'German-Ottoman Alliance', members: ['germany', 'ottoman'] }, { add: 'germany', resources: 2 }, { add: 'ottoman', resources: 1 }],
+        fulfilled: 'has won the Berlin–Baghdad Railway!',
+        failed: 'has asked for a railway to Baghdad, and failed.'
+      }
+    ],
+    france: [
+      {
+        id: 'morocco',
+        name: 'Protectorate over Morocco',
+        about: 'Complete French North Africa.',
+        cost: 4,
+        bonuses: [unstable('morocco', 'Morocco’s', 4), from(1911)],
+        effects: [{ protect: 'morocco', by: 'france' }, { add: 'france', resources: 1, manpower: 1 }],
+        fulfilled: 'has made Morocco its protectorate!',
+        failed: 'has reached for Morocco, and failed.'
+      }
+    ],
+    britain: [
+      {
+        id: 'entente',
+        name: 'Entente Cordiale with France',
+        about: 'End the old quarrels over colonies.',
+        cost: 3,
+        bonuses: [{ text: 'Germany’s Industrial Production is 6 or more', nation: 'germany', industryFrom: 6 }, from(1904)],
+        effects: [{ ally: 'Entente Cordiale', members: ['britain', 'france'] }, { add: 'britain', morale: 1 }, { add: 'france', morale: 1, stability: 1 }],
+        fulfilled: 'has signed the Entente Cordiale with France!',
+        failed: 'has sought an understanding with France, and failed.'
+      }
+    ],
+    russia: [
+      {
+        id: 'straits',
+        name: 'Open the Turkish Straits',
+        about: 'Let the Black Sea Fleet out to the Mediterranean.',
+        cost: 5,
+        bonuses: [unstable('ottoman', 'Ottoman', 4), { text: 'Bosnia has been annexed', fulfilled: ['austria', 'bosnia'] }],
+        effects: [{ add: 'russia', morale: 2, resources: 2 }, { add: 'ottoman', morale: -1, stability: -1 }],
+        fulfilled: 'has opened the Turkish Straits to its warships!',
+        failed: 'has demanded passage through the Turkish Straits, and failed.'
+      }
+    ],
+    italy: [
+      {
+        id: 'libya',
+        name: 'Seize Libya from the Ottomans',
+        about: 'A fourth shore for Italy.',
+        cost: 4,
+        bonuses: [unstable('ottoman', 'Ottoman', 4), from(1911)],
+        effects: [{ provinces: ['Tripolitania and Fezzan', 'Cyrenaica'], to: 'italy' }, { add: 'italy', morale: 1 }, { add: 'ottoman', morale: -1, stability: -1 }],
+        fulfilled: 'has seized Libya from the Ottomans!',
+        failed: 'has reached for Libya, and failed.'
+      }
+    ],
+    ottoman: [
+      {
+        id: 'egypt',
+        name: 'Restore Rule over Egypt',
+        about: 'The Khedive is the Sultan’s vassal, in name.',
+        cost: 5,
+        bonuses: [unstable('britain', 'Britain’s', 6), { text: 'allied with Germany', allies: ['ottoman', 'germany'] }],
+        effects: [{ protect: 'egypt', by: 'ottoman' }, { add: 'ottoman', morale: 2, resources: 2 }, { add: 'britain', morale: -1, resources: -1 }],
+        fulfilled: 'has restored its rule over Egypt!',
+        failed: 'has demanded Egypt back from Britain, and failed.'
+      }
+    ],
+    spain: [
+      {
+        id: 'morocco',
+        name: 'Claim Northern Morocco',
+        about: 'A new start, after the loss of Cuba.',
+        cost: 2,
+        bonuses: [unstable('morocco', 'Morocco’s', 4), { text: 'France has its protectorate', fulfilled: ['france', 'morocco'] }],
+        effects: [{ add: 'spain', morale: 2, resources: 1 }],
+        fulfilled: 'has claimed the north of Morocco!',
+        failed: 'has claimed the north of Morocco, and was refused.'
+      }
+    ]
+  };
+})();

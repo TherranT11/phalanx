@@ -67,8 +67,18 @@
 
     yield 4;
     for (const nation of shown) {
-      c.fillStyle = nation.fill;
-      c.fill(nation.path);
+      if (nation.land.every((v) => v.nation === nation)) {
+        c.fillStyle = nation.fill;
+        c.fill(nation.path);
+      } else {
+        c.save();
+        c.clip(nation.path);
+        for (const province of nation.land) {
+          c.fillStyle = province.nation.fill;
+          c.fill(province.path);
+        }
+        c.restore();
+      }
       yield 1;
     }
 
