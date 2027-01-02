@@ -1,9 +1,9 @@
 # Crowns and Cannons
 
 A map of Europe, North Africa and the near East in 1900: 27 nations and 133 provinces, each
-province with a capital and two smaller cities. A campaign starts as the Armaments Minister of
-Austria-Hungary. Each season, divide production in the
-Cabinet, give directives, and end the season.
+province with a capital and two smaller cities. Choose a great power and one of its offices, such as
+the Foreign Minister of Austria-Hungary. Each season, do the work of that office in the Cabinet, and
+end the season. The game holds every other office.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
@@ -25,8 +25,9 @@ open `index.html` in a browser. There is nothing to install or build.
 | `data/diplomacy.js` | Alliances, wars, and foreign ambitions |
 | `data/parliament.js` | The peoples of a nation, and the bills of its Head of Government |
 | `data/crown.js` | The decrees of the Head of State, the matters on their desk, and who else could be minister |
-| `data/war.js` | Battles, battle cards, occupation and peace |
-| `data/navy.js` | Ships, fleets and seas |
+| `data/war.js` | Battles, battle cards, occupation, and the costs of peace |
+| `data/navy.js` | Ships, fleets, seas, and battles at sea |
+| `data/world-events.js` | What happens in the world of its own accord |
 | `data/war-office.js` | War plans, conscription and mobilization |
 | `data/commanders.js` | The generals who lead the armies |
 | `data/characters.js` | The prominent characters of the great powers |

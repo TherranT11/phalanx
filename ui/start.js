@@ -4,7 +4,7 @@
  * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, campaign } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, seatMinisters, chooseProvince, setPlayer, openCabinet, showEvents, showWorldEvents, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -27,7 +27,7 @@
       nation: player.nation.id,
       office: player.office,
       campaign: campaign.getSave(),
-      armies: armies.map(({ nation, name, units, x, y, facing, route, gone, byTrain, moved }) => ({ nation: nation.id, name, units, x, y, facing, route, gone, byTrain, moved }))
+      armies: armies.map(({ nation, name, units, x, y, facing, route, gone, byTrain, moved, order }) => ({ nation: nation.id, name, units, x, y, facing, route, gone, byTrain, moved, order }))
     };
     try {
       localStorage.setItem(SAVE, JSON.stringify(kept));
@@ -61,17 +61,20 @@
     showFigures();
     save();
     showEvents();
+    showWorldEvents();
     redraw();
   }
 
   function load({ player: who, armies: kept, campaign: progress, budget }) {
     campaign.join(who);
     campaign.restore(progress || budget); // campaigns from before the seasons had a budget only
-    for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false } of kept) {
+    for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false, order = null } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
-      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, units: units || army.units });
+      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, order: order && typeof order.target === 'string' ? order : null, units: units?.map((n) => Math.max(0, n)) || army.units });
     }
+    campaign.recall(); // before V0.34.0 armies could enter neutral countries
     begin(who);
+    if (!who.nation.provinces.length) lose();
   }
 
   // --- The seasons -----------------------------------------------------------
@@ -84,6 +87,9 @@
     if (!player) return;
     for (const figure of ['morale', 'stability']) document.getElementById(figure).textContent = CONTENT.statistics[player.nation.id][figure];
     const realm = campaign.mine();
+    const prestige = document.getElementById('prestige');
+    prestige.textContent = realm.prestige;
+    prestige.parentNode.hidden = false;
     const revolution = document.getElementById('revolution');
     revolution.hidden = !campaign.hasRevolution();
     if (revolution.hidden) return;
@@ -93,8 +99,30 @@
     revolution.title = 'The Young Turks. Each season now: ' + (campaign.getSigns().map(({ by, text }) => (by > 0 ? '+' : '−') + Math.abs(by) + ' as ' + text).join(', ') || 'no change') + '.';
   }
 
+  /** The nation of the player has no land left: the campaign is over, and so is its save. */
+  function lose() {
+    const { nation, person, office } = player;
+    const name = nation.short || nation.name;
+    player = null;
+    try {
+      localStorage.removeItem(SAVE);
+    } catch { /* there is none */ }
+    chooseProvince(null);
+    news.hidden = true;
+    topBar.inert = true;
+    start.hidden = false;
+    showPage('Game Over', name + ' has lost all its land, and is no more.', 'menu', [
+      choice({ name: 'Back to the Menu', note: person.name + ', ' + office + ', ' + campaign.seasonOf(0) + ' to ' + campaign.seasonOf(campaign.state.turn), onClick: () => location.reload() })
+    ], null);
+    redraw();
+  }
+
   function endSeason() {
     const happened = campaign.endSeason();
+    if (!player.nation.provinces.length) {
+      lose();
+      return;
+    }
     seatMinisters(); // a revolution brings new ones
     showFigures();
     showDate();
@@ -108,6 +136,7 @@
     news.hidden = false;
     save();
     showEvents();
+    showWorldEvents();
     redraw();
   }
 
@@ -203,13 +232,14 @@
       if (type === 'keydown' && e.key === 'Escape') goBack?.();
     }, true);
   }
-  document.getElementById('btnEnd').addEventListener('click', endSeason);
+  document.getElementById('btnEnd').addEventListener('click', (e) => { if (e.detail < 2) endSeason(); }); // a double click ends one season, not two
   window.addEventListener('pagehide', save);
   document.addEventListener('click', showFigures); // whatever changes them starts with a click
   document.getElementById('cabinet').addEventListener('close', () => {
     save();
     showEvents();
   });
+  document.getElementById('worldEvent').addEventListener('close', save);
   document.getElementById('btnCabinet').addEventListener('click', () => openCabinet(player));
 
   topBar.inert = true;

@@ -6,6 +6,7 @@ window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
     austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy'],
+    germany: ['Head of Government', 'Armaments Minister'],
     ottoman: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy']
   }
 };
@@ -15,6 +16,16 @@ window.CONTENT.campaign = {
  * portrait, with the emblem above it.
  */
 window.CONTENT.dossiers = {
+  'Prince Hohenlohe': {
+    workplace: 'Imperial Chancellery, Wilhelmstraße (Reichskanzlei)',
+    portrait: 'images/hohenlohe.webp',
+    emblem: 'images/german-cross.webp'
+  },
+  'Friedrich Alfred Krupp': {
+    workplace: 'Krupp Works, Essen (Gußstahlfabrik)',
+    portrait: 'images/krupp.webp',
+    emblem: 'images/german-cross.webp'
+  },
   'Mehmed Rıza Pasha': {
     workplace: 'Ministry of War (Bâb-ı Seraskerî)',
     portrait: 'images/riza.webp',

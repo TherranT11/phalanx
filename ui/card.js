@@ -2,7 +2,7 @@
  * The card over the map, for the province, nation, character or army that is chosen, and its glow on the map.
  */
 (() => {
-  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march, trainsOf, freeTrains, canRide, rangeOf, campaign } = window.GAME;
+  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march, trainsOf, freeTrains, rangeOf, campaign, orderBox } = window.GAME;
 
   const card = document.getElementById('card');
   const find = (name) => card.querySelector('.' + name);
@@ -133,7 +133,8 @@
   }
 
   const placeOf = (army) => provinceAt(army)?.name || 'Beyond the borders';
-  function showArmy(army, note = campaign.canLead(army) ? 'Right-click on land to march there.' : 'Only the Head of the Army of its own nation can move it.') {
+  const goalOf = (army) => army.route[army.route.length - 1] || army;
+  function showArmy(army, note = campaign.canLead(army) ? campaign.prospectOf(army, goalOf(army)) || 'Right-click on land to march there.' : 'Only the Head of the Army of its own nation can move it.') {
     const led = CONTENT.commanders[army.nation.id]?.[army.name];
     trail = [];
     chooseArmy(army);
@@ -141,27 +142,33 @@
     show(army, army.nation, [
       line('Nation', army.nation.short || army.nation.name, () => showNation(army.nation)),
       ...(led ? [line('Led by', led.rank + ' ' + led.name)] : []),
-      line('Strength', army.strength + (army.strength === 1 ? ' unit' : ' units')),
+      ...(campaign.canLead(army) ? [line('Command', campaign.generalOf(army).command), line('Battle Cards', campaign.generalOf(army).hand.length)] : []),
+      line('Strength', campaign.strengthOf(army.units) + ', ' + army.strength + (army.strength === 1 ? ' unit' : ' units')),
       ...CONTENT.qualities.map((quality, i) => line(quality, army.units[i])),
       ...(army.route.length || !campaign.canLead(army) ? [] : [line('Can still march', rangeOf(army)[0] + ' km'),
-        ...(canRide(army) ? [line('By train', rangeOf(army)[1] + ' km')] : [])]),
+        ...(army.byTrain ? [line('By train, in our land', rangeOf(army)[1] + ' km')] : [])]),
       ...(trainsOf(army.nation) ? [line('Trains free', freeTrains(army.nation) + ' of ' + trainsOf(army.nation))] : []),
       line(army.route.length ? (army.byTrain ? 'On a train through' : 'Marching through') : 'Stationed in', place),
-      textOf('p', note, 'note')
+      textOf('p', note, 'note'),
+      ...(campaign.canLead(army) ? [orderBox(army, (said) => showArmy(army, said || undefined))] : [])
     ], () => showArmy(army));
   }
 
+  let marching = false;
   /** Sends the chosen army to a point of the world. */
   function orderTo(point) {
     const army = getChosenArmy();
     if (!army || !campaign.canLead(army)) return;
     const isWay = march(army, point);
+    if (isWay) army.order = null; // it was told something else
     const isThere = army.route[army.route.length - 1] === point;
-    showArmy(army, !isWay ? 'There is no way there over land.' : isThere ? undefined : 'It can get no further than this in one season.');
+    const there = provinceAt(point);
+    const isShut = there && !campaign.mayEnter(army, there);
+    showArmy(army, isShut ? 'We are not at war with ' + there.nation.short + ', so our armies cannot enter.' : !isWay ? 'There is no way there over land, without crossing a country that we are not at war with.' : isThere ? undefined : 'It can get no further than this in one season.');
+    marching = army.route.length > 0; // what the card says now is not replaced as it sets off
   }
 
   /** Keeps an army's card up to date as it marches. */
-  let marching = false;
   function updateCard() {
     const army = getChosenArmy();
     const now = Boolean(army?.route.length);

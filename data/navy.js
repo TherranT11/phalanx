@@ -45,12 +45,47 @@
     { id: 'patrol', name: 'Patrol', about: 'Counts in full towards ruling its sea.' },
     { id: 'train', name: 'Train', seasons: 2, most: 2, about: 'Counts for half this season. Every 2 seasons of training: +1 Strength for good, up to +2.' },
     { id: 'trade', name: 'Protect Trade', seasons: 4, heavy: 1, about: 'In a sea that you rule. Every 4 seasons: +1 point of Heavy Industry. One fleet at a time.' },
-    { id: 'flag', name: 'Show the Flag', about: 'Visits a power with a port on this sea: +1 to the next foreign ambition that involves it.' }
+    { id: 'flag', name: 'Show the Flag', about: 'Visits a power with a port on this sea: +1 to the next foreign ambition that involves it.' },
+    // Only in a war
+    { id: 'engage', name: 'Seek Battle', war: true, about: 'Fights the enemy ships in this sea when the season ends. All your ships here join in, unless they stay in harbor.' },
+    { id: 'blockade', name: 'Blockade', war: true, about: 'Off an enemy coast, where you are 3 stronger than the enemy: −2 Consumer Goods for them each season, and −1 Morale for each that they do not have.' },
+    { id: 'harbor', name: 'Stay in Harbor', war: true, about: 'Nobody can force it to fight, but it counts for nothing at sea. Submarines can still find it.' }
   ];
+  /*
+   * War at sea. At the end of a season the navies at war fight in each sea where one of them seeks battle. Each plays one
+   * of `tactics`, in secret: `adds` to strength, `cancels` that of the enemy, `breaks` sinks more if this side wins. It needs
+   * one of `ships`. `results`: by how much stronger the winner is, the largest gap first, and how many ships each side loses.
+   */
+  const war = {
+    tactics: [
+      { id: 'line', name: 'Line of Battle', adds: 3, ships: ['battleship', 'dreadnought'], about: 'The big guns decide. Needs a battleship or a dreadnought.' },
+      { id: 'screen', name: 'Cruiser Screen', adds: 2, cancels: 'torpedo', ships: ['cruiser'], about: 'Cancels an enemy Torpedo Attack. Needs a cruiser.' },
+      { id: 'torpedo', name: 'Torpedo Attack', adds: 1, cancels: 'line', breaks: 1, ships: ['destroyer'], about: 'Cancels an enemy Line of Battle, and sinks 1 more if you win. Needs a destroyer.' }
+    ],
+    results: [
+      { from: 6, name: 'A crushing victory', loser: 3, winner: 0, morale: 2, prestige: 1 },
+      { from: 2, name: 'A clear victory', loser: 2, winner: 1, morale: 1 },
+      { from: 0.5, name: 'A narrow victory', loser: 1, winner: 1, morale: 0 },
+      { from: 0, name: 'A draw', loser: 1, winner: 1, morale: 0 }
+    ],
+    /*
+     * Every fleet has an admiral, who holds battle cards: each adds its number to strength. In a battle the one with the most
+     * Command leads, and can play as many as that. `spare`: how many more than their Command
+     * they can hold. They start with as many, and draw one each season.
+     */
+    admirals: { command: [1, 3], spare: 2 },
+    firstLost: ['destroyer', 'cruiser', 'battleship', 'dreadnought', 'submarine'], // in battle
+    firstHunted: ['battleship', 'cruiser', 'dreadnought', 'destroyer'], // by submarines
+    blockade: 2, // Consumer Goods that a blockade takes each season. Each that the enemy does not have is 1 morale less
+    hunger: 1, // morale that it costs nations that are no great powers, which make no Consumer Goods
+    raid: 1, // morale that it costs when submarines sink merchant ships
+    range: 2, // how many seas away the admirals of the game look for the enemy
+    caution: 3 // the admirals of the game stay in harbor where they are weaker than this
+  };
   const projects = [
     { id: 'slipway', name: 'Another Slipway', cost: 6, seasons: 2, slips: 1, about: 'Build 1 more ship at a time.' },
     { id: 'gunnery', name: 'Modern Gunnery', cost: 6, seasons: 2, pair: 2, about: '+1 Strength for every 2 battleships in a fleet.' },
-    { id: 'fortress', name: 'Coastal Fortresses', cost: 5, seasons: 2, about: 'The guns of enemy ships no longer help in battles on your coasts.' },
+    { id: 'fortress', name: 'Coastal Fortresses', cost: 5, seasons: 2, about: 'The guns of enemy ships no longer help in battles on your coasts, and no enemy can land there.' },
     { id: 'design', name: 'Dreadnought Design', cost: 6, roll: 6, from: 1905, about: 'A battleship with nothing but big guns. Unlocks dreadnoughts.', news: 'has designed a new kind of battleship: the dreadnought!' },
     { id: 'submarine', name: 'Submarine Program', cost: 5, roll: 6, from: 1906, about: '+1 Submarine Warfare, and unlocks its improvements. The first power in the world to succeed also gets a Prototype Submarine.', first: 'has built the first working submarine!', news: 'has completed its Submarine Program!' }
   ];
@@ -69,6 +104,7 @@
     ships,
     seas,
     orders,
+    war,
     projects,
     undersea,
     advances,

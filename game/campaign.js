@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies, makePorte } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, freeTrains, makeWars, newNavy, drawCard, makeNavies, makeSeaWar, makePeaceTalks, makePorte } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -22,7 +22,7 @@
   const SUCCESS = 4; // what the die must reach for an ambition
   const SETBACK = 2; // seasons before an ambition can be tried again after a failure
   const LIMITS = { morale: [0, 20], stability: [1, 8], industry: [0, 20], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
-  const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
+  const LABELS = { morale: 'Morale', stability: 'Stability', industry: 'Industrial Production', resources: 'Natural Resources', manpower: 'Manpower' };
   const EVENTS = 200; // events that are remembered
   const FIRM = 3; // points that a minister gives to what the head of state has asked for
   const HASTE = 0.5; // how likely another power is to give a directive in a season when it can
@@ -41,6 +41,10 @@
   const between = ([least, most]) => least + Math.floor(Math.random() * (most - least + 1));
 
   const state = {
+    happened: [], // world events so far: { id, turn }
+    answers: {}, // how nations have answered world events: { event: { nation: the id of the choice } }
+    unread: [], // the ids of those that the player has not acknowledged
+    broken: [], // alliances that nations had to leave: { alliance, member }
     turn: 0, // seasons since the start
     events: [] // what the world has heard, newest first: { turn, nation (its id), text }
   };
@@ -58,8 +62,12 @@
     transfers: [], // units on their way from the pool: { army (its name), units }
     generals: Object.fromEntries(armies.filter((a) => a.nation === nation).map(({ name }) => {
       const command = between(COMMAND);
-      return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => between([1, Object.keys(CONTENT.war.cards).length])) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
+      return [name, { favor: between(FAVOR), command, hand: Array.from({ length: command }, () => drawCard(between)) }]; // hand: battle cards. `play`, if given: the one for the next battle, or 0 for none
     })),
+    petition: null, // the terms of peace that wait for the head of state: { enemy, terms }
+    offer: null, // those that an enemy proposes: { from, terms }
+    rejected: null, // when the head of state last rejected a petition
+    blockades: 0, // Consumer Goods that blockades took last season
     hasMoved: false, // whether readiness has changed this season
     plan: null, // the war plan that is ready: { id, left (seasons) }
     planning: null, // the one being prepared: { id, left (seasons) }
@@ -73,7 +81,7 @@
     matter: '', // the id of what is on their desk
     matters: [], // what has been there: { id, turn }
     hasDecreed: false, // whether the head of state has given a decree this season
-    navy: newNavy(nation.id),
+    navy: newNavy(nation.id, between),
     porte: porteRules.isPorte({ nation }) ? porteRules.newPorte() : null, // gold, debt and the suspicion of the Sultan, where a Grand Vizier governs
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
@@ -88,6 +96,7 @@
     gainsText: (effects) => gainsText(effects),
     announce: (...details) => announce(...details),
     openBills: (realm) => openBills(realm),
+    bearableBills: (realm) => bearableBills(realm),
     enact: (...details) => enact(...details),
     needOf: (...details) => needOf(...details),
     sway: (...details) => sway(...details),
@@ -115,6 +124,82 @@
     state.events.length = Math.min(state.events.length, EVENTS);
   }
 
+  // --- World events ----------------------------------------------------------
+
+  const worldEventOf = (id) => CONTENT.worldEvents.find((e) => e.id === id);
+  const hasHappened = (id) => state.happened.some((e) => e.id === id);
+  /** What an event changes for its nation, in words. */
+  const eventText = ({ effects: { government, ...statistics } }) => [
+    ...Object.entries(statistics).map(([key, by]) => (by > 0 ? '+' : '−') + Math.abs(by) + ' ' + LABELS[key]), ...(government ? ['now a ' + government] : [])].join(', ');
+  const reform = ({ nation, effects }) => { if (effects.government) CONTENT.statistics[nation].government = effects.government; };
+  /** What one's own nation can answer to an event: { office, choices }, or undefined. */
+  const responsesOf = ({ nation }, event) => event.responses?.[nation.id];
+  const answerOf = (realm, event) => responsesOf(realm, event)?.choices.find((c) => c.id === state.answers[event.id]?.[realm.nation.id]) || null;
+  const PURSES = { political: 'Political Directive', prestige: 'Prestige', gold: 'Gold' };
+  const purseOf = (realm, kind) => (kind === 'gold' ? realm.porte : realm)[kind];
+  const costText = ({ cost = {} }) => Object.entries(cost).map(([kind, n]) => (kind === 'political' ? plural(n, PURSES[kind]) : n + ' ' + PURSES[kind])).join(', ') || 'Free';
+  /** Why a choice cannot be paid for, or ''. */
+  const responseObstacle = (realm, { cost = {} }) => Object.entries(cost).filter(([kind, n]) => purseOf(realm, kind) < n).map(([kind]) => 'Not enough ' + PURSES[kind] + (kind === 'political' ? 's' : ''))[0] || '';
+  /** What a choice brings, in words. */
+  const responseText = (event, { effects, target, notes }) => [gainsText({ ...effects, favor: 0 }), target && nationOf(event.nation).short + ': ' + eventText({ effects: target }) + '.', notes].filter(Boolean).join(' ') || 'Nothing changes.';
+  /** Answers an event for a nation. */
+  function respond(realm, event, id) {
+    const choice = responsesOf(realm, event).choices.find((c) => c.id === id);
+    if (answerOf(realm, event) || responseObstacle(realm, choice)) return;
+    (state.answers[event.id] ||= {})[realm.nation.id] = id;
+    for (const [kind, n] of Object.entries(choice.cost || {})) {
+      if (kind === 'prestige') changePrestige(realm, -n);
+      else if (kind === 'gold') porteRules.add(realm, kind, -n);
+      else realm[kind] -= n;
+    }
+    gain(realm, choice.effects);
+    for (const [statistic, by] of Object.entries(choice.target || {})) change(event.nation, statistic, by);
+    if (choice.early && !porteRules.isFree(realm)) realm.porte.early += choice.early;
+    announce(realm, choice.told);
+  }
+  /** Whether the player has to answer an event. */
+  const awaitsAnswer = (realm, event) => Boolean(responsesOf(realm, event)) && isPlayer(realm, responsesOf(realm, event).office) && !answerOf(realm, event);
+  /** The events of this season that the player can still answer. */
+  const openEvents = (realm) => state.happened.filter((e) => e.turn === state.turn).map((e) => worldEventOf(e.id)).filter((event) => awaitsAnswer(realm, event));
+  /** The other nations answer, and so do the offices that the player does not hold. */
+  function hearWorld(event) {
+    for (const realm of realms) {
+      const open = responsesOf(realm, event);
+      if (!open || !realm.nation.provinces.length || awaitsAnswer(realm, event)) continue;
+      respond(realm, event, open.game.find((id) => !responseObstacle(realm, open.choices.find((c) => c.id === id))));
+    }
+    for (const { nation, told, changes } of event.others || []) {
+      if (!nationOf(nation).provinces.length) continue;
+      for (const [id, statistics] of Object.entries(changes)) for (const [statistic, by] of Object.entries(statistics)) change(id, statistic, by);
+      announce({ nation: nationOf(nation) }, told);
+    }
+  }
+  /** What the player has not answered when the season ends gets the free answer. Returns sentences. */
+  function closeWorld() {
+    state.unread = [];
+    return openEvents(mine()).map((event) => {
+      const { id, name } = responsesOf(mine(), event).choices.at(-1);
+      respond(mine(), event, id);
+      return event.name + ': you gave no answer, and so it is: ' + name + '.';
+    });
+  }
+
+  /** What happens in the world this season. */
+  function runWorld() {
+    for (const event of CONTENT.worldEvents) {
+      const nation = nationOf(event.nation);
+      if (yearOf(state.turn) !== event.year || state.turn % SEASONS.length !== event.season || hasHappened(event.id) || !nation.provinces.length) continue;
+      state.happened.push({ id: event.id, turn: state.turn });
+      state.unread.push(event.id);
+      for (const statistic of Object.keys(LABELS)) change(event.nation, statistic, event.effects[statistic] || 0);
+      reform(event);
+      announce({ nation }, event.told);
+    }
+  }
+  /** The world event that the player has to see next, or null. */
+  const nextEvent = () => worldEventOf(state.unread[0]) || null;
+  const acknowledge = () => { state.unread.shift(); };
+
   // --- War -------------------------------------------------------------------
 
   /** Whether the player leads the armies of a nation. */
@@ -123,9 +208,14 @@
   const warfare = makeWars({
     state, realms, announce, between, yearOf, isLed,
     gunsFor: (...details) => navies.gunsFor(...details),
+    coastsOf: (province) => navies.coastsOf(province),
+    isFortress: (id) => navies.hasFortress(id),
+    commands: (id, enemy, sea) => navies.leadOver(realms.find((r) => r.nation.id === id), enemy, sea) >= CONTENT.navy.superiority,
+    seasOf: (realm) => new Set(realm.navy.fleets.filter((f) => navies.fleetStrength(realm, f)).map((f) => f.sea)),
     change: (...details) => change(...details),
     strengthOf: (units) => strengthOf(units),
     gain: (army, count) => { army.units[rank('Conscript')] += count; },
+    dictate: (...details) => talks.dictate(...details),
     onVictory: (winner, loser) => {
       for (const [id, by] of [[winner, CONTENT.porte.revolution.victory], [loser, CONTENT.porte.revolution.defeat]]) {
         const realm = realms.find((r) => r.nation.id === id);
@@ -134,24 +224,30 @@
     }
   });
 
-  /** Why the head of state cannot, or will not, begin or end a war now, or '' if they can. */
+  const talks = makePeaceTalks({
+    state, realms, warfare, isPlayer, seasonOf,
+    change: (...details) => change(...details),
+    changePrestige: (...details) => changePrestige(...details),
+    trim: (realm) => trim(realm),
+    offices: { state: EMPEROR, foreign: FOREIGN }
+  });
+
+  /** Why the head of state cannot, or will not, begin a war now, or why the Foreign Minister cannot ask for peace, or '' if they can. */
   function warObstacle(realm, enemy) {
     const { war } = CONTENT;
     const isOurs = isPlayer(realm, EMPEROR);
+    if (warfare.warOf(realm.nation.id, enemy)) return talks.obstacle(realm, enemy);
     if (realm.hasDecreed) return isOurs ? 'One decree each season' : 'The Head of State has given a decree already';
     if (realm.prestige < war.prestige) return isOurs ? 'Not enough Prestige' : 'The Head of State has too little Prestige';
-    const now = warfare.warOf(realm.nation.id, enemy);
-    if (now) return warfare.wouldTalk(now, enemy) ? '' : 'The enemy does not want peace yet';
     if (warfare.areAllies(realm.nation.id, enemy)) return 'They are our ally';
     return !isOurs && CONTENT.statistics[realm.nation.id].stability < war.calm ? 'The Head of State wants a Stability of ' + war.calm + ' first' : '';
   }
-  /** Begins a war, or ends it if there is one. Returns what has happened, in words. */
+  /** Begins a war, or asks for peace if there is one. Returns what has happened, in words. */
   function decideWar(realm, enemy) {
     if (warObstacle(realm, enemy)) return '';
+    if (warfare.warOf(realm.nation.id, enemy)) return talks.ask(realm, enemy);
     realm.hasDecreed = true;
     changePrestige(realm, -CONTENT.war.prestige);
-    const now = warfare.warOf(realm.nation.id, enemy);
-    if (now) return warfare.makePeace(now).text;
     warfare.declare(realm.nation.id, enemy);
     return nationOf(realm.nation.id).short + ' is at war with ' + nationOf(enemy).short + '.';
   }
@@ -165,6 +261,11 @@
   // --- Production ------------------------------------------------------------
 
   const pointsOf = ({ nation }) => CONTENT.production.points[nation.id];
+
+  /** Takes points away where there are most, if there is no more industry for them. */
+  function trim(realm, points = pointsOf(realm)) {
+    while (sum(points) > CONTENT.statistics[realm.nation.id].industry) points[points.indexOf(Math.max(...points))]--;
+  }
 
   function commit(realm, points) {
     CONTENT.production.points[realm.nation.id] = [...points];
@@ -197,8 +298,9 @@
   function yieldOf(realm, points) {
     const { training, heavy, morale: rules } = CONTENT.production;
     const { manpower } = CONTENT.statistics[realm.nation.id];
-    let goods = points[CONSUMER];
-    let morale = 0;
+    let goods = points[CONSUMER] - (isAtWar(realm) ? realm.blockades : 0);
+    let morale = Math.min(0, goods); // what a blockade takes and nobody made, the people miss
+    goods = Math.max(0, goods);
     for (const [count, gain] of rules[isAtWar(realm) ? 'war' : 'peace']) {
       morale += Math.floor(goods / count) * gain;
       goods %= count;
@@ -232,7 +334,8 @@
     const before = CONTENT.statistics[id].morale;
     change(id, 'morale', made.morale);
     const cheer = CONTENT.statistics[id].morale - before;
-    if (cheer) news.push('Consumer Goods: +' + cheer + ' Morale.');
+    if (cheer > 0) news.push('Consumer Goods: +' + cheer + ' Morale.');
+    if (cheer < 0) news.push('The blockade leaves the shops empty: −' + -cheer + ' Morale. More Consumer Goods would make up for it.');
     const growth = addHeavy(realm, points[HEAVY]);
     if (growth) news.push('Heavy Industry: +' + growth + ' Industrial Production, for the ' + heavy + ' points added.'
       + (isPlayer(realm, MINISTER) ? ' There is a new point to allocate.' : ''));
@@ -257,10 +360,16 @@
     return sum(forces(realm).map((units) => units[rank(quality)])) - sum(promised.map((u) => u.count));
   }
 
+  const moraleOf = ({ nation }) => CONTENT.statistics[nation.id].morale;
+  const COMFORT = 14; // the morale from which the game makes no more consumer goods
+  const SPIRIT = 6; // the game keeps at least this morale, when something costs some
+  const canBear = (realm, cost = 0) => !cost || moraleOf(realm) - cost >= SPIRIT;
+
   /** Why a directive cannot be given now, or '' if it can. */
   function obstacle(realm, directive, upgrade) {
     if (realm.used.includes(directive.id)) return 'Given already';
     if (realm.directives < costOf(realm, directive)) return 'Not enough production directives';
+    if (moraleOf(realm) < (directive.morale || 0)) return 'Not enough Morale';
     const change = directive.upgrades?.[upgrade];
     return change && free(realm, change.from) < change.count ? 'Too few ' + change.from + ' units' : '';
   }
@@ -268,6 +377,7 @@
   function give(realm, directive, upgrade = null) {
     if (obstacle(realm, directive, upgrade)) return;
     realm.directives -= costOf(realm, directive);
+    change(realm.nation.id, 'morale', -(directive.morale || 0));
     realm.used.push(directive.id);
     realm.projects.push({ id: directive.id, upgrade, left: directive.seasons });
     announce(realm, 'has chosen ' + directive.name + '!');
@@ -276,19 +386,39 @@
   /** Does what a directive promised. Returns a sentence about it. */
   function finish(realm, { id, upgrade }) {
     const directive = directiveOf(id);
-    if (directive.adds) {
-      const count = expansionOf(realm, directive);
-      realm.pool[rank(directive.adds.quality)] += count;
-      return directive.name + ': ' + plural(count, directive.adds.quality + ' unit') + ' joined the Force Pool.';
+    if (!directive.upgrades) {
+      const { adds, effects, redraw } = directive;
+      const told = [];
+      if (effects) {
+        gain(realm, effects);
+        told.push(gainsText(effects));
+      }
+      if (adds) {
+        const count = expansionOf(realm, directive);
+        realm.pool[rank(adds.quality)] += count;
+        told.push(plural(count, adds.quality + ' unit') + ' joined the Force Pool.');
+      }
+      if (redraw) {
+        for (const general of Object.values(realm.generals)) {
+          general.hand.push(drawCard(between));
+          general.hand.splice(general.hand.indexOf(Math.min(...general.hand)), 1);
+          if (general.play && !general.hand.includes(general.play)) delete general.play;
+        }
+        told.push('Every commander drew a Battle Card, and discarded their lowest.');
+      }
+      if (effects?.industry && isPlayer(realm, MINISTER)) told.push('There is a new point to allocate.');
+      return directive.name + ': ' + told.join(' ');
     }
     const { count, from, to } = directive.upgrades[upgrade];
-    for (let i = 0; i < count; i++) {
-      // One at a time, from wherever there are most of them
+    let done = 0;
+    for (; done < count; done++) {
+      // One at a time, from wherever there are most of them. Some may have fallen since the order was given
       const units = forces(realm).reduce((a, b) => (b[rank(from)] > a[rank(from)] ? b : a));
+      if (units[rank(from)] < 1) break;
       units[rank(from)]--;
       units[rank(to)]++;
     }
-    return directive.name + ': ' + count + ' ' + from + ' units are now ' + to + '.';
+    return directive.name + ': ' + (done ? plural(done, from + ' unit') + (done === 1 ? ' is now ' : ' are now ') + to : 'there are no ' + from + ' units left to upgrade') + '.';
   }
 
   // --- The army --------------------------------------------------------------
@@ -371,19 +501,30 @@
   const nationOf = (id) => nations.find((n) => n.id === id);
   const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
   const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
-  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id));
+  const isAlly = (realm, alliance) => CONTENT.alliances.some((a) => a.name === alliance && a.members.includes(realm.nation.id));
+  /** Whether what an ambition changes can still be: no pact with an enemy, or with a nation that is gone, and no land that has changed hands. */
+  function isPossible(realm, { effects }) {
+    return effects.every(({ members = [], renew, protect: weak, provinces: names = [] }) => {
+      if (renew && !isAlly(realm, renew)) return false;
+      const all = [...new Set([...members, ...(renew ? CONTENT.alliances.find((a) => a.name === renew).members : []), ...(weak ? [realm.nation.id, weak] : [])])];
+      return all.every((id) => nationOf(id).provinces.length) && !CONTENT.wars.some((w) => w.members.every((id) => all.includes(id)))
+        && provinces.every((v) => !names.includes(v.name) || v.nation === v.home);
+    });
+  }
+  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && isPossible(realm, a));
   /** Every attempt at an ambition, the newest first: { ambition, turn, isSuccess }. */
   const attemptsOf = (realm) => [...realm.failures.map((f) => ({ ...f, isSuccess: false })), ...realm.fulfilled.map((f) => ({ ...f, isSuccess: true }))]
     .sort((a, b) => b.turn - a.turn)
     .map(({ id, turn, isSuccess }) => ({ ambition: ambitionsOf(realm).find((a) => a.id === id), turn, isSuccess }));
 
   /** Whether a bonus or a penalty applies now. */
-  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry }) {
+  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry, answered }) {
     const year = yearOf(state.turn);
     if (from) return year >= from;
     if (before) return year < before;
     if (allies) return CONTENT.alliances.some((a) => allies.every((id) => a.members.includes(id)));
     if (fulfilled) return hasFulfilled(realms.find((r) => r.nation.id === fulfilled[0]), fulfilled[1]);
+    if (answered) return state.answers[answered[0]]?.[answered[1]] === answered[2];
     if (law) return realms.find((r) => r.nation.id === law[0]).laws.some((l) => l.id === law[1]);
     if (ruled) return navies.getSeas().find((s) => s.id === ruled[0]).ruler === ruled[1];
     const porteRealm = realms.find((r) => r.porte);
@@ -434,10 +575,14 @@
   /** The turn from which an ambition that has failed can be tried again, or 0 if it does not have to wait. */
   const waitOf = (realm, { id }) => (realm.setbacks[id] > state.turn ? realm.setbacks[id] : 0);
 
+  /** Why an ambition cannot be paid for, or ''. */
+  const ambitionObstacle = (realm, { cost, morale = 0 }) => (realm.political < cost ? 'Not enough political directives' : moraleOf(realm) < morale ? 'Not enough Morale' : '');
+
   /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if it cannot be tried now. */
   function attempt(realm, ambition) {
-    if (realm.political < ambition.cost || hasFulfilled(realm, ambition.id) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
+    if (ambitionObstacle(realm, ambition) || !openAmbitions(realm).includes(ambition) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
     realm.political -= ambition.cost;
+    change(realm.nation.id, 'morale', -(ambition.morale || 0));
     const roll = between([1, 6]);
     const bonus = bonusOf(realm, ambition);
     if (isWonOver(realm, ambition)) realm.visit = '';
@@ -463,6 +608,9 @@
   /** The peoples of a realm, with their mood now. */
   const peopleOf = (realm) => (chamberOf(realm)?.peoples || []).map((p, i) => ({ ...p, mood: realm.moods[i] }));
   const moodOf = (realm, people) => peopleOf(realm).find((p) => p.id === people).mood;
+  /** What a nation calls its parliament and what belongs to it. */
+  const wordsOf = (realm) => ({ ...parliament.words, ...chamberOf(realm).words });
+  const moodName = (realm, mood) => (mood === 1 ? wordsOf(realm).worst : parliament.moods[mood - 1]);
   const billOf = (realm, id) => chamberOf(realm).bills.find((b) => b.id === id);
 
   /** Changes the mood of a people. Returns by how much. */
@@ -478,12 +626,20 @@
   const dueOf = ({ due }) => due?.find((year) => yearOf(state.turn) <= year && yearOf(state.turn) >= year - NOTICE);
   const passedFrom = (realm, { id }, year) => realm.laws.some((law) => law.id === id && yearOf(law.turn) >= year);
 
+  /** What a bill needs, as [text, whether it is so now]. */
+  const needsOf = (realm, { needs = {} }) => Object.entries(needs).map(([what, need]) => {
+    if (what === 'war') return [need ? 'At war' : 'At peace', isAtWar(realm) === need];
+    const { atMost = Infinity, atLeast = -Infinity } = need;
+    const value = CONTENT.statistics[realm.nation.id][what];
+    return [LABELS[what] + ' ' + (need.atMost ? atMost + ' or less' : atLeast + ' or more'), value <= atMost && value >= atLeast];
+  });
+
   /** Whether a bill can be put to the vote now. */
   function isUp(realm, bill) {
     const { from, until, when, after, again, due, sultan, constitution } = bill;
     if (realm.porte && ((sultan && porteRules.isFree(realm)) || (constitution && !porteRules.isFree(realm)))) return false;
     const year = yearOf(state.turn);
-    if (year < from || year > until || (after && !hasFulfilled(realm, after))) return false;
+    if (year < from || year > until || (after && !hasFulfilled(realm, after)) || needsOf(realm, bill).some(([, isSo]) => !isSo)) return false;
     if (when && !(when.atMost ? moodOf(realm, when.people) <= when.atMost : moodOf(realm, when.people) >= when.atLeast)) return false;
     if (due) return Boolean(dueOf(bill)) && !passedFrom(realm, bill, dueOf(bill) - NOTICE);
     if (when?.atMost && moodOf(realm, when.people) === 1) return true; // there is always something to do about a riot
@@ -495,7 +651,7 @@
   /** Why a bill is up now, or by when it must pass, in a few words. */
   function billNote(realm, { when, due, ...bill }) {
     if (due) return 'By the end of ' + dueOf({ due });
-    if (!when) return bill.from && bill.from > CONTENT.production.year ? 'Since ' + bill.from : '';
+    if (!when) return [...(bill.from > CONTENT.production.year ? ['Since ' + bill.from] : []), ...needsOf(realm, bill).map(([text]) => text)].join(' · ');
     const { name } = peopleOf(realm).find((p) => p.id === when.people);
     return name + ' ' + (when.atMost ? when.atMost + ' or less' : when.atLeast + ' or more');
   }
@@ -514,12 +670,12 @@
   /** What a bill, a minister or a decision changes, in words. */
   function gainsText(effects) {
     const signed = (n, text) => (n > 0 ? '+' : '−') + Math.abs(n) + ' ' + text;
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    const { heavy, ships, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
     if (reform) return 'The constitution comes back. ' + gainsText(constitutionOf().effects) + ' Every people is happier: +1 Mood. There will be no revolution.';
     const porteRealm = realms.find((realm) => realm.porte);
     const named = (id) => Object.values(parliament.nations).flatMap((n) => n.peoples).find((p) => p.id === id).name;
     const parts = [...Object.entries({ ...LABELS, ...SPOILS, ...TREASURY }).filter(([key]) => effects[key] && (!TREASURY[key] || porteRules.counts(porteRealm, key))).map(([key, label]) => signed(effects[key], label)),
-      ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
+      ...(heavy ? [signed(heavy, 'points of Heavy Industry')] : []), ...(ships ? [signed(ships, 'Ship Points')] : []), ...(units ? [signed(units[1], units[0] + ' units')] : []),
       ...(prestige ? [signed(prestige, 'Prestige')] : []), ...Object.entries(moods).map(([id, by]) => named(id) + ' ' + signed(by, 'Mood')),
       ...Object.entries(loyalty).map(([office, by]) => office + ' ' + signed(by, 'Loyalty')), ...(favor ? ['his ' + signed(favor, 'Favor')] : []),
       ...(visit ? ['+1 to the next ambition that involves ' + nationOf(visit).short] : [])];
@@ -530,7 +686,7 @@
 
   /** Gives a realm what `gainsText` tells of. */
   function gain(realm, effects) {
-    const { heavy, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
+    const { heavy, ships, units, prestige, moods = {}, loyalty = {}, favor, visit, reform } = effects;
     if (reform) {
       enact(realm, constitutionOf(), 'has issued an edict: ' + constitutionOf().name + '.');
       Object.assign(realm.porte, { suspicion: 0, revolution: 0 });
@@ -539,6 +695,7 @@
     for (const kind of Object.keys(SPOILS)) realm[kind] = Math.max(0, Math.min(MOST, realm[kind] + (effects[kind] || 0)));
     if (realm.porte) for (const what of Object.keys(TREASURY)) if (effects[what]) porteRules.add(realm, what, effects[what]);
     if (heavy) addHeavy(realm, heavy);
+    if (ships) realm.navy.points = Math.min(MOST, realm.navy.points + ships);
     if (units) realm.pool[rank(units[0])] += units[1];
     if (prestige) changePrestige(realm, prestige);
     for (const [people, by] of Object.entries(moods)) sway(realm, people, by);
@@ -559,7 +716,7 @@
     const isPassed = isDecree || roll + bonus >= parliament.success;
     if (isDecree) change(realm.nation.id, 'stability', -parliament.decree);
     if (!isPassed) return { roll, bonus, isPassed };
-    enact(realm, bill, 'has passed a bill' + (isDecree ? ' by emergency decree' : '') + ': ' + bill.name + '.');
+    enact(realm, bill, (isDecree ? wordsOf(realm).news : 'has passed a bill') + ': ' + bill.name + '.');
     return { roll, bonus, isPassed };
   }
 
@@ -584,14 +741,14 @@
       gain(realm, bill.late);
       news.push(bill.name + ': it did not pass in time. ' + billText({ effects: bill.late }));
     }
-    for (const { name } of peopleOf(realm).filter((p) => p.mood === 1)) {
+    for (const { name, riots = 'are rioting' } of peopleOf(realm).filter((p) => p.mood === 1)) {
       change(id, 'stability', -parliament.riot);
-      news.push('The ' + name + ' are rioting: −' + parliament.riot + ' Stability.');
+      news.push('The ' + name + ' ' + riots + ': −' + parliament.riot + ' Stability.');
     }
     const by = parliament.drift[between([1, 6])];
     if (by) {
       const { id: people, name } = peopleOf(realm)[between([0, realm.moods.length - 1])];
-      if (sway(realm, people, by)) news.push('The ' + name + ' are ' + (by > 0 ? 'happier' : 'less happy') + ' than they were: ' + parliament.moods[moodOf(realm, people) - 1] + '.');
+      if (sway(realm, people, by)) news.push('The ' + name + ' are ' + (by > 0 ? 'happier' : 'less happy') + ' than they were: ' + moodName(realm, moodOf(realm, people)) + '.');
     }
     return news;
   }
@@ -603,8 +760,11 @@
     changePrestige: (...details) => changePrestige(...details),
     pointsFor: (realm) => pointsOf(realm)[SHIPS],
     addHeavy, hostsOf: (realm) => hostsOf(realm),
-    winOver: (realm, id) => { realm.visit = id; }
+    winOver: (realm, id) => { realm.visit = id; },
+    commandWar: (realm) => seaWar.command(realm),
+    goHome: (realm) => seaWar.goHome(realm)
   });
+  const seaWar = makeSeaWar({ realms, navies, change, announce, between, nameOf: (id) => nationOf(id).short, changePrestige: (...details) => changePrestige(...details) });
 
   // --- The crown -------------------------------------------------------------
 
@@ -719,8 +879,6 @@
       gain(realm, yearly);
       news.push(name + ': ' + gainsText(yearly));
     }
-    const tired = !isPlayer(realm, EMPEROR) && CONTENT.statistics[realm.nation.id].morale <= TROUBLE && warfare.enemiesOf(realm.nation.id).find((id) => !warObstacle(realm, id));
-    if (tired) news.push(decideWar(realm, tired));
     if (!isPlayer(realm, EMPEROR) && CONTENT.statistics[realm.nation.id].stability <= TROUBLE && !decreeObstacle(realm, 'tour')) {
       goOnTour(realm);
       news.push('The Head of State has toured the country: ' + gainsText(crown.tour.effects));
@@ -736,6 +894,7 @@
     // Industry that has been added since 1900 is not put back into industry, which would grow faster and faster
     const others = [SUPPLY, CONSUMER];
     for (let i = 0; sum(points) < CONTENT.statistics[realm.nation.id].industry; i++) points[others[i % others.length]]++;
+    trim(realm, points);
     if (!canDraft(realm)) {
       // Some manpower is left for other uses
       const spare = points[TRAINING];
@@ -747,7 +906,7 @@
     const raise = (kind, wanted) => {
       while (points[kind] < wanted) {
         const most = points.reduce((best, n, i) => (i < PRODUCTION && n > points[best] ? i : best), 0);
-        if (!points[most]) break;
+        if (!points[most] || most === kind) break;
         points[most]--;
         points[kind]++;
       }
@@ -764,6 +923,27 @@
     // What the head of state asks for
     if (wishOf(realm, FOREIGN)) raise(POLITICAL, 2);
     if (wishOf(realm, STAFF)) raise(MILITARY, 2);
+    if (moraleOf(realm) >= COMFORT) {
+      // The people have enough. A point of it builds ships, half of the rest trains men, while there are any, and logistics gets what is left
+      const spare = points[CONSUMER];
+      const ships = Math.min(1, spare);
+      const drill = canDraft(realm) ? Math.ceil((spare - ships) / 2) : 0;
+      points[CONSUMER] = 0;
+      points[SHIPS] += ships;
+      points[TRAINING] += drill;
+      points[SUPPLY] += spare - ships - drill;
+    }
+    if (isAtWar(realm)) {
+      if (moraleOf(realm) < COMFORT) raise(CONSUMER, realm.blockades);
+      if (!realm.political) raise(POLITICAL, CONTENT.war.peace.directives); // for terms of peace
+      if (isPlayer(realm, HEAD)) {
+        raise(SUPPLY, 1); // a train for the player's armies, even if directives have to wait
+        if (!points[SUPPLY] && points[PRODUCTION]) {
+          points[PRODUCTION]--;
+          points[SUPPLY]++;
+        }
+      }
+    }
     const wish = CONTENT.production.kinds.indexOf(wishOf(realm, MINISTER));
     while (wish >= 0 && points[wish] < Math.min(FIRM, sum(points))) {
       points[points.reduce((best, n, i) => (i !== wish && (best < 0 || n > points[best]) ? i : best), -1)]--;
@@ -777,7 +957,7 @@
     for (const directive of openDirectives(realm)) {
       const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
       const upgrade = choices.find((i) => !obstacle(realm, directive, i));
-      if (upgrade === undefined || (realm !== mine() && Math.random() > HASTE)) continue;
+      if (upgrade === undefined || !canBear(realm, directive.morale) || (realm !== mine() && Math.random() > HASTE)) continue;
       give(realm, directive, upgrade);
       news.push('The Armaments Minister has ordered ' + directive.name + '.');
     }
@@ -794,7 +974,7 @@
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
-    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before)))));
+    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => !ambitionObstacle(realm, a) && canBear(realm, a.morale) && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before || b.answered)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
@@ -802,12 +982,16 @@
   /** How badly a bill is needed: the lower, the more. */
   const needOf = (realm, bill) => Math.min(6, ...bill.pleases.map((p) => moodOf(realm, p))) - (bill.due ? 2 : 0);
 
+  /** The bills that do not cost more morale than the game would pay. */
+  const bearableBills = (realm) => openBills(realm).filter(({ effects }) => canBear(realm, Math.max(0, -(effects.morale || 0))));
+
   /** Puts a bill to the vote each spring, and whenever a people is angry: for the unhappiest that one would please. Returns sentences. */
   function actAsPremier(realm) {
     const wish = wishOf(realm, PREMIER);
     if (realm.porte) return porteRules.actAsVizier(realm, wish);
-    const pleasing = openBills(realm).filter((b) => b.pleases.includes(wish));
-    const open = pleasing.length ? pleasing : openBills(realm);
+    const bearable = bearableBills(realm);
+    const pleasing = bearable.filter((b) => b.pleases.includes(wish));
+    const open = pleasing.length ? pleasing : bearable;
     if (!open.length || (!pleasing.length && state.turn % SEASONS.length && Math.min(...realm.moods) > 2)) return [];
     const bill = open.reduce((best, b) => (needOf(realm, b) < needOf(realm, best) ? b : best));
     return [vote(realm, bill, false).isPassed ? 'The Head of Government has passed a bill: ' + bill.name + '. ' + billText(bill)
@@ -848,8 +1032,16 @@
     return news;
   }
 
+  /** Whether a great power of the game has lost all its land. */
+  const isGone = (realm) => realm !== mine() && !realm.nation.provinces.length;
+
   /** Ends the season for a realm, before the next one comes. Returns sentences. */
   function closeSeason(realm) {
+    if (isGone(realm)) {
+      // What it still had at sea goes with it
+      for (const fleet of realm.navy.fleets) fleet.ships.fill(0);
+      return [];
+    }
     if (!isPlayer(realm, HEAD)) actAsHead(realm);
     const news = deliver(realm);
     const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
@@ -867,6 +1059,7 @@
 
   /** Begins a season for a realm. Returns sentences. */
   function openSeason(realm) {
+    if (isGone(realm)) return [];
     for (const project of realm.projects) project.left--;
     const done = realm.projects.filter((p) => p.left <= 0);
     realm.projects = realm.projects.filter((p) => p.left > 0);
@@ -883,16 +1076,28 @@
 
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
+    const supplied = realms.filter((r) => freeTrains(r.nation)); // whose trains have not all carried an army
     restArmies();
-    const fought = warfare.resolve().filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
+    const unanswered = closeWorld();
+    const toldOf = (reports) => reports.filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
+    const fought = toldOf([...talks.close(), ...seaWar.resolve(), ...warfare.resolve()]);
     const before = realms.map(closeSeason);
     state.turn++;
+    runWorld();
     const after = realms.map(openSeason);
+    // Answers come once the Armaments Ministers have assigned the directives of the season
+    for (const { id, turn } of state.happened) if (turn === state.turn) hearWorld(worldEventOf(id));
     const i = realms.indexOf(mine());
+    const offers = toldOf(talks.open());
+    warfare.recall();
     warfare.drawCards();
+    seaWar.drawCards();
+    const fed = supplied.map((r) => [r, [...warfare.supply(r.nation), ...seaWar.supply(r)]]).find(([r]) => r === mine())?.[1] || [];
+    const trains = fed.length && isPlayer(mine(), isLed(mine().nation) ? HEAD : ADMIRAL) ? ['Unused trains brought supplies. 1 more Battle Card each: ' + fed.join(', ') + '.'] : [];
     warfare.levy();
     warfare.marchArmies();
-    return [...fought, ...before[i], ...after[i]];
+    const marching = isLed(mine().nation) ? warfare.followOrders(mine().nation) : [];
+    return [...unanswered, ...fought, ...before[i], ...after[i], ...offers, ...trains, ...marching];
   }
 
   // --- Saving ----------------------------------------------------------------
@@ -908,8 +1113,6 @@
   const areCounts = (list, length) => Array.isArray(list) && list.length === length && list.every(isCount);
 
   function restoreCourt(realm, kept) {
-    if (isCount(kept.prestige) && kept.prestige <= crown.prestige.most) realm.prestige = kept.prestige;
-    realm.hasDecreed = Boolean(kept.hasDecreed);
     for (const office of Object.keys(realm.loyalty)) {
       if (peopleFor(realm, office).some((p) => p.id === kept.ministers?.[office])) realm.ministers[office] = kept.ministers[office];
       if (kept.loyalty?.[office] >= 1 && kept.loyalty[office] <= 6) realm.loyalty[office] = kept.loyalty[office];
@@ -952,8 +1155,11 @@
     navies.restore(realm, kept.navy);
     const plans = CONTENT.warOffice.plans[id] || [];
     realm.hasMoved = Boolean(kept.hasMoved);
+    if (isCount(kept.blockades)) realm.blockades = kept.blockades;
     realm.hasVoted = Boolean(kept.hasVoted);
     if (realm.porte) porteRules.restore(realm, kept.porte);
+    if (isCount(kept.prestige) && kept.prestige <= crown.prestige.most) realm.prestige = kept.prestige; // every nation has it, with a court or without
+    realm.hasDecreed = Boolean(kept.hasDecreed);
     if (crownOf(realm)) restoreCourt(realm, kept);
     if (areCounts(kept.moods, realm.moods.length) && kept.moods.every((m) => m >= 1 && m <= parliament.moods.length)) realm.moods = kept.moods;
     if (Array.isArray(kept.laws) && chamberOf(realm)) realm.laws = kept.laws.filter((law) => isCount(law?.turn) && billOf(realm, law.id));
@@ -991,29 +1197,42 @@
     // What ambitions have changed follows from them. Statistics change in other ways too, so they are saved since V0.15.0
     realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
+    if (Array.isArray(kept?.happened)) state.happened = kept.happened.filter((e) => isCount(e?.turn) && worldEventOf(e.id));
+    if (Array.isArray(kept?.unread)) state.unread = kept.unread.filter(hasHappened);
+    for (const { id } of state.happened) {
+      reform(worldEventOf(id));
+      if (kept.answers?.[id]) state.answers[id] = kept.answers[id];
+    }
+    if (Array.isArray(kept?.broken)) state.broken = kept.broken.filter((b) => nationOf(b?.member));
+    talks.breakAlliances(state.broken);
     restoreStatistics(kept);
     warfare.restore(kept?.warfare);
+    for (const realm of realms) talks.restore(realm, kept?.realms?.[realm.nation.id] || {});
   }
 
   // What the windows do is always for the player's realm
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
-      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
+      state, join, mine, open, canLead, recall: warfare.recall, getPrizes: warfare.getPrizes, prospectOf: warfare.prospectOf, ordersFor: warfare.ordersFor, orderText: warfare.orderText, orderArmy: warfare.orderArmy, generalOf: warfare.generalOf, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getAttempts: attemptsOf, attempt,
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, ambitionObstacle, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
+        openEvents, responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
+        talksWith: talks.talksWith, judgeTerms: talks.judge, proposePeace: talks.propose, getPetition: talks.getPetition, approvalObstacle: talks.approvalObstacle, decidePetition: talks.decide, getOffer: talks.getOffer, replyToOffer: talks.reply,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
         openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
         openProjects: navies.openProjects, projectObstacle: navies.projectObstacle, beginProject: navies.beginProject, tryProject: navies.tryProject, openAdvances: navies.openAdvances, buyAdvance: navies.buyAdvance,
+        getFronts: seaWar.frontsOf, setTactic: seaWar.setTactic, setHunt: seaWar.setHunt, leaderOf: seaWar.leaderOf, playNavalCards: seaWar.playCards, getBlockades: (realm) => (isAtWar(realm) ? realm.blockades : 0), huntChance: seaWar.huntChance,
+        getLandings: (realm, army) => warfare.landingsOf(army), land: (realm, army, province) => warfare.land(army, province),
         getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))
     }

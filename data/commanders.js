@@ -13,3 +13,16 @@ window.CONTENT.commanders = {
     'Fifth Army': { rank: 'Marshal', name: 'Selim Cevdet Pasha' } // made up: we found no source for who it was in 1900
   }
 };
+
+/* Who leads the fleets, by the name of the fleet. Those of the Ottoman Empire are made up. */
+window.CONTENT.admirals = {
+  austria: {
+    'Battle Fleet': 'Rear Admiral Rudolf Montecuccoli',
+    'Cruiser Squadron': 'Rear Admiral Julius von Ripper',
+    'Destroyer Squadron': 'Rear Admiral Constantin von Pott'
+  },
+  ottoman: {
+    'Fleet of the Golden Horn': 'Vice Admiral Halil Nuri Pasha',
+    'Aegean Squadron': 'Rear Admiral Hakkı Sabri Pasha'
+  }
+};

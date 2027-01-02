@@ -3,14 +3,21 @@
  * It is given what it needs by campaign.js.
  */
 (() => {
-  const { CONTENT, project } = window.GAME;
+  const { CONTENT, project, nations, drawCard } = window.GAME;
   const { navy: rules } = CONTENT;
 
-  const newNavy = (id) => ({
+  function newAdmiral(between) {
+    const { command: range, spare } = rules.war.admirals;
+    const command = between(range);
+    return { command, hand: Array.from({ length: command + spare }, () => drawCard(between)) }; // `play`, if given: the cards for the next battle
+  }
+
+  const newNavy = (id, between) => ({
     points: 0, // ship points that no ship has used yet
     building: [], // ships under construction: { ship (its id), paid (ship points), age (seasons), fleet (its name) }
     fleets: structuredClone(rules.fleets[id]).map((fleet) => ({
       ...fleet,
+      admiral: newAdmiral(between),
       hasSailed: false,
       order: 'patrol', // what it does this season
       host: '', // the power it visits, if that is its order
@@ -22,10 +29,12 @@
     project: null, // the one under way: { id, left (seasons) }
     hasTried: [], // the ids of the projects tried for this season
     advances: [], // the ids of those that have been bought
+    tactic: '', // how its ships fight in a battle, or '' if the admirals decide
+    hunt: 'ships', // what its submarines look for: 'ships' or 'trade'
     launched: {} // how many of each ship have been built
   });
 
-  function makeNavies({ state, realms, yearOf, announce, changePrestige, hasFulfilled, pointsFor, addHeavy, hostsOf, winOver, between }) {
+  function makeNavies({ state, realms, yearOf, announce, changePrestige, hasFulfilled, pointsFor, addHeavy, hostsOf, winOver, between, commandWar, goHome }) {
     const ESCORT = rules.ships.findIndex((s) => s.escorts);
     const BATTLESHIP = rules.ships.findIndex((s) => s.id === 'battleship');
     const TRAINING = 0.5; // what a fleet in training is worth
@@ -48,17 +57,20 @@
     /** How many of some ships are large enough to be escorted. */
     const largeOf = (ships) => sum(ships.filter((_, i) => rules.ships[i].strength >= LARGE));
     /** What a fleet is worth in its sea, without its escorts: old battleships are outdated where others have dreadnoughts, and its side has none. */
-    function fleetStrength(realm, { sea, ships, order, skill }) {
+    function fleetStrength(realm, { sea, ships, order, skill }, isAll = false) {
+      if (order === 'harbor' && !isAll) return 0;
       const isBehind = !shipsIn(realm, sea)[DREADNOUGHT] && realms.some((r) => r !== realm && shipsIn(r, sea)[DREADNOUGHT]);
       const worth = sum(ships.map((n, i) => n * ((isBehind && rules.ships[i].outdated) || rules.ships[i].strength)));
       const guns = has(realm, 'gunnery') ? Math.floor(ships[BATTLESHIP] / projectOf('gunnery').pair) : 0;
       return (worth && worth + guns + skill) * (order === 'train' ? TRAINING : 1);
     }
-    /** What the fleets of a realm are worth together in a sea. Those in training have no part in escorting. */
-    function strengthIn(realm, sea) {
+    /** Whether a fleet hides from the enemy. */
+    const isAway = ({ order }) => order === 'harbor';
+    /** What the fleets of a realm are worth together in a sea. Those in training have no part in escorting. With `isAll`, those in harbor count too. */
+    function strengthIn(realm, sea, isAll = false) {
       const fleets = realm.navy.fleets.filter((f) => f.sea === sea);
-      const ready = add(fleets.filter((f) => f.order !== 'train'));
-      return sum(fleets.map((f) => fleetStrength(realm, f))) + Math.min(ready[ESCORT], largeOf(ready)) * rules.ships[ESCORT].escorts;
+      const ready = add(fleets.filter((f) => f.order !== 'train' && (isAll || !isAway(f))));
+      return sum(fleets.map((f) => fleetStrength(realm, f, isAll))) + Math.min(ready[ESCORT], largeOf(ready)) * rules.ships[ESCORT].escorts;
     }
     /** Who has ships in a sea, the strongest first, and the id of who rules it, or ''. */
     function standing(sea) {
@@ -71,14 +83,24 @@
 
     const NEAR = 120; // world units: a port further than this from every shore is on some other water
     const shores = rules.seas.flatMap((sea) => sea.shores.map((at) => ({ sea: sea.id, ...project(...at) })));
-    /** The seas that a province has ports on. */
-    const coastsOf = (province) => [...new Set(province.cities.filter((c) => c.port).map((c) => {
+    const findCoasts = (province) => [...new Set(province.cities.filter((c) => c.port).map((c) => {
       const far = (s) => Math.hypot(s.x - c.x, s.y - c.y);
       const nearest = shores.reduce((a, b) => (far(b) < far(a) ? b : a));
       return far(nearest) <= NEAR ? nearest.sea : '';
     }).filter(Boolean))];
+    const coasts = new Map(); // they never change
+    /** The seas that a province has ports on. */
+    function coastsOf(province) {
+      if (!coasts.has(province)) coasts.set(province, findCoasts(province));
+      return coasts.get(province);
+    }
     /** What ruling a sea adds to the strength of a nation in a battle on its coast. */
     const gunsFor = (id, province) => (!(realmOf(province.nation.id) && has(realmOf(province.nation.id), 'fortress')) && coastsOf(province).some((sea) => standing(sea).ruler === id) ? rules.guns : 0);
+
+    const enemiesOf = (id) => CONTENT.wars.filter((w) => w.members.includes(id)).map((w) => w.members.find((m) => m !== id));
+    const hasCoast = (id, sea) => nations.find((n) => n.id === id).provinces.some((v) => coastsOf(v).includes(sea));
+    /** How much stronger a realm is than an enemy in a sea. With `superiority` it commands it. */
+    const leadOver = (realm, enemy, sea) => strengthIn(realm, sea) - (realmOf(enemy) ? strengthIn(realmOf(enemy), sea) : 0);
 
     // --- Fleets --------------------------------------------------------------
 
@@ -101,6 +123,13 @@
     function orderObstacle(realm, fleet, id) {
       if (fleet.hasSailed) return 'It has sailed this season';
       if (!sum(fleet.ships)) return 'It has no ships';
+      if (orderOf(id).war) {
+        const enemies = enemiesOf(realm.nation.id);
+        if (!enemies.length) return 'We are at peace';
+        if (id === 'engage') return enemies.some((e) => realmOf(e) && sum(shipsIn(realmOf(e), fleet.sea))) ? '' : 'No enemy ships here';
+        if (id === 'blockade' && !enemies.some((e) => hasCoast(e, fleet.sea))) return 'No enemy coast here';
+        return id !== 'blockade' || enemies.some((e) => hasCoast(e, fleet.sea) && leadOver(realm, e, fleet.sea) >= rules.superiority) ? '' : 'You are not ' + rules.superiority + ' stronger than the enemy here';
+      }
       if (id === 'train' && fleet.skill >= orderOf(id).most) return 'Its crews are as good as they get';
       if ((id === 'train' || id === 'trade') && !fleetStrength(realm, fleet)) return 'Destroyers cannot do that alone';
       if (id === 'flag' && !portsOf(realm, fleet).length) return 'No power here matters to our ambitions';
@@ -119,7 +148,8 @@
       const news = [];
       for (const fleet of realm.navy.fleets) {
         const { name, order } = fleet;
-        const { seasons, most, heavy } = orderOf(order);
+        const { seasons, most, heavy, war } = orderOf(order);
+        if (war && !enemiesOf(realm.nation.id).length) fleet.order = 'patrol';
         if (order === 'train' && ++fleet.drill >= seasons) {
           fleet.drill = 0;
           fleet.skill++;
@@ -263,8 +293,14 @@
 
     /** What the fleets of the game do: they train or protect trade, if that does not change who rules their sea. */
     function commandFleets(realm) {
+      if (enemiesOf(realm.nation.id).length) {
+        commandWar(realm);
+        return;
+      }
+      goHome(realm);
       for (const fleet of realm.navy.fleets) {
         fleet.order = 'patrol';
+        if (fleet.hasSailed) continue;
         const { ruler } = standing(fleet.sea);
         for (const id of ['train', 'trade']) {
           if (fleet.order !== 'patrol' || orderObstacle(realm, fleet, id)) continue;
@@ -330,9 +366,14 @@
         if (!old || !seaOf(old.sea) || !Array.isArray(old.ships) || !old.ships.every(isCount)) continue;
         const count = (key) => (isCount(old[key]) ? old[key] : 0);
         Object.assign(fleet, { drill: count('drill'), skill: count('skill'), guarded: count('guarded') }); // since V0.23.0
+        const { command, hand, play } = old.admiral || {}; // since V0.28.1
+        const areCards = (list) => Array.isArray(list) && list.every((c) => isCount(c) && c > 0 && c <= CONTENT.war.odds.length);
+        if (isCount(command) && command && areCards(hand)) fleet.admiral = { command, hand, ...(areCards(play) ? { play } : {}) };
         if (orderOf(old.order) && (old.order !== 'flag' || realmOf(old.host))) Object.assign(fleet, { order: old.order, host: old.host });
         Object.assign(fleet, { sea: old.sea, hasSailed: Boolean(old.hasSailed), ships: fleet.ships.map((_, i) => old.ships[i] || 0) });
       }
+      if (rules.war.tactics.some((t) => t.id === kept.tactic)) navy.tactic = kept.tactic;
+      if (kept.hunt === 'trade') navy.hunt = 'trade';
       if (Array.isArray(kept.building)) navy.building = kept.building.filter((b) => shipOf(b?.ship) && isCount(b.paid) && isFleet(b.fleet)).map((b) => ({ ...b, age: isCount(b.age) ? b.age : b.paid })); // ships have an age since V0.24.0
       if (Array.isArray(kept.advances)) navy.advances = kept.advances.filter((id) => rules.advances.some((a) => a.id === id));
       if (Array.isArray(kept.hasTried)) navy.hasTried = kept.hasTried.filter(projectOf);
@@ -341,7 +382,7 @@
       for (const { id } of rules.ships) if (isCount(kept.launched?.[id])) navy.launched[id] = kept.launched[id];
     }
 
-    return { getSeas, strengthIn, fleetStrength, gunsFor, portsOf, orderObstacle, giveOrder, knownShips, slipsOf, openProjects, projectObstacle, beginProject, tryProject, isUndersea, getUndersea, openAdvances, buyAdvance, coastsOf, routesOf, sail, shipsOf, incomeOf, openShips, shipObstacle, layDown, build, actAsAdmiral, restore };
+    return { isAway, enemiesOf, hasCoast, leadOver, hasFortress: (id) => Boolean(realmOf(id)) && has(realmOf(id), 'fortress'), getSeas, strengthIn, fleetStrength, gunsFor, portsOf, orderObstacle, giveOrder, knownShips, slipsOf, openProjects, projectObstacle, beginProject, tryProject, isUndersea, getUndersea, openAdvances, buyAdvance, coastsOf, routesOf, sail, shipsOf, incomeOf, openShips, shipObstacle, layDown, build, actAsAdmiral, restore };
   }
 
   Object.assign(window.GAME, { newNavy, makeNavies });

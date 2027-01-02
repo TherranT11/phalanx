@@ -22,6 +22,7 @@
     <div id="tools">
       <span class="figure"><span class="long">National </span>Morale: <b id="morale"></b></span>
       <span class="figure"><span class="long">National </span>Stability: <b id="stability"></b></span>
+      <span class="figure" hidden><span class="long">National </span>Prestige: <b id="prestige"></b></span>
       <span id="revolution" class="figure" hidden>Revolution: <b></b></span>
       <button id="btnOut" type="button" aria-label="Zoom out">−</button>
       <button id="btnIn" type="button" aria-label="Zoom in">+</button>
@@ -48,9 +49,11 @@
 
   <dialog id="cabinet" aria-label="Cabinet"></dialog>
 
+  <dialog id="worldEvent" aria-labelledby="worldEventName"></dialog>
+
   <main id="start"></main>
 
-  <div id="version">V0.27.0</div>
+  <div id="version">V0.35.0</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -68,6 +71,7 @@
   <script src="data/war.js"></script>
   <script src="data/navy.js"></script>
   <script src="data/war-office.js"></script>
+  <script src="data/world-events.js"></script>
   <script src="data/commanders.js"></script>
   <script src="data/characters.js"></script>
   <script src="data/campaign.js"></script>
@@ -80,8 +84,11 @@
   <script src="map/draw-labels.js"></script>
   <script src="game/war.js"></script>
   <script src="game/navy.js"></script>
+  <script src="game/sea-war.js"></script>
+  <script src="game/peace.js"></script>
   <script src="game/porte.js"></script>
   <script src="game/campaign.js"></script>
+  <script src="ui/orders.js"></script>
   <script src="ui/card.js"></script>
   <script src="map/input.js"></script>
   <script src="ui/cabinet.js"></script>
