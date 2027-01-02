@@ -74,6 +74,43 @@ const HELD = {
   });
   check('France is drawn blue', france[2] > france[0] + 30);
 
+  // Choosing a province
+  const at = (lon, lat) => page.evaluate(([x, y]) => {
+    const { canvas, toScreen, project } = window.GAME;
+    const p = toScreen(project(x, y));
+    const box = canvas.getBoundingClientRect();
+    return [p.x + box.left, p.y + box.top];
+  }, [lon, lat]);
+  const text = () => page.innerText('#card');
+  check('you begin as an observer', (await page.innerText('#player')) === '[Observer]');
+  check('no province is chosen at first', !(await page.isVisible('#card')));
+  await page.mouse.click(...await at(11.5, 49.2));
+  const bavaria = await text();
+  check('clicking a province shows its name and cities', /Bavaria/i.test(bavaria) && bavaria.includes('Provincial Capital: Munich')
+    && bavaria.includes('Minor Cities: Nuremberg, Augsburg'));
+  check('and the flag of its nation', (await page.getAttribute('#card .flag', 'title')) === 'German Empire');
+  await page.click('#card >> text=Germany');
+  const germany = await text();
+  check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
+    'Stability: 6 of 8, Steady', 'Industrial Production: 6 of 20', 'Natural Resources: 13 of 20', 'Manpower: 14 of 20'].every((t) => germany.includes(t)));
+  await page.click('#card .back');
+  check('and back to the province', /Provincial Capital: Munich/.test(await text()));
+  const odd = await page.evaluate(() => {
+    const { nations, CONTENT } = window.GAME;
+    const within = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    return nations.filter(({ id }) => {
+      const s = CONTENT.statistics[id];
+      return !(s && s.government && s.population > 0 && within(s.stability, 1, 8) && within(s.industry, 2, 7) && within(s.resources, 0, 20) && within(s.manpower, 0, 20));
+    }).map((n) => n.id).concat(CONTENT.stabilities.length === 8 ? [] : ['stabilities']);
+  });
+  check('every nation has figures within their limits ' + odd, odd.length === 0);
+  await page.mouse.click(...await at(2.5, 45.6));
+  check('clicking another shows that one', /Poitou/i.test(await text()));
+  await page.mouse.click(...await at(-9, 46));
+  check('clicking the sea closes it', !(await page.isVisible('#card')));
+  const flagless = await page.evaluate(() => window.GAME.nations.filter((n) => !window.GAME.CONTENT.flags[n.id]).map((n) => n.id));
+  check('every nation has a flag ' + flagless, flagless.length === 0);
+
   const start = await cam();
   await page.mouse.move(700, 400);
   await page.mouse.wheel(0, -600);
@@ -83,6 +120,7 @@ const HELD = {
   await page.mouse.move(600, 350, { steps: 4 });
   await page.mouse.up();
   check('dragging moves the map', (await cam()).x > near.x);
+  check('dragging does not choose a province', !(await page.isVisible('#card')));
   await page.click('#btnIn');
   check('+ zooms in', (await cam()).scale > near.scale);
   await page.click('#btnOut');

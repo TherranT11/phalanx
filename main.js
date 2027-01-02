@@ -1,10 +1,10 @@
 /*
- * Starts the map and draws each frame. Everything else lives in data (content) and map.
+ * Starts the map and draws each frame. Everything else lives in data (content), map and ui.
  */
 (() => {
   const {
     canvas, ctx, SEA, screen, redraw, cam, viewport, stopFlight, minScale, openingView, clampCamera,
-    moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawLabels
+    moveCamera, sharp, overview, sharpen, refreshOverview, blit, isSharp, drawChosen, drawLabels
   } = window.GAME;
 
   let lastTime = 0;
@@ -17,6 +17,7 @@
     ctx.fillRect(0, 0, viewport.w, viewport.h);
     if (!isSharp()) blit(overview);
     if (sharp.view) blit(sharp);
+    drawChosen();
     drawLabels();
   }
 
@@ -37,8 +38,8 @@
 
   function resize() {
     const zoom = viewport.w ? cam.scale / minScale() : 1;
-    viewport.w = window.innerWidth;
-    viewport.h = window.innerHeight;
+    viewport.w = canvas.clientWidth;
+    viewport.h = canvas.clientHeight;
     viewport.dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(viewport.w * viewport.dpr);
     canvas.height = Math.round(viewport.h * viewport.dpr);
