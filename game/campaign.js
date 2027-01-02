@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, makeNavies } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -13,6 +13,7 @@
   const PREMIER = 'Head of Government';
   const STAFF = 'Chief of Staff of the Army';
   const FOREIGN = 'Foreign Minister';
+  const ADMIRAL = 'Head of the Navy';
   const TROUBLE = 3; // stability at which the game sends the head of state on a tour
   const DRAFT = 0.6; // the game calls up a class each spring, while it has more than this part of its first manpower
   const FAVOR = [1, 7]; // the least and the most that a general can start with
@@ -31,6 +32,7 @@
   const PRODUCTION = CONTENT.production.kinds.indexOf('Production Directives');
   const POLITICAL = CONTENT.production.kinds.indexOf('Political Directives');
   const MILITARY = CONTENT.production.kinds.indexOf('Military Directives');
+  const SHIPS = CONTENT.production.kinds.indexOf('Shipbuilding');
   const USUAL = structuredClone(CONTENT.production.points); // how each power divides production in 1900
   const MANPOWER = Object.fromEntries(Object.entries(CONTENT.statistics).map(([id, s]) => [id, s.manpower])); // in 1900
   const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
@@ -70,6 +72,7 @@
     matter: '', // the id of what is on their desk
     matters: [], // what has been there: { id, turn }
     hasDecreed: false, // whether the head of state has given a decree this season
+    navy: newNavy(nation.id),
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
     fulfilled: [] // foreign ambitions that have come true: { id, turn }
@@ -100,6 +103,7 @@
   const canLead = (army) => isLed(army.nation);
   const warfare = makeWars({
     state, realms, announce, between, yearOf, isLed,
+    gunsFor: (...details) => navies.gunsFor(...details),
     change: (...details) => change(...details),
     strengthOf: (units) => strengthOf(units),
     gain: (army, count) => { army.units[rank('Conscript')] += count; }
@@ -531,6 +535,16 @@
     return news;
   }
 
+  // --- The navy --------------------------------------------------------------
+
+  const navies = makeNavies({
+    state, realms, yearOf, announce, hasFulfilled,
+    changePrestige: (...details) => changePrestige(...details),
+    pointsFor: (realm) => pointsOf(realm)[SHIPS],
+    addHeavy, hostsOf: (realm) => hostsOf(realm),
+    winOver: (realm, id) => { realm.visit = id; }
+  });
+
   // --- The crown -------------------------------------------------------------
 
   const { crown } = CONTENT;
@@ -551,7 +565,7 @@
   /** What a minister can be told to put first: [{ id, name }]. */
   function prioritiesOf(realm, office) {
     if (office === MINISTER) {
-      return [HEAVY, CONSUMER, TRAINING, SUPPLY, PRODUCTION, POLITICAL, MILITARY].map((i) => CONTENT.production.kinds[i]).map((name) => ({ id: name, name }));
+      return [HEAVY, SHIPS, CONSUMER, TRAINING, SUPPLY, PRODUCTION, POLITICAL, MILITARY].map((i) => CONTENT.production.kinds[i]).map((name) => ({ id: name, name }));
     }
     if (office === FOREIGN) return openAmbitions(realm);
     if (office === PREMIER) return peopleOf(realm).map(({ id, name }) => ({ id, name: 'Please the ' + name }));
@@ -677,6 +691,7 @@
     const ambitions = openAmbitions(realm);
     if (serves && ambitions.length) raise(POLITICAL, 2);
     if (isPlayer(realm, STAFF)) raise(MILITARY, 2);
+    if (isPlayer(realm, ADMIRAL)) raise(SHIPS, 1);
     if (openDirectives(realm).length) raise(PRODUCTION, serves ? 1 : 2);
     if (!serves && ambitions.some((a) => realm.political < a.cost)) raise(POLITICAL, 1);
     if (!isPlayer(realm, STAFF) && canDraft(realm) && realm.military < directiveOf('callUp').cost) raise(MILITARY, 1);
@@ -750,7 +765,10 @@
 
   /** Begins a new campaign, for the player who has joined. */
   function open() {
-    for (const realm of realms) if (!isPlayer(realm, MINISTER)) actAsMinister(realm);
+    for (const realm of realms) {
+      if (!isPlayer(realm, MINISTER)) actAsMinister(realm);
+      if (!isPlayer(realm, ADMIRAL)) navies.actAsAdmiral(realm);
+    }
     if (isPlayer(mine(), EMPEROR)) bringMatter(mine());
   }
 
@@ -769,7 +787,7 @@
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');
     if (political && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(political, 'political directive') + '.');
     if (military && isPlayer(realm, STAFF)) news.push('You received ' + plural(military, 'military directive') + '.');
-    news.push(...produce(realm));
+    news.push(...produce(realm), ...navies.build(realm));
     realm.isCommitted = false;
     realm.isPaid = false;
     realm.hasMoved = false;
@@ -789,7 +807,8 @@
       ...(isPlayer(realm, MINISTER) ? [] : actAsMinister(realm)),
       ...(isPlayer(realm, FOREIGN) ? [] : actAsForeignMinister(realm)),
       ...(isPlayer(realm, STAFF) ? [] : draft(realm)),
-      ...(isPlayer(realm, PREMIER) ? [] : actAsPremier(realm))
+      ...(isPlayer(realm, PREMIER) ? [] : actAsPremier(realm)),
+      ...(isPlayer(realm, ADMIRAL) ? [] : navies.actAsAdmiral(realm))
     ];
   }
 
@@ -859,6 +878,7 @@
     if (Array.isArray(kept.transfers)) {
       realm.transfers = kept.transfers.filter((t) => areCounts(t?.units, realm.pool.length) && armiesOf(realm).some((a) => a.name === t.army));
     }
+    navies.restore(realm, kept.navy);
     const plans = CONTENT.warOffice.plans[id] || [];
     realm.hasMoved = Boolean(kept.hasMoved);
     realm.hasVoted = Boolean(kept.hasVoted);
@@ -908,6 +928,8 @@
   Object.assign(window.GAME, {
     campaign: {
       state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      getSeas: navies.getSeas, knownShips: navies.knownShips, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
+      getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
         getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt,
@@ -915,6 +937,9 @@
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
+        getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,
+        openShips: navies.openShips, slipsOf: navies.slipsOf, portsOf: navies.portsOf, fleetObstacle: navies.orderObstacle, commandFleet: navies.giveOrder,
+        openProjects: navies.openProjects, projectObstacle: navies.projectObstacle, beginProject: navies.beginProject,
         getTargets: ({ nation }) => warfare.targetsOf(nation.id), getEnemies: ({ nation }) => warfare.enemiesOf(nation.id)
       }).map(([name, act]) => [name, forPlayer(act)]))
     }

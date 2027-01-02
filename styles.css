@@ -231,6 +231,28 @@ html, body {
 #cabinet .army h3 { margin: 0 0 3px; }
 #cabinet .army h3 span { font-size: 13px; color: #6a4a22; }
 #cabinet .general { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+#cabinet .navies { width: 100%; margin-top: 9px; font-size: 13px; border-collapse: collapse; }
+#cabinet .navies th { padding: 3px 2px; font-size: 10.5px; text-align: center; border-bottom: 1px solid rgba(107, 77, 39, 0.5); }
+#cabinet .navies th:first-child, #cabinet .navies td:first-child { text-align: left; }
+#cabinet .navies .ship { width: 42px; margin: 0 auto; }
+#cabinet .navies td:first-child { white-space: nowrap; }
+#cabinet .navies td { padding: 3px 2px; text-align: center; }
+#cabinet .navies .own { font-weight: 700; background: rgba(181, 154, 104, 0.35); }
+#cabinet .navies .flag, #cabinet .seas .flag { display: inline-block; width: 18px; height: 12px; margin-right: 5px; vertical-align: -1px; }
+#cabinet .navies .flag svg, #cabinet .seas .flag svg { display: block; width: 100%; height: 100%; }
+#cabinet .ship { margin: 6px 0; }
+#cabinet .ship svg { display: block; width: 100%; fill: #5b6b78; stroke: #2b2622; stroke-width: 1.5; stroke-linejoin: round; }
+#cabinet .joins { display: block; margin-bottom: 9px; font-size: 13.5px; }
+#cabinet .joins select { padding: 4px; font: 600 13px 'Inter', system-ui, sans-serif; color: #35240f; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 4px; }
+#cabinet .building { display: grid; grid-template-columns: 90px 1fr auto auto; gap: 10px; align-items: center; margin-bottom: 6px; font-size: 13.5px; }
+#cabinet .building progress { width: 100%; height: 11px; accent-color: #3d6b2c; }
+#cabinet .part { margin: 18px 0 7px; }
+#cabinet .fleet .hand { margin-bottom: 0; }
+#cabinet .fleet .hand + .hand { margin-top: 6px; }
+#cabinet .seas { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 14px; align-items: center; margin-bottom: 9px; font-size: 13.5px; }
+#cabinet .seas div { display: flex; flex-wrap: wrap; gap: 4px 7px; }
+#cabinet .seas div span:not(.flag) { padding: 1px 6px; border: 1px solid transparent; border-radius: 4px; }
+#cabinet .seas div .rules { font-weight: 700; background: #f4e3b0; border-color: #a58a5a !important; }
 #cabinet .strengths { display: grid; grid-template-columns: repeat(5, 1fr); margin: 8px 0; text-align: center; background: rgba(181, 154, 104, 0.24); border-radius: 5px; }
 #cabinet .strengths div { display: flex; flex-direction: column; padding: 4px 2px; font-size: 12.5px; line-height: 1.25; }
 #cabinet .strengths b { font-size: 17px; }

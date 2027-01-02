@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('six of them can be chosen', named(await choices(':enabled')) === 'head of state,head of government,head of the army,chief of staff of the army,foreign minister,armaments minister');
+  check('all of them can be chosen', named(await choices(':enabled')) === 'head of state,head of government,head of the army,chief of staff of the army,foreign minister,armaments minister,head of the navy');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -113,7 +113,7 @@ const HELD = {
     && Promise.all([...document.querySelectorAll('#cabinet img')].map((i) => i.decode())).then(() => true, () => false)));
   check('there are two directives, and none to spend', /Army Expansion/i.test(dossier) && /Army Modernization/i.test(dossier) && dossier.includes('Available Directives: 0')
     && await page.locator('#cabinet .give:enabled').count() === 0);
-  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 7);
+  check('aviation is locked until 1912', /Aviation Manufacturing:\s+LOCKED \(Unlocks 1912\)/.test(dossier) && await page.locator('#cabinet .slider').count() === 8);
   check('all points are allocated at first', dossier.includes('Total Allocated: 4 / 4'));
   const slide = (kind, to) => page.fill('#cabinet [aria-label="' + kind + '"]', String(to));
   await slide('Consumer Goods', 3);
@@ -121,9 +121,9 @@ const HELD = {
   await slide('Armed Forces Training', 1);
   check('a point left over cannot be committed', (await cabinet()).includes('Total Allocated: 3 / 4') && await page.isDisabled('#cabinet .commit'));
   await slide('Consumer Goods', 4);
-  check('nothing changes before it is committed', (await made()) === '2,1,0,0,1,0,0,0');
+  check('nothing changes before it is committed', (await made()) === '2,1,0,0,1,0,0,0,0');
   await page.click('#cabinet .commit');
-  check('committing changes production', (await made()) === '1,1,0,0,2,0,0,0');
+  check('committing changes production', (await made()) === '1,1,0,0,2,0,0,0,0');
   check('and locks it', await page.evaluate(() => [...document.querySelectorAll('#cabinet .slider, #cabinet .commit')].every((x) => x.disabled)));
   await page.keyboard.press('Escape');
   check('Esc closes the Cabinet', !(await page.isVisible('#cabinet')));
@@ -138,7 +138,7 @@ const HELD = {
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
   check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 0', 'Logistics & Supply: 0', 'Aviation Manufacturing: 0',
-    'Heavy Industry: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
+    'Heavy Industry: 0', 'Shipbuilding: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
     return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
@@ -341,7 +341,7 @@ const HELD = {
   check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
     && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
   check('and the events', await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events)) === told);
-  check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
+  check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0,0,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
 
   // The Head of the Army
   await page.reload();
@@ -426,7 +426,11 @@ const HELD = {
     campaign.join({ nation: campaign.mine().nation, office: 'Armaments Minister' });
     for (let i = 0; i < 60; i++) campaign.endSeason();
     return [campaign.yearOf(campaign.state.turn), window.GAME.armies.every((a) => a.units.every((n) => n >= 0)),
-      Object.entries(window.CONTENT.production.points).every(([id, p]) => p.reduce((x, y) => x + y) === window.CONTENT.statistics[id].industry)].join();
+      Object.entries(window.CONTENT.production.points).every(([id, p]) => {
+        // The player has not given out what protected trade has added
+        const left = window.CONTENT.statistics[id].industry - p.reduce((x, y) => x + y);
+        return id === 'austria' ? left >= 0 : left === 0;
+      })].join();
   });
   check('the minister of the game signs at Mürzsteg in its time', (await page.evaluate(() => window.GAME.campaign.mine().fulfilled.length)) === 4 && /Spring, 1903 — Austria-Hungary/.test(await page.evaluate(() => {
     const { events } = window.GAME.campaign.state;
@@ -540,7 +544,7 @@ const HELD = {
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('and is kept', (await ofAustria('industry')) === 5 && (await made()) === '1,1,0,3,0,0,0,0');
+  check('and is kept', (await ofAustria('industry')) === 5 && (await made()) === '1,1,0,3,0,0,0,0,0');
   const goods = await page.evaluate(() => {
     const { wars } = window.CONTENT;
     const gains = () => [0, 1, 2, 3, 4, 5, 6].map((n) => window.GAME.campaign.yieldOf([0, 0, 0, 0, n, 0, 0, 0]).morale).join('');
@@ -627,6 +631,106 @@ const HELD = {
     return words + ' ' + provinces.find((v) => v.name === 'Niš and the South').nation.id + ' ' + window.CONTENT.wars.length;
   });
   check('at peace each keeps what it holds ' + peace, /have made peace\. Austria-Hungary gains Niš and the South\. austria 0$/.test(peace));
+
+  // The Head of the Navy
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.click('#start >> text=Hermann von Spaun');
+  await page.click('#btnCabinet');
+  const admiralty = await cabinet();
+  check('the Head of the Navy sees ships, fleets and seas', ['Shipyards', 'Battle Fleet', 'Cruiser Squadron', 'Destroyer Squadron', 'Naval Superiority'].every((t) => new RegExp(t, 'i').test(admiralty))
+    && /2 Battleships, 1 Cruiser\. Strength 5/.test(admiralty) && /Each season: \+2/.test(admiralty));
+  check('nobody has heard of dreadnoughts before 1906', !/dreadnought/i.test(admiralty) && !/dreadnought/i.test(await page.innerHTML('#cabinet')));
+  await page.click('[aria-label="Cruiser: Lay Down"]');
+  await page.click('[aria-label="Battleship: Lay Down"]');
+  check('two ships are built at a time', /Every slipway is in use/.test(await cabinet()) && await page.isDisabled('[aria-label="Cruiser: Lay Down"]'));
+  await page.click('[aria-label="Cruiser Squadron: Western Mediterranean"]');
+  check('a fleet sails one sea each season', /Cruiser Squadron - Western Mediterranean/i.test(await cabinet()) && await page.isDisabled('[aria-label="Cruiser Squadron: Atlantic"]'));
+  await page.keyboard.press('Escape');
+  await end();
+  check('the cruiser is launched first', /Launched: the Sankt Georg, a cruiser for the Battle Fleet/.test(await news()));
+  const navyNow = () => page.evaluate(() => JSON.stringify(window.GAME.campaign.mine().navy));
+  const navyBefore = await navyNow();
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('the navy is kept', (await navyNow()) === navyBefore && navyBefore.includes('"west"'));
+  const sea = await page.evaluate(() => {
+    const { campaign, provinces } = window.GAME;
+    const { navy } = campaign.mine();
+    const look = (id) => campaign.getSeas().find((s) => s.id === id);
+    const text = ({ fleets, ruler }) => fleets.map((f) => f.nation.id + f.strength).join('/') + (ruler && ' ' + ruler);
+    const found = [text(look('adriatic'))];
+    navy.fleets[0].ships = [1, 2, 1, 0];
+    found.push(text(look('adriatic')));
+    const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
+    campaign.state.turn = 24;
+    navy.building = [];
+    navy.projects = ['design'];
+    campaign.layDown(window.CONTENT.navy.ships[2], 'Battle Fleet');
+    return [...found, far, navy.building.length, provinces.length > 0].join();
+  });
+  check('a dreadnought outdates battleships, and rules the sea: ' + sea, sea === 'austria7/italy6,austria12/italy4 austria,west/adriatic,1,true');
+  await page.click('#btnCabinet');
+  check('destroyers escort large ships, one for each', await page.evaluate(() => {
+    const { fleets } = window.GAME.campaign.mine().navy;
+    const kept = fleets.map((f) => f.ships);
+    const strengthIn = (sea, ships) => {
+      fleets.forEach((f, i) => { f.ships = i ? [0, 0, 0, 0] : ships; f.sea = sea; });
+      return window.GAME.campaign.strengthIn(sea);
+    };
+    const found = [[0, 0, 0, 3], [0, 2, 0, 1], [0, 2, 0, 3], [1, 0, 0, 1]].map((ships) => strengthIn('baltic', ships)).join();
+    fleets.forEach((f, i) => { f.ships = kept[i]; f.sea = 'adriatic'; });
+    return found;
+  }) === '0,5,6,1');
+  check('once designed they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
+  await page.keyboard.press('Escape');
+  // Orders and projects. The campaign is in the spring of 1906
+  const orders = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { navy } = campaign.mine();
+    const [battle, cruisers] = navy.fleets;
+    Math.random = () => 0; // no ambition succeeds meanwhile
+    const found = [];
+    const note = () => found.push(campaign.fleetStrength(battle));
+    Object.assign(battle, { ships: [1, 4, 0, 0], order: 'patrol' });
+    note();
+    campaign.commandFleet('Battle Fleet', 'train');
+    note();
+    const news = [...campaign.endSeason(), ...campaign.endSeason()];
+    campaign.commandFleet('Battle Fleet', 'patrol');
+    note();
+    navy.points = 20;
+    campaign.beginProject(window.CONTENT.navy.projects.find((p) => p.id === 'gunnery'));
+    found.push(campaign.projectObstacle(window.CONTENT.navy.projects.find((p) => p.id === 'slipway')));
+    campaign.endSeason();
+    campaign.endSeason();
+    note();
+    Object.assign(battle, { ships: [1, 9, 9, 0] });
+    campaign.commandFleet('Battle Fleet', 'trade');
+    campaign.commandFleet('Cruiser Squadron', 'trade');
+    found.push(battle.order, cruisers.order);
+    Object.assign(cruisers, { sea: 'black', ships: [1, 0, 0, 0] });
+    found.push(campaign.portsOf(cruisers).join('/'));
+    for (let i = 0; i < 4; i++) news.push(...campaign.endSeason());
+    found.push(news.some((t) => t.includes('Protected trade')));
+    campaign.commandFleet('Cruiser Squadron', 'flag', campaign.portsOf(cruisers)[0]);
+    news.push(...campaign.endSeason());
+    found.push(news.some((t) => /The Cruiser Squadron has visited Russia/.test(t)), news.some((t) => t.includes('better trained')));
+    cruisers.sea = 'adriatic';
+    Object.assign(battle, { ships: [1, 2, 1, 0], skill: 0 });
+    navy.projects = ['design'];
+    return found.join();
+  });
+  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,18,trade,patrol,russia/ottoman,true,true,true');
+  const guns = await page.evaluate(() => {
+    const { campaign, armies, project } = window.GAME;
+    window.CONTENT.wars.push({ name: 'A war', year: 1906, turn: 0, members: ['austria', 'italy'] });
+    Object.assign(armies.find((a) => a.name === 'Army of Vienna'), project(11.2, 45.3));
+    return campaign.endSeason().find((t) => t.startsWith('Battle')) || '';
+  });
+  check('ruling the sea helps in battles on its coast', /Austria-Hungary [\d.]+( \+ War Plan 1)? \+ Coastal Guns 1/.test(guns) && !/Italy[^.]*Coastal Guns/.test(guns));
 
   // The Head of Government
   await page.reload();

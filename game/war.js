@@ -6,7 +6,7 @@
   const { CONTENT, armies, nations, provinces, provinceAt, isDry, project, march, findRoute, cede, refreshOverview } = window.GAME;
   const { war: rules, wars } = CONTENT;
 
-  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain }) {
+  function makeWars({ state, realms, change, announce, strengthOf, between, yearOf, isLed, gain, gunsFor }) {
     const minors = {}; // the generals of nations that are not great powers, by nation and army: { command, hand }
     const nationOf = (id) => nations.find((n) => n.id === id);
     const nameOf = (id) => nationOf(id).short;
@@ -74,12 +74,12 @@
     // --- Battles -------------------------------------------------------------
 
     /** One side of a battle: what it is worth, and why. */
-    function sideOf(war, id, list) {
+    function sideOf(war, id, list, province) {
       const realm = realmOf(id);
       const isReady = !realm || realm.readiness === CONTENT.warOffice.readiness.length - 1 || state.turn > war.turn;
       const base = powerOf(list) * (isReady ? 1 : rules.unready);
       const plan = realm?.plan && CONTENT.warOffice.plans[id].find((p) => p.id === realm.plan.id).enemy === enemyIn(war, id) ? rules.plan : 0;
-      return { id, list, base, plan, isReady, play: playOf(list) };
+      return { id, list, base, plan, guns: gunsFor(id, province), isReady, play: playOf(list) };
     }
 
     /** Takes units from a side, the weakest first, from wherever there are most of them. Returns how many it has lost. */
@@ -93,11 +93,11 @@
     }
 
     function fight(war, province, groups) {
-      const sides = war.members.map((id, i) => sideOf(war, id, groups[i]));
+      const sides = war.members.map((id, i) => sideOf(war, id, groups[i], province));
       sides.forEach((side, i) => {
         const card = rules.cards[side.play?.card];
         side.isCancelled = Boolean(card) && rules.cards[sides[1 - i].play?.card]?.cancels === side.play.card;
-        side.total = side.base + side.plan + (card && !side.isCancelled ? card.adds : 0);
+        side.total = side.base + side.plan + side.guns + (card && !side.isCancelled ? card.adds : 0);
       });
       const [winner, loser] = sides[0].total >= sides[1].total ? sides : [sides[1], sides[0]];
       const isTrench = sides.every((s) => s.play?.card === rules.trench);
@@ -117,7 +117,7 @@
         delete general.play;
       }
       const place = province.cities[0].name;
-      const told = (side) => nameOf(side.id) + ' ' + side.base + (side.isReady ? '' : ' (not mobilized)') + (side.plan ? ' + War Plan ' + side.plan : '')
+      const told = (side) => nameOf(side.id) + ' ' + side.base + (side.isReady ? '' : ' (not mobilized)') + (side.plan ? ' + War Plan ' + side.plan : '') + (side.guns ? ' + Coastal Guns ' + side.guns : '')
         + (side.play ? ' + ' + cardOf(side).name + ' ' + (side.isCancelled ? '0 (cancelled)' : cardOf(side).adds) : '') + ' = ' + side.total;
       const gone = (side) => nameOf(side.id) + ' lost ' + (side.lost ? plural(side.lost, 'unit') : 'nobody') + (side.list.some(isAlive) ? '' : ', and its army there is no more');
       const text = 'Battle of ' + place + '. ' + sides.map(told).join(', ') + '. ' + result.name + (isWon ? ' for ' + nameOf(winner.id) : '') + ': '
