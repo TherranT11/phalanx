@@ -202,7 +202,7 @@
         + sum(rules.advances.filter((a) => a.kind === kind && realm.navy.advances.includes(a.id)).map((a) => a.adds)) : 0]);
     }
     /** The advances that can be bought by now. */
-    const openAdvances = (realm) => (isUndersea() ? rules.advances.filter((a) => a.from <= yearOf(state.turn) && !realm.navy.advances.includes(a.id)) : []);
+    const openAdvances = (realm) => (isUndersea() ? rules.advances.filter((a) => a.from <= yearOf(state.turn) && !realm.navy.advances.includes(a.id) && (a.kind !== 'attack' || has(realm, 'submarine'))) : []);
     function buyAdvance(realm, advance) {
       if (!openAdvances(realm).includes(advance) || realm.navy.points < advance.cost) return;
       realm.navy.points -= advance.cost;

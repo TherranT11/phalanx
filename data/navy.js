@@ -39,6 +39,7 @@
    * is not built but tried for: the die, and the ship points that are added to its cost, must reach that number.
    * `first` is the news when a power is the first in the world to have it: only that one gets the prototype, if there is one.
    * Advances: bought once, by every power for itself, once there are submarines in the world. They add to one of `undersea`.
+   * Those for attack are only for a power that has completed its own Submarine Program.
    */
   const orders = [
     { id: 'patrol', name: 'Patrol', about: 'Counts in full towards ruling its sea.' },
@@ -51,7 +52,7 @@
     { id: 'gunnery', name: 'Modern Gunnery', cost: 6, seasons: 2, pair: 2, about: '+1 Strength for every 2 battleships in a fleet.' },
     { id: 'fortress', name: 'Coastal Fortresses', cost: 5, seasons: 2, about: 'The guns of enemy ships no longer help in battles on your coasts.' },
     { id: 'design', name: 'Dreadnought Design', cost: 6, roll: 6, from: 1905, about: 'A battleship with nothing but big guns. Unlocks dreadnoughts.', news: 'has designed a new kind of battleship: the dreadnought!' },
-    { id: 'submarine', name: 'Submarine Program', cost: 5, roll: 6, from: 1906, about: '+1 Submarine Warfare. The first power in the world to succeed also gets a Prototype Submarine.', first: 'has built the first working submarine!', news: 'has completed its Submarine Program!' }
+    { id: 'submarine', name: 'Submarine Program', cost: 5, roll: 6, from: 1906, about: '+1 Submarine Warfare, and unlocks its improvements. The first power in the world to succeed also gets a Prototype Submarine.', first: 'has built the first working submarine!', news: 'has completed its Submarine Program!' }
   ];
   const undersea = { attack: 'Submarine Warfare', defence: 'Anti-Submarine Warfare' };
   const advances = [
