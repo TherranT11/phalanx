@@ -98,6 +98,7 @@ html, body {
 #cabinet .figures { margin-top: 8px; padding: 7px 12px; background: rgba(181, 154, 104, 0.24); }
 #cabinet .figures h3 { margin-top: 7px; padding-top: 8px; border-top: 1px solid rgba(107, 77, 39, 0.5); }
 #cabinet .row { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 0 8px; min-height: 25px; }
+#cabinet .effect { font-size: 12px; font-weight: 600; text-align: right; color: #3d6b2c; }
 #cabinet .row svg { width: 18px; height: 18px; fill: #4a3318; }
 #cabinet .control, #cabinet .locked .note { grid-column: 2 / -1; display: flex; align-items: center; gap: 12px; }
 #cabinet .control { padding-bottom: 3px; }

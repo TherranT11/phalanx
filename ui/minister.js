@@ -71,18 +71,36 @@
         update();
       });
       const value = make('b', 'value');
-      sliders.push({ i, slider, value });
+      const effect = make('span', 'effect');
+      sliders.push({ i, slider, value, effect });
       const control = make('div', 'control');
       control.append(slider, value);
       const line = row(ICONS.kinds[i], kind);
-      line.append(control);
+      line.append(effect, control);
+      line.title = effectOf(i)[1];
       return line;
     });
+
+    /** What the points for a kind of production do each season: in short, and in full. */
+    function effectOf(i) {
+      const { training, heavy, march, train } = CONTENT.production;
+      const made = campaign.yieldOf(draft);
+      return {
+        'Armed Forces Training': ['+' + made.units + ' ' + training.quality, 'Each point: 1 ' + training.quality + ' unit joins the Force Pool next season, and takes ' + training.manpower + ' Manpower.'],
+        'Logistics & Supply': [plural(draft[i], 'train'), 'Each point: 1 army can travel by train, ' + march * train + ' km in a season instead of ' + march + '.'],
+        'Heavy Industry': [(made.industry ? '+' + made.industry + ' Industry, ' : '') + made.heavy + ' of ' + heavy, 'For every ' + heavy + ' points, added up over the seasons: +1 Industrial Production.'],
+        'Consumer Goods': ['+' + made.morale + ' Morale', 'At peace: +1 Morale for each point. At war: +1 for 2 points, and +2 for 3.'],
+        'Production Directives': ['You', 'For you to spend on directives.'],
+        'Political Directives': ['Foreign Minister', 'Given to the Foreign Minister.'],
+        'Military Directives': ['General Staff', 'Given to the Chief of the General Staff.']
+      }[kinds[i]] || ['', ''];
+    }
 
     function update() {
       const total = sum(draft);
       allocated.textContent = 'Total Allocated: ' + total + ' / ' + industry;
-      for (const { i, slider, value } of sliders) {
+      for (const { i, slider, value, effect } of sliders) {
+        effect.textContent = effectOf(i)[0];
         slider.value = draft[i];
         slider.style.setProperty('--part', draft[i] / industry);
         slider.disabled = mine().isCommitted;

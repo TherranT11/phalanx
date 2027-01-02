@@ -3,7 +3,7 @@
  * armies, the order of battle, with the general and the strength of each army, and the War Office.
  */
 (() => {
-  const { CONTENT, campaign, desks, parts } = window.GAME;
+  const { CONTENT, campaign, trainsOf, desks, parts } = window.GAME;
   const { make, button, panel, dossier, projectLines } = parts;
   const { state, mine, seasonOf, strengthOf, unitsText } = campaign;
 
@@ -134,7 +134,7 @@
       return;
     }
     const morale = make('p', 'morale', 'National Morale: ');
-    morale.append(make('b', '', CONTENT.statistics[nation.id].morale));
+    morale.append(make('b', '', CONTENT.statistics[nation.id].morale), ' · Armies that can travel by train: ', make('b', '', trainsOf(nation)));
     content.replaceChildren(morale, ...campaign.getArmies().map((army) => armyEntry(nation, army)));
   }
 

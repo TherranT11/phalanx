@@ -5,11 +5,17 @@
 (() => {
   window.CONTENT.production = {
     year: 1900,
-    kinds: ['Armed Forces Training', 'Logistics & Supply', 'Aviation Manufacturing', 'Strategic Manufacturing',
+    kinds: ['Armed Forces Training', 'Logistics & Supply', 'Aviation Manufacturing', 'Heavy Industry',
       'Consumer Goods', 'Production Directives', 'Political Directives', 'Military Directives'],
+    // What a point does each season. Directives go to the offices that spend them
+    training: { quality: 'Standard', manpower: 1 }, // a unit for each point, and what it takes from manpower
+    heavy: 7, // this many points, over the seasons, add 1 to industrial production
+    morale: { peace: [[1, 1]], war: [[3, 2], [2, 1]] }, // consumer goods: [points, morale], the largest first
+    march: 300, // km that an army can march in a season
+    train: 3, // how many times as far it gets by train. Each point of logistics is for one army
     // The year from which a kind can be given points, where that is not from the start
     unlocks: { 'Aviation Manufacturing': 1912 },
-    //        training  supply   aviation  strategic  consumer  production  political  military
+    //        training  supply   aviation  heavy      consumer  production  political  military
     points: {
       britain: [     2,       2,        0,         1,        2,          0,         0,         0],
       france:  [     2,       1,        0,         0,        2,          0,         0,         0],
