@@ -85,6 +85,9 @@
     if (!player) return;
     for (const figure of ['morale', 'stability']) document.getElementById(figure).textContent = CONTENT.statistics[player.nation.id][figure];
     const realm = campaign.mine();
+    const prestige = document.getElementById('prestige');
+    prestige.textContent = realm.prestige;
+    prestige.parentNode.hidden = !CONTENT.crown.nations[player.nation.id];
     const revolution = document.getElementById('revolution');
     revolution.hidden = !campaign.hasRevolution();
     if (revolution.hidden) return;

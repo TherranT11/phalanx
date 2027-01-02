@@ -38,13 +38,15 @@
     return box;
   }
 
+  const isShown = (bonus) => !bonus.answered || applies(bonus); // what depends on a world event is not told before
+
   function ambitionCard(ambition) {
     const card = make('article', 'ambition');
     const title = make('h3', '', ambition.name);
     title.append(make('span', 'price', ambition.cost + (ambition.cost === 1 ? ' Political Directive' : ' Political Directives')));
     const bonuses = make('ul');
-    bonuses.append(...ambition.bonuses.map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')),
-      ...(ambition.penalties || []).map((penalty) => make('li', 'penalty' + (applies(penalty) ? ' on' : ''), '−1 if ' + penalty.text + '.')));
+    bonuses.append(...ambition.bonuses.filter(isShown).map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')),
+      ...(ambition.penalties || []).filter(isShown).map((penalty) => make('li', 'penalty' + (applies(penalty) ? ' on' : ''), '−1 if ' + penalty.text + '.')));
     const bonus = bonusOf(ambition);
     const needed = ambition.success || SUCCESS;
     const good = campaign.facesFor(ambition);

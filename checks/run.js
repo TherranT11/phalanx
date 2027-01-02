@@ -960,7 +960,7 @@ const HELD = {
   const ownDesks = { 'Mehmed Rıza Pasha': /Order of Battle[\s\S]*Led by Marshal Mehmed Rauf Pasha/i, 'Edhem Pasha': /War Office[\s\S]*Plan for the Caucasus/i,
     'Mustafa Zeki Pasha': /Total Allocated: 2 \/ 2[\s\S]*Army Expansion/i, 'Hasan Hüsnü Pasha': /The Admiralty[\s\S]*Fleet of the Golden Horn[\s\S]*Aegean Squadron/i };
   for (const [name, shows] of Object.entries(ownDesks)) {
-    check(name + ' has a desk', shows.test(await ottoman(name)) && await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth)));
+    check(name + ' has a desk', shows.test(await ottoman(name)) && await page.waitForFunction(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
     for (let i = 0; i < 4; i++) await end();
   }
@@ -1129,16 +1129,16 @@ const HELD = {
   await page.click('#start >> text=Franz Joseph I');
   await setTurn(11);
   await end();
-  check('nothing happens in Belgrade before the summer of 1903', !(await page.isVisible('#worldEvent')) && await page.evaluate(() => window.GAME.campaign.getMatter().id) !== 'belgrade');
+  check('nothing happens in Belgrade before the summer of 1903', !(await page.isVisible('#worldEvent')));
   const stable = await page.evaluate(() => {
     window.GAME.campaign.mine().political = -9; // no ambition changes Serbia in the same season
     return window.CONTENT.statistics.serbia.stability;
   });
   await end();
   const coup = (await page.innerText('#worldEvent')).replace(/\s+/g, ' ');
-  check('a world event is shown, with its nation and flag: ' + coup, /^Summer, 1903 THE MAY COUP SERBIA .*Serbia: −1 Stability, now a Parliamentary Monarchy\. Acknowledge$/i.test(coup) && await page.isVisible('#worldEvent .flag svg')
+  check('a world event is shown, with its nation and flag: ' + coup, /^Summer, 1903 THE MAY COUP SERBIA .*Serbia: −1 Stability, now a Parliamentary Monarchy\. .*Acknowledge$/i.test(coup) && await page.isVisible('#worldEvent .flag svg')
     && await page.evaluate(() => window.CONTENT.statistics.serbia.stability) === Math.max(1, stable - 1) && /The nation of Serbia has a new king/.test(await events()));
-  check('and comes to the desk of the Head of State', await page.evaluate(() => window.GAME.campaign.getMatter().id) === 'belgrade');
+  check('and the Foreign Minister has answered', /The Foreign Minister has answered: (Recognize King Peter|Say Nothing)/.test(coup));
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   check('it waits until it is acknowledged', await page.isVisible('#worldEvent'));
@@ -1146,6 +1146,52 @@ const HELD = {
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   check('and then it is over', !(await page.isVisible('#worldEvent')) && await page.evaluate(() => window.CONTENT.statistics.serbia.government) === 'Parliamentary Monarchy');
+
+  // Answers to it
+  const serbia = () => page.evaluate(() => {
+    const { campaign } = window.GAME;
+    return campaign.bonusOf(window.CONTENT.ambitions.austria.find((a) => a.id === 'serbia')) - (window.CONTENT.statistics.serbia.stability < 4) - (window.CONTENT.statistics.russia.stability < 5);
+  });
+  const toCoup = async (nation, person) => {
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.click('#start >> text=Start Campaign');
+    await page.click('#start >> text=' + nation);
+    await page.click('#start >> text=' + person);
+    await setTurn(12);
+    await page.evaluate(() => { window.CONTENT.production.points.austria = [0, 0, 0, 0, 5, 0, 0, 0, 0]; });
+  };
+  await toCoup('Austria-Hungary', 'Agenor');
+  await page.evaluate(() => { window.GAME.campaign.mine().political = 1; });
+  await end();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  check('the Foreign Minister has to answer', await page.isVisible('#worldEvent') && !/Acknowledge/.test(await page.innerText('#worldEvent')) && await page.locator('#worldEvent .give').count() === 3);
+  const bonusBefore = await serbia();
+  const purse = await page.evaluate(() => window.GAME.campaign.mine().political);
+  await page.click('#worldEvent >> text=Recognize King Peter');
+  check('recognizing the king costs a directive, and helps with Serbia', !(await page.isVisible('#worldEvent')) && bonusBefore === 0 && await serbia() === 1
+    && await page.evaluate(() => window.GAME.campaign.mine().political) === purse - 1 && /Austria-Hungary has recognized King Peter/.test(await events()));
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('the answer is kept', await serbia() === 1 && !(await page.isVisible('#worldEvent')));
+  await toCoup('Austria-Hungary', 'Agenor');
+  await page.evaluate(() => { window.GAME.campaign.endSeason(); window.GAME.campaign.endSeason(); });
+  check('no answer is an answer too', await serbia() === -1);
+
+  await toCoup('Ottoman', 'Abdul Hamid');
+  await page.evaluate(() => { window.GAME.campaign.mine().prestige = 5; });
+  await end();
+  check('the top bar shows prestige', /National Prestige: \d/.test((await page.locator('#tools').textContent()).replace(/\s+/g, ' ')));
+  await page.click('#worldEvent >> text=Purge the Officer Corps');
+  const purged = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { porte, prestige } = campaign.mine();
+    const found = [prestige, porte.early, document.getElementById('prestige').textContent];
+    campaign.mine().laws = [];
+    return found.join();
+  });
+  check('the Sultan purges his officers ' + purged, purged === '2,-2,2');
 
   // War at sea
   await page.reload();

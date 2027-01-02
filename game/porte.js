@@ -10,7 +10,7 @@
   /** `campaign` gives what the porte needs from the rest of the rules. */
   function makePorte({ state, between, yearOf, moodOf, appoint, change, gain, gainsText, announce, openBills, enact, needOf, sway, nameOf }) {
     const isPorte = ({ nation }) => Boolean(CONTENT.parliament.nations[nation.id]?.isPorte);
-    const newPorte = () => ({ gold: rules.gold.start, debt: rules.debt.start, suspicion: rules.suspicion.start, revolution: rules.revolution.start, hasDealt: false }); // hasDealt: whether it has borrowed or repaid this season
+    const newPorte = () => ({ gold: rules.gold.start, debt: rules.debt.start, suspicion: rules.suspicion.start, revolution: rules.revolution.start, hasDealt: false, early: 0 }); // hasDealt: whether it has borrowed or repaid this season. early: what the revolution begins with, or how many of its first points do not count
     /** Whether the Sultan shares his power. Then he signs everything. */
     const isFree = (realm) => realm.laws.some((law) => law.id === rules.constitution);
 
@@ -20,6 +20,11 @@
     /** Changes gold, debt, suspicion or revolution, within their limits. */
     function add(realm, what, by) {
       if (!counts(realm, what)) return;
+      if (what === 'revolution' && by > 0 && realm.porte.early < 0) {
+        const lost = Math.min(by, -realm.porte.early);
+        realm.porte.early += lost;
+        by -= lost;
+      }
       realm.porte[what] = Math.max(0, Math.min(rules[what].most, realm.porte[what] + by));
     }
 
@@ -78,6 +83,10 @@
     /** A season of the Young Turks. Returns sentences. */
     function runRevolution(realm) {
       if (!counts(realm, 'revolution')) return [];
+      if (realm.porte.early > 0) {
+        add(realm, 'revolution', realm.porte.early);
+        realm.porte.early = 0;
+      }
       const before = realm.porte.revolution;
       const signs = signsOf(realm);
       add(realm, 'revolution', signs.reduce((sum, { by }) => sum + by, 0));
@@ -148,6 +157,7 @@
     }
 
     function restore(realm, kept) {
+      if (Number.isInteger(kept?.early)) realm.porte.early = kept.early;
       for (const what of ['gold', 'debt', 'suspicion', 'revolution']) {
         if (Number.isInteger(kept?.[what]) && kept[what] >= 0 && kept[what] <= rules[what].most) realm.porte[what] = kept[what];
       }

@@ -1,6 +1,6 @@
 /*
  * The Events tab at the right of the map: what the great powers have done, newest first. And the window
- * of a world event, which the player has to acknowledge.
+ * of a world event, which the player has to acknowledge, or to answer if that is for their office.
  */
 (() => {
   const { CONTENT, nations, campaign } = window.GAME;
@@ -54,14 +54,42 @@
     country.append(flag, nation.short);
     const title = make('h2', '', event.name);
     title.id = 'worldEventName';
-    const button = make('button', 'give', 'Acknowledge');
-    button.type = 'button';
-    button.addEventListener('click', () => dialog.close());
-    dialog.replaceChildren(make('small', '', campaign.seasonOf(campaign.state.turn)), title, country, make('p', '', event.about), make('p', 'effect', nation.short + ': ' + campaign.eventText(event) + '.'), button);
+    const give = (text, act) => {
+      const button = make('button', 'give', text);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        act?.();
+        showEvents();
+        dialog.close();
+      });
+      return button;
+    };
+    const open = campaign.responsesOf(event);
+    const answer = campaign.answerOf(event);
+    const answers = make('div', 'responses');
+    if (campaign.awaitsAnswer(event)) {
+      answers.append(...open.choices.map((choice) => {
+        const why = campaign.responseObstacle(choice);
+        const button = give('', () => campaign.respond(event, choice.id));
+        button.append(make('b', '', choice.name), make('i', '', why ? campaign.costText(choice) + ' — ' + why : campaign.costText(choice)), make('span', '', campaign.responseText(event, choice)));
+        button.disabled = Boolean(why);
+        return button;
+      }));
+    } else answers.append(...(answer ? [make('p', 'faint', 'The ' + open.office + ' has answered: ' + answer.name + '. ' + campaign.responseText(event, answer))] : []), give('Acknowledge'));
+    dialog.replaceChildren(make('small', '', campaign.seasonOf(campaign.state.turn)), title, country, make('p', '', event.about), make('p', 'effect', nation.short + ': ' + campaign.eventText(event) + '.'), answers);
     dialog.showModal();
   }
-  dialog.addEventListener('keydown', (e) => e.stopPropagation()); // keys do not reach the map behind it
+  const isOpen = () => Boolean(campaign.nextEvent()) && campaign.awaitsAnswer(campaign.nextEvent());
+  dialog.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // keys do not reach the map behind it
+    if (e.key === 'Escape' && isOpen()) e.preventDefault(); // Esc is no answer
+  });
+  dialog.addEventListener('cancel', (e) => { if (isOpen()) e.preventDefault(); });
   dialog.addEventListener('close', () => {
+    if (isOpen()) { // some browsers close it all the same
+      showWorldEvents();
+      return;
+    }
     campaign.acknowledge();
     showWorldEvents();
   });

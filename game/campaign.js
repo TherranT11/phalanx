@@ -42,6 +42,7 @@
 
   const state = {
     happened: [], // world events so far: { id, turn }
+    answers: {}, // how nations have answered world events: { event: { nation: the id of the choice } }
     unread: [], // the ids of those that the player has not acknowledged
     broken: [], // alliances that nations had to leave: { alliance, member }
     turn: 0, // seasons since the start
@@ -130,6 +131,52 @@
   const eventText = ({ effects: { government, ...statistics } }) => [
     ...Object.entries(statistics).map(([key, by]) => (by > 0 ? '+' : '−') + Math.abs(by) + ' ' + LABELS[key]), ...(government ? ['now a ' + government] : [])].join(', ');
   const reform = ({ nation, effects }) => { if (effects.government) CONTENT.statistics[nation].government = effects.government; };
+  /** What one's own nation can answer to an event: { office, choices }, or undefined. */
+  const responsesOf = ({ nation }, event) => event.responses?.[nation.id];
+  const answerOf = (realm, event) => responsesOf(realm, event)?.choices.find((c) => c.id === state.answers[event.id]?.[realm.nation.id]) || null;
+  const PURSES = { political: 'Political Directive', prestige: 'Prestige', gold: 'Gold' };
+  const purseOf = (realm, kind) => (kind === 'gold' ? realm.porte : realm)[kind];
+  const costText = ({ cost = {} }) => Object.entries(cost).map(([kind, n]) => (kind === 'political' ? plural(n, PURSES[kind]) : n + ' ' + PURSES[kind])).join(', ') || 'Free';
+  /** Why a choice cannot be paid for, or ''. */
+  const responseObstacle = (realm, { cost = {} }) => Object.entries(cost).filter(([kind, n]) => purseOf(realm, kind) < n).map(([kind]) => 'Not enough ' + PURSES[kind] + (kind === 'political' ? 's' : ''))[0] || '';
+  /** What a choice brings, in words. */
+  const responseText = (event, { effects, target, notes }) => [gainsText({ ...effects, favor: 0 }), target && nationOf(event.nation).short + ': ' + eventText({ effects: target }) + '.', notes].filter(Boolean).join(' ') || 'Nothing changes.';
+  /** Answers an event for a nation. */
+  function respond(realm, event, id) {
+    const choice = responsesOf(realm, event).choices.find((c) => c.id === id);
+    if (answerOf(realm, event) || responseObstacle(realm, choice)) return;
+    (state.answers[event.id] ||= {})[realm.nation.id] = id;
+    for (const [kind, n] of Object.entries(choice.cost || {})) {
+      if (kind === 'prestige') changePrestige(realm, -n);
+      else if (kind === 'gold') porteRules.add(realm, kind, -n);
+      else realm[kind] -= n;
+    }
+    gain(realm, choice.effects);
+    for (const [statistic, by] of Object.entries(choice.target || {})) change(event.nation, statistic, by);
+    if (choice.early && !porteRules.isFree(realm)) realm.porte.early += choice.early;
+    announce(realm, choice.told);
+  }
+  /** Whether the player has to answer an event. */
+  const awaitsAnswer = (realm, event) => Boolean(responsesOf(realm, event)) && isPlayer(realm, responsesOf(realm, event).office) && !answerOf(realm, event);
+  /** The other nations answer, and so do the offices that the player does not hold. */
+  function hearWorld(event) {
+    for (const realm of realms) {
+      const open = responsesOf(realm, event);
+      if (!open || !realm.nation.provinces.length || awaitsAnswer(realm, event)) continue;
+      respond(realm, event, open.game.find((id) => !responseObstacle(realm, open.choices.find((c) => c.id === id))));
+    }
+    for (const { nation, told, changes } of event.others || []) {
+      if (!nationOf(nation).provinces.length) continue;
+      for (const [id, statistics] of Object.entries(changes)) for (const [statistic, by] of Object.entries(statistics)) change(id, statistic, by);
+      announce({ nation: nationOf(nation) }, told);
+    }
+  }
+  /** What the player has not answered when the season ends gets the free answer. */
+  function closeWorld() {
+    for (const event of state.unread.map(worldEventOf)) if (awaitsAnswer(mine(), event)) respond(mine(), event, responsesOf(mine(), event).choices.at(-1).id);
+    state.unread = [];
+  }
+
   /** What happens in the world this season. */
   function runWorld() {
     for (const event of CONTENT.worldEvents) {
@@ -139,6 +186,7 @@
       state.unread.push(event.id);
       for (const statistic of Object.keys(LABELS)) change(event.nation, statistic, event.effects[statistic] || 0);
       reform(event);
+      hearWorld(event);
       announce({ nation }, event.told);
     }
   }
@@ -428,12 +476,13 @@
     .map(({ id, turn, isSuccess }) => ({ ambition: ambitionsOf(realm).find((a) => a.id === id), turn, isSuccess }));
 
   /** Whether a bonus or a penalty applies now. */
-  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry }) {
+  function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry, answered }) {
     const year = yearOf(state.turn);
     if (from) return year >= from;
     if (before) return year < before;
     if (allies) return CONTENT.alliances.some((a) => allies.every((id) => a.members.includes(id)));
     if (fulfilled) return hasFulfilled(realms.find((r) => r.nation.id === fulfilled[0]), fulfilled[1]);
+    if (answered) return state.answers[answered[0]]?.[answered[1]] === answered[2];
     if (law) return realms.find((r) => r.nation.id === law[0]).laws.some((l) => l.id === law[1]);
     if (ruled) return navies.getSeas().find((s) => s.id === ruled[0]).ruler === ruled[1];
     const porteRealm = realms.find((r) => r.porte);
@@ -740,7 +789,7 @@
   function bringMatter(realm) {
     const year = yearOf(state.turn);
     const seen = (m) => realm.matters.some((old) => old.id === m.id && (m.once || state.turn - old.turn < crown.repeat));
-    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m) && !(m.constitution && !porteRules.isFree(realm)) && (!m.event || hasHappened(m.event)) && !(realm.porte?.revolution < m.revolutionFrom));
+    const open = crownOf(realm).matters.filter((m) => !(year < m.from || year > m.until) && !seen(m) && !(m.constitution && !porteRules.isFree(realm)) && !(realm.porte?.revolution < m.revolutionFrom));
     const matter = open.find((m) => m.once || m.revolutionFrom) || open[between([0, open.length - 1])];
     realm.matter = matter.id;
     realm.matters.push({ id: matter.id, turn: state.turn });
@@ -850,7 +899,7 @@
   /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
     const wish = openAmbitions(realm).find((a) => a.id === wishOf(realm, FOREIGN));
-    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before)))));
+    const ambition = (wish ? [wish] : openAmbitions(realm)).find((a) => realm.political >= a.cost && !waitOf(realm, a) && facesFor(realm, a) >= (wish ? 1 : 2) && (wish || (realm === mine() && isWonOver(realm, a)) || a.bonuses.every((b) => applies(b) || (!a.bold && (b.stabilityBelow || b.before || b.answered)))));
     if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
@@ -940,6 +989,7 @@
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
     restArmies();
+    closeWorld();
     const toldOf = (reports) => reports.filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
     const fought = toldOf([...talks.close(), ...seaWar.resolve(), ...warfare.resolve()]);
     const before = realms.map(closeSeason);
@@ -1054,7 +1104,10 @@
       .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
     if (Array.isArray(kept?.happened)) state.happened = kept.happened.filter((e) => isCount(e?.turn) && worldEventOf(e.id));
     if (Array.isArray(kept?.unread)) state.unread = kept.unread.filter(hasHappened);
-    for (const { id } of state.happened) reform(worldEventOf(id));
+    for (const { id } of state.happened) {
+      reform(worldEventOf(id));
+      if (kept.answers?.[id]) state.answers[id] = kept.answers[id];
+    }
     if (Array.isArray(kept?.broken)) state.broken = kept.broken.filter((b) => nationOf(b?.member));
     talks.breakAlliances(state.broken);
     restoreStatistics(kept);
@@ -1067,7 +1120,7 @@
   Object.assign(window.GAME, {
     campaign: {
       state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
-      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, acknowledge,
+      getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
@@ -1077,6 +1130,7 @@
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,
         isFree: porteRules.isFree, getSigns: porteRules.signsOf, hasRevolution: (realm) => Boolean(realm.porte) && porteRules.counts(realm, 'revolution'), doubtOf: porteRules.doubtOf, chanceOf: porteRules.chanceOf, edictObstacle: porteRules.edictObstacle, issue: porteRules.issue,
         loanObstacle: porteRules.loanObstacle, repayObstacle: porteRules.repayObstacle, borrow: porteRules.borrow, repay: porteRules.repay, interestOf: porteRules.interestOf,
+        responsesOf, answerOf, awaitsAnswer, respond, responseObstacle,
         getMatter: matterOf, answer, warObstacle, decideWar, playCard,
         talksWith: talks.talksWith, judgeTerms: talks.judge, proposePeace: talks.propose, getPetition: talks.getPetition, approvalObstacle: talks.approvalObstacle, decidePetition: talks.decide, getOffer: talks.getOffer, replyToOffer: talks.reply,
         getShipIncome: navies.incomeOf, shipObstacle: navies.shipObstacle, layDown: navies.layDown, routesOf: navies.routesOf, sail: navies.sail, strengthIn: navies.strengthIn, fleetStrength: navies.fleetStrength,

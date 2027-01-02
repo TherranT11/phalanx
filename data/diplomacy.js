@@ -12,6 +12,7 @@
  *   nation with stabilityFrom, industryBelow or moraleBelow
  *   ruled                                        a sea and who rules it: [sea, nation]
  *   debtFrom, angry                              the debt of the Ottoman state, or one of its peoples at 2 or less
+ *   answered                                     how a nation answered a world event: [event, nation, choice]. It is shown only if it applies
  *   law                                          a bill or an edict that has passed: [nation, id]
  *
  * What success changes, for good, is in `effects`:
@@ -62,7 +63,8 @@
         name: 'Bring Serbia into our Orbit',
         about: 'Tie Belgrade to Vienna.',
         cost: 2,
-        bonuses: [unstable('serbia', 'Serbia’s', 4), unstable('russia', 'Russia’s', 5)],
+        bonuses: [unstable('serbia', 'Serbia’s', 4), unstable('russia', 'Russia’s', 5), { text: 'we have recognized King Peter', answered: ['mayCoup', 'austria', 'recognize'] }],
+        penalties: [{ text: 'we said nothing about the May Coup', answered: ['mayCoup', 'austria', 'silence'] }],
         effects: [{ ally: 'Austro-Serbian Alliance', members: ['austria', 'serbia'] }, { add: 'serbia', stability: 1 }, { add: 'russia', morale: -1 }],
         fulfilled: 'has brought Serbia into its orbit!',
         failed: 'has courted Serbia, and failed.'
