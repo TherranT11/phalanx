@@ -27,7 +27,7 @@
       nation: player.nation.id,
       office: player.office,
       campaign: campaign.getSave(),
-      armies: armies.map(({ nation, name, units, x, y, facing, route, gone, byTrain, moved }) => ({ nation: nation.id, name, units, x, y, facing, route, gone, byTrain, moved }))
+      armies: armies.map(({ nation, name, units, x, y, facing, route, gone, byTrain, moved, order }) => ({ nation: nation.id, name, units, x, y, facing, route, gone, byTrain, moved, order }))
     };
     try {
       localStorage.setItem(SAVE, JSON.stringify(kept));
@@ -68,9 +68,9 @@
   function load({ player: who, armies: kept, campaign: progress, budget }) {
     campaign.join(who);
     campaign.restore(progress || budget); // campaigns from before the seasons had a budget only
-    for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false } of kept) {
+    for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false, order = null } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
-      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, units: units?.map((n) => Math.max(0, n)) || army.units });
+      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, order: order && typeof order.target === 'string' ? order : null, units: units?.map((n) => Math.max(0, n)) || army.units });
     }
     campaign.recall(); // before V0.34.0 armies could enter neutral countries
     begin(who);

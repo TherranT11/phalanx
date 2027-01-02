@@ -32,6 +32,12 @@
     function drawCards() {
       for (const { admiral } of realms.flatMap((r) => r.navy.fleets)) if (admiral.hand.length < MOST_HELD(admiral)) admiral.hand.push(drawCard(between));
     }
+    /** Trains that carry no army bring supplies to the ports: each fleet in harbor draws a card more, if its admiral can hold it. */
+    function supply(realm) {
+      const fed = realm.navy.fleets.filter((f) => f.order === 'harbor' && f.admiral.hand.length < MOST_HELD(f.admiral));
+      for (const { admiral } of fed) admiral.hand.push(drawCard(between));
+      return fed.map((f) => f.name);
+    }
     /** The fleet whose admiral leads all those of a realm that can fight in a sea: the one with the most Command. */
     const leaderOf = (realm, sea) => afloat(realm, sea).reduce((best, f) => (!best || f.admiral.command > best.admiral.command ? f : best), null);
     /** Chooses the cards for the next battle, or leaves it to the admiral if `cards` is undefined. */
@@ -220,7 +226,7 @@
     const setHunt = (realm, id) => { realm.navy.hunt = id === 'trade' ? 'trade' : 'ships'; };
     const huntChance = (realm, enemy) => chanceOf(realm.nation.id, enemy);
 
-    return { drawCards, leaderOf, playCards, resolve, command, goHome, frontsOf, setTactic, setHunt, huntChance };
+    return { drawCards, supply, leaderOf, playCards, resolve, command, goHome, frontsOf, setTactic, setHunt, huntChance };
   }
 
   Object.assign(window.GAME, { makeSeaWar });

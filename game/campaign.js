@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, makeWars, newNavy, drawCard, makeNavies, makeSeaWar, makePeaceTalks, makePorte } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview, restArmies, freeTrains, makeWars, newNavy, drawCard, makeNavies, makeSeaWar, makePeaceTalks, makePorte } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -936,6 +936,13 @@
     if (isAtWar(realm)) {
       if (moraleOf(realm) < COMFORT) raise(CONSUMER, realm.blockades);
       if (!realm.political) raise(POLITICAL, CONTENT.war.peace.directives); // for terms of peace
+      if (isPlayer(realm, HEAD)) {
+        raise(SUPPLY, 1); // a train for the player's armies, even if directives have to wait
+        if (!points[SUPPLY] && points[PRODUCTION]) {
+          points[PRODUCTION]--;
+          points[SUPPLY]++;
+        }
+      }
     }
     const wish = CONTENT.production.kinds.indexOf(wishOf(realm, MINISTER));
     while (wish >= 0 && points[wish] < Math.min(FIRM, sum(points))) {
@@ -1069,6 +1076,7 @@
 
   /** Ends the season. Returns sentences about what has happened in the player's nation. */
   function endSeason() {
+    const supplied = realms.filter((r) => freeTrains(r.nation)); // whose trains have not all carried an army
     restArmies();
     const unanswered = closeWorld();
     const toldOf = (reports) => reports.filter((r) => r.members.includes(player.nation.id)).map((r) => r.text);
@@ -1084,9 +1092,12 @@
     warfare.recall();
     warfare.drawCards();
     seaWar.drawCards();
+    const fed = supplied.map((r) => [r, [...warfare.supply(r.nation), ...seaWar.supply(r)]]).find(([r]) => r === mine())?.[1] || [];
+    const trains = fed.length && isPlayer(mine(), isLed(mine().nation) ? HEAD : ADMIRAL) ? ['Unused trains brought supplies. 1 more Battle Card each: ' + fed.join(', ') + '.'] : [];
     warfare.levy();
     warfare.marchArmies();
-    return [...unanswered, ...fought, ...before[i], ...after[i], ...offers];
+    const marching = isLed(mine().nation) ? warfare.followOrders(mine().nation) : [];
+    return [...unanswered, ...fought, ...before[i], ...after[i], ...offers, ...trains, ...marching];
   }
 
   // --- Saving ----------------------------------------------------------------
@@ -1203,7 +1214,7 @@
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, canLead, recall: warfare.recall, getPrizes: warfare.getPrizes, prospectOf: warfare.prospectOf, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
+      state, join, mine, open, canLead, recall: warfare.recall, getPrizes: warfare.getPrizes, prospectOf: warfare.prospectOf, ordersFor: warfare.ordersFor, orderText: warfare.orderText, orderArmy: warfare.orderArmy, generalOf: warfare.generalOf, mayEnter: (army, province) => warfare.mayEnter(army.nation.id, province), yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, wordsOf, moodName, billText, gainsText, MOST_FAVOR: FAVOR[1],
       getSeas: navies.getSeas, knownShips: navies.knownShips, isUndersea: navies.isUndersea, getUndersea: navies.getUndersea, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short, termsText: talks.termsText, nextEvent, eventText, costText, responseText, acknowledge,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({

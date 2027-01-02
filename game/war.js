@@ -41,6 +41,16 @@
         if (general.hand.length < general.command) general.hand.push(drawCard(between));
       }
     }
+    /** Trains that carry no army bring supplies: each army at home draws a card more, if its general can hold it. */
+    function supply(nation) {
+      const fed = armies.filter((a) => a.nation === nation && isAlive(a) && isHome(nation, provinceAt(a))).filter((a) => {
+        const { hand, command } = generalOf(a);
+        if (hand.length >= command) return false;
+        hand.push(drawCard(between));
+        return true;
+      });
+      return fed.map((a) => a.name);
+    }
     const hasMoved = (army) => Boolean(army.moved);
     const canPlay = (army, card) => generalOf(army).hand.includes(card) && !(rules.cards[card].still && hasMoved(army));
 
@@ -70,7 +80,9 @@
     const isOwn = (id, { nation }) => nation.id === id || nation.under === id;
     /** Whether the armies of a nation may enter a province: its own land and that of its enemies. Everyone else is neutral, allies as well. */
     const mayEnter = (id, province) => isOwn(id, province) || Boolean(warOf(id, province.nation.id));
-    setBorders(({ id }) => (province) => mayEnter(id, province));
+    /** Land of its own where an army is at home: no enemy holds it. */
+    const isHome = (nation, province) => Boolean(province) && isOwn(nation.id, province) && (!province.occupier || province.occupier === nation);
+    setBorders(({ id }) => (province) => mayEnter(id, province), isHome);
 
     /** The nations that can be reached over land from next door, and then those on a sea where there are ships to go there. None of them are allies. */
     function targetsOf(id) {
@@ -374,7 +386,7 @@
           let sent = 0;
           for (const army of [...ours].sort((a, b) => gap(a, goal) - gap(b, goal))) {
             if (sent >= need) break;
-            if (!march(army, besides(goal, province, sent ? ours.indexOf(army) : 0))) continue;
+            if (!march(army, besides(goal, province, sent ? ours.indexOf(army) : 0), true)) continue;
             sent += strengthOf(army.units);
             ours.splice(ours.indexOf(army), 1);
           }
@@ -388,6 +400,91 @@
           if (open.length && land(army, open[0])) break;
         }
       }
+    }
+
+    // --- Standing orders -----------------------------------------------------
+
+    /*
+     * What the Head of the Army has told an army to do: { kind, target }. It marches on, season after season, until it is
+     * done. `options` are the targets: { id, text, point, province }, the nearest first. Each kind says when it `isDone`.
+     */
+    const keyOf = (army) => army.nation.id + '/' + army.name;
+    const toProvince = (v, text = v.name) => ({ id: v.name, text, point: v.cities[0], province: v });
+    const holdsOut = (nation) => nation.provinces.filter((v) => isHome(nation, v));
+    const KINDS = {
+      attack: {
+        name: 'Attack an Army', none: 'There is no enemy army',
+        options: ({ nation }) => enemiesOf(nation.id).flatMap(armiesOf).filter(isAlive).map((a) => ({
+          id: keyOf(a), text: a.name + ', ' + nameOf(a.nation.id) + ', strength ' + strengthOf(a.units), point: a, province: provinceAt(a), isArmy: true
+        })),
+        told: (t) => 'Attack the ' + t.id.split('/')[1]
+      },
+      conquer: {
+        name: 'Conquer a Province', none: 'There is no enemy land to take',
+        options: (army) => getPrizes(army).map(({ city: { province: v } }) => toProvince(v, v.name + ', ' + (v.nation === army.nation ? 'ours' : nameOf(v.nation.id)))),
+        told: (t) => 'Conquer ' + t.id
+      },
+      defend: {
+        name: 'Defend a Province', none: 'There is no land of ours to defend', stays: true,
+        options: ({ nation }) => holdsOut(nation).map((v) => toProvince(v)),
+        told: (t) => 'Defend ' + t.id
+      },
+      capital: {
+        name: 'Protect Capital', none: 'The enemy holds our capital', stays: true,
+        options: ({ nation }) => holdsOut(nation).filter(isCapital).map((v) => toProvince(v)),
+        told: (t) => 'Protect ' + t.province.cities[0].name
+      }
+    };
+    /** The orders that an army can be given, each with its targets, or with the reason that there are none. */
+    const ordersFor = (army) => Object.entries(KINDS).map(([kind, { name, none, options }]) => {
+      const far = (t) => Math.hypot(t.point.x - army.x, t.point.y - army.y);
+      const targets = options(army).sort((a, b) => far(a) - far(b));
+      return { kind, name, targets, obstacle: targets.length ? '' : none };
+    });
+    const targetOf = (army, { kind, target }) => KINDS[kind]?.options(army).find((t) => t.id === target);
+    /** The order of an army in words, or nothing. */
+    function orderText(army) {
+      const target = army.order && targetOf(army, army.order);
+      return target ? KINDS[army.order.kind].told(target) : '';
+    }
+    /** An army sets off to where its order leads, unless it is there. Returns whether there is a way. */
+    function follow(army) {
+      const target = targetOf(army, army.order);
+      const { point, province } = target;
+      const isThere = target.isArmy ? provinceAt(army) === province && Boolean(province) : provinceAt(army) === province && isInReach(army, province);
+      if (isThere) {
+        army.route = [];
+        return true;
+      }
+      return march(army, province ? besides(point, province, armies.indexOf(army)) : point);
+    }
+    /** Gives an army an order, or none. Returns what stands in the way, or nothing. */
+    function orderArmy(army, order) {
+      const had = army.order;
+      army.order = order;
+      if (!order) {
+        army.route = [];
+        return '';
+      }
+      if (targetOf(army, order) && follow(army)) return '';
+      army.order = had;
+      return 'There is no way there over land, without crossing a country that we are not at war with.';
+    }
+    /** A new season: the armies of a nation go on with what they were told. Returns news of those that are done. */
+    function followOrders(nation) {
+      const news = [];
+      for (const army of armies.filter((a) => a.nation === nation && a.order)) {
+        const { kind, target } = army.order;
+        const isLost = !isAlive(army);
+        if (!isLost && targetOf(army, army.order)) {
+          if (!follow(army)) news.push(army.name + ': there is no way over land to where its order leads. It waits.');
+          continue;
+        }
+        army.order = null;
+        const what = KINDS[kind] ? KINDS[kind].name + ' (' + target.split('/').pop() + ')' : 'its order';
+        news.push(army.name + (isLost ? ' is destroyed, and its order with it.' : ' is done with its order: ' + what + '. It needs a new one.'));
+      }
+      return news;
     }
 
     // --- Saving --------------------------------------------------------------
@@ -409,7 +506,7 @@
       refreshOverview();
     }
 
-    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, recall, mayEnter, getPrizes, prospectOf, levy, marchArmies, landingsOf, land, getSave, restore };
+    return { deal, generalOf, areAllies, drawCards, canPlay, warOf, warsOf, enemiesOf, targetsOf, declare, isCapital, take, makePeace, resolve, recall, mayEnter, getPrizes, prospectOf, ordersFor, orderText, orderArmy, followOrders, supply, levy, marchArmies, landingsOf, land, getSave, restore };
   }
 
   Object.assign(window.GAME, { drawCard, makeWars });

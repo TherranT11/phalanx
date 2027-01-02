@@ -207,7 +207,7 @@ const HELD = {
   check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
   const spot = await at(16.7, 48.6);
   await page.mouse.click(spot[0], spot[1] - 20);
-  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('Strength: 5 units')
+  check('clicking the army shows its card', /Army of Vienna/i.test(await text()) && (await text()).includes('5 units')
     && (await text()).includes('Veteran: 1\n') && (await text()).includes('Standard: 4\n'));
   const russian = await page.evaluate(() => window.GAME.armies.filter((a) => a.nation.id === 'russia').reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]));
   check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
@@ -354,11 +354,11 @@ const HELD = {
   await page.click('#btnCabinet');
   const staff = await cabinet();
   check('the Head of the Army has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 8')
-    && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
+    && await page.locator('#cabinet .army-choice').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff) && /Command \d · Strength 5\.5 · Battle Cards \d/.test(staff));
   const generals = await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals));
   check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
     && generals.every((g) => g.favor >= 1 && g.favor <= 7 && g.command >= 1 && g.command <= 3 && g.hand.length === g.command));
-  const totals = () => page.locator('#cabinet .total b').allInnerTexts();
+  const totals = async () => (await page.locator('#cabinet .army-choice small').allInnerTexts()).map((t) => t.match(/Strength ([\d.]+)/)[1]);
   check('strength counts quality ' + await totals(), (await totals()).join() === '5.5,3,2.5');
   check('nothing to assign from an empty pool', await page.isDisabled('#cabinet .pool .commit'));
   await page.keyboard.press('Escape');
@@ -587,24 +587,28 @@ const HELD = {
     return count;
   }) === 2);
   const trains = await page.evaluate(() => {
-    const { armies, march, project, rangeOf, freeTrains, restArmies, moveArmies } = window.GAME;
+    const { armies, march, project, rangeOf, freeTrains, setTrain, restArmies, moveArmies } = window.GAME;
     const [vienna, other] = armies.filter((a) => a.nation.id === 'austria');
     const lengthOf = (a) => Math.round(a.route.reduce(([from, sum], p) => [p, sum + Math.hypot(p.x - from.x, p.y - from.y)], [a, 0])[1] / 0.357);
     const found = [];
     const go = (a, place) => { march(a, project(...place)); found.push((a.byTrain ? 'train ' : 'foot ') + lengthOf(a)); };
     window.CONTENT.wars.push({ name: 'War', year: 1900, turn: 0, members: ['austria', 'russia'] });
-    go(vienna, [37, 55]); // Moscow is too far even by train
-    go(other, [37, 55]); // and there is one train only
+    found.push(setTrain(vienna, true), setTrain(other, true)); // there is one train only
+    go(vienna, [25.6, 45.7]); // Transylvania is ours all the way
+    go(other, [37, 55]);
     found.push(freeTrains(vienna.nation));
-    for (let i = 0; i < 400; i++) moveArmies(0.05);
-    found.push(rangeOf(vienna).join('/'));
-    go(vienna, [37, 55]);
+    for (let i = 0; i < 100; i++) moveArmies(0.05);
+    found.push(setTrain(vienna, false)); // too late
+    for (let i = 0; i < 300; i++) moveArmies(0.05);
+    go(vienna, [37, 55]); // abroad it is on foot, and it has gone far already
+    const abroad = Number(found.pop().split(' ')[1]);
+    found.push(abroad > 0 && abroad < 300);
     restArmies();
     window.CONTENT.wars.length = 0;
     found.push(rangeOf(vienna).join('/'), freeTrains(vienna.nation));
     return found.join();
   });
-  check('a train goes three times as far, for one army ' + trains, trains === 'train 900,foot 300,0,0/0,train 0,300/900,1');
+  check('a train goes three times as far, for one army ' + trains, /^true,false,train [78]\d\d,foot 300,0,true,true,300\/900,1$/.test(trains));
 
   // War
   await page.reload();
@@ -1545,6 +1549,59 @@ const HELD = {
     return found.join();
   });
   check('a province falls within 100 km of its capital ' + siege, siege === 'true,Too far f,true,,Close eno,false,austria');
+  // Orders, and trains
+  await general.evaluate(() => {
+    const { armies, campaign, project, provinces } = window.GAME;
+    for (const v of provinces) v.occupier = null;
+    window.CONTENT.wars.push({ name: 'War', year: 1900, turn: campaign.state.turn, members: ['austria', 'serbia'] });
+    armies.filter((a) => a.nation.id === 'serbia').forEach((a) => Object.assign(a, project(21.9, 43.1), { route: [], units: [0, 0, 1, 0] }));
+    const ours = campaign.getArmies();
+    ours.forEach((a) => Object.assign(a, project(...a.at), { route: [], gone: 0, byTrain: false, order: null }));
+    Object.assign(ours.find((a) => a.name === 'Royal Hungarian Honvéd'), project(20.1, 46.3), { units: [0, 0, 0, 20] });
+    for (const g of Object.values(campaign.mine().generals)) Object.assign(g, { command: 3, hand: [] });
+    window.CONTENT.statistics.austria.morale = 20;
+    window.CONTENT.statistics.serbia.morale = 15;
+  });
+  await general.click('#btnCabinet');
+  await general.click('#cabinet [aria-label="Select: Royal Hungarian Honvéd"]');
+  const honved = (label) => '#cabinet [aria-label="' + label + ': Royal Hungarian Honvéd"]';
+  await general.click(honved('Conquer a Province'));
+  const targets = await general.locator('#cabinet [aria-label="Conquer a Province: Target"] option').allInnerTexts();
+  await general.click(honved('Give Order'));
+  check('an army is told to conquer a province ' + targets, targets.join() === 'Belgrade and Šumadija, Serbia,Niš and the South, Serbia' && /Order: Conquer Belgrade and Šumadija/.test(await general.innerText('#cabinet'))
+    && await general.evaluate(() => window.GAME.armies.find((a) => a.name === 'Royal Hungarian Honvéd').route.length > 0));
+  await general.click('#cabinet [aria-label="Select: Army of Galicia"]');
+  await general.click('#cabinet [aria-label="Protect Capital: Army of Galicia"]');
+  check('another protects the capital', /Order: Protect Vienna/.test(await general.innerText('#cabinet')));
+  const railed = async () => general.evaluate(() => { const a = window.GAME.armies.find((x) => x.name === 'Army of Galicia'); return [a.byTrain, Math.round(a.route.reduce(([from, sum], p) => [p, sum + Math.hypot(p.x - from.x, p.y - from.y)], [a, 0])[1] / 0.357) > 320].join(); });
+  const walks = await railed();
+  await general.evaluate(() => { window.CONTENT.production.points.austria[1] = 1; });
+  const redeploy = '#cabinet [aria-label="Strategic Redeployment: Army of Galicia"]';
+  await general.click('#cabinet [aria-label="Select: Army of Galicia"]');
+  await general.click(redeploy);
+  const rides = await railed();
+  await general.keyboard.press('Escape');
+  await general.click('#btnEnd');
+  const after = await general.evaluate(() => {
+    const { campaign, provinces, armies } = window.GAME;
+    const army = armies.find((a) => a.name === 'Royal Hungarian Honvéd');
+    return [provinces.find((v) => v.name === 'Belgrade and Šumadija').occupier?.id, army.order, ...Object.values(campaign.mine().generals).map((g) => g.hand.length)].join();
+  });
+  check('strategic redeployment takes the train ' + [walks, rides], walks === 'false,false' && rides === 'true,true');
+  check('a Head of the Army at war has a train', await general.evaluate(() => window.CONTENT.production.points.austria[1] > 0));
+  check('the province is taken, the order is done, and there were no spare trains ' + after, after === 'austria,,1,1,1' && /Royal Hungarian Honvéd is done with its order: Conquer a Province \(Belgrade and Šumadija\)/.test(await general.innerText('#news')));
+  const fed = await general.evaluate(() => {
+    const { campaign, armies } = window.GAME;
+    window.CONTENT.production.points.austria[1] = 2;
+    const news = campaign.endSeason().join(' ');
+    const hands = ['Army of Vienna', 'Army of Galicia', 'Royal Hungarian Honvéd'].map((name) => campaign.mine().generals[name].hand.length);
+    const kept = armies.find((a) => a.name === 'Army of Galicia').order?.kind;
+    window.CONTENT.wars.length = 0;
+    campaign.getArmies().forEach((a) => { a.order = null; });
+    campaign.recall();
+    return [...hands, kept, /Unused trains brought supplies/.test(news)].join();
+  });
+  check('unused trains bring cards to armies at home, and not abroad ' + fed, /^3,3,[12],capital,true$/.test(fed));
   const comfort = await general.evaluate(() => {
     const { production: { points, kinds }, statistics } = window.CONTENT;
     return [13, 14, 20].map((morale) => {

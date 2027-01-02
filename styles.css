@@ -293,7 +293,24 @@ html, body {
 #cabinet .strengths b { font-size: 17px; }
 #cabinet .strengths small { color: #7b6540; }
 #cabinet .strengths .total { background: #e0cfa8; border-radius: 0 5px 5px 0; }
-#cabinet .orders { display: grid; grid-template-columns: 1fr 1.7fr 0.8fr 0.9fr; gap: 7px; }
+#cabinet .orders { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+#cabinet .army-choices { display: grid; gap: 7px; margin: 8px 0 13px; }
+#cabinet .army-choice { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding: 8px 12px; font: 400 13px/1.35 'Inter', system-ui, sans-serif; text-align: left; color: #35240f; cursor: pointer; background: #f7eed9; border: 1px solid #a58a5a; border-radius: 6px; }
+#cabinet .army-choice b { font-size: 14px; }
+#cabinet .army-choice span { color: #6a4a22; text-align: right; }
+#cabinet .army-choice small { grid-column: 1 / -1; font-size: 13px; }
+#cabinet .army-choice:hover { background: #fdf6e3; }
+#cabinet .army-choice[aria-pressed="true"] { background: #f4e3b0; border-color: #7b4a1c; box-shadow: inset 4px 0 #a5503f; }
+.order-box { display: grid; gap: 7px; margin: 8px 0; }
+.order-box p { margin: 0 !important; }
+.order-box .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.order-box .target { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.order-box .target select { min-width: 0; padding: 6px; font: 600 13px 'Inter', system-ui, sans-serif; color: #35240f; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 4px; }
+.order-box button.give { padding: 7px 8px; font: 600 13px/1.2 'Inter', system-ui, sans-serif; color: #35240f; cursor: pointer; background: linear-gradient(#ecd9ab, #cfae6c); border: 1px solid #7b6540; border-radius: 5px; }
+.order-box button.give:disabled { opacity: 0.45; cursor: default; }
+.order-box button.give[aria-pressed="true"] { color: #fff6dd; background: #7b3a1c; border-color: #4a2210; opacity: 1; }
+.order-box .now .give { margin-left: 8px; padding: 3px 8px; }
+.order-box .faint { font-size: 12.5px; font-style: italic; color: #6a4a22; }
 #cabinet .orders .give { padding: 6px 4px; }
 @media (max-width: 980px) { #cabinet[open] { grid-template-columns: 1fr; } }
 
