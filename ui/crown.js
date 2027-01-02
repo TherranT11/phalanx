@@ -147,7 +147,7 @@
     const [what, wish] = list('Priority', campaign.prioritiesOf(office).map((p) => [p.id, p.name]));
     const { name, loyalty } = ministers.find((m) => m.office === office);
     return card('Council', 0, [make('p', '', 'Set a minister’s priority for a year. They listen on a roll of ' + loyalty + (loyalty > 1 ? ' or less.' : '.')), who, what,
-      make('p', 'loss', '−' + crown.council.morale + ' Morale')], 'Hold Council', campaign.decreeObstacle('council'), () => {
+      make('p', 'loss', '−' + crown.council.morale + ' Morale')], 'Hold Council', wish ? campaign.decreeObstacle('council') : 'There is nothing to put first now', () => {
       const { roll, isHeard } = campaign.holdCouncil(office, wish);
       tell(isHeard, isHeard ? name + ' will see to it.' : name + ' ignores you.', 'Rolled ' + roll + ', and needed ' + loyalty + ' or less.', roll);
     });

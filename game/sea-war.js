@@ -117,7 +117,7 @@
       if (chance < 1) return [];
       const members = [id, enemy];
       const foe = realmOf(enemy);
-      const isAtTrade = realm.navy.hunt === 'trade' || !foe || !sum(navies.shipsOf(foe));
+      const isAtTrade = realm.navy.hunt === 'trade' || !foe || !has(foe.navy.fleets, war.firstHunted);
       const roll = between([1, 6]);
       const name = 'Submarines of ' + nameOf(id) + ': rolled ' + roll + ', and needed ' + chance + (chance > 1 ? ' or less' : '') + '. ';
       if (roll > chance) return [{ members, text: name + 'They come home with nothing.' }];

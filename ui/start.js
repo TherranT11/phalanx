@@ -70,7 +70,7 @@
     campaign.restore(progress || budget); // campaigns from before the seasons had a budget only
     for (const { nation, name, units, x, y, facing, route, gone = 0, byTrain = false, moved = false } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
-      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, units: units || army.units });
+      if (army) Object.assign(army, { x, y, facing, route, gone, byTrain, moved, units: units?.map((n) => Math.max(0, n)) || army.units });
     }
     begin(who);
   }
@@ -208,7 +208,7 @@
       if (type === 'keydown' && e.key === 'Escape') goBack?.();
     }, true);
   }
-  document.getElementById('btnEnd').addEventListener('click', endSeason);
+  document.getElementById('btnEnd').addEventListener('click', (e) => { if (e.detail < 2) endSeason(); }); // a double click ends one season, not two
   window.addEventListener('pagehide', save);
   document.addEventListener('click', showFigures); // whatever changes them starts with a click
   document.getElementById('cabinet').addEventListener('close', () => {

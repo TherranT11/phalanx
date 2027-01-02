@@ -1412,6 +1412,68 @@ const HELD = {
   });
   check('an army can land where the navy commands the sea ' + landed, landed === 'true,true,true,0');
 
+  // What was found in the review of V0.33.2, each in a campaign of its own
+  const campaignAs = async (power, office) => {
+    const context = await browser.newContext({ viewport: { width: 1500, height: 900 } });
+    const other = await context.newPage();
+    other.on('pageerror', (e) => errors.push(e.message));
+    await other.goto('file://' + path.join(__dirname, '..', 'index.html'));
+    await other.click('text=Start Campaign');
+    await other.click('#start >> text=' + power);
+    await other.click('#start .choice:has(.above:text-is("' + office + '"))');
+    return other;
+  };
+  const chancellor = await campaignAs('Germany', 'Head of Government');
+  await chancellor.evaluate(() => { window.GAME.campaign.mine().prestige = 9; });
+  await chancellor.reload();
+  await chancellor.click('#start >> text=Load Campaign');
+  check('prestige is kept where there is no court', await chancellor.textContent('#prestige') === '9');
+  await chancellor.dblclick('#btnEnd');
+  check('a double click ends one season', await chancellor.evaluate(() => window.GAME.campaign.state.turn) === 1);
+  const gone = await chancellor.evaluate(() => {
+    const { campaign, nations, armies, cede } = window.GAME;
+    const [spain, france] = ['spain', 'france'].map((id) => nations.find((n) => n.id === id));
+    for (const v of [...spain.provinces]) cede(v, france);
+    for (const army of armies.filter((a) => a.nation === spain)) army.units.fill(0);
+    for (let i = 0; i < 4; i++) campaign.endSeason();
+    return [...armies.filter((a) => a.nation === spain).map((a) => a.strength), ...campaign.getNavies().find((n) => n.nation === spain).ships].join('');
+  });
+  check('a great power without land is gone ' + gone, /^0+$/.test(gone));
+
+  const minister = await campaignAs('Austria-Hungary', 'Armaments Minister');
+  const upgraded = await minister.evaluate(() => {
+    const { campaign } = window.GAME;
+    const realm = campaign.mine();
+    const list = campaign.getArmies();
+    realm.directives = 20;
+    list.forEach((a, i) => { a.units[3] = i ? 0 : 3; });
+    campaign.give(window.CONTENT.directives['Armaments Minister'].find((d) => d.id === 'modernization'), 0);
+    list[0].units[3] = 1; // the others fall before it is done
+    const news = [1, 2, 3].flatMap(() => campaign.endSeason());
+    return [list.every((a) => a.units.every((n) => n >= 0)), news.find((t) => t.startsWith('Army Modernization:'))].join(' ');
+  });
+  check('only units that still live are upgraded: ' + upgraded, upgraded === 'true Army Modernization: 1 Conscript unit is now Standard.');
+
+  const emperor = await campaignAs('Austria-Hungary', 'Head of State');
+  const open = await emperor.evaluate(() => {
+    const { campaign, nations, cede } = window.GAME;
+    const has = (id) => campaign.getOpenAmbitions().some((a) => a.id === id);
+    const found = [has('serbia')];
+    window.CONTENT.wars.push({ name: 'War', year: 1900, turn: 0, members: ['austria', 'serbia'] });
+    found.push(has('serbia'));
+    window.CONTENT.wars.length = 0;
+    const serbia = nations.find((n) => n.id === 'serbia');
+    for (const v of [...serbia.provinces]) cede(v, campaign.mine().nation);
+    found.push(has('serbia'));
+    campaign.mine().fulfilled = window.CONTENT.ambitions.austria.map(({ id }) => ({ id, turn: 0 }));
+    return found.join();
+  });
+  check('no pact with an enemy, or with a nation that is gone ' + open, open === 'true,false,false');
+  await emperor.click('#btnCabinet');
+  await emperor.selectOption('[aria-label="Minister to advise"]', 'Foreign Minister');
+  check('no council about nothing', await emperor.isDisabled('[aria-label="Council: Hold Council"]'));
+  check('no errors in these campaigns ' + errors, errors.length === 0);
+
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

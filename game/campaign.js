@@ -402,13 +402,15 @@
       return directive.name + ': ' + told.join(' ');
     }
     const { count, from, to } = directive.upgrades[upgrade];
-    for (let i = 0; i < count; i++) {
-      // One at a time, from wherever there are most of them
+    let done = 0;
+    for (; done < count; done++) {
+      // One at a time, from wherever there are most of them. Some may have fallen since the order was given
       const units = forces(realm).reduce((a, b) => (b[rank(from)] > a[rank(from)] ? b : a));
+      if (units[rank(from)] < 1) break;
       units[rank(from)]--;
       units[rank(to)]++;
     }
-    return directive.name + ': ' + count + ' ' + from + ' units are now ' + to + '.';
+    return directive.name + ': ' + (done ? plural(done, from + ' unit') + (done === 1 ? ' is now ' : ' are now ') + to : 'there are no ' + from + ' units left to upgrade') + '.';
   }
 
   // --- The army --------------------------------------------------------------
@@ -492,7 +494,16 @@
   const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
   const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
   const isAlly = (realm, alliance) => CONTENT.alliances.some((a) => a.name === alliance && a.members.includes(realm.nation.id));
-  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && a.effects.every(({ renew }) => !renew || isAlly(realm, renew)));
+  /** Whether what an ambition changes can still be: no pact with an enemy, or with a nation that is gone, and no land that has changed hands. */
+  function isPossible(realm, { effects }) {
+    return effects.every(({ members = [], renew, protect: weak, provinces: names = [] }) => {
+      if (renew && !isAlly(realm, renew)) return false;
+      const all = [...new Set([...members, ...(renew ? CONTENT.alliances.find((a) => a.name === renew).members : []), ...(weak ? [realm.nation.id, weak] : [])])];
+      return all.every((id) => nationOf(id).provinces.length) && !CONTENT.wars.some((w) => w.members.every((id) => all.includes(id)))
+        && provinces.every((v) => !names.includes(v.name) || v.nation === v.home);
+    });
+  }
+  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id) && isPossible(realm, a));
   /** Every attempt at an ambition, the newest first: { ambition, turn, isSuccess }. */
   const attemptsOf = (realm) => [...realm.failures.map((f) => ({ ...f, isSuccess: false })), ...realm.fulfilled.map((f) => ({ ...f, isSuccess: true }))]
     .sort((a, b) => b.turn - a.turn)
@@ -558,7 +569,7 @@
 
   /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if it cannot be tried now. */
   function attempt(realm, ambition) {
-    if (realm.political < ambition.cost || hasFulfilled(realm, ambition.id) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
+    if (realm.political < ambition.cost || !openAmbitions(realm).includes(ambition) || waitOf(realm, ambition) || !facesFor(realm, ambition)) return null;
     realm.political -= ambition.cost;
     const roll = between([1, 6]);
     const bonus = bonusOf(realm, ambition);
@@ -988,8 +999,16 @@
     return news;
   }
 
+  /** Whether a great power of the game has lost all its land. */
+  const isGone = (realm) => realm !== mine() && !realm.nation.provinces.length;
+
   /** Ends the season for a realm, before the next one comes. Returns sentences. */
   function closeSeason(realm) {
+    if (isGone(realm)) {
+      // What it still had at sea goes with it
+      for (const fleet of realm.navy.fleets) fleet.ships.fill(0);
+      return [];
+    }
     if (!isPlayer(realm, HEAD)) actAsHead(realm);
     const news = deliver(realm);
     const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
@@ -1007,6 +1026,7 @@
 
   /** Begins a season for a realm. Returns sentences. */
   function openSeason(realm) {
+    if (isGone(realm)) return [];
     for (const project of realm.projects) project.left--;
     const done = realm.projects.filter((p) => p.left <= 0);
     realm.projects = realm.projects.filter((p) => p.left > 0);
@@ -1055,8 +1075,6 @@
   const areCounts = (list, length) => Array.isArray(list) && list.length === length && list.every(isCount);
 
   function restoreCourt(realm, kept) {
-    if (isCount(kept.prestige) && kept.prestige <= crown.prestige.most) realm.prestige = kept.prestige;
-    realm.hasDecreed = Boolean(kept.hasDecreed);
     for (const office of Object.keys(realm.loyalty)) {
       if (peopleFor(realm, office).some((p) => p.id === kept.ministers?.[office])) realm.ministers[office] = kept.ministers[office];
       if (kept.loyalty?.[office] >= 1 && kept.loyalty[office] <= 6) realm.loyalty[office] = kept.loyalty[office];
@@ -1102,6 +1120,8 @@
     if (isCount(kept.blockades)) realm.blockades = kept.blockades;
     realm.hasVoted = Boolean(kept.hasVoted);
     if (realm.porte) porteRules.restore(realm, kept.porte);
+    if (isCount(kept.prestige) && kept.prestige <= crown.prestige.most) realm.prestige = kept.prestige; // every nation has it, with a court or without
+    realm.hasDecreed = Boolean(kept.hasDecreed);
     if (crownOf(realm)) restoreCourt(realm, kept);
     if (areCounts(kept.moods, realm.moods.length) && kept.moods.every((m) => m >= 1 && m <= parliament.moods.length)) realm.moods = kept.moods;
     if (Array.isArray(kept.laws) && chamberOf(realm)) realm.laws = kept.laws.filter((law) => isCount(law?.turn) && billOf(realm, law.id));

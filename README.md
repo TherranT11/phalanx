@@ -1,9 +1,9 @@
 # Crowns and Cannons
 
 A map of Europe, North Africa and the near East in 1900: 27 nations and 133 provinces, each
-province with a capital and two smaller cities. A campaign starts as the Armaments Minister of
-Austria-Hungary. Each season, divide production in the
-Cabinet, give directives, and end the season.
+province with a capital and two smaller cities. Choose a great power and one of its offices, such as
+the Foreign Minister of Austria-Hungary. Each season, do the work of that office in the Cabinet, and
+end the season. The game holds every other office.
 
 **See it:** https://therrant11.github.io/phalanx/ (a desktop browser is needed)
 
