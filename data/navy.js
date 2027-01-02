@@ -6,11 +6,11 @@
   /*
    * cost       in ship points
    * strength   in its sea. `outdated` is what it is worth against dreadnoughts, for a side that has none there
-   * from       the year from which it can be built
+   * from       the year that unlocks it. Until then the game does not speak of it
    */
   const ships = [
     { id: 'cruiser', name: 'Cruiser', cost: 2, strength: 1, about: 'Cheap, and quickly at sea.' },
-    { id: 'battleship', name: 'Battleship', cost: 4, strength: 2, outdated: 1, about: 'Worth half where others have dreadnoughts and you have none.' },
+    { id: 'battleship', name: 'Battleship', cost: 4, strength: 2, outdated: 1, about: 'The backbone of a fleet.', later: 'Worth half where others have dreadnoughts and you have none.' },
     { id: 'dreadnought', name: 'Dreadnought', cost: 8, strength: 6, from: 1906, prestige: 1, about: 'Makes every older battleship outdated. +1 Prestige when it is launched.' }
   ];
 
@@ -39,9 +39,7 @@
     superiority: 3, // how much stronger than any other fleet there one must be to rule a sea
     guns: 1, // strength that ruling a sea adds to battles on its coasts
     straits: { seas: ['east', 'black'], open: ['ottoman'], ambition: ['russia', 'straits'] }, // who can pass them, or once what ambition is fulfilled
-    race: { seasons: 4, morale: 1 }, // the time there is to answer the dreadnought of a rival, and what it costs not to
     saving: 1905, // the year in which the admirals of the game begin to save for dreadnoughts
-    rivals: { austria: ['italy'], italy: ['austria'], britain: ['germany'], germany: ['britain'], russia: ['ottoman'], ottoman: ['russia'], france: [], spain: [] },
     fleets: {
       austria: [fleet('Battle Fleet', 'adriatic', 1, 2), fleet('Cruiser Squadron', 'adriatic', 1, 0)],
       britain: [fleet('Channel Fleet', 'north', 5, 5), fleet('Mediterranean Fleet', 'east', 4, 4), fleet('Atlantic Squadron', 'atlantic', 3, 1)],

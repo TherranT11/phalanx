@@ -1,5 +1,5 @@
 /*
- * The navies: building ships, moving fleets, who rules which sea, and the race for dreadnoughts.
+ * The navies: building ships, moving fleets, and who rules which sea.
  * It is given what it needs by campaign.js.
  */
 (() => {
@@ -10,18 +10,15 @@
     points: 0, // ship points that no ship has used yet
     building: [], // ships under construction: { ship (its id), paid (ship points), fleet (its name) }
     fleets: structuredClone(rules.fleets[id]).map((fleet) => ({ ...fleet, hasSailed: false })),
-    launched: {}, // how many of each ship have been built
-    race: null // the rival whose dreadnought is to be answered: { by, left (seasons) }
+    launched: {} // how many of each ship have been built
   });
 
-  function makeNavies({ state, realms, yearOf, announce, change, changePrestige, hasFulfilled, pointsFor }) {
+  function makeNavies({ state, realms, yearOf, announce, changePrestige, hasFulfilled, pointsFor }) {
     const DREADNOUGHT = rules.ships.findIndex((s) => s.id === 'dreadnought');
     const MOST = 20; // ship points that can be kept
     const sum = (list) => list.reduce((a, b) => a + b, 0);
     const shipOf = (id) => rules.ships.find((s) => s.id === id);
     const seaOf = (id) => rules.seas.find((s) => s.id === id);
-    const realmOf = (id) => realms.find((r) => r.nation.id === id);
-    const nameOf = (id) => realmOf(id).nation.short;
     const add = (fleets) => rules.ships.map((_, i) => sum(fleets.map((f) => f.ships[i])));
 
     // --- Seas ----------------------------------------------------------------
@@ -70,27 +67,21 @@
 
     // --- Ships ---------------------------------------------------------------
 
-    /** All the ships of a realm, by kind, and with those being built if wanted. */
-    function shipsOf(realm, withBuilding = false) {
-      const ships = add(realm.navy.fleets);
-      return withBuilding ? ships.map((n, i) => n + realm.navy.building.filter((b) => b.ship === rules.ships[i].id).length) : ships;
-    }
-    const dreadnoughtsOf = (realm) => shipsOf(realm, true)[DREADNOUGHT];
+    /** All the ships of a realm, by kind. */
+    const shipsOf = (realm) => add(realm.navy.fleets);
     const incomeOf = (realm) => (state.turn % rules.yards[realm.nation.id] ? 0 : 1) + pointsFor(realm);
 
-    function shipObstacle(realm, { from }) {
-      if (from > yearOf(state.turn)) return 'From ' + from;
+    /** The ships that have been unlocked. */
+    const openShips = () => rules.ships.filter(({ from }) => !(from > yearOf(state.turn)));
+    function shipObstacle(realm, ship) {
+      if (!openShips().includes(ship)) return 'Not unlocked yet';
       return realm.navy.building.length >= rules.slips ? 'Every slipway is in use' : '';
     }
-    /** Begins to build a ship. Rivals with fewer dreadnoughts have to answer one. */
+    /** Begins to build a ship. */
     function layDown(realm, ship, fleet = realm.navy.fleets[0].name) {
       if (shipObstacle(realm, ship) || !realm.navy.fleets.some((f) => f.name === fleet)) return;
       realm.navy.building.push({ ship: ship.id, paid: 0, fleet });
-      if (ship.id !== 'dreadnought') return;
-      announce(realm, 'has laid down a dreadnought!');
-      for (const rival of rules.rivals[realm.nation.id].map(realmOf)) {
-        if (!rival.navy.race && dreadnoughtsOf(rival) < dreadnoughtsOf(realm)) rival.navy.race = { by: realm.nation.id, left: rules.race.seasons };
-      }
+      if (ship.id === 'dreadnought') announce(realm, 'has laid down a dreadnought!');
     }
 
     /** The yards work for a season. Returns sentences. */
@@ -118,20 +109,6 @@
       navy.building = navy.building.filter((b) => b.paid < shipOf(b.ship).cost);
       for (const fleet of navy.fleets) fleet.hasSailed = false;
       return news;
-    }
-
-    /** Whether the dreadnought of a rival has been answered, as a season begins. Returns sentences. */
-    function runRace(realm) {
-      const { race } = realm.navy;
-      if (!race) return [];
-      if (dreadnoughtsOf(realm) >= dreadnoughtsOf(realmOf(race.by))) {
-        realm.navy.race = null;
-        return ['You have as many dreadnoughts as ' + nameOf(race.by) + ' again.'];
-      }
-      if (--race.left > 0) return [];
-      realm.navy.race = null;
-      change(realm.nation.id, 'morale', -rules.race.morale);
-      return ['The dreadnoughts of ' + nameOf(race.by) + ' go unanswered: −' + rules.race.morale + ' Morale.'];
     }
 
     /** What the game builds: as many cruisers as battleships, until it is time for dreadnoughts. Returns sentences. */
@@ -163,10 +140,9 @@
       }
       if (Array.isArray(kept.building)) navy.building = kept.building.filter((b) => shipOf(b?.ship) && isCount(b.paid) && isFleet(b.fleet));
       for (const { id } of rules.ships) if (isCount(kept.launched?.[id])) navy.launched[id] = kept.launched[id];
-      if (realmOf(kept.race?.by) && kept.race.left > 0) navy.race = kept.race;
     }
 
-    return { getSeas, strengthIn, gunsFor, coastsOf, routesOf, sail, shipsOf, incomeOf, shipObstacle, layDown, build, runRace, actAsAdmiral, restore };
+    return { getSeas, strengthIn, gunsFor, coastsOf, routesOf, sail, shipsOf, incomeOf, openShips, shipObstacle, layDown, build, actAsAdmiral, restore };
   }
 
   Object.assign(window.GAME, { newNavy, makeNavies });

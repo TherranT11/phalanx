@@ -638,7 +638,7 @@ const HELD = {
   const admiralty = await cabinet();
   check('the Head of the Navy sees ships, fleets and seas', ['Shipyards', 'Battle Fleet', 'Cruiser Squadron', 'Naval Superiority'].every((t) => new RegExp(t, 'i').test(admiralty))
     && /1 Cruiser, 2 Battleships\. Strength 5/.test(admiralty) && /Each season: \+2/.test(admiralty));
-  check('dreadnoughts come in 1906', await page.isDisabled('[aria-label="Dreadnought: Lay Down"]') && /From 1906/.test(admiralty));
+  check('nobody has heard of dreadnoughts before 1906', !/dreadnought/i.test(admiralty) && !/dreadnought/i.test(await page.innerHTML('#cabinet')));
   await page.click('[aria-label="Cruiser: Lay Down"]');
   await page.click('[aria-label="Battleship: Lay Down"]');
   check('two ships are built at a time', /Every slipway is in use/.test(await cabinet()) && await page.isDisabled('[aria-label="Cruiser: Lay Down"]'));
@@ -663,11 +663,13 @@ const HELD = {
     const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
     campaign.state.turn = 24;
     navy.building = [];
-    navy.race = { by: 'italy', left: 1 };
     campaign.layDown(window.CONTENT.navy.ships[2], 'Battle Fleet');
     return [...found, far, navy.building.length, provinces.length > 0].join();
   });
   check('a dreadnought outdates battleships, and rules the sea: ' + sea, sea === 'austria6/italy5,austria11/italy3 austria,west/adriatic,1,true');
+  await page.click('#btnCabinet');
+  check('from 1906 they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
+  await page.keyboard.press('Escape');
   const guns = await page.evaluate(() => {
     const { campaign, armies, project } = window.GAME;
     window.CONTENT.wars.push({ name: 'A war', year: 1906, turn: 0, members: ['austria', 'italy'] });

@@ -538,7 +538,7 @@
   // --- The navy --------------------------------------------------------------
 
   const navies = makeNavies({
-    state, realms, yearOf, announce, change, hasFulfilled,
+    state, realms, yearOf, announce, hasFulfilled,
     changePrestige: (...details) => changePrestige(...details),
     pointsFor: (realm) => pointsOf(realm)[SHIPS]
   });
@@ -799,7 +799,7 @@
     for (const project of realm.projects) project.left--;
     const done = realm.projects.filter((p) => p.left <= 0);
     realm.projects = realm.projects.filter((p) => p.left > 0);
-    const news = [...done.map((project) => finish(realm, project)), ...runWarOffice(realm), ...hearPeoples(realm), ...runCourt(realm), ...navies.runRace(realm)];
+    const news = [...done.map((project) => finish(realm, project)), ...runWarOffice(realm), ...hearPeoples(realm), ...runCourt(realm)];
     return [
       ...news,
       ...(isPlayer(realm, MINISTER) ? [] : actAsMinister(realm)),
@@ -926,7 +926,7 @@
   Object.assign(window.GAME, {
     campaign: {
       state, join, mine, open, canLead, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, effectsText, SUCCESS, peopleOf, billText, gainsText, MOST_FAVOR: FAVOR[1],
-      getSeas: navies.getSeas, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
+      getSeas: navies.getSeas, openShips: navies.openShips, coastsOf: navies.coastsOf, nameOf: (id) => nationOf(id).short,
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,

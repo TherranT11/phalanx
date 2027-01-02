@@ -5,7 +5,7 @@
   const { CONTENT, campaign, desks, parts } = window.GAME;
   const { make, button, panel, dossier, plural } = parts;
   const { navy: rules } = CONTENT;
-  const { state, mine, seasonOf } = campaign;
+  const { mine } = campaign;
 
   let chosen = ''; // the name of the fleet that new ships join
 
@@ -40,7 +40,7 @@
     };
     const table = make('table', 'navies');
     const head = make('tr');
-    head.append(make('th', '', 'The Navies'), ...rules.ships.map(({ id, name }) => {
+    head.append(make('th', '', 'The Navies'), ...campaign.openShips().map(({ id, name }) => {
       const th = make('th');
       th.append(drawing(id));
       th.title = name + 's';
@@ -51,7 +51,7 @@
       const tr = make('tr', n === nation ? 'own' : '');
       const name = make('td');
       name.append(flag(n), n.short);
-      tr.append(name, ...ships.map((count) => make('td', '', count || '–')));
+      tr.append(name, ...ships.slice(0, campaign.openShips().length).map((count) => make('td', '', count || '–')));
       return tr;
     }));
     overview.replaceChildren(figure('National Morale', CONTENT.statistics[nation.id].morale), figure('Ship Points saved', navy.points),
@@ -66,11 +66,8 @@
     const { navy } = mine();
     if (!navy.fleets.some((f) => f.name === chosen)) chosen = navy.fleets[0].name;
 
-    const race = navy.race ? [make('p', 'alarm', 'Naval race! ' + campaign.nameOf(navy.race.by) + ' has laid down a dreadnought. Lay down your own before '
-      + seasonOf(state.turn + navy.race.left) + ', or lose ' + rules.race.morale + ' Morale.')] : [];
-
     const cards = make('div', 'ambitions decrees');
-    cards.append(...rules.ships.map((ship) => {
+    cards.append(...campaign.openShips().map((ship) => {
       const card = make('article', 'ambition');
       const title = make('h3', '', ship.name);
       const cost = make('b', 'price', ship.cost);
@@ -82,7 +79,7 @@
         refresh();
       }, ship.name + ': Lay Down');
       lay.disabled = Boolean(why);
-      card.append(title, drawing(ship.id), make('p', 'gains', 'Strength ' + ship.strength), make('p', '', ship.about), lay);
+      card.append(title, drawing(ship.id), make('p', 'gains', 'Strength ' + ship.strength), make('p', '', ship.later && campaign.openShips().length === rules.ships.length ? ship.later : ship.about), lay);
       return card;
     }));
 
@@ -135,7 +132,7 @@
       seas.append(make('b', '', name), who, make('span', ruler ? '' : 'faint', ruler ? campaign.nameOf(ruler) + ' rules' : 'Contested'));
     }
 
-    actions.replaceChildren(...race, make('h3', '', 'Shipyards'), cards, joins,
+    actions.replaceChildren(make('h3', '', 'Shipyards'), cards, joins,
       ...(building.length ? building : [make('p', 'faint', 'No ship is being built. Points are saved up, for 20 at most.')]),
       make('p', 'faint', rules.slips + ' ships at a time, and up to ' + rules.pace + ' points into each in a season.'),
       make('h3', 'part', 'Fleets'), ...fleets, make('h3', 'part', 'Naval Superiority'), seas,
