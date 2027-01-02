@@ -7,13 +7,15 @@
    * cost       in ship points
    * strength   in its sea. `outdated` is what it is worth against dreadnoughts, for a side that has none there
    * escorts    strength that it adds to a large ship in the same sea, one that is worth 2 or more. Each has one escort at most
+   * seasons    how long it takes to build, if its points are paid in time
    * needs      the project that unlocks it. Until some power has it, the game does not speak of this ship
    */
   const ships = [
-    { id: 'cruiser', name: 'Cruiser', cost: 2, strength: 1, about: 'Cheap, and quickly at sea.' },
-    { id: 'battleship', name: 'Battleship', cost: 4, strength: 2, outdated: 1, about: 'The backbone of a fleet.', later: 'Worth half where others have dreadnoughts and you have none.' },
-    { id: 'dreadnought', name: 'Dreadnought', cost: 8, strength: 6, needs: 'design', prestige: 1, about: 'Makes every older battleship outdated. +1 Prestige when it is launched.' },
-    { id: 'destroyer', name: 'Destroyer', cost: 1, strength: 0, escorts: 1, about: 'Worth nothing alone. +1 Strength for a battleship or larger in the same sea: one for each.' }
+    { id: 'cruiser', name: 'Cruiser', cost: 2, seasons: 2, strength: 1, about: 'Cheap, and quickly at sea.' },
+    { id: 'battleship', name: 'Battleship', cost: 4, seasons: 4, strength: 2, outdated: 1, about: 'The backbone of a fleet.', later: 'Worth half where others have dreadnoughts and you have none.' },
+    { id: 'dreadnought', name: 'Dreadnought', cost: 8, seasons: 5, strength: 6, needs: 'design', prestige: 1, about: 'Makes every older battleship outdated. +1 Prestige when it is launched.' },
+    { id: 'destroyer', name: 'Destroyer', cost: 1, seasons: 1, strength: 0, escorts: 1, about: 'Worth nothing alone. +1 Strength for a battleship or larger in the same sea: one for each.' },
+    { id: 'submarine', name: 'Submarine', strength: 0, needs: 'submarine', isPrototype: true } // it comes with the project, and cannot be built yet
   ];
 
   /*
@@ -33,7 +35,11 @@
 
   /*
    * Orders: what a fleet does in a season, if it does not sail. `seasons` is how many of them it takes to bring something.
-   * Projects: bought once with ship points. `from` is the year from which the game speaks of it.
+   * Projects: bought once with ship points. `from` is the year from which the game speaks of it. One with `roll`
+   * is not built but tried for: the die, and the ship points that are added to its cost, must reach that number.
+   * `first` is the news when a power is the first in the world to have it: only that one gets the prototype, if there is one.
+   * Advances: bought once, by every power for itself, once there are submarines in the world. They add to one of `undersea`.
+   * Those for attack are only for a power that has completed its own Submarine Program.
    */
   const orders = [
     { id: 'patrol', name: 'Patrol', about: 'Counts in full towards ruling its sea.' },
@@ -42,24 +48,39 @@
     { id: 'flag', name: 'Show the Flag', about: 'Visits a power with a port on this sea: +1 to the next foreign ambition that involves it.' }
   ];
   const projects = [
-    { id: 'slipway', name: 'Third Slipway', cost: 6, seasons: 2, slips: 1, about: 'Build 3 ships at a time.' },
+    { id: 'slipway', name: 'Another Slipway', cost: 6, seasons: 2, slips: 1, about: 'Build 1 more ship at a time.' },
     { id: 'gunnery', name: 'Modern Gunnery', cost: 6, seasons: 2, pair: 2, about: '+1 Strength for every 2 battleships in a fleet.' },
     { id: 'fortress', name: 'Coastal Fortresses', cost: 5, seasons: 2, about: 'The guns of enemy ships no longer help in battles on your coasts.' },
-    { id: 'design', name: 'Dreadnought Design', cost: 6, seasons: 2, from: 1905, about: 'A battleship with nothing but big guns. Unlocks dreadnoughts.', news: 'has designed a new kind of battleship: the dreadnought!' }
+    { id: 'design', name: 'Dreadnought Design', cost: 6, roll: 6, from: 1905, about: 'A battleship with nothing but big guns. Unlocks dreadnoughts.', news: 'has designed a new kind of battleship: the dreadnought!' },
+    { id: 'submarine', name: 'Submarine Program', cost: 5, roll: 6, from: 1906, about: '+1 Submarine Warfare, and unlocks its improvements. The first power in the world to succeed also gets a Prototype Submarine.', first: 'has built the first working submarine!', news: 'has completed its Submarine Program!' }
+  ];
+  const undersea = { attack: 'Submarine Warfare', defence: 'Anti-Submarine Warfare' };
+  const advances = [
+    { id: 'rams', kind: 'defence', name: 'Ramming Bows', cost: 3, from: 1906, adds: 1 },
+    { id: 'nets', kind: 'defence', name: 'Harbor Nets and Mines', cost: 5, from: 1908, adds: 1 },
+    { id: 'hydrophones', kind: 'defence', name: 'Hydrophones', cost: 7, from: 1910, adds: 2 },
+    { id: 'periscopes', kind: 'attack', name: 'Better Periscopes', cost: 1, from: 1907, adds: 1 },
+    { id: 'diesel', kind: 'attack', name: 'Diesel Engines', cost: 2, from: 1910, adds: 2 },
+    { id: 'torpedoes', kind: 'attack', name: 'Long-Range Torpedoes', cost: 3, from: 1912, adds: 1 }
   ];
 
-  const fleet = (name, sea, cruisers, battleships, destroyers = 0) => ({ name, sea, ships: [cruisers, battleships, 0, destroyers] });
+  const fleet = (name, sea, cruisers, battleships, destroyers = 0) => ({ name, sea, ships: [cruisers, battleships, 0, destroyers, 0] });
   window.CONTENT.navy = {
     ships,
     seas,
     orders,
     projects,
+    undersea,
+    advances,
     yards: { austria: 1, britain: 1, germany: 1, italy: 1, france: 2, russia: 2, ottoman: 4, spain: 4 }, // seasons in which the yards make a ship point for free. Industry adds to them
-    slips: 2, // ships that can be built at a time
+    slips: { austria: 2, britain: 4, france: 3, germany: 3, italy: 2, ottoman: 2, russia: 3, spain: 2 }, // ships that can be built at a time
     pace: 4, // ship points that go into one ship in a season, at most
     superiority: 3, // how much stronger than any other fleet there one must be to rule a sea
     guns: 1, // strength that ruling a sea adds to battles on its coasts
     straits: { seas: ['east', 'black'], open: ['ottoman'], ambition: ['russia', 'straits'] }, // who can pass them, or once what ambition is fulfilled
+    help: 2, // ship points that the admirals of the game save up besides its cost, before they try for a project
+    hunters: ['germany', 'france'], // whose admirals, once they have the dreadnought, save up for the submarine and all that improves it before they build more ships
+    patience: 3, // seasons of income that an admiral of the game will save up for an advance
     gunnery: 1902, // the year from which the admirals of the game want better guns
     fleets: {
       austria: [fleet('Battle Fleet', 'adriatic', 1, 2), fleet('Cruiser Squadron', 'adriatic', 1, 0), fleet('Destroyer Squadron', 'adriatic', 0, 0, 1)],
@@ -77,6 +98,7 @@
         cruiser: ['Sankt Georg', 'Admiral Spaun', 'Saida', 'Helgoland', 'Novara'],
         battleship: ['Habsburg', 'Árpád', 'Babenberg', 'Erzherzog Karl', 'Erzherzog Friedrich', 'Erzherzog Ferdinand Max'],
         dreadnought: ['Viribus Unitis', 'Tegetthoff', 'Prinz Eugen', 'Szent István'],
+        submarine: ['U-1'],
         destroyer: ['Huszár', 'Ulan', 'Streiter', 'Wildfang', 'Scharfschütze']
       }
     }

@@ -92,7 +92,7 @@ const HELD = {
   check('keys do not reach the map behind the menu', (await cam()).scale === still.scale);
   await page.click('#start >> text=Start Campaign');
   check('there are eight great powers', (await choices('')).length === 8);
-  check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
+  check('Austria-Hungary and the Ottoman Empire can be chosen', named(await choices(':enabled')) === 'austria-hungary,ottoman empire');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
   check('all of them can be chosen', named(await choices(':enabled')) === 'head of state,head of government,head of the army,chief of staff of the army,foreign minister,armaments minister,head of the navy');
@@ -213,6 +213,7 @@ const HELD = {
   check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
   check('only the Head of the Army can move it', !(await armyNow()).marching && /Only the Head of the Army/.test(await text()));
+  check('and nobody else is told how far it gets', !/Can still march/.test(await text()));
   await page.evaluate(() => window.GAME.march(window.GAME.armies.find((a) => a.nation.id === 'austria'), window.GAME.project(19.2, 47.3)));
   await page.waitForFunction(() => window.GAME.armies.every((a) => !a.route.length));
   const there = await page.evaluate(() => {
@@ -406,20 +407,21 @@ const HELD = {
   await end();
   await rolls(3);
   await page.click('#btnCabinet');
+  const ottomans = await page.evaluate(() => window.CONTENT.statistics.ottoman.stability); // their Grand Vizier may have changed it
   await page.click(roll);
   const gained = () => page.evaluate(() => {
     const { austria: a, ottoman: o } = window.CONTENT.statistics;
     return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
   });
   check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
-  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '12,4,11,13,2');
+  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '12,4,11,13,' + (ottomans - 1));
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
   check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('the gains are kept, and counted once', (await gained()) === '12,4,11,13,2');
+  check('the gains are kept, and counted once', (await gained()) === '12,4,11,13,' + (ottomans - 1));
   await rolls(3);
   const later = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -427,9 +429,9 @@ const HELD = {
     for (let i = 0; i < 60; i++) campaign.endSeason();
     return [campaign.yearOf(campaign.state.turn), window.GAME.armies.every((a) => a.units.every((n) => n >= 0)),
       Object.entries(window.CONTENT.production.points).every(([id, p]) => {
-        // The player has not given out what protected trade has added
+        // The player has not given out what protected trade has added, and edicts add to industry after the minister of the game has acted
         const left = window.CONTENT.statistics[id].industry - p.reduce((x, y) => x + y);
-        return id === 'austria' ? left >= 0 : left === 0;
+        return id === 'austria' || id === 'ottoman' ? left >= 0 : left === 0;
       })].join();
   });
   check('the minister of the game signs at Mürzsteg in its time', (await page.evaluate(() => window.GAME.campaign.mine().fulfilled.length)) === 4 && /Spring, 1903 — Austria-Hungary/.test(await page.evaluate(() => {
@@ -437,7 +439,7 @@ const HELD = {
     const signed = events.find((e) => e.text.includes('Mürzsteg'));
     return window.GAME.campaign.seasonOf(signed.turn) + ' — Austria-Hungary';
   })));
-  // With every die a success, each nation has what it wanted
+  // With every die a 3, each nation has what it wanted, save the Ottomans: Egypt and Kuwait need a 5
   const world14 = () => page.evaluate(() => {
     const { nations, provinces, provinceAt, project, campaign } = window.GAME;
     const { alliances, ambitions, statistics } = window.CONTENT;
@@ -452,8 +454,8 @@ const HELD = {
   });
   const grown = await world14();
   const { unfulfilled, alliances, under, libya } = JSON.parse(grown);
-  check('ambitions change alliances and the map ' + unfulfilled, !unfulfilled.length && libya === '2Italy' && under.join() === 'france,ottoman'
-    && alliances.sort().join() === 'Austro-Serbian Alliance,Entente Cordiale,German-Ottoman Alliance,Triple Alliance*');
+  check('ambitions change alliances and the map ' + unfulfilled, unfulfilled.join() === 'ottoman' && libya === '2Italy' && under.join() === 'france,britain'
+    && alliances.sort().join() === 'Austro-Serbian Alliance,Entente Cordiale,German-Ottoman Alliance,Ottoman-Bulgarian Accord,Triple Alliance*');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   check('and all of it is kept', (await world14()) === grown);
@@ -650,7 +652,9 @@ const HELD = {
   check('a fleet sails one sea each season', /Cruiser Squadron - Western Mediterranean/i.test(await cabinet()) && await page.isDisabled('[aria-label="Cruiser Squadron: Atlantic"]'));
   await page.keyboard.press('Escape');
   await end();
-  check('the cruiser is launched first', /Launched: the Sankt Georg, a cruiser for the Battle Fleet/.test(await news()));
+  check('a cruiser takes more than a season', !/Launched/.test(await news()) && /"age":1/.test(await page.evaluate(() => JSON.stringify(window.GAME.campaign.mine().navy))));
+  await end();
+  check('and is launched after two', /Launched: the Sankt Georg, a cruiser for the Battle Fleet/.test(await news()));
   const navyNow = () => page.evaluate(() => JSON.stringify(window.GAME.campaign.mine().navy));
   const navyBefore = await navyNow();
   await page.reload();
@@ -662,7 +666,7 @@ const HELD = {
     const look = (id) => campaign.getSeas().find((s) => s.id === id);
     const text = ({ fleets, ruler }) => fleets.map((f) => f.nation.id + f.strength).join('/') + (ruler && ' ' + ruler);
     const found = [text(look('adriatic'))];
-    navy.fleets[0].ships = [1, 2, 1, 0];
+    navy.fleets[0].ships = [1, 2, 1, 0, 0];
     found.push(text(look('adriatic')));
     const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
     campaign.state.turn = 24;
@@ -686,6 +690,46 @@ const HELD = {
   }) === '0,5,6,1');
   check('once designed they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
   await page.keyboard.press('Escape');
+  // Trying for projects, and warfare under the sea
+  const tries = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { projects, advances } = window.CONTENT.navy;
+    const { navy } = campaign.mine();
+    const sub = projects.find((p) => p.id === 'submarine');
+    const was = campaign.state.turn;
+    const found = [campaign.isUndersea(), campaign.openAdvances().length];
+    Math.random = () => 0; // every die is a 1
+    navy.points = 20;
+    found.push(campaign.tryProject(sub, 4).isSuccess, navy.points, campaign.projectObstacle(sub));
+    navy.hasTried = [];
+    found.push(campaign.tryProject(sub, 5).isSuccess, navy.points, navy.fleets[0].ships[4], campaign.openProjects().includes(sub));
+    const values = () => ['austria', 'britain', 'serbia'].map((id) => campaign.getUndersea(id).map(([, n]) => n).join('/')).join(' ');
+    found.push(values());
+    campaign.state.turn = 48; // 1912
+    navy.points = 21;
+    found.push(campaign.openAdvances().length);
+    for (const a of advances) campaign.buyAdvance(a);
+    found.push(values(), navy.points);
+    campaign.state.turn = 28; // 1907
+    navy.advances = [];
+    found.push(campaign.openAdvances().map((a) => a.id).join('/'));
+    campaign.state.turn = was;
+    // Another power was first: it can still be completed, without a prototype
+    const other = campaign.getSave().realms.britain.navy;
+    other.projects.push('submarine');
+    navy.projects = navy.projects.filter((id) => id !== 'submarine');
+    Object.assign(navy, { hasTried: [], points: 10 });
+    campaign.state.turn = 48;
+    found.push(campaign.openAdvances().map((a) => a.id).join('/')); // only against submarines
+    campaign.state.turn = was;
+    found.push(campaign.openProjects().includes(sub));
+    const second = campaign.tryProject(sub, 5);
+    found.push(second.isSuccess, second.isFirst, navy.fleets[0].ships[4], values());
+    other.projects.pop();
+    return found.join();
+  });
+  check('the submarine: ' + tries, tries === 'false,0,false,11,One try each season,true,1,1,false,1/0 0/0 0/0,6,5/4 0/0 0/0,0,rams/periscopes,rams/nets/hydrophones,true,true,false,1,1/0 1/0 0/0');
+  check('times to build', (await page.evaluate(() => window.CONTENT.navy.ships.map((s) => s.seasons || 0).join())) === '2,4,5,1,0');
   // Orders and projects. The campaign is in the spring of 1906
   const orders = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -723,7 +767,7 @@ const HELD = {
     navy.projects = ['design'];
     return found.join();
   });
-  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,18,trade,patrol,russia/ottoman,true,true,true');
+  check('fleets train, protect trade and show the flag, and projects help: ' + orders, orders === '9,4.5,10,One project at a time,12,trade,patrol,russia/ottoman,true,true,true');
   const guns = await page.evaluate(() => {
     const { campaign, armies, project } = window.GAME;
     window.CONTENT.wars.push({ name: 'A war', year: 1906, turn: 0, members: ['austria', 'italy'] });
@@ -873,6 +917,73 @@ const HELD = {
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
+  // The Ottoman Empire
+  const ottoman = async (name) => {
+    await page.reload();
+    await page.evaluate(() => { Math.random = () => 0.4; }); // every die is a 3
+    await page.click('#start >> text=Start Campaign');
+    await page.click('#start >> text=Ottoman Empire');
+    await page.click('#start >> text=' + name);
+    await page.click('#btnCabinet');
+    return cabinet();
+  };
+  const sultan = await ottoman('Abdul Hamid II');
+  check('the Sultan has his own desk', /On the Sultan’s Desk/i.test(sultan) && /The Friday Procession/i.test(sultan) && /Debt: 6 of 12/.test(sultan) && await page.locator('#cabinet .minister').count() === 5);
+  const crete = await ottoman('Ahmed Tevfik Pasha');
+  check('the Ottoman Foreign Minister has six ambitions', await page.locator('#cabinet .ambition').count() === 6 && /Success on 5, 6/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
+  check('Crete can be taken back, and is kept', (await page.evaluate(() => {
+    const { campaign, provinces, armies } = window.GAME;
+    campaign.mine().political = 3;
+    campaign.attempt(campaign.getOpenAmbitions().find((a) => a.id === 'crete'));
+    return provinces.find((v) => v.name === 'Crete').nation.id + armies.find((a) => a.nation.id === 'crete').strength;
+  })) === 'ottoman0');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('also when loaded', (await page.evaluate(() => window.GAME.provinces.find((v) => v.name === 'Crete').nation.id)) === 'ottoman');
+
+  const porte = await ottoman('Halil Rifat Pasha');
+  check('the Grand Vizier sees treasury and edicts', /The Sublime Porte/i.test(porte) && /Suspicion\s+2 of 5/.test(porte) && /He signs on a roll of 3 or more\. Chance: 67%/.test(porte) && await page.locator('#cabinet .bill').count() === 9);
+  const books = () => page.evaluate(() => { const { gold, debt, suspicion } = window.GAME.campaign.mine().porte; return [gold, debt, suspicion, window.GAME.campaign.mine().moods.join('')].join(); });
+  await page.click('[aria-label="Borrow from London"]');
+  check('a loan brings gold, debt and suspicion, once a season', (await books()) === '8,8,3,44224' && await page.isDisabled('[aria-label="Repay the Banks"]'));
+  await page.click('[aria-label="New Schools: Ask for the Seal"]');
+  check('the Sultan refuses on a 3, and the gold is kept', /Refused\. New Schools: rolled 3, and needed 4 or more/.test(await cabinet()) && (await books()) === '8,8,3,44224' && await page.locator('#cabinet .bill .give:enabled').count() === 0);
+  await next('Gifts for the Palace: Ask for the Seal');
+  // London's loan has won over Britain, so the Call of the Caliph succeeds and the Arabs are happier
+  check('what pleases him he signs ' + await books(), /Signed! Gifts/.test(await cabinet()) && (await books()) === '8,8,1,45224');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('the treasury is kept', (await books()) === '8,8,1,45224');
+  const reformed = await page.evaluate(() => {
+    Math.random = () => 0.4;
+    const { campaign } = window.GAME;
+    const { statistics } = window.CONTENT;
+    const realm = campaign.mine();
+    const has = (id) => campaign.getOpenBills().some((b) => b.id === id);
+    const found = [has('constitution')];
+    campaign.state.turn = 3;
+    realm.moods = [4, 4, 4, 4, 4];
+    Object.assign(realm.porte, { gold: 0, debt: 9 });
+    campaign.endSeason();
+    found.push(realm.porte.gold, realm.porte.debt, realm.moods.join('')); // 1 of taxes, 3 of interest
+    Object.assign(realm.porte, { debt: 12 });
+    statistics.ottoman.stability = 6;
+    campaign.endSeason();
+    found.push(realm.porte.debt, statistics.ottoman.stability);
+    campaign.state.turn = 24; // 1906
+    found.push(has('constitution'), has('elections'), has('gifts'));
+    realm.porte.suspicion = 4;
+    const edict = campaign.getOpenBills().find((b) => b.id === 'constitution');
+    found.push(campaign.edictObstacle(edict));
+    campaign.state.turn = 35; // the end of 1908
+    campaign.endSeason();
+    found.push(realm.laws.some((l) => l.id === 'constitution'), realm.porte.suspicion, has('elections'), has('gifts'), campaign.state.events.some((e) => e.text.includes('revolution')));
+    return found.join();
+  });
+  check('interest, bankruptcy and revolution ' + reformed, reformed === 'false,0,11,44344,6,4,true,false,true,Not enough Gold,true,0,true,false,true');
+
   await browser.close();
   process.exit(failed ? 1 : 0);
 })();

@@ -3,16 +3,19 @@
  */
 (() => {
   const { CONTENT, campaign, desks, parts } = window.GAME;
-  const { make, button, panel, dossier, plural } = parts;
+  const { make, button, panel, dossier, plural, die } = parts;
   const { navy: rules } = CONTENT;
   const { state, mine, seasonOf } = campaign;
 
+  const extras = {}; // by project: the ship points added to a try
+  let last = null; // the last try while the window is open: { project, roll, extra, isSuccess }
   let chosen = ''; // the name of the fleet that new ships join
 
   // The ships from the side, drawn in a box of 120 by 44
   const SHIPS = {
     cruiser: '<path d="M8 30h104l-8 9H18zM34 30v-6h44v6M52 24v-6h12v6"/><path d="M44 24V11h5v13M68 24V11h5v13M58 18V5M14 27h14v3H14zM92 27h12v3H92zM12 27h-6M104 27h8" class="line"/>',
     destroyer: '<path d="M14 31h90l-5 7H22zM36 31v-5h32v5"/><path d="M42 26V15h4v11M54 26V15h4v11M66 26V9M20 28h10v3H20zM84 28h10v3H84zM20 28h-7M94 28h8M72 29h8" class="line"/>',
+    submarine: '<path d="M8 33q12-8 44-8h20q30 0 40 8q-12 8-42 8H46q-26 0-38-8zM50 25v-8h16v8"/><path d="M58 17V7h6M8 33H2M6 28v10" class="line"/>',
     battleship: '<path d="M4 28h112l-7 12H13zM26 28v-7h16v-4h36v4h16v7M50 17v-6h20v6"/><path d="M45 17V6h6v11M66 17V6h6v11M58 11V1M8 24h14v4H8zM98 24h14v4H98zM12 23H1M108 23h11" class="line"/>',
     dreadnought: '<path d="M1 28h118l-6 13H9zM12 28v-5h12v5M28 28v-10h12v10M46 28v-9h8v-9h14v9h6v9M78 28v-9h12v9M96 28v-5h13v5"/><path d="M56 10V1M50 6h12M70 19V6h7v13M14 24H1M30 19H16M89 20h15M107 24h13M14 26H1M107 26h13" class="line"/>'
   };
@@ -27,7 +30,7 @@
     span.innerHTML = '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[nation.id] + '</svg>';
     return span;
   }
-  const shipsText = (ships) => [...rules.ships].sort((a, b) => b.cost - a.cost).map((ship) => [ships[rules.ships.indexOf(ship)], ship.name]).filter(([n]) => n).map(([n, name]) => plural(n, name)).join(', ') || 'No ships';
+  const shipsText = (ships) => [...rules.ships].sort((a, b) => (b.cost || 0) - (a.cost || 0)).map((ship) => [ships[rules.ships.indexOf(ship)], ship.name]).filter(([n]) => n).map(([n, name]) => plural(n, name)).join(', ') || 'No ships';
 
   // --- The dossier -----------------------------------------------------------
 
@@ -56,12 +59,60 @@
       return tr;
     }));
     overview.replaceChildren(figure('National Morale', CONTENT.statistics[nation.id].morale), figure('Ship Points saved', navy.points),
-      figure('Each season', '+' + campaign.getShipIncome()), make('p', 'faint', '1 from the yards, and 1 for each point that the Armaments Minister gives to Shipbuilding.'), table);
+      figure('Each season', '+' + campaign.getShipIncome()), make('p', 'faint', '1 from the yards, and 1 for each point that the Armaments Minister gives to Shipbuilding.'),
+    ...(campaign.isUndersea() ? campaign.getUndersea(nation.id).map(([name, value]) => figure(name, value)) : []), table);
   }
 
   // --- The shipyards, the fleets and the seas --------------------------------
 
   const actions = make('div', 'actions');
+
+  /** What the last try for a project came to. */
+  function result() {
+    const { project, roll, extra, isSuccess, isFirst } = last;
+    const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
+    const words = make('p');
+    words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
+      ' ' + project.name + ': rolled ' + roll + (extra ? ' + ' + extra + ' = ' + (roll + extra) : '') + ', and needed ' + project.roll + '. ' + (isSuccess ? project.about + (project.first ? (isFirst ? ' You are the first!' : ' Another power was first.') : '') : 'The Ship Points are spent.'));
+    box.setAttribute('role', 'status');
+    box.append(die(roll), words);
+    return box;
+  }
+
+  /** The card of a project that is tried for with a die. */
+  function tryCard(project) {
+    const { navy } = mine();
+    const card = make('article', 'ambition');
+    const title = make('h3', '', project.name);
+    title.append(make('b', 'price', project.cost));
+    const most = Math.max(0, Math.min(project.roll - 1, navy.points - project.cost));
+    const extra = Math.min(extras[project.id] || 0, most);
+    const step = (by, label, text) => {
+      const b = button('step', text, () => {
+        extras[project.id] = extra + by;
+        refresh();
+        actions.querySelector('[aria-label="' + label + '"]:enabled')?.focus();
+      }, label);
+      b.disabled = extra + by < 0 || extra + by > most;
+      return b;
+    };
+    const more = make('p', 'extra', 'Extra Ship Points: ');
+    more.append(step(-1, project.name + ': fewer points', '−'), make('b', '', extra), step(1, project.name + ': more points', '+'));
+    const odds = make('p', 'odds', 'Roll 1D6' + (extra ? ' + ' + extra : '') + '. Success on ' + project.roll + '. ');
+    odds.append(make('b', '', 'Chance: ' + Math.round(Math.min(6, extra + 7 - project.roll) / 6 * 100) + '%'));
+    const why = campaign.projectObstacle(project);
+    const roll = button('give', 'Spend ' + (project.cost + extra) + ' and Roll', () => {
+      last = { project, ...campaign.tryProject(project, extra) };
+      extras[project.id] = 0;
+      refresh();
+      actions.scrollIntoView();
+    }, project.name + ': Roll');
+    roll.disabled = Boolean(why);
+    roll.title = why;
+    card.append(title, make('p', 'gains', project.about), more, odds, roll);
+    return card;
+  }
+
   function refresh() {
     refreshOverview();
     const { navy } = mine();
@@ -81,13 +132,14 @@
         refresh();
       }, ship.name + ': Lay Down');
       lay.disabled = Boolean(why);
-      card.append(title, drawing(ship.id), make('p', 'gains', ship.escorts ? 'Escort +' + ship.escorts : 'Strength ' + ship.strength), make('p', '', ship.later && campaign.knownShips().length === rules.ships.length ? ship.later : ship.about), lay);
+      card.append(title, drawing(ship.id), make('p', 'gains', ship.escorts ? 'Escort +' + ship.escorts : 'Strength ' + ship.strength), make('p', 'faint', plural(ship.seasons, 'season') + ' to build'), make('p', '', ship.later && campaign.knownShips().some((s) => s.id === 'dreadnought') ? ship.later : ship.about), lay);
       return card;
     }));
 
     const projects = make('div', 'ambitions decrees');
     projects.style.gridTemplateColumns = '1fr 1fr';
     projects.append(...campaign.openProjects().map((project) => {
+      if (project.roll) return tryCard(project);
       const card = make('article', 'ambition');
       const title = make('h3', '', project.name);
       const cost = make('b', 'price', project.cost);
@@ -105,6 +157,22 @@
       return card;
     }));
 
+    const advances = make('div', 'ambitions decrees');
+    advances.style.gridTemplateColumns = '1fr 1fr';
+    advances.append(...campaign.openAdvances().map((advance) => {
+      const card = make('article', 'ambition');
+      const title = make('h3', '', advance.name);
+      title.append(make('b', 'price', advance.cost));
+      const buy = button('give', 'Buy', () => {
+        campaign.buyAdvance(advance);
+        refresh();
+      }, advance.name + ': Buy');
+      buy.disabled = navy.points < advance.cost;
+      buy.title = buy.disabled ? 'Not enough Ship Points' : '';
+      card.append(title, make('p', 'gains', '+' + advance.adds + ' ' + rules.undersea[advance.kind]), buy);
+      return card;
+    }));
+
     const joins = make('label', 'joins', 'New ships join the ');
     const select = make('select');
     select.setAttribute('aria-label', 'New ships join');
@@ -112,14 +180,14 @@
     select.addEventListener('change', () => { chosen = select.value; });
     joins.append(select);
 
-    const building = navy.building.map(({ ship: id, paid, fleet }) => {
-      const { name, cost } = rules.ships.find((s) => s.id === id);
+    const building = navy.building.map(({ ship: id, paid, age, fleet }) => {
+      const { name, cost, seasons } = rules.ships.find((s) => s.id === id);
       const line = make('div', 'building');
       const bar = make('progress');
-      bar.max = cost;
-      bar.value = paid;
+      bar.max = seasons;
+      bar.value = Math.min(age, seasons);
       bar.setAttribute('aria-label', name);
-      line.append(make('b', '', name), bar, make('span', '', paid + ' of ' + cost), make('small', '', 'for the ' + fleet));
+      line.append(make('b', '', name), bar, make('span', '', Math.min(age, seasons) + ' of ' + plural(seasons, 'season') + ', ' + paid + ' of ' + cost + ' points'), make('small', '', 'for the ' + fleet));
       return line;
     });
 
@@ -173,16 +241,18 @@
       seas.append(make('b', '', name), who, make('span', ruler ? '' : 'faint', ruler ? campaign.nameOf(ruler) + ' rules' : 'Contested'));
     }
 
-    actions.replaceChildren(make('h3', '', 'Shipyards'), cards, joins,
+    actions.replaceChildren(...(last ? [result()] : []), make('h3', '', 'Shipyards'), cards, joins,
       ...(building.length ? building : [make('p', 'faint', 'No ship is being built. Points are saved up, for 20 at most.')]),
       make('p', 'faint', campaign.slipsOf() + ' ships at a time, and up to ' + rules.pace + ' points into each in a season.'),
       make('h3', 'part', 'Fleets'), ...fleets,
       ...(projects.children.length ? [make('h3', 'part', 'Projects'), projects] : []),
+      ...(advances.children.length ? [make('h3', 'part', 'Submarine Warfare'), advances] : []),
       make('h3', 'part', 'Naval Superiority'), seas,
       make('p', 'faint', 'You rule a sea when you are ' + rules.superiority + ' stronger than any other navy there. Your ships’ guns then add ' + rules.guns + ' Strength to your battles on its coasts.'));
   }
 
   desks['Head of the Navy'] = (player) => {
+    last = null;
     refresh();
     return [dossier(player, [], [overview]), panel('The Admiralty', actions)];
   };

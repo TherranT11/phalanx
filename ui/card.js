@@ -106,6 +106,7 @@
       line('Industrial Production', s.industry),
       line('Natural Resources', s.resources),
       line('Manpower', s.manpower),
+      ...(campaign.isUndersea() ? campaign.getUndersea(nation.id).map(([name, value]) => line(name, value)) : []),
       ...(made ? [textOf('h3', 'Production - ' + campaign.yearOf(campaign.state.turn)), ...order.map((i) => line(kinds[i], made[i]))] : []),
       ...(people.length ? [textOf('h3', 'Prominent Characters'), ...officeLines(nation)] : [])
     ], () => showNation(nation));
@@ -142,7 +143,7 @@
       ...(led ? [line('Led by', led.rank + ' ' + led.name)] : []),
       line('Strength', army.strength + (army.strength === 1 ? ' unit' : ' units')),
       ...CONTENT.qualities.map((quality, i) => line(quality, army.units[i])),
-      ...(army.route.length ? [] : [line('Can still march', rangeOf(army)[0] + ' km'),
+      ...(army.route.length || !campaign.canLead(army) ? [] : [line('Can still march', rangeOf(army)[0] + ' km'),
         ...(canRide(army) ? [line('By train', rangeOf(army)[1] + ' km')] : [])]),
       ...(trainsOf(army.nation) ? [line('Trains free', freeTrains(army.nation) + ' of ' + trainsOf(army.nation))] : []),
       line(army.route.length ? (army.byTrain ? 'On a train through' : 'Marching through') : 'Stationed in', place),

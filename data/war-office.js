@@ -15,6 +15,11 @@ window.CONTENT.warOffice = {
       { id: 'R', name: 'Plan R', cost: 3, against: 'Russia', enemy: 'russia', about: 'Hold Galicia until Germany comes.' },
       { id: 'B', name: 'Plan B', cost: 2, against: 'Serbia', enemy: 'serbia', about: 'Strike across the Danube.' },
       { id: 'I', name: 'Plan I', cost: 2, against: 'Italy', enemy: 'italy', about: 'Our ally, but for how long?' }
+    ],
+    ottoman: [
+      { id: 'C', name: 'Plan for the Caucasus', cost: 3, against: 'Russia', enemy: 'russia', about: 'Hold Erzurum until the snow comes.' },
+      { id: 'T', name: 'Plan for Thrace', cost: 2, against: 'Bulgaria', enemy: 'bulgaria', about: 'Keep Adrianople, and with it the capital.' },
+      { id: 'G', name: 'Plan for Thessaly', cost: 2, against: 'Greece', enemy: 'greece', about: 'The road that we took in 1897.' }
     ]
   },
   orders: [

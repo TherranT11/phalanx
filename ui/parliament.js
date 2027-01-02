@@ -14,6 +14,15 @@
 
   const namesOf = (ids) => ids.map((id) => peopleOf(mine()).find((p) => p.id === id).name).join(', ');
 
+  /** The mood of each people, as lines. */
+  const peopleLines = () => peopleOf(mine()).map(({ name, mood }) => {
+    const line = make('div', 'people' + (mood < 3 ? ' bad' : mood >= content ? ' good' : ''));
+    const scale = make('span', 'mood');
+    scale.append(...moods.map((m, i) => make('i', i < mood ? 'on' : '')));
+    line.append(make('span', '', name), scale, make('b', '', mood + ' ' + moods[mood - 1]));
+    return line;
+  });
+
   function refreshHome() {
     const { nation } = mine();
     const { stability, morale } = CONTENT.statistics[nation.id];
@@ -23,13 +32,7 @@
       return p;
     };
     home.replaceChildren(figure('Stability', stability + ' of 8, ' + CONTENT.stabilities[stability - 1]), figure('National Morale', morale),
-      make('h3', '', 'Mood of the Peoples'), ...peopleOf(mine()).map(({ name, mood }) => {
-        const line = make('div', 'people' + (mood < 3 ? ' bad' : mood >= content ? ' good' : ''));
-        const scale = make('span', 'mood');
-        scale.append(...moods.map((m, i) => make('i', i < mood ? 'on' : '')));
-        line.append(make('span', '', name), scale, make('b', '', mood + ' ' + moods[mood - 1]));
-        return line;
-      }), make('p', 'faint', 'At ' + content + ' or more, a people votes for what pleases it. At 1 it riots: −1 Stability each season.'));
+      make('h3', '', 'Mood of the Peoples'), ...peopleLines(), make('p', 'faint', 'At ' + content + ' or more, a people votes for what pleases it. At 1 it riots: −1 Stability each season.'));
   }
 
   function result() {
@@ -81,6 +84,8 @@
     actions.replaceChildren(...(last ? [result()] : []), cards, ...(cards.children.length ? [] : [make('p', 'faint', 'There are no bills now.')]),
       ...(laws.length ? [make('h3', 'fulfilled', 'Passed'), ...laws.map(({ id, turn }) => make('p', '', campaign.billOf(id).name + ', ' + seasonOf(turn)))] : []), status);
   }
+
+  Object.assign(parts, { peopleLines, peopleNames: namesOf });
 
   desks['Head of Government'] = (player) => {
     last = null;
