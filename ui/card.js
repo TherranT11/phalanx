@@ -121,11 +121,13 @@
 
   const placeOf = (army) => provinceAt(army)?.name || 'Beyond the borders';
   function showArmy(army, note = 'Right-click on land to march there.') {
+    const led = CONTENT.commanders[army.nation.id]?.[army.name];
     trail = [];
     chooseArmy(army);
     place = placeOf(army);
     show(army, army.nation, [
       line('Nation', army.nation.short || army.nation.name, () => showNation(army.nation)),
+      ...(led ? [line('Led by', led.rank + ' ' + led.name)] : []),
       line('Strength', army.strength + (army.strength === 1 ? ' unit' : ' units')),
       ...CONTENT.qualities.map((quality, i) => line(quality, army.units[i])),
       line(army.route.length ? 'Marching through' : 'Stationed in', place),

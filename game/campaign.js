@@ -1,11 +1,15 @@
 /*
- * The rules of the campaign: the seasons, the production of the player's nation, and directives.
+ * The rules of the campaign: the seasons, the production of the player's nation, directives, and the
+ * units and generals of its armies. The game itself acts as Armaments Minister if the player is not.
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
   const { CONTENT, armies } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const MINISTER = 'Armaments Minister';
+  const FAVOR = [1, 7]; // the least and the most that a general can start with
+  const COMMAND = [1, 3];
   const MOST = 20; // production directives that can be kept
   const DIRECTIVES = CONTENT.production.kinds.indexOf('Production Directives');
   const sum = (numbers) => numbers.reduce((a, b) => a + b, 0);
@@ -17,10 +21,29 @@
     directives: 0, // production directives to spend
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
     used: [], // the ids of directives that have been given, and so are gone
-    projects: [] // directives under way: { id, upgrade (its place in `upgrades`), left (seasons) }
+    projects: [], // directives under way: { id, upgrade (its place in `upgrades`), left (seasons) }
+    transfers: [], // units on their way from the pool: { army (its name), units }
+    generals: {} // by the name of their army: { favor, command, cards (battle cards in hand) }
   };
   let player = null; // { nation, person, office }
-  const join = (who) => { player = who; };
+  const between = ([least, most]) => least + Math.floor(Math.random() * (most - least + 1));
+  const getArmies = () => armies.filter((a) => a.nation === player.nation);
+
+  function join(who) {
+    player = who;
+    for (const { name } of getArmies()) {
+      if (state.generals[name]) continue;
+      const command = between(COMMAND);
+      state.generals[name] = { favor: between(FAVOR), command, cards: command };
+    }
+  }
+
+  /** Begins a new campaign, for the player who has joined. */
+  function open() {
+    if (player.office === MINISTER) return;
+    state.directives = 2; // the minister of the game has something to give at once
+    actAsMinister();
+  }
 
   const yearOf = (turn) => CONTENT.production.year + Math.floor(turn / SEASONS.length);
   const seasonOf = (turn) => SEASONS[turn % SEASONS.length] + ', ' + yearOf(turn);
@@ -35,11 +58,11 @@
 
   // --- Directives ------------------------------------------------------------
 
-  const getDirectives = () => CONTENT.directives[player.office] || [];
+  const getDirectives = () => CONTENT.directives[MINISTER];
   const getOpenDirectives = () => getDirectives().filter((d) => !state.used.includes(d.id));
   const directiveOf = (id) => getDirectives().find((d) => d.id === id);
-  /** The units of the nation, in its armies and its pool, as lists that can be changed. */
-  const forces = () => [...armies.filter((a) => a.nation === player.nation).map((a) => a.units), state.pool];
+  /** The units of the nation, in its armies, its pool and between them, as lists that can be changed. */
+  const forces = () => [...getArmies().map((a) => a.units), state.pool, ...state.transfers.map((t) => t.units)];
   const expansionOf = ({ adds }) => Math.max(1, Math.floor(player.nation.provinces.length / adds.perProvinces));
   const costOf = ({ cost, small }) => (small && player.nation.provinces.length <= small.provinces ? small.cost : cost);
 
@@ -82,18 +105,66 @@
     return directive.name + ': ' + count + ' ' + from + ' units are now ' + to + '.';
   }
 
+  /** What the game does as Armaments Minister: give what it can, and save up for the rest. Returns sentences. */
+  function actAsMinister() {
+    const news = [];
+    for (const directive of getOpenDirectives()) {
+      const choices = directive.upgrades ? directive.upgrades.map((u, i) => i) : [null];
+      const upgrade = choices.find((i) => !obstacle(directive, i));
+      if (upgrade === undefined) continue;
+      give(directive, upgrade);
+      news.push('The Armaments Minister has ordered ' + directive.name + '.');
+    }
+    const points = [...getPoints()];
+    const wanted = getOpenDirectives().length ? 2 : 0;
+    while (points[DIRECTIVES] < wanted) {
+      const most = points.reduce((best, n, i) => (i < DIRECTIVES && n > points[best] ? i : best), 0);
+      if (!points[most]) break;
+      points[most]--;
+      points[DIRECTIVES]++;
+    }
+    if (!wanted) {
+      points[0] += points[DIRECTIVES];
+      points[DIRECTIVES] = 0;
+    }
+    commit(points);
+    return news;
+  }
+
+  // --- The army --------------------------------------------------------------
+
+  const strengthOf = (units) => sum(units.map((n, i) => n * CONTENT.weights[i]));
+  const unitsText = (units) => CONTENT.qualities.map((quality, i) => [units[i], quality]).filter(([count]) => count > 0)
+    .map((part) => part.join(' ')).join(', ');
+
+  /** Sends units from the force pool to an army. They are there when the next season begins. */
+  function assign(army, units) {
+    if (!sum(units) || units.some((n, i) => n < 0 || n > state.pool[i])) return;
+    units.forEach((n, i) => { state.pool[i] -= n; });
+    state.transfers.push({ army: army.name, units: [...units] });
+  }
+
+  function arrive({ army: name, units }) {
+    const army = getArmies().find((a) => a.name === name);
+    units.forEach((n, i) => { army.units[i] += n; });
+    return unitsText(units) + (sum(units) === 1 ? ' unit' : ' units') + ' joined the ' + name + '.';
+  }
+
   /** Ends the season. Returns sentences about what has happened. */
   function endSeason() {
-    const news = [];
+    const isMinister = player.office === MINISTER;
+    const news = state.transfers.map(arrive);
+    state.transfers = [];
     const income = Math.min(getPoints()[DIRECTIVES], MOST - state.directives);
     state.turn++;
     state.isCommitted = false;
     state.directives += income;
-    if (income) news.push('You received ' + income + ' production ' + (income === 1 ? 'directive.' : 'directives.'));
+    if (income && isMinister) news.push('You received ' + income + ' production ' + (income === 1 ? 'directive.' : 'directives.'));
     for (const project of state.projects) project.left--;
     const done = state.projects.filter((p) => p.left <= 0);
     state.projects = state.projects.filter((p) => p.left > 0);
     news.push(...done.map(finish));
+    if (!isMinister) news.push(...actAsMinister());
     return news;
   }
 
@@ -114,9 +185,20 @@
     if (areCounts(kept?.pool, state.pool.length)) state.pool = kept.pool;
     if (Array.isArray(kept?.used)) state.used = kept.used.filter(directiveOf);
     if (Array.isArray(kept?.projects)) state.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);
+    if (Array.isArray(kept?.transfers)) {
+      state.transfers = kept.transfers.filter((t) => areCounts(t?.units, state.pool.length) && getArmies().some((a) => a.name === t.army));
+    }
+    for (const name of Object.keys(state.generals)) {
+      const { favor, command, cards } = kept?.generals?.[name] || {};
+      if ([favor, command, cards].every(isCount)) state.generals[name] = { favor, command, cards };
+    }
   }
 
   Object.assign(window.GAME, {
-    campaign: { state, join, yearOf, seasonOf, getPoints, commit, getDirectives, getOpenDirectives, directiveOf, expansionOf, costOf, obstacle, give, endSeason, getSave, restore }
+    campaign: {
+      state, join, open, yearOf, seasonOf, endSeason, getSave, restore, getPoints, commit,
+      getDirectives, getOpenDirectives, directiveOf, expansionOf, costOf, obstacle, give,
+      getArmies, strengthOf, unitsText, assign
+    }
   });
 })();

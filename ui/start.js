@@ -47,7 +47,6 @@
 
   function begin(who) {
     player = who;
-    campaign.join(who);
     setPlayer(who);
     showDate();
     const { nation, person, office } = who;
@@ -168,7 +167,11 @@
     showPage('Choose Your Character', nation.name, 'people', CONTENT.offices.map((office) => {
       const who = playerFor(nation.id, office);
       const person = characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
-      return choice({ name: person.name, above: office, note: who ? person.about : 'Not playable yet', onClick: who && (() => begin(who)) });
+      return choice({ name: person.name, above: office, note: who ? person.about : 'Not playable yet', onClick: who && (() => {
+          campaign.join(who);
+          campaign.open();
+          begin(who);
+        }) });
     }), showPowers);
   }
 
