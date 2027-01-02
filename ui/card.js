@@ -74,6 +74,16 @@
     back.focus();
   }
 
+  /** Puts whoever holds an office now in the place of who did in 1900. Only the player's nation can change them. */
+  function seatMinisters() {
+    const { nation } = campaign.mine();
+    for (const { office, ...who } of campaign.getMinisters()) {
+      const person = characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
+      Object.assign(person, { name: who.name, born: who.born, about: who.about });
+      person.offices.find((o) => o.office === office).title = who.title;
+    }
+  }
+
   /** A line for each office of a nation, with the name of who holds it. */
   const officeLines = (nation) => CONTENT.offices.map((office) => {
     const person = characters[nation.id].find((p) => p.offices.some((o) => o.office === office));
@@ -180,5 +190,5 @@
   find('close').addEventListener('click', () => chooseProvince(null));
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') chooseProvince(null); });
 
-  Object.assign(window.GAME, { characters, setPlayer: (who) => { player = who; }, chooseProvince, showArmy, orderTo, updateCard, drawChosen });
+  Object.assign(window.GAME, { characters, seatMinisters, setPlayer: (who) => { player = who; }, chooseProvince, showArmy, orderTo, updateCard, drawChosen });
 })();
