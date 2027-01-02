@@ -603,12 +603,20 @@
   const dueOf = ({ due }) => due?.find((year) => yearOf(state.turn) <= year && yearOf(state.turn) >= year - NOTICE);
   const passedFrom = (realm, { id }, year) => realm.laws.some((law) => law.id === id && yearOf(law.turn) >= year);
 
+  /** What a bill needs, as [text, whether it is so now]. */
+  const needsOf = (realm, { needs = {} }) => Object.entries(needs).map(([what, need]) => {
+    if (what === 'war') return [need ? 'At war' : 'At peace', isAtWar(realm) === need];
+    const { atMost = Infinity, atLeast = -Infinity } = need;
+    const value = CONTENT.statistics[realm.nation.id][what];
+    return [LABELS[what] + ' ' + (need.atMost ? atMost + ' or less' : atLeast + ' or more'), value <= atMost && value >= atLeast];
+  });
+
   /** Whether a bill can be put to the vote now. */
   function isUp(realm, bill) {
     const { from, until, when, after, again, due, sultan, constitution } = bill;
     if (realm.porte && ((sultan && porteRules.isFree(realm)) || (constitution && !porteRules.isFree(realm)))) return false;
     const year = yearOf(state.turn);
-    if (year < from || year > until || (after && !hasFulfilled(realm, after))) return false;
+    if (year < from || year > until || (after && !hasFulfilled(realm, after)) || needsOf(realm, bill).some(([, isSo]) => !isSo)) return false;
     if (when && !(when.atMost ? moodOf(realm, when.people) <= when.atMost : moodOf(realm, when.people) >= when.atLeast)) return false;
     if (due) return Boolean(dueOf(bill)) && !passedFrom(realm, bill, dueOf(bill) - NOTICE);
     if (when?.atMost && moodOf(realm, when.people) === 1) return true; // there is always something to do about a riot
@@ -620,7 +628,7 @@
   /** Why a bill is up now, or by when it must pass, in a few words. */
   function billNote(realm, { when, due, ...bill }) {
     if (due) return 'By the end of ' + dueOf({ due });
-    if (!when) return bill.from && bill.from > CONTENT.production.year ? 'Since ' + bill.from : '';
+    if (!when) return [...(bill.from > CONTENT.production.year ? ['Since ' + bill.from] : []), ...needsOf(realm, bill).map(([text]) => text)].join(' · ');
     const { name } = peopleOf(realm).find((p) => p.id === when.people);
     return name + ' ' + (when.atMost ? when.atMost + ' or less' : when.atLeast + ' or more');
   }

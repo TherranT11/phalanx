@@ -1271,7 +1271,41 @@ const HELD = {
   const reichstag = await cabinet();
   check('the Chancellor faces the parties', /The Reichstag/i.test(reichstag) && /Mood of the Parties/i.test(reichstag) && /Social Democrats\s+2 Angry/.test(reichstag)
     && await page.waitForFunction(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth), null, { timeout: 5000 }).then(() => true, () => false));
-  check('with five bills', (await bills()) === 'navy,army,insurance,miners,lessons');
+  check('with the bills of 1900, one as morale is high', (await bills()) === 'navy,army,insurance,veterans,miners,lessons' && /Morale 15 or more/i.test(reichstag));
+  const years = await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const { statistics, wars, parliament: rules } = window.CONTENT;
+    const { turn } = campaign.state;
+    const { germany } = statistics;
+    const kept = { ...germany };
+    const realm = campaign.mine();
+    const was = [...realm.moods];
+    const ids = () => campaign.getOpenBills().map((b) => b.id);
+    const missing = [];
+    for (let year = 1900; year <= 1920; year++) {
+      campaign.state.turn = (year - 1900) * 4;
+      if (!rules.nations.germany.bills.some((b) => (b.from || 1900) === year || b.due?.includes(year)) || !ids().length) missing.push(year);
+    }
+    campaign.state.turn = 0;
+    realm.moods = [3, 3, 3, 3, 3];
+    const at = (changes) => {
+      Object.assign(germany, { stability: 5, morale: 12, manpower: 9, resources: 13, industry: 6 }, changes);
+      return ids().filter((id) => !['navy', 'army', 'insurance'].includes(id)).join('+');
+    };
+    const found = [at({}), at({ stability: 3 }), at({ morale: 9 }), at({ morale: 17, stability: 6 }), at({ industry: 9 }), at({ resources: 12 })];
+    wars.push({ members: ['germany', 'france'] });
+    found.push(at({}), at({ morale: 10, manpower: 3, stability: 3 }));
+    campaign.state.turn = 68;
+    found.push(ids().includes('peace'), ids().includes('homes'));
+    wars.pop();
+    found.push(ids().includes('peace'), ids().includes('homes'));
+    campaign.state.turn = turn;
+    Object.assign(germany, kept);
+    realm.moods = was;
+    return missing.join() + ' | ' + found.join(',');
+  });
+  check('there are new bills every year until 1920, and some need war, peace, or good or bad times: ' + years,
+    years === ' | ,subversion,works,veterans+exhibition,surplus,mines,warCredits+partyTruce,warCredits+partyTruce+bread+landsturm+siege,true,false,false,true');
   await rolls(2);
   const ships = () => page.evaluate(() => window.GAME.campaign.mine().navy.points);
   const had = await ships();

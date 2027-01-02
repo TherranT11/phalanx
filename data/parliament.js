@@ -4,6 +4,7 @@
  * mood      1 to 6, named in `moods`. At 1 a people riots, and from `content` up it votes for bills that please it
  * bills     from, until   the years in which a bill can come up
  *           when          it comes up only while a people is in a mood: { people, atMost } or { people, atLeast }
+ *           needs         what must be so: `war`, true or false, and by statistic { atMost } or { atLeast }
  *           after         it needs an ambition of data/diplomacy.js to be fulfilled
  *           again         years until it can come up once more. Without it, a bill passes once.
  *                   A bill for an angry people always comes up when that people riots
@@ -57,8 +58,48 @@ window.CONTENT.parliament = {
         { id: 'expropriation', name: 'Expropriation in Posen', about: 'Take Polish estates for German settlers.', from: 1908, pleases: ['conservatives', 'liberals'], angers: ['prussianPoles'], effects: { resources: 1 } },
         { id: 'alsace', name: 'A Constitution for Alsace-Lorraine', about: 'A parliament of its own in Strasbourg.', from: 1911, pleases: ['catholics', 'workers'], angers: ['conservatives'], effects: { stability: 1 } },
         { id: 'greatArmy', name: 'The Great Army Bill', about: 'The largest in the history of the Empire.', from: 1913, pleases: ['conservatives', 'liberals'], effects: { units: ['Standard', 4] } },
-        { id: 'auxiliary', name: 'Auxiliary Service Law', about: 'In a war, every man works for it.', from: 1916, pleases: ['conservatives', 'catholics'], effects: { manpower: 1, directives: 2 } },
+        { id: 'auxiliary', name: 'Auxiliary Service Law', about: 'In a war, every man works for it.', from: 1916, pleases: ['conservatives', 'catholics'], needs: { war: true }, effects: { manpower: 1, directives: 2 } },
         { id: 'suffrage', name: 'Equal Votes in Prussia', about: 'One man, one vote, before it is too late.', from: 1917, pleases: ['workers', 'catholics', 'prussianPoles'], angers: ['conservatives'], effects: { stability: 2 } },
+
+        { id: 'treaties', name: 'New Trade Treaties', about: 'With Russia, Austria and Italy, for twelve years.', from: 1905, pleases: ['liberals', 'workers'], angers: ['conservatives'], effects: { resources: 1, morale: 1 } },
+        { id: 'navy1906', name: 'Navy Amendment of 1906', about: 'Large cruisers, and a wider canal at Kiel.', from: 1906, until: 1908, pleases: ['liberals', 'catholics'], angers: ['workers'], effects: { ships: 3 } },
+        { id: 'colonies', name: 'An Office for the Colonies', about: 'After the scandals, a banker shall put them in order.', from: 1907, pleases: ['liberals', 'conservatives'], angers: ['catholics'], effects: { resources: 1 } },
+        { id: 'associations', name: 'Freedom of Assembly', about: 'Women may join parties. But meetings must be held in German.', from: 1908, pleases: ['liberals', 'workers'], angers: ['prussianPoles'], effects: { morale: 2 } },
+        { id: 'navy1908', name: 'Navy Amendment of 1908', about: 'Four large ships each year.', from: 1908, until: 1911, pleases: ['liberals', 'conservatives'], angers: ['workers'], effects: { ships: 4 } },
+        { id: 'threeClasses', name: 'Reform the Prussian Vote', about: 'Three classes of voters, by what they pay in taxes. Soften it a little.', from: 1910, until: 1916, pleases: ['liberals', 'workers'], angers: ['conservatives'], effects: { stability: 1 } },
+        { id: 'insuranceCode', name: 'Imperial Insurance Code', about: 'One law for the sick, the old and the widowed.', from: 1911, pleases: ['workers', 'catholics'], effects: { morale: 2 } },
+        { id: 'navy1912', name: 'Navy Amendment of 1912', about: 'A third squadron, always ready. London will not like it.', from: 1912, until: 1914, pleases: ['liberals', 'conservatives'], angers: ['workers'], effects: { ships: 3, military: 1 } },
+        { id: 'airships', name: 'Airships for the Army', about: 'The Zeppelin is the pride of the nation.', from: 1912, pleases: ['liberals', 'conservatives'], effects: { military: 1, morale: 1 } },
+        { id: 'wealthTax', name: 'The Army Contribution', about: 'Tax the rich, once, to pay for the soldiers.', from: 1913, pleases: ['workers', 'catholics'], angers: ['conservatives'], effects: { directives: 3 } },
+        { id: 'petroleum', name: 'A State Oil Monopoly', about: 'Lamps without Standard Oil.', from: 1914, pleases: ['workers', 'catholics'], angers: ['liberals'], effects: { resources: 2 } },
+        { id: 'homes', name: 'Homes for Workers', about: 'The money that a war would have cost.', from: 1915, needs: { war: false }, pleases: ['workers', 'catholics'], effects: { stability: 1, morale: 1 } },
+        { id: 'summerTime', name: 'Summer Time', about: 'Put the clocks forward, and save coal. Cows do not agree.', from: 1916, pleases: ['liberals'], angers: ['conservatives'], effects: { heavy: 2 } },
+        { id: 'jesuitsHome', name: 'End the Jesuit Law', about: 'The last law of the struggle with Rome.', from: 1917, pleases: ['catholics', 'prussianPoles'], effects: { stability: 1 } },
+        { id: 'chambers', name: 'Chambers of Labor', about: 'Masters and men at one table.', from: 1918, pleases: ['workers', 'catholics'], angers: ['liberals'], effects: { stability: 1 } },
+        { id: 'eightHours', name: 'The Eight-Hour Day', about: 'Eight hours of work, eight of rest, eight of sleep.', from: 1919, pleases: ['workers', 'catholics'], angers: ['liberals'], effects: { morale: 2 } },
+        { id: 'women', name: 'Votes for Women', about: 'Half the nation has waited long enough.', from: 1919, pleases: ['workers', 'catholics'], angers: ['conservatives'], effects: { stability: 1, morale: 1 } },
+        { id: 'worksCouncils', name: 'Works Councils', about: 'A voice in every factory.', from: 1920, pleases: ['workers'], angers: ['liberals'], effects: { stability: 1 } },
+        { id: 'oneSchool', name: 'One School for All', about: 'Rich and poor on one bench, for four years.', from: 1920, pleases: ['workers', 'liberals'], angers: ['catholics'], effects: { morale: 2 } },
+        { id: 'oneRailway', name: 'One Railway for the Empire', about: 'Bavaria’s trains, Prussia’s trains, one timetable.', from: 1920, pleases: ['liberals', 'workers'], effects: { heavy: 4 } },
+
+        // Only in a war
+        { id: 'warCredits', name: 'War Credits', about: 'Five billion marks. And then five more.', needs: { war: true }, again: 1, pleases: ['conservatives', 'liberals'], effects: { directives: 2, military: 1 } },
+        { id: 'partyTruce', name: 'Truce of the Parties', about: 'I know no parties any more, only Germans.', needs: { war: true }, pleases: ['workers', 'catholics', 'prussianPoles'], effects: { stability: 1, morale: 1 } },
+        { id: 'bread', name: 'Bread Cards', about: 'Too little for everyone, but the same for all.', needs: { war: true, morale: { atMost: 10 } }, again: 2, pleases: ['workers', 'catholics'], angers: ['conservatives'], effects: { morale: 2 } },
+        { id: 'landsturm', name: 'Call up the Landsturm', about: 'The fathers go as well.', needs: { war: true, manpower: { atMost: 3 } }, again: 2, pleases: ['conservatives'], angers: ['workers'], effects: { units: ['Conscript', 5] } },
+        { id: 'uBoats', name: 'Money for U-Boats', about: 'They promise to starve the enemy in half a year.', from: 1914, needs: { war: true }, again: 2, pleases: ['conservatives', 'liberals'], angers: ['workers'], effects: { ships: 4 } },
+        { id: 'siege', name: 'State of Siege', about: 'The generals take over the police.', needs: { war: true, stability: { atMost: 3 } }, again: 2, pleases: ['conservatives'], angers: ['workers', 'prussianPoles'], effects: { stability: 2 } },
+        { id: 'peace', name: 'The Peace Resolution', about: 'A peace without conquests. The generals are furious.', from: 1917, needs: { war: true }, pleases: ['workers', 'catholics', 'prussianPoles'], angers: ['conservatives', 'liberals'], effects: { morale: 3, political: 2 } },
+
+        // Only when the nation is doing badly, or well
+        { id: 'chancellor', name: 'A Chancellor from the Reichstag', about: 'The Emperor gives up his oldest right.', from: 1908, needs: { stability: { atMost: 3 } }, pleases: ['liberals', 'catholics', 'workers'], angers: ['conservatives'], effects: { stability: 3 } },
+        { id: 'subversion', name: 'Law against Subversion', about: 'Prison for those who preach revolt.', needs: { war: false, stability: { atMost: 3 } }, again: 3, pleases: ['conservatives'], angers: ['workers'], effects: { stability: 2 } },
+        { id: 'works', name: 'Public Works', about: 'Roads, bridges, and wages.', needs: { morale: { atMost: 9 } }, again: 2, pleases: ['workers', 'liberals'], effects: { morale: 2 } },
+        { id: 'veterans', name: 'Pensions for Veterans', about: 'For the men of 1870, before they are all gone.', needs: { war: false, morale: { atLeast: 15 } }, pleases: ['conservatives', 'catholics'], effects: { stability: 1 } },
+        { id: 'exhibition', name: 'A World Exhibition in Berlin', about: 'Paris had one. So did Chicago.', needs: { war: false, morale: { atLeast: 17 }, stability: { atLeast: 6 } }, again: 8, pleases: ['liberals'], effects: { prestige: 2, resources: 1 } },
+        { id: 'surplus', name: 'Spend the Surplus', about: 'The factories are humming, and the treasury is full.', needs: { war: false, industry: { atLeast: 9 } }, again: 4, pleases: ['workers', 'liberals'], effects: { directives: 2 } },
+        { id: 'mines', name: 'Open New Mines', about: 'The furnaces eat faster than we can dig.', needs: { resources: { atMost: 12 } }, again: 4, pleases: ['liberals', 'conservatives'], effects: { resources: 2 } },
+        { id: 'bonds', name: 'Bonds for the Baghdad Railway', about: 'Small savers pay for rails in the desert.', after: 'railway', pleases: ['liberals'], angers: ['workers'], effects: { resources: 1, political: 1 } },
 
         // Tied to the mood of a party
         { id: 'estates', name: 'Relief for the Estates', about: 'The great farms of the East are in debt.', when: { people: 'conservatives', atMost: 2 }, again: 6, pleases: ['conservatives'], angers: ['liberals'], effects: { stability: 1, resources: -1 } },
