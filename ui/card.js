@@ -2,7 +2,7 @@
  * The card over the map, for the province, nation, character or army that is chosen, and its glow on the map.
  */
 (() => {
-  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march, campaign } = window.GAME;
+  const { CONTENT, ctx, redraw, nations, landPath, cam, viewport, provinceAt, chooseArmy, getChosenArmy, march, trainsOf, freeTrains, canRide, rangeOf, campaign } = window.GAME;
 
   const card = document.getElementById('card');
   const find = (name) => card.querySelector('.' + name);
@@ -131,7 +131,10 @@
       ...(led ? [line('Led by', led.rank + ' ' + led.name)] : []),
       line('Strength', army.strength + (army.strength === 1 ? ' unit' : ' units')),
       ...CONTENT.qualities.map((quality, i) => line(quality, army.units[i])),
-      line(army.route.length ? 'Marching through' : 'Stationed in', place),
+      ...(army.route.length ? [] : [line('Can still march', rangeOf(army)[0] + ' km'),
+        ...(canRide(army) ? [line('By train', rangeOf(army)[1] + ' km')] : [])]),
+      ...(trainsOf(army.nation) ? [line('Trains free', freeTrains(army.nation) + ' of ' + trainsOf(army.nation))] : []),
+      line(army.route.length ? (army.byTrain ? 'On a train through' : 'Marching through') : 'Stationed in', place),
       textOf('p', note, 'note')
     ], () => showArmy(army));
   }
@@ -139,7 +142,10 @@
   /** Sends the chosen army to a point of the world. */
   function orderTo(point) {
     const army = getChosenArmy();
-    if (army) showArmy(army, march(army, point) ? undefined : 'There is no way there over land.');
+    if (!army) return;
+    const isWay = march(army, point);
+    const isThere = army.route[army.route.length - 1] === point;
+    showArmy(army, !isWay ? 'There is no way there over land.' : isThere ? undefined : 'It can get no further than this in one season.');
   }
 
   /** Keeps an army's card up to date as it marches. */

@@ -98,6 +98,7 @@ html, body {
 #cabinet .figures { margin-top: 8px; padding: 7px 12px; background: rgba(181, 154, 104, 0.24); }
 #cabinet .figures h3 { margin-top: 7px; padding-top: 8px; border-top: 1px solid rgba(107, 77, 39, 0.5); }
 #cabinet .row { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 0 8px; min-height: 25px; }
+#cabinet .effect { font-size: 12px; font-weight: 600; text-align: right; color: #3d6b2c; }
 #cabinet .row svg { width: 18px; height: 18px; fill: #4a3318; }
 #cabinet .control, #cabinet .locked .note { grid-column: 2 / -1; display: flex; align-items: center; gap: 12px; }
 #cabinet .control { padding-bottom: 3px; }
@@ -148,10 +149,10 @@ html, body {
 #cabinet .relation b, #cabinet .relation span { display: block; }
 #cabinet .figures > h3:first-child, #cabinet .figures > div > h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
 #cabinet .ambition { display: flex; flex-direction: column; padding: 10px 12px 12px; font-size: 13.5px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
-#cabinet .tabs { display: flex; gap: 6px; padding: 10px 18px 0; border-bottom: 2px solid #a58a5a; }
-#cabinet .tabs button { padding: 7px 15px 6px; font: 700 14px/1.2 'Cinzel', Georgia, serif; color: #6a4a22; cursor: pointer; background: #e0cfa8; border: 1px solid #a58a5a; border-bottom: 0; border-radius: 7px 7px 0 0; }
-#cabinet .tabs button[aria-pressed='true'] { color: #ecd9ab; background: #4a3a28; }
-#cabinet .tabs + .actions { padding-top: 12px; }
+#cabinet .strength { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(107, 77, 39, 0.28); }
+#cabinet .strength small { display: block; font-size: 12.5px; color: #6a4a22; }
+#cabinet .strength b { font-size: 19px; }
+#cabinet .strength.all { font-weight: 700; border: 0; }
 #cabinet .office .heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 12px 0 6px; }
 #cabinet .office .heading:first-child { margin-top: 0; }
 #cabinet .office .heading .faint { font-family: 'Inter', system-ui, sans-serif; font-weight: 400; font-size: 12.5px; }

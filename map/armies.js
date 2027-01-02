@@ -70,7 +70,9 @@
     ...project(...a.at),
     facing: SOUTH,
     route: [], // the points it has yet to reach
-    walked: 0
+    walked: 0,
+    gone: 0, // how far it has come this season, in world units
+    byTrain: false // whether it travels by train this season
   }));
   let chosenArmy = null;
   const chooseArmy = (army) => {
@@ -81,6 +83,9 @@
   // --- Marching --------------------------------------------------------------
 
   const SPEED = 24; // world units a second: about 65 km
+  const KM = 0.357; // world units in a km
+  const { points, kinds, march: RANGE, train: TRAIN } = CONTENT.production;
+  const SUPPLY = kinds.indexOf('Logistics & Supply');
   const CELL = 7; // the size of the squares a route is sought on, in world units
   const across = Math.ceil((REACH.x1 - REACH.x0) / CELL);
   const down = Math.ceil((REACH.y1 - REACH.y0) / CELL);
@@ -180,18 +185,58 @@
     return route;
   }
 
-  /** Send an army somewhere. Returns whether it can get there. */
+  /** How many armies of a nation can travel by train in a season, and how many more still can in this one. */
+  const trainsOf = (nation) => points[nation.id]?.[SUPPLY] || 0;
+  const freeTrains = (nation) => Math.max(0, trainsOf(nation) - armies.filter((a) => a.nation === nation && a.byTrain).length);
+  const canRide = (army) => army.byTrain || freeTrains(army.nation) > 0;
+  /** How far an army can still get this season on foot, and by train, in km. */
+  const rangeOf = (army) => [1, TRAIN].map((times) => Math.max(0, Math.round(RANGE * times - army.gone / KM)));
+
+  /** The part of a route that is no longer than `most`. */
+  function shorten(route, from, most) {
+    const part = [];
+    let here = from;
+    for (const next of route) {
+      const d = distance(here, next);
+      if (d > most) {
+        if (most > 0.5) part.push({ x: here.x + (next.x - here.x) * most / d, y: here.y + (next.y - here.y) * most / d });
+        break;
+      }
+      part.push(next);
+      most -= d;
+      here = next;
+    }
+    return part;
+  }
+
+  /** The season is over: every army is where it was going, and rested. */
+  function restArmies() {
+    for (const army of armies) {
+      const end = army.route[army.route.length - 1];
+      if (end) Object.assign(army, { x: end.x, y: end.y });
+      Object.assign(army, { route: [], gone: 0, byTrain: false });
+    }
+    redraw();
+  }
+
+  /**
+   * Sends an army somewhere, by train if that is further than it can march and there is one for it.
+   * It goes as far as it can this season. Returns whether there is a way.
+   */
   function march(army, to) {
     const route = findRoute(army, to);
     if (!route) return false;
-    army.route = route;
+    const length = route.reduce((all, p, i) => all + distance(i ? route[i - 1] : army, p), 0);
+    const [onFoot, byTrain] = rangeOf(army).map((km) => km * KM);
+    army.byTrain = length > onFoot && canRide(army);
+    army.route = shorten(route, army, army.byTrain ? byTrain : onFoot);
     redraw();
     return true;
   }
 
   function moveArmies(dt) {
     for (const army of armies) {
-      let left = SPEED * dt;
+      let left = SPEED * (army.byTrain ? TRAIN : 1) * dt;
       while (army.route.length) {
         const [next] = army.route;
         const d = distance(army, next);
@@ -202,6 +247,7 @@
           army.y += (next.y - army.y) * step / d;
         }
         army.walked += step;
+        army.gone += step;
         redraw();
         if (d > left) break; // tired for this frame
         left -= step;
@@ -305,6 +351,24 @@
     ctx.stroke();
   }
 
+  /** How far the chosen army can still get, on foot and by train, as the crow flies. */
+  function drawRange(army) {
+    const { x, y } = toScreen(army);
+    const [onFoot, byTrain] = rangeOf(army);
+    for (const [km, dash] of [[onFoot, [3, 5]], [canRide(army) ? byTrain : 0, [14, 5, 3, 5]]]) {
+      if (!km) continue;
+      ctx.beginPath();
+      ctx.arc(x, y, km * KM * cam.scale, 0, Math.PI * 2);
+      ctx.setLineDash(dash);
+      for (const [colour, width] of [['rgba(30, 20, 12, 0.55)', 3.5], ['#ffe9a8', 1.6]]) {
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
   function drawPlate({ army, plate, text }) {
     const chosen = army === chosenArmy;
     const { k } = plate;
@@ -325,6 +389,7 @@
 
   function drawArmies() {
     const seen = armies.map(placed).sort((a, b) => a.p.y - b.p.y);
+    if (chosenArmy && !chosenArmy.route.length) drawRange(chosenArmy);
     for (const { army } of seen) if (army.route.length) drawRoute(army);
     for (const one of seen) {
       const { army, p, box, tall, spots, officer } = one;
@@ -337,5 +402,5 @@
     }
   }
 
-  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, march, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
+  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, march, trainsOf, freeTrains, canRide, rangeOf, restArmies, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
 })();

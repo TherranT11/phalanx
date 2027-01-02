@@ -1,6 +1,6 @@
 /*
  * The Cabinet: a window with two panels, for the office that the player holds. What is in them comes
- * from the desk of that office: minister.js, staff.js or foreign.js. Here is the window, and what desks share.
+ * from the desk of that office: head.js, war-office.js, foreign.js or minister.js. Here is the window, and what desks share.
  */
 (() => {
   const { CONTENT, redraw, campaign } = window.GAME;

@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('three of them can be chosen', named(await choices(':enabled')) === 'chief of staff of the army,foreign minister,armaments minister');
+  check('four of them can be chosen', named(await choices(':enabled')) === 'head of the army,chief of staff of the army,foreign minister,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -138,7 +138,7 @@ const HELD = {
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
   check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 0', 'Logistics & Supply: 0', 'Aviation Manufacturing: 0',
-    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
+    'Heavy Industry: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1', 'Military Directives: 1'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
     return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
@@ -283,7 +283,7 @@ const HELD = {
     return { armies: of(armies.filter((a) => a.nation.id === 'austria')), pool: campaign.mine().pool.join(), directives: campaign.mine().directives, used: campaign.mine().used };
   });
   await end();
-  check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /A quiet season/.test(await news()));
+  check('ending the season brings the next', (await page.innerText('#date')) === 'Summer, 1900' && /Armed Forces Training: 1 Standard unit joined the Force Pool, for 1 Manpower/.test(await news()) && /Consumer Goods: \+2 Morale/.test(await news()));
   await page.click('#btnCabinet');
   await slide('Consumer Goods', 0);
   await slide('Armed Forces Training', 0);
@@ -323,10 +323,10 @@ const HELD = {
   const expanded = await units();
   check('expansion adds 5 standard units to the pool for 10 provinces', first.pool === '0,0,0,0' && expanded.pool === '0,0,5,0' && expanded.armies === first.armies);
   await end();
-  check('modernization is not done after two seasons', (await units()).armies === '0,1,13,3');
+  check('modernization is not done after two seasons', (await units()).armies === '0,1,14,3');
   check('the staff of the game assigns the pool', (await units()).pool === '0,0,0,0' && /5 Standard units joined/.test(await news()));
   await end();
-  check('after three it is', (await units()).armies === '0,1,16,0' && /3 Conscript units are now Standard/.test(await news()));
+  check('after three it is', (await units()).armies === '0,1,17,0' && /3 Conscript units are now Standard/.test(await news()));
   const events = () => page.innerText('#events');
   check('the events tell what nations choose', /Winter, 1900 — Austria-Hungary/i.test(await events()) && (await events()).includes('The nation of Austria-Hungary has chosen Army Expansion!')
     && /The nation of (?!Austria)/.test(await events()));
@@ -346,14 +346,14 @@ const HELD = {
   check('and the events', await page.evaluate(() => JSON.stringify(window.GAME.campaign.getSave().events)) === told);
   check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
 
-  // The Chief of Staff of the Army
+  // The Head of the Army
   await page.reload();
   await page.click('#start >> text=Start Campaign');
   await page.click('#start >> text=Austria-Hungary');
-  await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
+  await page.click('#start >> text=Edmund von Krieghammer');
   await page.click('#btnCabinet');
   const staff = await cabinet();
-  check('the Chief of Staff has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
+  check('the Head of the Army has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
     && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
   const generals = await page.evaluate(() => Object.values(window.GAME.campaign.mine().generals));
   check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
@@ -415,14 +415,14 @@ const HELD = {
     return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
   });
   check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
-  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '11,4,11,13,2');
+  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '12,4,11,13,2');
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
   check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('the gains are kept, and counted once', (await gained()) === '11,4,11,13,2');
+  check('the gains are kept, and counted once', (await gained()) === '12,4,11,13,2');
   await rolls(3);
   const later = await page.evaluate(() => {
     const { campaign } = window.GAME;
@@ -465,10 +465,10 @@ const HELD = {
   await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
   await page.evaluate(() => { Math.random = () => 0; }); // the ambitions of the game fail, as they would change morale
   await page.click('#btnCabinet');
-  const openOffice = () => page.click('#cabinet .tabs >> text=War Office');
-  await openOffice();
   const office = await cabinet();
   check('the Chief of Staff has a War Office', ['War Plans', 'Conscription', 'Mobilization'].every((t) => office.toLowerCase().includes(t.toLowerCase())) && /Peace[^]*✓ Now/i.test(office));
+  check('and sees his armies with their strengths and leaders', office.includes('National Morale: 10') && /Army of Galicia\s+Feldzeugmeister Eugen von Albori\s+3\n/.test(office)
+    && /Total Strength\s+11\b/.test(office) && !/Order of Battle|Force Pool\n/i.test(office));
   check('everything in it costs 1 to 3 military directives', office.includes('Available Military Directives: 2')
     && (await page.locator('#cabinet .order .price').allInnerTexts()).join() === '3,2,2,1,2,1,2,3' && await page.isDisabled('[aria-label="Plan R: Prepare"]'));
   const order = (name) => page.click('#cabinet [aria-label="' + name + '"]');
@@ -488,27 +488,95 @@ const HELD = {
   await next('Call Up a Class: Give Order');
   check('a class costs manpower too', (await realm()) === '1,10,11,0,,' && /Call Up a Class: done in Autumn, 1900/.test(await cabinet()));
   await next('Extend Service: Give Order');
-  check('then the plan is ready for five seasons', /Plan B is ready/.test(await news()) && (await realm()) === '1,9,11,0,B,5' && /Until Winter, 1901/.test(await cabinet()) && (await units()).pool === '0,0,5,4');
+  check('then the plan is ready for five seasons', /Plan B is ready/.test(await news()) && (await realm()) === '1,9,11,0,B,5' && /Until Winter, 1901/.test(await cabinet()) && (await units()).pool === '0,0,0,4' && /5 Standard units joined the/.test(await news()));
   await next('Change to Alert');
   check('he mobilizes one step each season', (await realm()) === '1,9,11,1,B,4' && await page.isDisabled('[aria-label="Change to Mobilized"]')
     && (await page.evaluate(() => window.GAME.campaign.state.events[0].text)) === 'The nation of Austria-Hungary has put its army on alert!');
-  const beforeAlert = (await units()).armies.split(',').map(Number);
-  await page.click('#cabinet .pool .commit');
-  await order('More Conscript');
-  await page.click('text=Assign 1 unit');
-  check('on alert, units arrive at once', Number((await units()).armies.split(',')[3]) === beforeAlert[3] + 1);
+  check('on alert, units arrive at once', await page.evaluate(() => {
+    const { campaign } = window.GAME;
+    const [army] = campaign.getArmies();
+    const { pool } = campaign.mine();
+    pool[3]++;
+    const had = army.units[3];
+    campaign.assign(army, [0, 0, 0, 1]);
+    return army.units[3] - had;
+  }) === 1);
   await next('Change to Mobilized');
-  check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,8,11,2,B,3');
+  check('an alert costs morale each year', (await page.innerText('#date')) === 'Spring, 1901' && (await realm()) === '0,9,11,2,B,3' && /Alert: −1 Morale/.test(await news()));
   await next();
-  check('mobilization costs it each season', (await realm()) === '2,7,11,2,B,2');
+  check('mobilization costs it each season, and consumer goods make up for it', (await realm()) === '2,9,11,2,B,2' && /Mobilized: −1 Morale/.test(await news()) && /Consumer Goods: \+1 Morale/.test(await news()));
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   await page.evaluate(() => { Math.random = () => 0; });
-  check('and it is all kept', (await realm()) === '2,7,11,2,B,2');
+  check('and it is all kept', (await realm()) === '2,9,11,2,B,2');
   await end();
   await end();
-  check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,5,11,2,,');
+  check('a plan gets old', /Plan B is out of date/.test(await news()) && (await realm()) === '6,9,11,2,,');
+
+  // What production brings, and trains
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Alfred von Kropatschek');
+  await page.click('#btnCabinet');
+  await slide('Armed Forces Training', 0);
+  await slide('Consumer Goods', 0);
+  await slide('Heavy Industry', 3);
+  check('the sliders say what they do', /Heavy Industry:\s*3 of 7/.test(await cabinet()) && /Logistics & Supply:\s*1 train/.test(await cabinet()) && /Political Directives:\s*Foreign Minister/.test(await cabinet()));
+  await page.click('#cabinet .commit');
+  await page.keyboard.press('Escape');
+  const ofAustria = (statistic) => page.evaluate((s) => window.CONTENT.statistics.austria[s], statistic);
+  await end();
+  await end();
+  check('six points of heavy industry are not enough', (await ofAustria('industry')) === 4 && (await page.evaluate(() => window.GAME.campaign.mine().heavy)) === 6);
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  await end();
+  check('they add up: seven make one, and two are left', (await ofAustria('industry')) === 5 && (await page.evaluate(() => window.GAME.campaign.mine().heavy)) === 2 && /a new point to allocate/.test(await news()));
+  await page.click('#btnCabinet');
+  check('the new point can be given', (await cabinet()).includes('Total Allocated: 4 / 5') && await page.isDisabled('#cabinet .commit'));
+  await slide('Armed Forces Training', 1);
+  await page.click('#cabinet .commit');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('and is kept', (await ofAustria('industry')) === 5 && (await made()) === '1,1,0,3,0,0,0,0');
+  const goods = await page.evaluate(() => {
+    const { wars } = window.CONTENT;
+    const gains = () => [0, 1, 2, 3, 4, 5, 6].map((n) => window.GAME.campaign.yieldOf([0, 0, 0, 0, n, 0, 0, 0]).morale).join('');
+    const peace = gains();
+    wars.push({ name: 'A war', year: 1900, members: ['austria', 'serbia'] });
+    const war = gains();
+    wars.pop();
+    return peace + ' ' + war;
+  });
+  check('consumer goods: 1 morale each at peace, 1 for 2 and 2 for 3 at war ' + goods, goods === '0123456 0012234');
+  check('nobody is trained without manpower', await page.evaluate(() => {
+    const s = window.CONTENT.statistics.austria;
+    const had = s.manpower;
+    s.manpower = 2;
+    const { units: count } = window.GAME.campaign.yieldOf([4, 0, 0, 0, 0, 0, 0, 0]);
+    s.manpower = had;
+    return count;
+  }) === 2);
+  const trains = await page.evaluate(() => {
+    const { armies, march, project, rangeOf, freeTrains, restArmies, moveArmies } = window.GAME;
+    const [vienna, other] = armies.filter((a) => a.nation.id === 'austria');
+    const lengthOf = (a) => Math.round(a.route.reduce(([from, sum], p) => [p, sum + Math.hypot(p.x - from.x, p.y - from.y)], [a, 0])[1] / 0.357);
+    const found = [];
+    const go = (a, place) => { march(a, project(...place)); found.push((a.byTrain ? 'train ' : 'foot ') + lengthOf(a)); };
+    go(vienna, [37, 55]); // Moscow is too far even by train
+    go(other, [37, 55]); // and there is one train only
+    found.push(freeTrains(vienna.nation));
+    for (let i = 0; i < 400; i++) moveArmies(0.05);
+    found.push(rangeOf(vienna).join('/'));
+    go(vienna, [37, 55]);
+    restArmies();
+    found.push(rangeOf(vienna).join('/'), freeTrains(vienna.nation));
+    return found.join();
+  });
+  check('a train goes three times as far, for one army ' + trains, trains === 'train 900,foot 300,0,0/0,train 0,300/900,1');
 
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
