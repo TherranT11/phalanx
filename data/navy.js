@@ -88,7 +88,7 @@
       france: [fleet('Mediterranean Squadron', 'west', 3, 4, 2), fleet('Northern Squadron', 'atlantic', 2, 2, 1)],
       germany: [fleet('Home Fleet', 'north', 3, 4, 3), fleet('Baltic Squadron', 'baltic', 1, 0)],
       italy: [fleet('Adriatic Squadron', 'adriatic', 1, 2, 1), fleet('Tyrrhenian Squadron', 'west', 2, 1)],
-      ottoman: [fleet('Fleet of the Golden Horn', 'black', 1, 1)],
+      ottoman: [fleet('Fleet of the Golden Horn', 'black', 0, 1), fleet('Aegean Squadron', 'east', 1, 0, 1)],
       russia: [fleet('Baltic Fleet', 'baltic', 2, 3, 2), fleet('Black Sea Fleet', 'black', 1, 2, 1)],
       spain: [fleet('Squadron of Ferrol', 'atlantic', 1, 1)]
     },
@@ -100,6 +100,13 @@
         dreadnought: ['Viribus Unitis', 'Tegetthoff', 'Prinz Eugen', 'Szent István'],
         submarine: ['U-1'],
         destroyer: ['Huszár', 'Ulan', 'Streiter', 'Wildfang', 'Scharfschütze']
+      },
+      ottoman: {
+        cruiser: ['Hamidiye', 'Mecidiye', 'Peyk-i Şevket', 'Berk-i Satvet'],
+        battleship: ['Barbaros Hayreddin', 'Turgut Reis'],
+        dreadnought: ['Reşadiye', 'Sultan Osman', 'Fatih Sultan Mehmed'],
+        submarine: ['Abdül Hamid'],
+        destroyer: ['Samsun', 'Yarhisar', 'Basra', 'Taşoz', 'Muavenet-i Milliye', 'Yadigâr-ı Millet']
       }
     }
   };

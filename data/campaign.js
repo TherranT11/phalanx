@@ -6,7 +6,7 @@ window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
     austria: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy'],
-    ottoman: ['Head of State', 'Head of Government', 'Foreign Minister']
+    ottoman: ['Head of State', 'Head of Government', 'Head of the Army', 'Chief of Staff of the Army', 'Foreign Minister', 'Armaments Minister', 'Head of the Navy']
   }
 };
 
@@ -15,6 +15,26 @@ window.CONTENT.campaign = {
  * portrait, with the emblem above it.
  */
 window.CONTENT.dossiers = {
+  'Mehmed Rıza Pasha': {
+    workplace: 'Ministry of War (Bâb-ı Seraskerî)',
+    portrait: 'images/riza.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
+  'Edhem Pasha': {
+    workplace: 'General Staff (Erkân-ı Harbiye)',
+    portrait: 'images/edhem.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
+  'Mustafa Zeki Pasha': {
+    workplace: 'Imperial Arsenal (Tophâne-i Âmire)',
+    portrait: 'images/zeki.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
+  'Hasan Hüsnü Pasha': {
+    workplace: 'Ministry of the Navy (Bahriye Nezareti)',
+    portrait: 'images/husnu.webp',
+    emblem: 'images/ottoman-crescent.webp'
+  },
   'Abdul Hamid II': {
     workplace: 'Yıldız Palace, Constantinople',
     portrait: 'images/abdul-hamid.webp',

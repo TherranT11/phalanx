@@ -7,5 +7,9 @@ window.CONTENT.commanders = {
     'Army of Vienna': { rank: 'General of the Cavalry', name: 'Alexander von Uexküll-Gyllenband' },
     'Army of Galicia': { rank: 'Feldzeugmeister', name: 'Eugen von Albori' },
     'Royal Hungarian Honvéd': { rank: 'General of the Cavalry', name: 'Archduke Joseph Karl' }
+  },
+  ottoman: {
+    'First Army': { rank: 'Marshal', name: 'Mehmed Rauf Pasha' },
+    'Fifth Army': { rank: 'the', name: 'Marshal at Damascus' } // we found no source for who that was in 1900
   }
 };

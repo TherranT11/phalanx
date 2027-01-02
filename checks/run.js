@@ -930,10 +930,13 @@ const HELD = {
   const sultan = await ottoman('Abdul Hamid II');
   check('the Sultan has his own desk', /On the Sultan’s Desk/i.test(sultan) && /The Friday Procession/i.test(sultan) && /Debt: 6 of 12/.test(sultan) && await page.locator('#cabinet .minister').count() === 5);
   const crete = await ottoman('Ahmed Tevfik Pasha');
-  check('the Ottoman Foreign Minister has six ambitions', await page.locator('#cabinet .ambition').count() === 6 && /Success on 5, 6/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
+  check('penalties make them harder', await page.locator('#cabinet li.penalty').count() === 14 && await page.locator('#cabinet li.penalty.on').count() === 8
+    && /Bring Crete Back[\s\S]*?Roll 1D6\. Success on 4, 5, 6\. Chance now: 50%/i.test(crete) && /Restore Rule over Egypt[\s\S]*?Roll 1D6 − 1\. Success on 5 or more\. Chance now: 17%/i.test(crete));
+  check('the Ottoman Foreign Minister has six ambitions', await page.locator('#cabinet .ambition').count() === 6 && /Success on 5 or more/.test(crete) && /Crete goes to Ottoman Empire/.test(crete));
   check('Crete can be taken back, and is kept', (await page.evaluate(() => {
     const { campaign, provinces, armies } = window.GAME;
     campaign.mine().political = 3;
+    Math.random = () => 0.6; // a 4
     campaign.attempt(campaign.getOpenAmbitions().find((a) => a.id === 'crete'));
     return provinces.find((v) => v.name === 'Crete').nation.id + armies.find((a) => a.nation.id === 'crete').strength;
   })) === 'ottoman0');
@@ -941,6 +944,14 @@ const HELD = {
   await page.reload();
   await page.click('#start >> text=Load Campaign');
   check('also when loaded', (await page.evaluate(() => window.GAME.provinces.find((v) => v.name === 'Crete').nation.id)) === 'ottoman');
+
+  const ownDesks = { 'Mehmed Rıza Pasha': /Order of Battle[\s\S]*Led by Marshal Mehmed Rauf Pasha/i, 'Edhem Pasha': /War Office[\s\S]*Plan for the Caucasus/i,
+    'Mustafa Zeki Pasha': /Total Allocated: 2 \/ 2[\s\S]*Army Expansion/i, 'Hasan Hüsnü Pasha': /The Admiralty[\s\S]*Fleet of the Golden Horn[\s\S]*Aegean Squadron/i };
+  for (const [name, shows] of Object.entries(ownDesks)) {
+    check(name + ' has a desk', shows.test(await ottoman(name)) && await page.evaluate(() => [...document.querySelectorAll('#cabinet img')].every((i) => i.complete && i.naturalWidth)));
+    await page.keyboard.press('Escape');
+    for (let i = 0; i < 4; i++) await end();
+  }
 
   const porte = await ottoman('Halil Rifat Pasha');
   check('the Grand Vizier sees treasury and edicts', /The Sublime Porte/i.test(porte) && /Suspicion\s+2 of 5/.test(porte) && /He signs on a roll of 3 or more\. Chance: 67%/.test(porte) && await page.locator('#cabinet .bill').count() === 9);
@@ -950,12 +961,11 @@ const HELD = {
   await page.click('[aria-label="New Schools: Ask for the Seal"]');
   check('the Sultan refuses on a 3, and the gold is kept', /Refused\. New Schools: rolled 3, and needed 4 or more/.test(await cabinet()) && (await books()) === '8,8,3,44224' && await page.locator('#cabinet .bill .give:enabled').count() === 0);
   await next('Gifts for the Palace: Ask for the Seal');
-  // London's loan has won over Britain, so the Call of the Caliph succeeds and the Arabs are happier
-  check('what pleases him he signs ' + await books(), /Signed! Gifts/.test(await cabinet()) && (await books()) === '8,8,1,45224');
+  check('what pleases him he signs ' + await books(), /Signed! Gifts/.test(await cabinet()) && (await books()) === '8,8,1,44224');
   await page.keyboard.press('Escape');
   await page.reload();
   await page.click('#start >> text=Load Campaign');
-  check('the treasury is kept', (await books()) === '8,8,1,45224');
+  check('the treasury is kept', (await books()) === '8,8,1,44224');
   const reformed = await page.evaluate(() => {
     Math.random = () => 0.4;
     const { campaign } = window.GAME;

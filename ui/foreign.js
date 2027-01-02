@@ -19,6 +19,7 @@
     }) : [make('p', 'faint', 'N/A')])];
   }
 
+  const signed = (n) => (n > 0 ? ' + ' : ' − ') + Math.abs(n);
   const actions = make('div', 'actions');
   const standing = make('div'); // alliances and wars
   let last = null; // the last attempt made while the window is open: { ambition, roll, bonus, isSuccess }
@@ -28,7 +29,7 @@
     const box = make('div', 'result ' + (isSuccess ? 'won' : 'lost'));
     const words = make('p');
     words.append(make('b', '', isSuccess ? 'Success!' : 'Failure.'),
-      ' ' + ambition.name + ': rolled ' + roll + (bonus ? ' + ' + bonus + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : ''));
+      ' ' + ambition.name + ': rolled ' + roll + (bonus ? signed(bonus) + ' = ' + (roll + bonus) : '') + ', and needed ' + (ambition.success || SUCCESS) + '. ' + (isSuccess ? effectsText(ambition) : ''));
     box.setAttribute('role', 'status');
     box.append(die(roll), words);
     return box;
@@ -39,21 +40,21 @@
     const title = make('h3', '', ambition.name);
     title.append(make('span', 'price', ambition.cost + (ambition.cost === 1 ? ' Political Directive' : ' Political Directives')));
     const bonuses = make('ul');
-    bonuses.append(...ambition.bonuses.map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')));
-    const faces = [1, 2, 3, 4, 5, 6];
+    bonuses.append(...ambition.bonuses.map((bonus) => make('li', applies(bonus) ? 'on' : '', '+1 if ' + bonus.text + '.')),
+      ...(ambition.penalties || []).map((penalty) => make('li', 'penalty' + (applies(penalty) ? ' on' : ''), '−1 if ' + penalty.text + '.')));
     const bonus = bonusOf(ambition);
     const needed = ambition.success || SUCCESS;
-    const good = faces.filter((n) => n + bonus >= needed);
-    const odds = make('p', 'odds', 'Roll 1D6' + (bonus ? ' + ' + bonus : '') + '. Success on ' + (bonus ? needed + ' or more' : good.join(', ')) + '. ');
-    odds.append(make('b', '', 'Chance now: ' + Math.round(good.length / 6 * 100) + '%'));
+    const good = campaign.facesFor(ambition);
+    const odds = make('p', 'odds', 'Roll 1D6' + (bonus ? signed(bonus) : '') + '. Success on ' + (bonus ? needed + ' or more' : [4, 5, 6].filter((n) => n >= needed).join(', ')) + '. ');
+    odds.append(make('b', '', 'Chance now: ' + Math.round(good / 6 * 100) + '%'));
     const gains = make('p', 'gains', 'Result: ');
     gains.append(make('b', '', effectsText(ambition)));
     const roll = button('give', 'Roll the Die', () => {
       last = { ambition, ...campaign.attempt(ambition) };
       refresh();
     }, ambition.name + ': Roll the Die');
-    roll.disabled = mine().political < ambition.cost;
-    roll.title = roll.disabled ? 'Not enough political directives' : '';
+    roll.title = !good ? 'No roll can succeed now' : mine().political < ambition.cost ? 'Not enough political directives' : '';
+    roll.disabled = Boolean(roll.title);
     card.append(title, make('p', 'faint', ambition.about), gains, bonuses, odds, roll);
     return card;
   }
