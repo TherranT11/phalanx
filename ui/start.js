@@ -1,9 +1,10 @@
 /*
  * The start of the game: the main menu, choosing a power and a character, and saving and loading
- * the campaign. A campaign is kept in the browser, and saved when it starts and when the page closes.
+ * the campaign. A campaign is kept in the browser, and saved when it starts,
+ * each season, and when the page closes.
  */
 (() => {
-  const { CONTENT, redraw, nations, armies, characters, setPlayer, openCabinet, getBudget, restoreBudget } = window.GAME;
+  const { CONTENT, redraw, nations, armies, characters, chooseProvince, setPlayer, openCabinet, campaign } = window.GAME;
 
   const start = document.getElementById('start');
   const topBar = document.getElementById('topBar');
@@ -25,8 +26,8 @@
     const kept = {
       nation: player.nation.id,
       office: player.office,
-      budget: getBudget(player.nation),
-      armies: armies.map(({ nation, name, x, y, facing, route }) => ({ nation: nation.id, name, x, y, facing, route }))
+      campaign: campaign.getSave(),
+      armies: armies.map(({ nation, name, units, x, y, facing, route }) => ({ nation: nation.id, name, units, x, y, facing, route }))
     };
     try {
       localStorage.setItem(SAVE, JSON.stringify(kept));
@@ -46,7 +47,9 @@
 
   function begin(who) {
     player = who;
+    campaign.join(who);
     setPlayer(who);
+    showDate();
     const { nation, person, office } = who;
     topBar.querySelector('.flag').innerHTML = flagOf(nation);
     topBar.querySelector('.flag').classList.remove('empty');
@@ -59,13 +62,34 @@
     redraw();
   }
 
-  function load({ player: who, armies: kept, budget }) {
-    restoreBudget(who.nation, budget);
-    for (const { nation, name, x, y, facing, route } of kept) {
+  function load({ player: who, armies: kept, campaign: progress, budget }) {
+    campaign.join(who);
+    campaign.restore(progress || budget); // campaigns from before the seasons had a budget only
+    for (const { nation, name, units, x, y, facing, route } of kept) {
       const army = armies.find((a) => a.nation.id === nation && a.name === name);
-      if (army) Object.assign(army, { x, y, facing, route });
+      if (army) Object.assign(army, { x, y, facing, route, units: units || army.units });
     }
     begin(who);
+  }
+
+  // --- The seasons -----------------------------------------------------------
+
+  const news = document.getElementById('news');
+  const showDate = () => { document.getElementById('date').textContent = campaign.seasonOf(campaign.state.turn); };
+
+  function endSeason() {
+    const happened = campaign.endSeason();
+    showDate();
+    chooseProvince(null); // what a card says may have changed
+    const close = make('button', 'close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => { news.hidden = true; });
+    news.replaceChildren(close, make('h2', '', campaign.seasonOf(campaign.state.turn)),
+      ...(happened.length ? happened : ['A quiet season.']).map((text) => make('p', '', text)));
+    news.hidden = false;
+    save();
+    redraw();
   }
 
   // --- The pages -------------------------------------------------------------
@@ -156,10 +180,12 @@
       if (type === 'keydown' && e.key === 'Escape') goBack?.();
     }, true);
   }
+  document.getElementById('btnEnd').addEventListener('click', endSeason);
   window.addEventListener('pagehide', save);
   document.getElementById('cabinet').addEventListener('close', save);
   document.getElementById('btnCabinet').addEventListener('click', () => openCabinet(player));
 
   topBar.inert = true;
+  showDate();
   showMenu();
 })();

@@ -62,6 +62,9 @@
   const SOUTH = 5; // of the eight views, from north-west
   const armies = CONTENT.armies.map((a) => ({
     ...a,
+    units: [...a.units], // by quality, from elite to conscript
+    /** How many units it has in all. */
+    get strength() { return this.units.reduce((x, y) => x + y, 0); },
     nation: nations.find((n) => n.id === a.nation),
     look: looks[a.nation],
     ...project(...a.at),
@@ -215,7 +218,7 @@
     const tall = Math.round(Math.min(46, 8 + zoom * 8)); // in pixels
     // More men are seen from closer by
     const most = zoom < 1.7 ? 4 : zoom < 3 ? 9 : 16;
-    const count = Math.min(army.units, most);
+    const count = Math.min(army.strength, most);
     const side = Math.ceil(Math.sqrt(count));
     // A diamond: ranks of 1, 2, 3... men and back to 1, each centred, from the front
     const spots = [];
@@ -237,7 +240,7 @@
     const half = Math.max(...shape.spots.map((s) => Math.abs(s.x))) + shape.tall * 0.5;
     // From afar there is room for the flag and the number of units only
     const isFar = cam.scale / minScale() < 1.7 && army !== chosenArmy;
-    const text = isFar ? String(army.units) : army.plate + ' (' + army.units + ')';
+    const text = isFar ? String(army.strength) : army.plate + ' (' + army.strength + ')';
     const k = Math.min(1, 0.55 + shape.tall / 90);
     ctx.font = plateFont(k);
     const w = (PLATE.flag + PLATE.pad) * k + ctx.measureText(text).width;
@@ -334,5 +337,5 @@
     }
   }
 
-  Object.assign(window.GAME, { armies, armyAt, armyBoxes, chooseArmy, march, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
+  Object.assign(window.GAME, { armies, sheetOf, armyAt, armyBoxes, chooseArmy, march, moveArmies, drawArmies, getChosenArmy: () => chosenArmy });
 })();

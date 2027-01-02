@@ -23,7 +23,8 @@
       <button id="btnOut" type="button" aria-label="Zoom out">−</button>
       <button id="btnIn" type="button" aria-label="Zoom in">+</button>
       <button id="btnWhole" type="button">Whole Map</button>
-      <span id="date">Spring, 1900</span>
+      <span id="date"></span>
+      <button id="btnEnd" type="button">End Season</button>
     </div>
   </header>
 
@@ -35,11 +36,13 @@
     <div class="lines"></div>
   </section>
 
+  <section id="news" role="status" hidden></section>
+
   <dialog id="cabinet" aria-label="Cabinet"></dialog>
 
   <main id="start"></main>
 
-  <div id="version">V0.10.0</div>
+  <div id="version">V0.11.2</div>
 
   <!-- Order matters: each file may use only the ones above it -->
   <script src="data/coastlines.js"></script>
@@ -49,6 +52,7 @@
   <script src="data/flags.js"></script>
   <script src="data/statistics.js"></script>
   <script src="data/production.js"></script>
+  <script src="data/directives.js"></script>
   <script src="data/characters.js"></script>
   <script src="data/campaign.js"></script>
   <script src="data/armies.js"></script>
@@ -58,6 +62,7 @@
   <script src="map/draw-map.js"></script>
   <script src="map/armies.js"></script>
   <script src="map/draw-labels.js"></script>
+  <script src="game/campaign.js"></script>
   <script src="ui/card.js"></script>
   <script src="map/input.js"></script>
   <script src="ui/cabinet.js"></script>
