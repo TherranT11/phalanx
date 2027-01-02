@@ -394,7 +394,7 @@ const HELD = {
   check('and an ambition, with its bonuses', /Annex Bosnia and Herzegovina\s*3 Political Directives/i.test(foreign) && foreign.includes('Chance now: 67%')
     && await page.locator('#cabinet li.on').count() === 6 && foreign.includes('Austria-Hungary: +1 Morale, +1 Natural Resources, +1 Manpower. Ottoman Empire: −1 Stability.'));
   const roll = '#cabinet [aria-label="Annex Bosnia and Herzegovina: Roll the Die"]';
-  check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 0') && await page.isDisabled(roll));
+  check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 2') && foreign.includes('The Armaments Minister has assigned you 2 this season.') && await page.isDisabled(roll));
   await page.keyboard.press('Escape');
   await end();
   // The die is made to fall as wanted: 2 fails even with its bonus, and 3 succeeds because of it
@@ -403,6 +403,7 @@ const HELD = {
   await page.click('#btnCabinet');
   await page.click(roll);
   check('2 + 1 fails, and costs 3', /Failure\. .*rolled 2 \+ 1 = 3, and needed 4/.test(await cabinet()) && (await cabinet()).includes('Available Political Directives: 1') && await page.isVisible(roll));
+  check('the history shows it', /Summer, 1900: Annex Bosnia and Herzegovina \[FAILED\]/.test(await cabinet()));
   check('and has to wait for two seasons', await page.isDisabled(roll) && /Try again in Winter, 1900/.test(await cabinet()));
   await page.keyboard.press('Escape');
   await end();
@@ -418,7 +419,8 @@ const HELD = {
     const { austria: a, ottoman: o } = window.CONTENT.statistics;
     return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
   });
-  check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
+  check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) 
+    && /History of Foreign Ambitions\s+Winter, 1900: Annex Bosnia and Herzegovina \[SUCCESS\][\s\S]*Summer, 1900: Annex Bosnia and Herzegovina \[FAILED\]/i.test(await cabinet()));
   check('the top bar shows it', /National Morale: 13\s+National Stability: 4/.test((await page.locator('#tools').textContent()).replace(/\s+/g, ' ')));
   check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '13,4,11,13,' + Math.max(1, ottomans - 1));
   check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));

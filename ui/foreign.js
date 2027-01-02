@@ -22,6 +22,7 @@
   const signed = (n) => (n > 0 ? ' + ' : ' − ') + Math.abs(n);
   const actions = make('div', 'actions');
   const standing = make('div'); // alliances and wars
+  const history = make('section', 'history'); // the attempts so far
   let last = null; // the last attempt made while the window is open: { ambition, roll, bonus, isSuccess }
 
   function result() {
@@ -63,23 +64,33 @@
 
   function refresh() {
     const open = campaign.getOpenAmbitions();
-    const done = campaign.getFulfilledAmbitions();
+    const attempts = campaign.getAttempts();
     const cards = make('div', 'ambitions');
     cards.append(...open.map(ambitionCard));
-    const status = make('div', 'status', 'Available Political Directives: ');
-    status.append(make('b', '', mine().political));
+    const status = make('div', 'purse', 'Available Political Directives: ');
     const { nation } = mine();
+    const granted = CONTENT.production.points[nation.id][CONTENT.production.kinds.indexOf('Political Directives')];
+    status.append(make('b', '', mine().political), make('p', 'faint', 'The Armaments Minister has assigned you ' + (granted || 'none') + ' this season.'));
     standing.replaceChildren(...relations('Current Alliances', CONTENT.alliances, nation), ...relations('Current Wars', CONTENT.wars, nation));
-    actions.replaceChildren(...(last ? [result()] : []), cards,
-      ...(open.length ? [] : [make('p', 'faint', 'No ambitions are left.')]),
-      ...(done.length ? [make('h3', 'fulfilled', 'Fulfilled'), ...done.map((a) => make('p', '', a.name + '. ' + effectsText(a)))] : []), status);
+    const list = make('ul');
+    list.append(...attempts.map(({ ambition, turn, isSuccess }) => {
+      const line = make('li', '', campaign.seasonOf(turn) + ': ' + ambition.name + ' ');
+      line.append(make('b', isSuccess ? 'won' : 'lost', isSuccess ? '[SUCCESS]' : '[FAILED]'));
+      if (isSuccess) line.append(make('span', 'faint', effectsText(ambition)));
+      return line;
+    }));
+    history.replaceChildren(make('h3', '', 'History of Foreign Ambitions'), attempts.length ? list : make('p', 'faint', 'No ambition has been tried yet.'));
+    actions.replaceChildren(status, ...(last ? [result()] : []), cards,
+      ...(open.length ? [] : [make('p', 'faint', 'No ambitions are left.')]));
   }
 
   desks['Foreign Minister'] = (player) => {
     last = null;
     refresh();
+    const portfolio = dossier(player, [], [standing]);
+    portfolio.querySelector('.dossier').after(history);
     return [
-      dossier(player, [], [standing]),
+      portfolio,
       panel('Foreign Ambitions', actions)
     ];
   };

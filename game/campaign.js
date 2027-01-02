@@ -50,7 +50,6 @@
     isPaid: false, // whether this season's directives have been received
     directives: 0, // production directives to spend
     political: 0, // political directives to spend
-    granted: 0, // political directives that come when the first season ends
     military: 0, // military directives to spend
     heavy: 0, // points of heavy industry towards the next point of industrial production
     pool: CONTENT.qualities.map(() => 0), // the force pool: trained units that are in no army yet
@@ -79,6 +78,7 @@
     laws: [], // bills that have passed: { id, turn }
     hasVoted: false, // whether parliament has dealt with a bill this season
     setbacks: {}, // by the id of an ambition that has failed: the turn from which it can be tried again
+    failures: [], // attempts at foreign ambitions that have failed: { id, turn }
     fulfilled: [] // foreign ambitions that have come true: { id, turn }
   });
   const porteRules = makePorte({
@@ -170,8 +170,7 @@
     const income = [Math.min(points[PRODUCTION], MOST - realm.directives), Math.min(points[POLITICAL], MOST - realm.political),
       Math.min(points[MILITARY], MOST - realm.military)];
     realm.directives += income[0];
-    if (state.turn) realm.political += income[1];
-    else realm.granted = income[1]; // no foreign ministry has any at the start: the first come when the first season ends
+    realm.political += income[1]; // none at the start: they come as soon as the Armaments Minister commits
     realm.military += income[2];
     realm.isPaid = true;
     return income;
@@ -364,7 +363,10 @@
   const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
   const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
   const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id));
-  const fulfilledAmbitions = (realm) => ambitionsOf(realm).filter((a) => hasFulfilled(realm, a.id));
+  /** Every attempt at an ambition, the newest first: { ambition, turn, isSuccess }. */
+  const attemptsOf = (realm) => [...realm.failures.map((f) => ({ ...f, isSuccess: false })), ...realm.fulfilled.map((f) => ({ ...f, isSuccess: true }))]
+    .sort((a, b) => b.turn - a.turn)
+    .map(({ id, turn, isSuccess }) => ({ ambition: ambitionsOf(realm).find((a) => a.id === id), turn, isSuccess }));
 
   /** Whether a bonus or a penalty applies now. */
   function applies({ nation, stabilityBelow, stabilityFrom, industryFrom, industryBelow, moraleBelow, from, before, allies, fulfilled, law, ruled, debtFrom, angry }) {
@@ -435,7 +437,10 @@
       realm.fulfilled.push({ id: ambition.id, turn: state.turn });
       applyEffects(ambition, state.turn);
       if (chamberOf(realm)) for (const [people, by] of Object.entries(parliament.reactions[ambition.id] || {})) sway(realm, people, by);
-    } else realm.setbacks[ambition.id] = state.turn + SETBACK;
+    } else {
+      realm.setbacks[ambition.id] = state.turn + SETBACK;
+      realm.failures.push({ id: ambition.id, turn: state.turn });
+    }
     if (crownOf(realm)) changePrestige(realm, isSuccess ? CONTENT.crown.prestige.ambition : -CONTENT.crown.prestige.ambition);
     announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed);
     return { roll, bonus, isSuccess };
@@ -832,9 +837,7 @@
     const news = deliver(realm);
     const [production, political, military] = collect(realm); // if nothing was committed, production went on as before
     if (production && isPlayer(realm, MINISTER)) news.push('You received ' + plural(production, 'production directive') + '.');
-    realm.political += realm.granted;
-    if ((realm.granted || political) && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(realm.granted || political, 'political directive') + '.');
-    realm.granted = 0;
+    if (political && isPlayer(realm, FOREIGN)) news.push('You received ' + plural(political, 'political directive') + '.');
     if (military && isPlayer(realm, STAFF)) news.push('You received ' + plural(military, 'military directive') + '.');
     news.push(...produce(realm), ...navies.build(realm));
     realm.isCommitted = false;
@@ -912,7 +915,6 @@
     }
     if (isCount(kept.directives)) realm.directives = kept.directives;
     if (isCount(kept.political)) realm.political = kept.political;
-    if (isCount(kept.granted)) realm.granted = kept.granted;
     if (isCount(kept.heavy)) realm.heavy = kept.heavy;
     if (isCount(kept.military)) realm.military = kept.military;
     realm.isPaid = Boolean(kept.isPaid);
@@ -924,6 +926,7 @@
       const done = kept.fulfilled.map((f) => (typeof f === 'string' ? { id: f, turn: state.turn } : f));
       realm.fulfilled = done.filter((f) => isCount(f?.turn) && ambitionsOf(realm).some((a) => a.id === f.id));
     }
+    if (Array.isArray(kept.failures)) realm.failures = kept.failures.filter((f) => isCount(f?.turn) && ambitionsOf(realm).some((a) => a.id === f.id));
     for (const { id: ambition } of ambitionsOf(realm)) if (isCount(kept.setbacks?.[ambition])) realm.setbacks[ambition] = kept.setbacks[ambition];
     if (Array.isArray(kept.projects)) realm.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);
     if (Array.isArray(kept.transfers)) {
@@ -984,7 +987,7 @@
       getNavies: () => realms.map((realm) => ({ nation: realm.nation, ships: navies.shipsOf(realm) })),
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, yieldOf, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt,
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getAttempts: attemptsOf, attempt,
         planObstacle, preparePlan, orderObstacle, giveOrder, readinessObstacle, setReadiness,
         getOpenBills: openBills, billOf, billNote, supportOf, voteObstacle, vote, bonusOf, facesFor, waitOf,
         getMinisters: ministersOf, candidatesOf, prioritiesOf, decreeObstacle, holdCouncil, replaceMinister, goOnTour, getHosts: hostsOf, visitPower, honor,

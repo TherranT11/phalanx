@@ -176,7 +176,14 @@ html, body {
 #cabinet .order .price { width: 23px; height: 23px; font-size: 14px; line-height: 21px; text-align: center; color: #fff6df; background: #94281c; border-radius: 50%; }
 #cabinet .order .loss { padding-bottom: 5px; font-weight: 700; color: #94281c; }
 #cabinet .office .status { margin-top: 12px; }
-#cabinet .ambitions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+#cabinet .ambitions { display: grid; gap: 12px; margin-bottom: 12px; }
+#cabinet .purse { margin-bottom: 12px; padding-bottom: 9px; text-align: center; border-bottom: 1px solid #b59a6a; }
+#cabinet .history { margin: 0 16px 16px; }
+#cabinet .history ul { margin: 7px 0 0; padding-left: 20px; }
+#cabinet .history li { margin-bottom: 5px; }
+#cabinet .history li .faint { display: block; }
+#cabinet .history .won { color: #3d6b2c; }
+#cabinet .history .lost { color: #94281c; }
 #cabinet .ambition .give { margin-top: auto; }
 #cabinet .ambition .gains { margin-top: 7px; }
 #cabinet .ambition h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
