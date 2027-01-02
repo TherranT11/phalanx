@@ -6,12 +6,14 @@
   /*
    * cost       in ship points
    * strength   in its sea. `outdated` is what it is worth against dreadnoughts, for a side that has none there
+   * escorts    strength that it adds to a large ship in the same sea, one that is worth 2 or more. Each has one escort at most
    * from       the year that unlocks it. Until then the game does not speak of it
    */
   const ships = [
     { id: 'cruiser', name: 'Cruiser', cost: 2, strength: 1, about: 'Cheap, and quickly at sea.' },
     { id: 'battleship', name: 'Battleship', cost: 4, strength: 2, outdated: 1, about: 'The backbone of a fleet.', later: 'Worth half where others have dreadnoughts and you have none.' },
-    { id: 'dreadnought', name: 'Dreadnought', cost: 8, strength: 6, from: 1906, prestige: 1, about: 'Makes every older battleship outdated. +1 Prestige when it is launched.' }
+    { id: 'dreadnought', name: 'Dreadnought', cost: 8, strength: 6, from: 1906, prestige: 1, about: 'Makes every older battleship outdated. +1 Prestige when it is launched.' },
+    { id: 'destroyer', name: 'Destroyer', cost: 1, strength: 0, escorts: 1, about: 'Worth nothing alone. +1 Strength for a battleship or larger in the same sea: one for each.' }
   ];
 
   /*
@@ -29,7 +31,7 @@
     { id: 'black', name: 'Black Sea', at: [34.2, 43.2], next: ['east'], shores: [[31, 43.5], [31, 46], [38, 43.5], [29.5, 41.5], [40, 42], [38, 46.5]] }
   ];
 
-  const fleet = (name, sea, cruisers, battleships) => ({ name, sea, ships: [cruisers, battleships, 0] });
+  const fleet = (name, sea, cruisers, battleships, destroyers = 0) => ({ name, sea, ships: [cruisers, battleships, 0, destroyers] });
   window.CONTENT.navy = {
     ships,
     seas,
@@ -41,13 +43,13 @@
     straits: { seas: ['east', 'black'], open: ['ottoman'], ambition: ['russia', 'straits'] }, // who can pass them, or once what ambition is fulfilled
     saving: 1905, // the year in which the admirals of the game begin to save for dreadnoughts
     fleets: {
-      austria: [fleet('Battle Fleet', 'adriatic', 1, 2), fleet('Cruiser Squadron', 'adriatic', 1, 0)],
-      britain: [fleet('Channel Fleet', 'north', 5, 5), fleet('Mediterranean Fleet', 'east', 4, 4), fleet('Atlantic Squadron', 'atlantic', 3, 1)],
-      france: [fleet('Mediterranean Squadron', 'west', 3, 4), fleet('Northern Squadron', 'atlantic', 2, 2)],
-      germany: [fleet('Home Fleet', 'north', 3, 4), fleet('Baltic Squadron', 'baltic', 1, 0)],
-      italy: [fleet('Adriatic Squadron', 'adriatic', 1, 2), fleet('Tyrrhenian Squadron', 'west', 2, 1)],
+      austria: [fleet('Battle Fleet', 'adriatic', 1, 2), fleet('Cruiser Squadron', 'adriatic', 1, 0), fleet('Destroyer Squadron', 'adriatic', 0, 0, 1)],
+      britain: [fleet('Channel Fleet', 'north', 5, 5, 3), fleet('Mediterranean Fleet', 'east', 4, 4, 2), fleet('Atlantic Squadron', 'atlantic', 3, 1, 1)],
+      france: [fleet('Mediterranean Squadron', 'west', 3, 4, 2), fleet('Northern Squadron', 'atlantic', 2, 2, 1)],
+      germany: [fleet('Home Fleet', 'north', 3, 4, 3), fleet('Baltic Squadron', 'baltic', 1, 0)],
+      italy: [fleet('Adriatic Squadron', 'adriatic', 1, 2, 1), fleet('Tyrrhenian Squadron', 'west', 2, 1)],
       ottoman: [fleet('Fleet of the Golden Horn', 'black', 1, 1)],
-      russia: [fleet('Baltic Fleet', 'baltic', 2, 3), fleet('Black Sea Fleet', 'black', 1, 2)],
+      russia: [fleet('Baltic Fleet', 'baltic', 2, 3, 2), fleet('Black Sea Fleet', 'black', 1, 2, 1)],
       spain: [fleet('Squadron of Ferrol', 'atlantic', 1, 1)]
     },
     // What new ships are called, in this order, for as long as there are names
@@ -55,7 +57,8 @@
       austria: {
         cruiser: ['Sankt Georg', 'Admiral Spaun', 'Saida', 'Helgoland', 'Novara'],
         battleship: ['Habsburg', 'Árpád', 'Babenberg', 'Erzherzog Karl', 'Erzherzog Friedrich', 'Erzherzog Ferdinand Max'],
-        dreadnought: ['Viribus Unitis', 'Tegetthoff', 'Prinz Eugen', 'Szent István']
+        dreadnought: ['Viribus Unitis', 'Tegetthoff', 'Prinz Eugen', 'Szent István'],
+        destroyer: ['Huszár', 'Ulan', 'Streiter', 'Wildfang', 'Scharfschütze']
       }
     }
   };

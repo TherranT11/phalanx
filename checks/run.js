@@ -636,8 +636,8 @@ const HELD = {
   await page.click('#start >> text=Hermann von Spaun');
   await page.click('#btnCabinet');
   const admiralty = await cabinet();
-  check('the Head of the Navy sees ships, fleets and seas', ['Shipyards', 'Battle Fleet', 'Cruiser Squadron', 'Naval Superiority'].every((t) => new RegExp(t, 'i').test(admiralty))
-    && /1 Cruiser, 2 Battleships\. Strength 5/.test(admiralty) && /Each season: \+2/.test(admiralty));
+  check('the Head of the Navy sees ships, fleets and seas', ['Shipyards', 'Battle Fleet', 'Cruiser Squadron', 'Destroyer Squadron', 'Naval Superiority'].every((t) => new RegExp(t, 'i').test(admiralty))
+    && /2 Battleships, 1 Cruiser\. Strength 5/.test(admiralty) && /Each season: \+2/.test(admiralty));
   check('nobody has heard of dreadnoughts before 1906', !/dreadnought/i.test(admiralty) && !/dreadnought/i.test(await page.innerHTML('#cabinet')));
   await page.click('[aria-label="Cruiser: Lay Down"]');
   await page.click('[aria-label="Battleship: Lay Down"]');
@@ -658,7 +658,7 @@ const HELD = {
     const look = (id) => campaign.getSeas().find((s) => s.id === id);
     const text = ({ fleets, ruler }) => fleets.map((f) => f.nation.id + f.strength).join('/') + (ruler && ' ' + ruler);
     const found = [text(look('adriatic'))];
-    navy.fleets[0].ships = [1, 2, 1];
+    navy.fleets[0].ships = [1, 2, 1, 0];
     found.push(text(look('adriatic')));
     const far = campaign.routesOf({ sea: 'east' }).map((s) => s.id).join('/');
     campaign.state.turn = 24;
@@ -666,8 +666,12 @@ const HELD = {
     campaign.layDown(window.CONTENT.navy.ships[2], 'Battle Fleet');
     return [...found, far, navy.building.length, provinces.length > 0].join();
   });
-  check('a dreadnought outdates battleships, and rules the sea: ' + sea, sea === 'austria6/italy5,austria11/italy3 austria,west/adriatic,1,true');
+  check('a dreadnought outdates battleships, and rules the sea: ' + sea, sea === 'austria7/italy6,austria12/italy4 austria,west/adriatic,1,true');
   await page.click('#btnCabinet');
+  check('destroyers escort large ships, one for each', await page.evaluate(() => {
+    const { strengthIn } = window.GAME.campaign;
+    return [[0, 0, 0, 3], [0, 2, 0, 1], [0, 2, 0, 3], [1, 0, 0, 1]].map((ships) => strengthIn('adriatic', ships)).join();
+  }) === '0,5,6,1');
   check('from 1906 they are there', await page.locator('[aria-label="Dreadnought: Lay Down"]').count() === 1);
   await page.keyboard.press('Escape');
   const guns = await page.evaluate(() => {

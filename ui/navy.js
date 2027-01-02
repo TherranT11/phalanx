@@ -12,6 +12,7 @@
   // The ships from the side, drawn in a box of 120 by 44
   const SHIPS = {
     cruiser: '<path d="M8 30h104l-8 9H18zM34 30v-6h44v6M52 24v-6h12v6"/><path d="M44 24V11h5v13M68 24V11h5v13M58 18V5M14 27h14v3H14zM92 27h12v3H92zM12 27h-6M104 27h8" class="line"/>',
+    destroyer: '<path d="M14 31h90l-5 7H22zM36 31v-5h32v5"/><path d="M42 26V15h4v11M54 26V15h4v11M66 26V9M20 28h10v3H20zM84 28h10v3H84zM20 28h-7M94 28h8M72 29h8" class="line"/>',
     battleship: '<path d="M4 28h112l-7 12H13zM26 28v-7h16v-4h36v4h16v7M50 17v-6h20v6"/><path d="M45 17V6h6v11M66 17V6h6v11M58 11V1M8 24h14v4H8zM98 24h14v4H98zM12 23H1M108 23h11" class="line"/>',
     dreadnought: '<path d="M1 28h118l-6 13H9zM12 28v-5h12v5M28 28v-10h12v10M46 28v-9h8v-9h14v9h6v9M78 28v-9h12v9M96 28v-5h13v5"/><path d="M56 10V1M50 6h12M70 19V6h7v13M14 24H1M30 19H16M89 20h15M107 24h13M14 26H1M107 26h13" class="line"/>'
   };
@@ -26,7 +27,7 @@
     span.innerHTML = '<svg viewBox="0 0 60 40" aria-hidden="true">' + CONTENT.flags[nation.id] + '</svg>';
     return span;
   }
-  const shipsText = (ships) => rules.ships.map(({ name }, i) => [ships[i], name]).filter(([n]) => n).map(([n, name]) => plural(n, name)).join(', ') || 'No ships';
+  const shipsText = (ships) => [...rules.ships].sort((a, b) => b.cost - a.cost).map((ship) => [ships[rules.ships.indexOf(ship)], ship.name]).filter(([n]) => n).map(([n, name]) => plural(n, name)).join(', ') || 'No ships';
 
   // --- The dossier -----------------------------------------------------------
 
@@ -51,7 +52,7 @@
       const tr = make('tr', n === nation ? 'own' : '');
       const name = make('td');
       name.append(flag(n), n.short);
-      tr.append(name, ...ships.slice(0, campaign.openShips().length).map((count) => make('td', '', count || '–')));
+      tr.append(name, ...campaign.openShips().map((ship) => make('td', '', ships[rules.ships.indexOf(ship)] || '–')));
       return tr;
     }));
     overview.replaceChildren(figure('National Morale', CONTENT.statistics[nation.id].morale), figure('Ship Points saved', navy.points),
@@ -67,6 +68,7 @@
     if (!navy.fleets.some((f) => f.name === chosen)) chosen = navy.fleets[0].name;
 
     const cards = make('div', 'ambitions decrees');
+    cards.style.gridTemplateColumns = campaign.openShips().length > 3 ? '1fr 1fr' : '';
     cards.append(...campaign.openShips().map((ship) => {
       const card = make('article', 'ambition');
       const title = make('h3', '', ship.name);
@@ -79,7 +81,7 @@
         refresh();
       }, ship.name + ': Lay Down');
       lay.disabled = Boolean(why);
-      card.append(title, drawing(ship.id), make('p', 'gains', 'Strength ' + ship.strength), make('p', '', ship.later && campaign.openShips().length === rules.ships.length ? ship.later : ship.about), lay);
+      card.append(title, drawing(ship.id), make('p', 'gains', ship.escorts ? 'Escort +' + ship.escorts : 'Strength ' + ship.strength), make('p', '', ship.later && campaign.openShips().length === rules.ships.length ? ship.later : ship.about), lay);
       return card;
     }));
 
@@ -116,7 +118,7 @@
         b.title = fleet.hasSailed ? 'One sea each season' : '';
         return b;
       }));
-      entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + campaign.strengthIn(fleet.sea, fleet.ships) + '.'), routes);
+      entry.append(title, make('p', '', shipsText(fleet.ships) + '. Strength ' + campaign.strengthIn(fleet.sea, fleet.ships) + (!campaign.strengthIn(fleet.sea, fleet.ships) && shipsText(fleet.ships) !== 'No ships' ? ', but it escorts large ships in this sea' : '') + '.'), routes);
       return entry;
     });
 

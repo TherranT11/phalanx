@@ -14,6 +14,8 @@
   });
 
   function makeNavies({ state, realms, yearOf, announce, changePrestige, hasFulfilled, pointsFor }) {
+    const ESCORT = rules.ships.findIndex((s) => s.escorts);
+    const LARGE = 2; // the strength from which a ship can be escorted
     const DREADNOUGHT = rules.ships.findIndex((s) => s.id === 'dreadnought');
     const MOST = 20; // ship points that can be kept
     const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -24,10 +26,13 @@
     // --- Seas ----------------------------------------------------------------
 
     const shipsIn = (realm, sea) => add(realm.navy.fleets.filter((f) => f.sea === sea));
+    /** How many of some ships are large enough to be escorted. */
+    const largeOf = (ships) => sum(ships.filter((_, i) => rules.ships[i].strength >= LARGE));
     /** What ships are worth in a sea: old battleships are outdated where others have dreadnoughts, and these have none. */
     function strengthIn(realm, sea, ships = shipsIn(realm, sea)) {
       const isBehind = !shipsIn(realm, sea)[DREADNOUGHT] && realms.some((r) => r !== realm && shipsIn(r, sea)[DREADNOUGHT]);
-      return sum(ships.map((n, i) => n * ((isBehind && rules.ships[i].outdated) || rules.ships[i].strength)));
+      return sum(ships.map((n, i) => n * ((isBehind && rules.ships[i].outdated) || rules.ships[i].strength)))
+        + Math.min(ships[ESCORT], largeOf(ships)) * rules.ships[ESCORT].escorts;
     }
     /** Who has ships in a sea, the strongest first, and the id of who rules it, or ''. */
     function standing(sea) {
@@ -71,8 +76,8 @@
     const shipsOf = (realm) => add(realm.navy.fleets);
     const incomeOf = (realm) => (state.turn % rules.yards[realm.nation.id] ? 0 : 1) + pointsFor(realm);
 
-    /** The ships that have been unlocked. */
-    const openShips = () => rules.ships.filter(({ from }) => !(from > yearOf(state.turn)));
+    /** The ships that have been unlocked, the cheapest first. */
+    const openShips = () => rules.ships.filter(({ from }) => !(from > yearOf(state.turn))).sort((a, b) => a.cost - b.cost);
     function shipObstacle(realm, ship) {
       if (!openShips().includes(ship)) return 'Not unlocked yet';
       return realm.navy.building.length >= rules.slips ? 'Every slipway is in use' : '';
@@ -111,13 +116,14 @@
       return news;
     }
 
-    /** What the game builds: as many cruisers as battleships, until it is time for dreadnoughts. Returns sentences. */
+    /** What the game builds: an escort for every large ship, and as many cruisers as battleships until it is time for dreadnoughts. Returns sentences. */
     function actAsAdmiral(realm) {
       const year = yearOf(state.turn);
       const ofKind = (id) => shipOf(id);
-      const [cruisers, battleships] = shipsOf(realm);
-      const ship = !shipObstacle(realm, ofKind('dreadnought')) ? ofKind('dreadnought') : ofKind(cruisers > battleships ? 'battleship' : 'cruiser');
-      if (realm.navy.building.length || (year >= rules.saving && ship.id !== 'dreadnought')) return [];
+      const ships = shipsOf(realm);
+      const [cruisers, battleships] = ships;
+      const ship = ships[ESCORT] < largeOf(ships) && year !== rules.saving ? rules.ships[ESCORT] : !shipObstacle(realm, ofKind('dreadnought')) ? ofKind('dreadnought') : ofKind(cruisers > battleships ? 'battleship' : 'cruiser');
+      if (realm.navy.building.length || (year === rules.saving)) return [];
       // It joins the fleet that is furthest behind in its sea
       const lead = (fleet) => strengthIn(realm, fleet.sea) - Math.max(0, ...realms.filter((r) => r !== realm).map((r) => strengthIn(r, fleet.sea)));
       layDown(realm, ship, realm.navy.fleets.reduce((a, b) => (lead(b) < lead(a) ? b : a)).name);
