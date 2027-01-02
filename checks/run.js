@@ -84,7 +84,7 @@ const HELD = {
   const text = () => page.innerText('#card');
   check('you begin as an observer', (await page.innerText('#player')) === '[Observer]');
   check('no province is chosen at first', !(await page.isVisible('#card')));
-  await page.mouse.click(...await at(11.5, 49.2));
+  await page.mouse.click(...await at(10.6, 48.4));
   const bavaria = await text();
   check('clicking a province shows its name and cities', /Bavaria/i.test(bavaria) && bavaria.includes('Provincial Capital: Munich')
     && bavaria.includes('Minor Cities: Nuremberg, Augsburg'));
@@ -110,11 +110,31 @@ const HELD = {
   check('clicking the sea closes it', !(await page.isVisible('#card')));
   // The army outside Vienna
   const armyNow = () => page.evaluate(() => {
-    const { armies: [a], provinceAt } = window.GAME;
+    const { armies, provinceAt } = window.GAME;
+    const a = armies.find((one) => one.nation.id === 'austria');
     return { x: a.x, y: a.y, marching: a.route.length > 0, facing: a.facing, in: provinceAt(a)?.name };
   });
-  const pictures = await page.evaluate(() => window.GAME.armies.every(({ look }) => look.soldier.image.naturalWidth === look.soldier.w * 8 && look.officer.image.naturalWidth === look.officer.w));
-  check('the army has its pictures', pictures);
+  const forces = await page.evaluate(() => {
+    const { armies, nations, provinceAt } = window.GAME;
+    return {
+      total: armies.length,
+      counts: nations.map((n) => n.id + ' ' + armies.filter((a) => a.nation === n).length),
+      astray: armies.filter((a) => provinceAt(a)?.nation !== a.nation).map((a) => a.name),
+      tiny: armies.filter((a) => !(a.units >= 1)).map((a) => a.name),
+      naked: nations.filter((n) => n.id !== 'austria' && !window.CONTENT.uniforms[n.id]).map((n) => n.id),
+      unpainted: armies.filter((a) => !a.look.soldier.sheet || !a.look.officer.sheet).map((a) => a.name)
+    };
+  });
+  const more = { germany: 4, france: 3, britain: 2, russia: 5, ottoman: 2, italy: 2, spain: 2 };
+  check('every nation has its number of armies, ' + forces.total + ' in all', forces.counts.every((c) => Number(c.split(' ')[1]) === (more[c.split(' ')[0]] || 1)));
+  check('every army stands in its own nation ' + forces.astray, !forces.astray.length);
+  check('and has men, uniforms and pictures ' + [...forces.tiny, ...forces.naked, ...forces.unpainted], !forces.tiny.length && !forces.naked.length && !forces.unpainted.length);
+  const covered = await page.evaluate(() => {
+    const { cities, armyAt, toScreen } = window.GAME;
+    return cities.filter((c) => c.isCapital && armyAt(...Object.values(toScreen(c)).slice(0, 2))).map((c) => c.name);
+  });
+  check('no army hides a capital on the whole map ' + covered, !covered.length);
+  check('the date is in the top bar', (await page.textContent('#date')) === 'Spring, 1900');
   check('the army stands in Austria', (await armyNow()).in === 'Austria and Tyrol');
   const spot = await at(16.7, 48.6);
   await page.mouse.click(spot[0], spot[1] - 20);
@@ -125,15 +145,17 @@ const HELD = {
   await page.waitForTimeout(200);
   const going = await armyNow();
   check('right-clicking sends it marching, facing south-east', going.marching && going.facing === 4);
-  await page.waitForFunction(() => !window.GAME.armies[0].route.length);
+  await page.waitForFunction(() => window.GAME.armies.every((a) => !a.route.length));
   const there = await page.evaluate(() => {
     const p = window.GAME.project(19.2, 47.3);
-    return Math.hypot(window.GAME.armies[0].x - p.x, window.GAME.armies[0].y - p.y);
+    const a = window.GAME.armies.find((one) => one.nation.id === 'austria');
+    return Math.hypot(a.x - p.x, a.y - p.y);
   });
   await page.waitForTimeout(50);
   check('it arrives, and the card says where', there < 2 && (await text()).includes('Stationed in: Central and Western Hungary'));
   const routes = await page.evaluate(() => {
-    const { armies: [a], march, project, isDry } = window.GAME;
+    const { armies, march, project, isDry } = window.GAME;
+    const a = armies.find((one) => one.nation.id === 'austria');
     const ends = { Spain: [-3.7, 40.4], Cairo: [30.9, 30.3], Denmark: [9.2, 56], London: [-0.5, 51.8], Sicily: [14, 37.5] };
     const found = Object.entries(ends).map(([name, place]) => [name, march(a, project(...place)), a.route]);
     a.route = [];
