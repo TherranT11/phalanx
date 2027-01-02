@@ -95,7 +95,7 @@ const HELD = {
   check('only Austria-Hungary can be chosen', named(await choices(':enabled')) === 'austria-hungary');
   await page.click('#start >> text=Austria-Hungary');
   check('then its seven characters', (await choices('')).length === 7);
-  check('only the Armaments Minister can be chosen', named(await choices(':enabled')) === 'armaments minister');
+  check('two of them can be chosen', named(await choices(':enabled')) === 'chief of staff of the army,armaments minister');
   await page.keyboard.press('Escape');
   check('Esc goes back', (await choices('')).length === 8);
   await page.click('#start >> text=Austria-Hungary');
@@ -211,7 +211,7 @@ const HELD = {
     && (await text()).includes('Veteran: 1\n') && (await text()).includes('Standard: 4\n'));
   const russian = await page.evaluate(() => window.GAME.armies.filter((a) => a.nation.id === 'russia').reduce((all, a) => all.map((n, i) => n + a.units[i]), [0, 0, 0, 0]));
   check('most of Russia is conscript: ' + russian, russian[3] > 2 * (russian[0] + russian[1] + russian[2]));
-  await page.mouse.click(...await at(-9, 46), { button: 'right' });
+  await page.mouse.click(...await at(18, 35), { button: 'right' });
   check('it cannot march into the sea', !(await armyNow()).marching && /no way there over land/.test(await text()));
   await page.mouse.click(...await at(19.2, 47.3), { button: 'right' });
   await page.waitForTimeout(200);
@@ -334,6 +334,45 @@ const HELD = {
   check('a campaign can be loaded, with its armies where they were', before !== fresh && (await armyPlaces()) === before
     && (await page.innerText('#playerName')) === 'Alfred von Kropatschek');
   check('and its production, units and season', (await made()) === '0,1,0,0,0,3,0' && JSON.stringify(await units()) === progress && (await page.innerText('#date')) === 'Autumn, 1901');
+
+  // The Chief of Staff of the Army
+  await page.reload();
+  await page.click('#start >> text=Start Campaign');
+  await page.click('#start >> text=Austria-Hungary');
+  await page.click('#start >> text=Friedrich von Beck-Rzikowsky');
+  await page.click('#btnCabinet');
+  const staff = await cabinet();
+  check('the Chief of Staff has an order of battle', /Order of Battle/i.test(staff) && staff.includes('National Morale: 10')
+    && await page.locator('#cabinet .army').count() === 3 && /Army of Vienna - Led by General of the Cavalry/i.test(staff));
+  const generals = await page.evaluate(() => Object.values(window.GAME.campaign.state.generals));
+  check('generals start with favor 1 to 7, command 1 to 3, and as many cards', generals.length === 3
+    && generals.every((g) => g.favor >= 1 && g.favor <= 7 && g.command >= 1 && g.command <= 3 && g.cards === g.command));
+  const totals = () => page.locator('#cabinet .total b').allInnerTexts();
+  check('strength counts quality ' + await totals(), (await totals()).join() === '5.5,3,2.5');
+  check('nothing to assign from an empty pool', await page.isDisabled('#cabinet .pool .commit'));
+  await page.keyboard.press('Escape');
+  await end();
+  check('the minister of the game fills the pool', (await units()).pool === '0,0,5,0');
+  await page.click('#btnCabinet');
+  await page.click('#cabinet .pool .commit');
+  for (let i = 0; i < 3; i++) await page.click('#cabinet [aria-label="More Standard"]');
+  await page.click('#cabinet [aria-label="Fewer Standard"]');
+  check('no more than there are of a quality', await page.isDisabled('#cabinet [aria-label="More Elite"]'));
+  await page.selectOption('#cabinet select', 'Army of Galicia');
+  await page.click('text=Assign 2 units');
+  check('units are on their way until the next season', (await units()).pool === '0,0,3,0' && (await units()).armies === '0,1,8,3'
+    && /2 Standard → Army of Galicia/.test(await cabinet()));
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('generals are kept', JSON.stringify(await page.evaluate(() => Object.values(window.GAME.campaign.state.generals))) === JSON.stringify(generals));
+  await end();
+  await page.click('#btnCabinet');
+  check('then they join their army', (await totals()).join() === '5.5,5,2.5' && /2 Standard units joined the Army of Galicia/.test(await news()));
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 4; i++) await end();
+  check('the minister of the game also modernizes, then goes back to other work', (await units()).armies === '0,1,13,0' && (await made()) === '2,1,0,0,1,0,0');
+
   check('no errors on the page', errors.length === 0);
   if (errors.length) console.log(errors.join('\n'));
   await browser.close();

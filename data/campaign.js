@@ -5,7 +5,7 @@
 window.CONTENT.campaign = {
   powers: ['austria', 'britain', 'france', 'germany', 'italy', 'ottoman', 'russia', 'spain'],
   playable: {
-    austria: ['Armaments Minister']
+    austria: ['Chief of Staff of the Army', 'Armaments Minister']
   }
 };
 
@@ -17,6 +17,11 @@ window.CONTENT.dossiers = {
   'Alfred von Kropatschek': {
     workplace: 'Ministry of War (K.u.K. Kriegsministerium)',
     portrait: 'images/kropatschek.webp',
+    emblem: 'images/austrian-eagle.webp'
+  },
+  'Friedrich von Beck-Rzikowsky': {
+    workplace: 'General Staff (K.u.K. Generalstab)',
+    portrait: 'images/beck.webp',
     emblem: 'images/austrian-eagle.webp'
   }
 };

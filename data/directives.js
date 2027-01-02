@@ -9,6 +9,7 @@
  * upgrades   the player chooses one: `count` units of a quality become the next better one
  */
 window.CONTENT.qualities = ['Elite', 'Veteran', 'Standard', 'Conscript'];
+window.CONTENT.weights = [2, 1.5, 1, 0.5]; // what a unit of each quality counts for in the strength of an army
 
 window.CONTENT.directives = {
   'Armaments Minister': [
