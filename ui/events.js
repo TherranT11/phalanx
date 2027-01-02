@@ -35,7 +35,7 @@
 
   // --- World events ----------------------------------------------------------
 
-  const dialog = document.getElementById('worldEvent');
+  const dialog = document.getElementById('worldEvent'); // it welcomes the player, too
   const make = (tag, className, text = '') => {
     const element = document.createElement(tag);
     element.className = className;
@@ -85,15 +85,46 @@
     dialog.replaceChildren(make('small', '', campaign.seasonOf(campaign.state.turn)), title, country, make('p', '', event.about), make('p', 'effect', nation.short + ': ' + campaign.eventText(event) + '.'), answers);
     dialog.showModal();
   }
+
+  // --- The welcome -----------------------------------------------------------
+
+  let onWelcomed = null; // what happens once the player has read it
+  /** Tells the player who they are, and what is happening in the spring of 1900. */
+  function showWelcome({ nation, person, office }, onSeen) {
+    const { duties, situations } = CONTENT.welcomes;
+    const duty = duties[office].nations?.[nation.id] || duties[office].usual;
+    const title = make('h2', '', 'Welcome ' + person.name + ',');
+    title.id = 'worldEventName';
+    const { portrait } = CONTENT.dossiers[person.name] || {};
+    const top = make('div', 'who');
+    if (portrait) {
+      const picture = make('img', 'portrait');
+      Object.assign(picture, { src: portrait, alt: '' });
+      top.append(picture);
+    }
+    top.append(title);
+    const button = make('button', 'give', 'Acknowledge');
+    button.type = 'button';
+    button.addEventListener('click', () => dialog.close());
+    const words = make('div', 'welcome');
+    words.append(make('p', '', 'You are the ' + office + ' of ' + (nation.id === 'austria' ? '' : 'the ') + nation.name + '. Your responsibilities include ' + duty + '.'),
+      make('p', '', 'It is ' + campaign.seasonOf(campaign.state.turn) + '. ' + situations[person.name]));
+    onWelcomed = onSeen;
+    dialog.replaceChildren(top, words, button);
+    dialog.showModal();
+  }
+
   dialog.addEventListener('keydown', (e) => e.stopPropagation()); // keys do not reach the map behind it
   function markSeen() {
     if (shown && shown === campaign.nextEvent()) campaign.acknowledge();
     shown = null;
   }
   dialog.addEventListener('close', () => {
+    onWelcomed?.();
+    onWelcomed = null;
     markSeen(); // Esc closes it too
     showWorldEvents();
   });
 
-  Object.assign(window.GAME, { showEvents, showWorldEvents, showWorldEvent });
+  Object.assign(window.GAME, { showEvents, showWorldEvents, showWorldEvent, showWelcome });
 })();

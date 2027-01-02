@@ -33,6 +33,16 @@ const HELD = {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
   const errors = [];
+  // The welcome of a new campaign is acknowledged at once, save where it is looked at itself
+  const greet = (target) => target.addInitScript(() => {
+    window.addEventListener('DOMContentLoaded', () => {
+      const dialog = document.getElementById('worldEvent');
+      new MutationObserver(() => {
+        if (dialog.open && dialog.querySelector('.welcome') && !sessionStorage.keepWelcome) dialog.querySelector('.give').click();
+      }).observe(dialog, { attributes: true });
+    });
+  });
+  await greet(page);
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
   await page.waitForFunction(() => window.GAME.isSharp());
@@ -1428,6 +1438,7 @@ const HELD = {
   const campaignAs = async (power, office) => {
     const context = await browser.newContext({ viewport: { width: 1500, height: 900 } });
     const other = await context.newPage();
+    await greet(other);
     other.on('pageerror', (e) => errors.push(e.message));
     await other.goto('file://' + path.join(__dirname, '..', 'index.html'));
     await other.click('text=Start Campaign');
@@ -1435,6 +1446,29 @@ const HELD = {
     await other.click('#start .choice:has(.above:text-is("' + office + '"))');
     return other;
   };
+  const reader = await campaignAs('Ottoman', 'Foreign Minister');
+  await reader.evaluate(() => { sessionStorage.keepWelcome = 1; localStorage.clear(); });
+  await reader.goto(reader.url() + '?new');
+  await reader.evaluate(() => localStorage.clear());
+  await reader.reload();
+  await reader.click('text=Start Campaign');
+  await reader.click('#start >> text=Austria-Hungary');
+  await reader.click('#start .choice:has(.above:text-is("Foreign Minister"))');
+  const welcome = (await reader.innerText('#worldEvent')).replace(/\s+/g, ' ');
+  check('a character is welcomed: ' + welcome.slice(0, 90), /^Welcome Agenor Gołuchowski, You are the Foreign Minister of Austria-Hungary\. Your responsibilities include pursuing .+, and .+\. It is Spring, 1900\. Three years ago .+ Acknowledge$/i.test(welcome));
+  await reader.reload();
+  await reader.click('#start >> text=Load Campaign');
+  check('until they acknowledge it', await reader.isVisible('#worldEvent .welcome'));
+  await reader.click('#worldEvent >> text=Acknowledge');
+  await reader.reload();
+  await reader.click('#start >> text=Load Campaign');
+  check('and then no more', !(await reader.isVisible('#worldEvent')));
+  const unread = await reader.evaluate(() => {
+    const { characters, offices, welcomes } = window.CONTENT;
+    const names = new Set(Object.values(characters).flat().map((c) => c.name));
+    return [names.size, [...names].filter((n) => !welcomes.situations[n]), Object.keys(welcomes.situations).filter((n) => !names.has(n)), offices.filter((o) => !welcomes.duties[o])].join('|');
+  });
+  check('every character has a welcome ' + unread, unread === '54|||');
   const chancellor = await campaignAs('Germany', 'Head of Government');
   await chancellor.evaluate(() => { window.GAME.campaign.mine().prestige = 9; });
   await chancellor.reload();
