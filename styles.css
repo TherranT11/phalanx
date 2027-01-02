@@ -146,15 +146,18 @@ html, body {
 #cabinet .fulfilled { margin-top: 14px; }
 #cabinet .relation { margin-bottom: 6px; }
 #cabinet .relation b, #cabinet .relation span { display: block; }
-#cabinet .figures h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
-#cabinet .ambition { padding: 12px 15px 14px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .figures > h3:first-child, #cabinet .figures > div > h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
+#cabinet .ambition { display: flex; flex-direction: column; padding: 10px 12px 12px; font-size: 13.5px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .ambitions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+#cabinet .ambition .give { margin-top: auto; }
+#cabinet .ambition .gains { margin-top: 7px; }
 #cabinet .ambition h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
-#cabinet .ambition .price { color: #94281c; }
-#cabinet .ambition ul { margin: 9px 0; padding: 0; list-style: none; color: #80745f; }
+#cabinet .ambition .price { font-size: 13px; color: #94281c; }
+#cabinet .ambition ul { margin: 7px 0; padding: 0; list-style: none; color: #80745f; }
 #cabinet .ambition li::before { content: '○'; display: inline-block; width: 21px; }
 #cabinet .ambition li.on { font-weight: 600; color: #35240f; }
 #cabinet .ambition li.on::before { content: '✓'; color: #3d6b2c; }
-#cabinet .ambition .give { width: 100%; margin-top: 11px; }
+#cabinet .ambition .odds { margin-bottom: 9px; }
 #cabinet .result { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 10px 14px; background: #e0cfa8; border: 2px solid #94281c; border-radius: 6px; }
 #cabinet .result.won { border-color: #3d6b2c; }
 #cabinet .die { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); width: 44px; height: 44px; padding: 6px; background: #fffdf7; border: 2px solid #35240f; border-radius: 8px; }

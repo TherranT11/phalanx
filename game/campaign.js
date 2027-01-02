@@ -4,7 +4,7 @@
  * Nothing here draws; the windows in ui ask for what they show, and call these to act.
  */
 (() => {
-  const { CONTENT, armies, nations } = window.GAME;
+  const { CONTENT, armies, nations, provinces, protect, cede, refreshOverview } = window.GAME;
 
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
   const MINISTER = 'Armaments Minister';
@@ -13,6 +13,8 @@
   const FAVOR = [1, 7]; // the least and the most that a general can start with
   const COMMAND = [1, 3];
   const MOST = 20; // directives of a sort that can be kept
+  const SUCCESS = 4; // what the die must reach for an ambition
+  const LIMITS = { morale: [0, 20], stability: [1, 8], resources: [0, 20], manpower: [0, 20] }; // of the statistics that can change
   const EVENTS = 200; // events that are remembered
   const HASTE = 0.5; // how likely another power is to give a directive in a season when it can
   const PRODUCTION = CONTENT.production.kinds.indexOf('Production Directives');
@@ -40,7 +42,7 @@
       const command = between(COMMAND);
       return [name, { favor: between(FAVOR), command, cards: command }]; // cards: battle cards in hand
     })),
-    fulfilled: [] // the ids of foreign ambitions that have come true
+    fulfilled: [] // foreign ambitions that have come true: { id, turn }
   });
   const realms = CONTENT.campaign.powers.map((id) => makeRealm(nations.find((n) => n.id === id)));
 
@@ -154,19 +156,66 @@
 
   // --- Foreign ambitions -----------------------------------------------------
 
-  const openAmbitions = (realm) => (CONTENT.ambitions[realm.nation.id] || []).filter((a) => !realm.fulfilled.includes(a.id));
-  const applies = ({ nation, stabilityBelow, from }) => (from ? yearOf(state.turn) >= from : CONTENT.statistics[nation].stability < stabilityBelow);
+  const nationOf = (id) => nations.find((n) => n.id === id);
+  const ambitionsOf = (realm) => CONTENT.ambitions[realm.nation.id] || [];
+  const hasFulfilled = (realm, id) => realm.fulfilled.some((f) => f.id === id);
+  const openAmbitions = (realm) => ambitionsOf(realm).filter((a) => !hasFulfilled(realm, a.id));
+  const fulfilledAmbitions = (realm) => ambitionsOf(realm).filter((a) => hasFulfilled(realm, a.id));
+
+  /** Whether a bonus applies now. */
+  function applies({ nation, stabilityBelow, industryFrom, from, before, allies, fulfilled }) {
+    const year = yearOf(state.turn);
+    if (from) return year >= from;
+    if (before) return year < before;
+    if (allies) return CONTENT.alliances.some((a) => allies.every((id) => a.members.includes(id)));
+    if (fulfilled) return hasFulfilled(realms.find((r) => r.nation.id === fulfilled[0]), fulfilled[1]);
+    const { stability, industry } = CONTENT.statistics[nation];
+    return stabilityBelow ? stability < stabilityBelow : industry >= industryFrom;
+  }
   const bonusOf = ({ bonuses }) => bonuses.filter(applies).length;
+
+  /** Changes the world as a fulfilled ambition says. */
+  function applyEffects({ effects }, turn) {
+    for (const effect of effects) {
+      const { add, ally, members, renew, protect: weak, by, provinces: names, to } = effect;
+      if (add) {
+        const statistics = CONTENT.statistics[add];
+        for (const [statistic, [least, most]] of Object.entries(LIMITS)) {
+          statistics[statistic] = Math.max(least, Math.min(most, statistics[statistic] + (effect[statistic] || 0)));
+        }
+      }
+      if (ally) CONTENT.alliances.push({ name: ally, year: yearOf(turn), members });
+      if (renew) CONTENT.alliances.find((a) => a.name === renew).renewed = yearOf(turn);
+      if (weak) protect(nationOf(weak), nationOf(by));
+      if (names) provinces.filter((v) => names.includes(v.name)).forEach((v) => cede(v, nationOf(to)));
+      if (weak || names) refreshOverview();
+    }
+  }
+
+  const LABELS = { morale: 'Morale', stability: 'Stability', resources: 'Natural Resources', manpower: 'Manpower' };
+  /** What an ambition changes, in words. */
+  const effectsText = ({ effects }) => effects.map((effect) => {
+    const { add, ally, members, renew, protect: weak, by, provinces: names, to } = effect;
+    if (ally) return 'New alliance: ' + ally + ' (' + members.map((id) => nationOf(id).short).join(', ') + ').';
+    if (renew) return renew + ' renewed.';
+    if (weak) return nationOf(weak).short + ' comes under ' + nationOf(by).short + '.';
+    if (names) return names.join(' and ') + ' go to ' + nationOf(to).short + '.';
+    return nationOf(add).short + ': ' + Object.keys(LABELS).filter((s) => effect[s])
+      .map((s) => (effect[s] > 0 ? '+' : '−') + Math.abs(effect[s]) + ' ' + LABELS[s]).join(', ') + '.';
+  }).join(' ');
 
   /** Tries to fulfil an ambition. Returns { roll, bonus, isSuccess }, or null if there are too few political directives. */
   function attempt(realm, ambition) {
-    if (realm.political < ambition.cost || realm.fulfilled.includes(ambition.id)) return null;
+    if (realm.political < ambition.cost || hasFulfilled(realm, ambition.id)) return null;
     realm.political -= ambition.cost;
     const roll = between([1, 6]);
     const bonus = bonusOf(ambition);
-    const isSuccess = roll + bonus >= ambition.success;
-    if (isSuccess) realm.fulfilled.push(ambition.id);
-    announce(realm, isSuccess ? ambition.fulfilled : ambition.failed);
+    const isSuccess = roll + bonus >= SUCCESS;
+    if (isSuccess) {
+      realm.fulfilled.push({ id: ambition.id, turn: state.turn });
+      applyEffects(ambition, state.turn);
+    }
+    announce(realm, isSuccess ? ambition.fulfilled + ' ' + effectsText(ambition) : ambition.failed);
     return { roll, bonus, isSuccess };
   }
 
@@ -206,10 +255,10 @@
     if (weakest) assign(realm, weakest, realm.pool);
   }
 
-  /** Tries an ambition once its year has come. Returns sentences. */
+  /** Tries an ambition once its time has come: when its bonuses apply, save those that come and go by themselves. Returns sentences. */
   function actAsForeignMinister(realm) {
-    const ambition = openAmbitions(realm).find((a) => realm.political >= a.cost && a.bonuses.every((b) => !b.from || applies(b)));
-    if (!ambition) return [];
+    const ambition = openAmbitions(realm).find((a) => realm.political >= a.cost && a.bonuses.every((b) => b.stabilityBelow || b.before || applies(b)));
+    if (!ambition || (realm !== mine() && Math.random() > HASTE)) return [];
     return ['The Foreign Minister ' + (attempt(realm, ambition).isSuccess ? ambition.fulfilled : ambition.failed)];
   }
 
@@ -277,7 +326,11 @@
     if (realm.isCommitted) collect(realm); // campaigns from before V0.12.1 were paid at the end of the season
     if (areCounts(kept.pool, realm.pool.length)) realm.pool = kept.pool;
     if (Array.isArray(kept.used)) realm.used = kept.used.filter(directiveOf);
-    if (Array.isArray(kept.fulfilled)) realm.fulfilled = kept.fulfilled;
+    if (Array.isArray(kept.fulfilled)) {
+      // Before V0.14.0 only the ids were kept
+      const done = kept.fulfilled.map((f) => (typeof f === 'string' ? { id: f, turn: state.turn } : f));
+      realm.fulfilled = done.filter((f) => isCount(f?.turn) && ambitionsOf(realm).some((a) => a.id === f.id));
+    }
     if (Array.isArray(kept.projects)) realm.projects = kept.projects.filter((p) => directiveOf(p?.id) && p.left > 0);
     if (Array.isArray(kept.transfers)) {
       realm.transfers = kept.transfers.filter((t) => areCounts(t?.units, realm.pool.length) && armiesOf(realm).some((a) => a.name === t.army));
@@ -296,16 +349,19 @@
       const old = kept?.realms ? kept.realms[realm.nation.id] : realm === mine() && kept;
       if (old) restoreRealm(realm, old);
     }
+    // What ambitions have changed is not saved: it follows from them
+    realms.flatMap((realm) => realm.fulfilled.map(({ id, turn }) => ({ turn, ambition: ambitionsOf(realm).find((a) => a.id === id) })))
+      .sort((a, b) => a.turn - b.turn).forEach(({ ambition, turn }) => applyEffects(ambition, turn));
   }
 
   // What the windows do is always for the player's realm
   const forPlayer = (act) => (...details) => act(mine(), ...details);
   Object.assign(window.GAME, {
     campaign: {
-      state, join, mine, open, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, bonusOf,
+      state, join, mine, open, yearOf, seasonOf, endSeason, getSave, restore, directiveOf, strengthOf, unitsText, applies, bonusOf, effectsText, SUCCESS,
       ...Object.fromEntries(Object.entries({
         getPoints: pointsOf, commit, getOpenDirectives: openDirectives, expansionOf, costOf, obstacle, give,
-        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, attempt
+        getArmies: armiesOf, assign, getOpenAmbitions: openAmbitions, getFulfilledAmbitions: fulfilledAmbitions, attempt
       }).map(([name, act]) => [name, forPlayer(act)]))
     }
   });

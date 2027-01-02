@@ -75,7 +75,7 @@
     };
     governedPath.addPath(nation.path);
     nation.provinces = n.provinces.map(([name, at, list]) => {
-      const province = { name, nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
+      const province = { name, nation, home: nation, middle: project(...at), path: shapePath(shapes.provinces[name], true), box: boxOf(shapes.provinces[name]) };
       province.cities = list.map(([city, modern, lon, lat, thousands, port], i) => ({
         id: n.id + '/' + city,
         name: city,
@@ -91,6 +91,7 @@
       }));
       return province;
     });
+    nation.land = [...nation.provinces]; // what its outline holds, whoever rules it later
     nation.cities = nation.provinces.flatMap((v) => v.cities);
     return nation;
   });
@@ -126,8 +127,22 @@
   function provinceAt(p) {
     const hit = (path) => hitTest.isPointInPath(path, p.x, p.y);
     const within = ({ x0, y0, x1, y1 }) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
-    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.nation.path)) || null;
+    const found = provinces.find((v) => within(v.box) && hit(v.path) && hit(v.home.path)) || null;
     return found && isLand(p) ? found : null;
+  }
+
+  // --- Land that changes hands. The map has to be drawn again after these ----
+
+  /** Puts a nation under the protection of another, in a lighter shade of its colour. */
+  function protect(nation, by) {
+    nation.under = by.id;
+    const light = [1, 3, 5].map((i) => Math.round(parseInt(by.colour.slice(i, i + 2), 16) * 0.65 + 255 * 0.35).toString(16).padStart(2, '0'));
+    nation.fill = '#' + light.join('') + 'b8';
+  }
+  function cede(province, nation) {
+    province.nation.provinces = province.nation.provinces.filter((v) => v !== province);
+    province.nation = nation;
+    nation.provinces.push(province);
   }
 
   // Peaks are scattered along each ridge once, so they never move.
@@ -166,6 +181,6 @@
   const REACH = boxAround([-10, 29.9], [73, 40.5], [19, 67.1], [33, 23.6]);
 
   Object.assign(window.GAME, {
-    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, isDry, provinceAt, peaks, WORLD, REACH, OPENING
+    project, landPath, lakePath, riverPath, governedPath, nations, provinces, cities, isDry, provinceAt, protect, cede, peaks, WORLD, REACH, OPENING
   });
 })();

@@ -137,8 +137,8 @@ const HELD = {
   check('clicking its nation shows that nation', /German Empire/i.test(germany) && ['Government Type: Federal Monarchy', 'Population: 56.4 million',
     'Morale: 16', 'Stability: 6 of 8, Steady', 'Industrial Production: 6', 'Natural Resources: 13', 'Manpower: 14'].every((t) => germany.split('\n').includes(t)));
   check('morale is above stability', germany.indexOf('Morale') < germany.indexOf('Stability'));
-  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 1', 'Logistics & Supply: 1', 'Aviation Manufacturing: 0',
-    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 0'].every((t) => germany.split('\n').includes(t)));
+  check('and what its industry works on', /Production - 1900/i.test(germany) && ['Armed Forces Training: 0', 'Logistics & Supply: 1', 'Aviation Manufacturing: 0',
+    'Strategic Manufacturing: 1', 'Consumer Goods: 1', 'Production Directives: 2', 'Political Directives: 1'].every((t) => germany.split('\n').includes(t)));
   const uneven = await page.evaluate(() => {
     const { production: { kinds, points }, statistics, characters } = window.CONTENT;
     return Object.keys(characters).filter((id) => !(points[id]?.length === kinds.length && points[id].every((n) => Number.isInteger(n) && n >= 0)
@@ -382,7 +382,7 @@ const HELD = {
   check('then they join their army', (await totals()).join() === '5.5,5,2.5' && /2 Standard units joined the Army of Galicia/.test(await news()));
   await page.keyboard.press('Escape');
   for (let i = 0; i < 4; i++) await end();
-  check('the minister of the game also modernizes, then goes back to other work', (await units()).armies === '0,1,13,0' && (await made()) === '2,1,0,0,1,0,0');
+  check('the minister of the game also modernizes, then saves up no more for it', (await units()).armies === '0,1,13,0' && (await made()).split(',')[5] === '0');
 
   // The Foreign Minister
   await page.reload();
@@ -394,8 +394,8 @@ const HELD = {
   check('the Foreign Minister sees alliances and wars', /Current Alliances/i.test(foreign) && foreign.includes('Triple Alliance (1882)')
     && foreign.includes('Germany, Italy, Austria-Hungary') && /Current Wars\s+N\/A/i.test(foreign));
   check('and an ambition, with its bonuses', /Annex Bosnia and Herzegovina\s*3 Political Directives/i.test(foreign) && foreign.includes('Chance now: 67%')
-    && await page.locator('#cabinet li.on').count() === 1);
-  const roll = '#cabinet .ambition .give';
+    && await page.locator('#cabinet li.on').count() === 6 && foreign.includes('Austria-Hungary: +1 Morale, +1 Natural Resources, +1 Manpower. Ottoman Empire: −1 Stability.'));
+  const roll = '#cabinet [aria-label="Annex Bosnia and Herzegovina: Roll the Die"]';
   check('it cannot be tried with too few political directives', foreign.includes('Available Political Directives: 2') && await page.isDisabled(roll));
   await page.keyboard.press('Escape');
   await end();
@@ -410,16 +410,52 @@ const HELD = {
   await rolls(3);
   await page.click('#btnCabinet');
   await page.click(roll);
-  check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && /No ambitions are left/.test(await cabinet()) && /Fulfilled/i.test(await cabinet()));
+  const gained = () => page.evaluate(() => {
+    const { austria: a, ottoman: o } = window.CONTENT.statistics;
+    return [a.morale, a.stability, a.resources, a.manpower, o.stability].join();
+  });
+  check('3 + 1 succeeds', /Success! .*rolled 3 \+ 1 = 4/.test(await cabinet()) && !(await page.isVisible(roll)) && /Fulfilled/i.test(await cabinet()));
+  check('Bosnia makes Austria-Hungary stronger ' + await gained(), (await gained()) === '11,4,11,13,2');
+  check('the Mürzsteg Agreement is still open, for 1', /Mürzsteg Agreement\s*1 Political Directive\b/i.test(await cabinet()));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.getElementById('events').innerText.includes('has annexed'));
   check('and the world hears of both', (await events()).includes('has annexed Bosnia and Herzegovina!') && (await events()).includes('and failed.'));
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('the gains are kept, and counted once', (await gained()) === '11,4,11,13,2');
+  await rolls(3);
   const later = await page.evaluate(() => {
     const { campaign } = window.GAME;
+    campaign.join({ nation: campaign.mine().nation, office: 'Armaments Minister' });
     for (let i = 0; i < 60; i++) campaign.endSeason();
     return [campaign.yearOf(campaign.state.turn), window.GAME.armies.every((a) => a.units.every((n) => n >= 0)),
       Object.entries(window.CONTENT.production.points).every(([id, p]) => p.reduce((x, y) => x + y) === window.CONTENT.statistics[id].industry)].join();
   });
+  check('the minister of the game signs at Mürzsteg in its time', (await page.evaluate(() => window.GAME.campaign.mine().fulfilled.length)) === 4 && /Spring, 1903 — Austria-Hungary/.test(await page.evaluate(() => {
+    const { events } = window.GAME.campaign.state;
+    const signed = events.find((e) => e.text.includes('Mürzsteg'));
+    return window.GAME.campaign.seasonOf(signed.turn) + ' — Austria-Hungary';
+  })));
+  // With every die a success, each nation has what it wanted
+  const world14 = () => page.evaluate(() => {
+    const { nations, provinces, provinceAt, project, campaign } = window.GAME;
+    const { alliances, ambitions, statistics } = window.CONTENT;
+    const under = (id) => nations.find((n) => n.id === id).under;
+    return JSON.stringify({
+      unfulfilled: Object.keys(ambitions).filter((id) => campaign.getSave().realms[id].fulfilled.length < ambitions[id].length),
+      alliances: alliances.map((a) => a.name + (a.renewed ? '*' : '')),
+      under: [under('morocco'), under('egypt')],
+      libya: provinces.filter((v) => v.nation.id === 'italy' && v.home.id === 'ottoman').length + provinceAt(project(21, 29)).nation.short,
+      statistics
+    });
+  });
+  const grown = await world14();
+  const { unfulfilled, alliances, under, libya } = JSON.parse(grown);
+  check('ambitions change alliances and the map ' + unfulfilled, !unfulfilled.length && libya === '2Italy' && under.join() === 'france,ottoman'
+    && alliances.sort().join() === 'Austro-Serbian Alliance,Entente Cordiale,German-Ottoman Alliance,Triple Alliance*');
+  await page.reload();
+  await page.click('#start >> text=Load Campaign');
+  check('and all of it is kept', (await world14()) === grown);
   check('fifteen years pass without trouble ' + later, later === '1915,true,true');
 
   check('no errors on the page', errors.length === 0);
