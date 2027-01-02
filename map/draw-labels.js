@@ -134,7 +134,7 @@
 
     const regionSize = nationsShown() ? Math.min(22, 13 + zoom * 1.8) : Math.min(16, 8 + zoom * 1.2);
     const at = ([, lon, lat]) => [toScreen(project(lon, lat))];
-    for (const land of nationsShown() ? nations : provinces) {
+    for (const land of nationsShown() ? nations.filter((n) => n.provinces.length) : provinces) {
       const p = toScreen(land.middle);
       const owns = (s) => {
         const v = provinceAt(toWorld(s.x, s.y));

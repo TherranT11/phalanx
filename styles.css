@@ -149,6 +149,16 @@ html, body {
 #cabinet .relation b, #cabinet .relation span { display: block; }
 #cabinet .figures > h3:first-child, #cabinet .figures > div > h3:first-child { margin-top: 2px; padding-top: 0; border: 0; }
 #cabinet .ambition { display: flex; flex-direction: column; padding: 10px 12px 12px; font-size: 13.5px; background: #f7eed9; border: 1px solid #a58a5a; border-left: 5px solid #a5503f; border-radius: 6px; box-shadow: 0 2px 5px rgba(60, 35, 15, 0.22); }
+#cabinet .petition { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-bottom: 12px; }
+#cabinet .petition select { padding: 5px; font: 600 13px 'Inter', system-ui, sans-serif; color: #35240f; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 4px; }
+#cabinet .petition .give { margin: 0; }
+#cabinet .petition p { grid-column: 1 / -1; }
+#cabinet .front { margin-top: 7px; font-weight: 700; color: #94281c; }
+#cabinet .hand { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#cabinet .card-choice { padding: 4px 9px; font: 600 12.5px 'Inter', system-ui, sans-serif; color: #35240f; cursor: pointer; background: #fffaf0; border: 1px solid #a58a5a; border-radius: 5px; }
+#cabinet .card-choice b { margin-right: 5px; color: #94281c; }
+#cabinet .card-choice[aria-pressed='true'] { background: #dbe4c4; border-color: #3d6b2c; box-shadow: inset 0 0 0 1px #3d6b2c; }
+#cabinet .card-choice:disabled { opacity: 0.5; cursor: not-allowed; }
 #cabinet .strength { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(107, 77, 39, 0.28); }
 #cabinet .strength small { display: block; font-size: 12.5px; color: #6a4a22; }
 #cabinet .strength b { font-size: 19px; }

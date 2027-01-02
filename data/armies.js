@@ -1,7 +1,7 @@
 /*
  * The armies on the map in 1900: whose they are, what their name plates say, their units, and where
  * they stand as [longitude, latitude]. Units are counted by quality: [elite, veteran, standard,
- * conscript]. A unit is about 30,000 men in peacetime, and even the smallest army has one.
+ * conscript]. They are what a nation could field in a war, judged so that a small one holds out for some seasons.
  */
 {
   const army = (nation, name, plate, units, at) => ({ nation, name, plate, units, at });
@@ -9,7 +9,7 @@
     // The great powers
     army('germany', 'Army of Berlin', 'ARMEE BERLIN', [1, 2, 2, 0], [14.6, 52.75]),
     army('germany', 'Army of East Prussia', 'ARMEE OSTPREUSSEN', [0, 1, 3, 0], [21.2, 54.1]),
-    army('germany', 'Army of the Rhine', 'RHEINARMEE', [0, 2, 3, 0], [8.6, 49.3]),
+    army('germany', 'Army of the Rhine', 'RHEINARMEE', [1, 2, 4, 0], [8.6, 49.3]),
     army('germany', 'Royal Bavarian Army', 'BAYER. ARMEE', [0, 1, 2, 0], [11.9, 48.6]),
     army('france', 'Army of Paris', 'ARMÉE DE PARIS', [0, 1, 5, 1], [0.6, 48.1]),
     army('france', 'Army of the East', 'ARMÉE DE L’EST', [1, 2, 5, 1], [5, 48.2]),
@@ -24,31 +24,31 @@
     army('austria', 'Army of Vienna', 'K.u.K. WIEN', [0, 1, 4, 0], [16.7, 48.6]),
     army('austria', 'Army of Galicia', 'K.u.K. GALIZIEN', [0, 0, 2, 2], [25.1, 49.2]),
     army('austria', 'Royal Hungarian Honvéd', 'K.u. HONVÉD', [0, 0, 2, 1], [20.6, 47]),
-    army('italy', 'Army of the North', 'ESERCITO NORD', [0, 1, 2, 2], [10.9, 45.2]),
-    army('italy', 'Army of Rome', 'ESERCITO ROMA', [0, 0, 1, 2], [13.1, 42.1]),
-    army('ottoman', 'First Army', 'I. ORDU', [0, 1, 2, 3], [30.8, 40.6]),
-    army('ottoman', 'Fifth Army', 'V. ORDU', [0, 0, 1, 2], [36.8, 33.9]),
-    army('spain', 'Army of Castile', 'EJÉRCITO DE CASTILLA', [0, 0, 1, 1], [-5.3, 40.2]),
-    army('spain', 'Army of Catalonia', 'EJÉRCITO DE CATALUÑA', [0, 0, 0, 1], [0.6, 41.6]),
+    army('italy', 'Army of the North', 'ESERCITO NORD', [0, 1, 3, 2], [10.9, 45.2]),
+    army('italy', 'Army of Rome', 'ESERCITO ROMA', [0, 0, 2, 2], [13.1, 42.1]),
+    army('ottoman', 'First Army', 'I. ORDU', [0, 1, 3, 4], [30.8, 40.6]),
+    army('ottoman', 'Fifth Army', 'V. ORDU', [0, 0, 2, 3], [36.8, 33.9]),
+    army('spain', 'Army of Castile', 'EJÉRCITO DE CASTILLA', [0, 0, 2, 2], [-5.3, 40.2]),
+    army('spain', 'Army of Catalonia', 'EJÉRCITO DE CATALUÑA', [0, 0, 1, 1], [0.6, 41.6]),
     // Everyone else
-    army('portugal', 'Portuguese Army', 'EXÉRCITO', [0, 0, 0, 1], [-8.2, 39.4]),
-    army('belgium', 'Belgian Army', 'ARMÉE BELGE', [0, 0, 1, 1], [3.7, 50.6]),
-    army('netherlands', 'Dutch Army', 'LANDMACHT', [0, 0, 1, 0], [6.3, 52.2]),
+    army('portugal', 'Portuguese Army', 'EXÉRCITO', [0, 0, 1, 2], [-8.2, 39.4]),
+    army('belgium', 'Belgian Army', 'ARMÉE BELGE', [0, 0, 2, 2], [4, 51.1]),
+    army('netherlands', 'Dutch Army', 'LANDMACHT', [0, 0, 2, 1], [6.3, 52.2]),
     army('luxembourg', 'Volunteer Company', 'VOLONTAIRES', [0, 0, 1, 0], [6.05, 49.95]),
-    army('switzerland', 'Swiss Army', 'SCHWEIZER ARMEE', [0, 0, 1, 0], [9, 46.9]),
-    army('denmark', 'Danish Army', 'HÆREN', [0, 0, 1, 0], [9.4, 55.9]),
-    army('sweden', 'Swedish Army', 'ARMÉN', [0, 0, 1, 1], [16.3, 59.3]),
-    army('romania', 'Romanian Army', 'ARMATA', [0, 0, 1, 1], [24.6, 44.5]),
-    army('serbia', 'Serbian Army', 'VOJSKA', [0, 0, 0, 1], [21.2, 43.6]),
-    army('montenegro', 'Montenegrin Army', 'CRNOGORSKA', [0, 1, 0, 0], [19.2, 42.9]),
-    army('bulgaria', 'Bulgarian Army', 'BULGARSKA', [0, 0, 1, 0], [25.2, 42.6]),
-    army('greece', 'Hellenic Army', 'HELLENIC ARMY', [0, 0, 0, 1], [22.3, 39.3]),
+    army('switzerland', 'Swiss Army', 'SCHWEIZER ARMEE', [0, 1, 2, 2], [9, 46.9]),
+    army('denmark', 'Danish Army', 'HÆREN', [0, 0, 1, 2], [9.4, 55.9]),
+    army('sweden', 'Swedish Army', 'ARMÉN', [0, 0, 3, 2], [16.3, 59.3]),
+    army('romania', 'Romanian Army', 'ARMATA', [0, 0, 3, 3], [24.6, 44.5]),
+    army('serbia', 'Serbian Army', 'VOJSKA', [0, 0, 2, 2], [21.5, 43.8]),
+    army('montenegro', 'Montenegrin Army', 'CRNOGORSKA', [0, 1, 0, 2], [19.2, 42.9]),
+    army('bulgaria', 'Bulgarian Army', 'BULGARSKA', [0, 1, 3, 2], [24.8, 42.6]),
+    army('greece', 'Hellenic Army', 'HELLENIC ARMY', [0, 0, 1, 3], [22.3, 39.3]),
     army('crete', 'Cretan Gendarmerie', 'GENDARMERIE', [0, 0, 1, 0], [24.9, 35.2]),
-    army('algeria', 'XIX Army Corps', '19E CORPS', [0, 2, 0, 0], [4.6, 35.9]),
-    army('tunisia', 'Occupation Division', 'DIV. TUNISIE', [0, 0, 1, 0], [9.3, 35.9]),
-    army('egypt', 'Egyptian Army', 'EGYPTIAN ARMY', [0, 1, 0, 0], [30.2, 30.2]),
-    army('morocco', 'Army of the Sultan', 'MAKHZEN', [0, 0, 0, 1], [-5.9, 33.9]),
-    army('persia', 'Cossack Brigade', 'COSSACK BRIGADE', [0, 0, 1, 0], [50.3, 35.4]),
+    army('algeria', 'XIX Army Corps', '19E CORPS', [0, 2, 1, 0], [4.6, 35.9]),
+    army('tunisia', 'Occupation Division', 'DIV. TUNISIE', [0, 0, 2, 0], [9.3, 35.9]),
+    army('egypt', 'Egyptian Army', 'EGYPTIAN ARMY', [0, 1, 1, 1], [30.2, 30.2]),
+    army('morocco', 'Army of the Sultan', 'MAKHZEN', [0, 0, 0, 4], [-5.9, 33.9]),
+    army('persia', 'Cossack Brigade', 'COSSACK BRIGADE', [0, 0, 1, 3], [50.3, 35.4]),
     army('kuwait', 'Guard of the Sheikh', 'SHEIKH’S GUARD', [0, 0, 0, 1], [47.5, 29.3])
   ];
 }
